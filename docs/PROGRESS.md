@@ -273,7 +273,7 @@
 | M0-7 架构文档 + ADR | **REVIEW** | `7e83ba9`；等 Reviewer 结论；产出 `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0007…0013） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
 | M1-0 M1 前置项（frozen 字段语义与可审计性） | **REVIEW**（`af0974b`） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
-| M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录 |
+| M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录。**`docs/STARTUP_REPORT.md` 的处置（Chief 2026-11-24）**：在 M0-8 定稿时并入正式报告、原文件标 `SUPERSEDED`，不留两份事实（PM 不自行改动该文件） |
 
 ### A.2 计划审查的结论与闭合情况
 
@@ -329,7 +329,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | `docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有他人未提交改动（PM 未碰） | Dev / Chief | 报告定稿前需作者自己推 |
+| 未提交改动 | `git status` 只剩 `docs/REVIEW.md`（Reviewer 正在写 M0-5b / M0-7 两段，Chief 提交）；其余文件均已入库 | Reviewer / Chief | 随 Reviewer 收尾 |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -373,3 +373,8 @@
 - Dev `2d6c5e8`：`docs/DECISIONS.md:132` ADR-0012 影响段「四组全量 ≈ ¥532」→ **≈ ¥533**。PM 已核对 `sed -n '132p'` 输出含 ¥533。
 - PM 同步刷新 PC-004 的「Evaluator 已落地」与「残留冲突已关闭」两段，不再引用旧值；PROGRESS A.4 已是阶段口径。
 - 现状：`grep -rn "¥532" docs/ --include=*.md` 只在本文件的历史日志（350–362 行区间）与 PC-004 的更正说明（记录 532.875 计算过程）里出现，**当前口径一律 ¥533**。至此 EXPERIMENTS / DECISIONS / PLAN_CHANGES / PROGRESS 四份文件的人民币数字同源。
+
+## 2026-11-24 附录 A 两处过期信息更正（PM）
+
+- A.3「未提交改动」行：由「`docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有未提交改动」改为据实状态——`git status --porcelain` 现只剩 `docs/REVIEW.md`（Reviewer 在写 M0-5b / M0-7 两段，由 Chief 提交），其余文件均已入库。
+- A.1 M0-8 行补 Chief 的处置决定：`docs/STARTUP_REPORT.md` 在 M0-8 定稿时**并入正式报告、原文件标 `SUPERSEDED`**，不留两份事实；PM 不自行改动该文件。
