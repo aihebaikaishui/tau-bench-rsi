@@ -416,6 +416,31 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - 与 `docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令冲突：V2 写的是 `tau2 run --benchmark text`，按本节必须改成 `scripts/run_trace.py`（属 PM/Chief 文件，提请更新）。
 - 验收（M1-1 首个 text 冒烟后）：`#judge_call` == judge 实际调用次数（与 `judge_calls()` 长度一致）、`cost_by_role.judge` 非 null、`assertion_eval` 条数 == 有断言任务的断言总数。
 
+## 5.12 5 任务成本标定预估（M0-4 前置，**未测**）
+
+正式跑之前先报预估，等 Chief 批。口径：`configs/pricing.yaml` 唯一价目（agent / user_simulator / judge **同模型** `zai.glm-5`，1.00 USD / 1M in、3.20 USD / 1M out，`version: "2026-11-24.1"`）。
+
+单次调用成本 = `tokens_in/1e6*1.00 + tokens_out/1e6*3.20`（`pricing.yaml` 的 `formula.per_call`），角色分开累加，不补 0（`missing_data` 规则）。
+
+**假设（不是实测，取自 Retail 任务形态估计，标定后必须用真实 trace 的 `run_end.cost_by_role` 覆盖）**
+
+| 角色 | 每任务调用数 | 每次 in tokens | 每次 out tokens |
+|---|---|---|---|
+| agent | 6 | 4,000 | 300 |
+| user_simulator | 6 | 1,500 | 120 |
+| judge（nl_assertions） | 1.5 | 1,800 | 150 |
+
+**按上表算**
+
+- agent：24,000 in → $0.0240；1,800 out → $0.00576 ⇒ **$0.0298**
+- user_simulator：9,000 in → $0.0090；720 out → $0.00230 ⇒ **$0.0113**
+- judge：2,700 in → $0.00270；225 out → $0.00072 ⇒ **$0.0034**
+- 合计 **≈ $0.0445 / 任务**；5 任务 **≈ $0.22（按 7.2 汇率 ≈ ¥1.6）**
+
+**风险区间**：若真实平均到 20 条消息、agent prompt 涨到 6k（History 线性增长），单任务升到 ≈ $0.10，5 任务 ≈ $0.5（¥3.6）。仍远低于 M0 硬上限 ¥20（≈ $2.8）。
+
+**注意**：这里不含 `llm_agent_gt`/`solo` 等变体、不含重试（`max_retries`）、不含 `communicate_checks` 的 semantic judge（若 M1 打开，judge 调用数会按 assertion 数量再涨，Retail 40/114 题有断言、最多 4 条）。
+
 ## 6. judge 运行时覆盖（M0-3b ⑧，ADR-0008）
 
 为什么不打文件 patch：`ensure_locked()` 要求上游工作树干净（ADR-0006），「patch 登记后豁免脏树」会自己削掉门禁。上游调用点允许纯运行时替换：`src/tau2/evaluator/evaluator_nl_assertions.py:3` 按值导入常量，但 `:118`/`:121` 是调用时查模块全局，所以覆盖模块属性即生效（`tau2.config` 同名常量同步改）。

@@ -419,11 +419,27 @@ def test_frozen_requires_judge_override(rt, pricing, monkeypatch):
     assert "judge 未覆盖" in str(exc.value)
 
 
-def test_cli_rejects_tasks_outside_subset(rt, monkeypatch, tmp_path):
+def test_cli_rejects_tasks_outside_subset(rt, monkeypatch):
     monkeypatch.setattr(rt, "ensure_locked", lambda: None)
     with pytest.raises(SystemExit) as exc:
         rt.main(["--exp-id", "x", "--task-ids", "999", "--mode", "experiment", "--group", "g"])
-    assert "retail_50" in str(exc.value)
+    assert exc.value.code == 2
+
+
+def test_cli_requires_full_test_set_without_allow_partial(rt, monkeypatch):
+    with pytest.raises(SystemExit) as exc:
+        rt._check_subset(["6"], "retail_50", allow_partial=False)
+    assert exc.value.code == 2
+
+
+def test_cli_allows_partial_with_flag(rt):
+    rt._check_subset(["6"], "retail_50", allow_partial=True)  # 不抛
+
+
+def test_cli_rejects_duplicate_task_ids(rt):
+    with pytest.raises(SystemExit) as exc:
+        rt._check_subset(["6", "6"], "retail_50", allow_partial=True)
+    assert exc.value.code == 2
 
 
 def test_cli_rejects_dry_run_mode(rt, monkeypatch):

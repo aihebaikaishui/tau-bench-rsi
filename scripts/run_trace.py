@@ -590,14 +590,29 @@ def _load_tasks(task_ids: list[str]) -> list[Any]:
     return [tasks[task_id] for task_id in task_ids]
 
 
-def _check_subset(task_ids: Iterable[str], subset: str) -> None:
+def _check_subset(task_ids: list[str], subset: str, *, allow_partial: bool) -> None:
+    """`task_ids ⊆ subset`；Test 必须整 50 条，除非显式 `--allow-partial`（DESIGN §5.11）。"""
     path = UPSTREAM_DIR / "data" / "tau2" / "task_subsets" / f"{subset}.json"
     if not path.exists():
-        raise SystemExit(f"subset 不存在：{path}")
-    ids = set(json.loads(path.read_text(encoding="utf-8"))["task_ids"])
+        print(f"subset 不存在：{path}", file=sys.stderr)
+        raise SystemExit(2)
+    subset_ids = json.loads(path.read_text(encoding="utf-8"))["task_ids"]
+    ids = set(subset_ids)
     extra = [task_id for task_id in task_ids if task_id not in ids]
     if extra:
-        raise SystemExit(f"task_ids 不在 {subset}：{extra}（DESIGN §5.11 只允许冻结 frame 内任务）")
+        print(f"task_ids 不在 {subset}：{extra}（DESIGN §5.11 只允许冻结 frame 内任务）", file=sys.stderr)
+        raise SystemExit(2)
+    if not allow_partial and len(task_ids) != len(subset_ids):
+        print(
+            f"{subset} 有 {len(subset_ids)} 条，只给了 {len(task_ids)} 条；"
+            "整份 Test 必须全跑，小规模标定请加 --allow-partial",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    dup = len(task_ids) != len(set(task_ids))
+    if dup:
+        print(f"task_ids 有重复：{task_ids}", file=sys.stderr)
+        raise SystemExit(2)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -619,6 +634,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--max-errors", type=int, default=10)
     parser.add_argument("--subset", default=DEFAULT_SUBSET)
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help=f"允许 task_ids 少于 {DEFAULT_SUBSET} 全量（成本标定/冒烟用，不得当 Test 结果报）",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -631,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     ensure_locked()
-    _check_subset(args.task_ids, args.subset)
+    _check_subset(args.task_ids, args.subset, allow_partial=args.allow_partial)
 
     out_dir = args.output or (REPO_ROOT / "experiments" / args.exp_id)
     out_dir.mkdir(parents=True, exist_ok=True)
