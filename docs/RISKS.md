@@ -18,3 +18,10 @@
 | R14 | ~~文档与制品 status 不一致~~ **已关闭**：manifest 为 FROZEN（retail50）/ BACKUP-ALTERNATIVE（official40），`docs/EXPERIMENTS.md` 划分节已在 `bc3134d` 改为 FROZEN 口径 | — | — | 无需再改 | Evaluator | RESOLVED（2026-11-24） |
 | R15 | Tier② 缓存键粒度不足（只有 `task_id×trial×judge×prompt_sha256`，缺 `assertion_index` 与 `run_id`/`trace_sha256`）→ 一题多断言无法定位、跨 run 命中 → **假 0 差异**，M1-3 结论失真 | 中 | 高 | M1-3 验收写死缓存键组成（TASKS M1-3 ②）；M0-4 trace schema 必须记 `assertion_index` 与 `trace_sha256`；**M1-3 前必须修** | Dev（实现）/ Evaluator（验收） | OPEN（依据 `docs/REVIEW.md:336` MINOR 5） |
 | R16 | `uv.lock` 的 registry 解析自 `mirrors.aliyun.com`（锁定时 pypi.org 不可达），源非上游官方索引 | 低 | 中 | 哈希与版本未变，不影响可复现；README 已写可用 `UV_DEFAULT_INDEX` 覆盖。若评审要求「从 pypi.org 重 lock」，需换网络环境重锁 | Dev | OPEN（待办、不阻塞） |
+
+## R17 上游 task 46 金标算术错误影响评测公正性
+
+- 发现：2026-11-24 M1-1 复核（`docs/REVIEW.md:1124`）；QA Q16。
+- 影响：该题 reward=0 可能由金标错误而非 agent 能力造成；Test 50 中 task 46 在列，M1-2 全量 TSR 会被拉低约 1/50 量级。
+- 缓解：不改金标/不改 reward/不剔分母（实验纪律）；M1-4 报告带敏感性说明；如发现更多同类，汇总报上游 issue。
+- 状态：OPEN，owner Evaluator（M1-4 报告前）。

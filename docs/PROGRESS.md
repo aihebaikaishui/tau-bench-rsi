@@ -541,3 +541,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 背景核实（PM 读源码）：Chief 报「`--group M1` 不在 `run_meta.group` 枚举（`src/retail_lab/trace.py:245`）」是修正前状态；Dev `06b8b82`（21:35）已把枚举扩为 `{A,B,C,D,M1,M2,M3,M4,dry-run,calibration}`（`trace.py:247-249`），**M1 现已合法**。本次 `--group A` 是与实验组命名对齐的选择，不再是枚举阻塞。
 - 连带提醒：Evaluator 若按 Chief 指令把 `docs/EXPERIMENTS.md` M1-1 模板改 `--group A`，属命名统一而非修 bug；两种写法当前都能通过 V3 校验。
 - 项目沟通渠道：用户 21:36 明确项目过程消息回本群，Chief 1:1 只留跨项目协调与最终验收。
+
+## 2026-11-24 M1-1 首冒烟完成并通过复核（PM）
+
+- 产物：`experiments/m1-smoke-a/`（入库 `6e07fd5`），Reviewer 独立复核 `docs/REVIEW.md:1124` → **通过 0 BLOCKER / 0 MAJOR / 2 MINOR**，验收①–⑦全过。
+- 数字（Reviewer 复算，n=5 单 trial）：TSR=0.8（3/67/76/99=1、46=0）；成本 $0.44698 = **¥3.24**（<¥10 上限）；judge 4 次（task 99 无断言属预期）；无 error/infra_error。
+- **M0-4 全项收口 → DONE**（`docs/REVIEW.md:1163`）；QA Q14（真实落盘验证）关闭；M0-2 不构成 M0 出口阻塞（`:1167`）。
+- 新登记 **QA Q16 / RISKS R17**：上游 task 46 金标算术错误（$1,125.04 正确 vs 期望 $1,126.04），处置=保留真实失败、不改金标/不剔分母、报告带敏感性说明。
+- 流程警示：M0↔M1 两次 run seed 与 commit 均不同且单 trial，双向翻转（76 成功、46 失败）只能记为单次轨迹差异，不得写成能力变化。
