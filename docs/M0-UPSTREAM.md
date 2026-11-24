@@ -17,7 +17,7 @@
 | 官方 split | base 114 / train **74** / test **40**（train ∩ test = 0） |
 | `retail_50.json` | n=50，sha256 `dc7490f0…8f2be`；**不等于**官方 test（与 test 重叠 22、与 train 重叠 28，分层抽样） |
 | reward_basis 实测 | `DB+NL_ASSERTION` 112 条；`DB` 2 条；**无 `COMMUNICATE`** |
-| 环境 | `.venv-dev`（editable `tau2==2.0.0`）；`uv run --no-sync tau2 run --help` exit 0；官方 `.venv` 因外部进程持锁未建立 |
+| 环境 | `uv sync` exit 0（187 解析 / 75 校验，`All installed packages are compatible`）；`uv run tau2 run --help` exit 0，300 行 |
 | judge | patch 换 `openai/zai.glm-5`（上游默认 gpt-5.4-mini-2026-03-17，`is_upstream_default=false`），patch sha256 `9838658d…e48f`，见 §1.4 |
 
 三条与计划假设不符、必须让下游任务知道的事实：
@@ -40,54 +40,38 @@ git -C upstream/tau2-bench log -1 --format='%H %ci %s'
 
 后续所有 `file:line` 均以此 commit 为准；升级版本 = 重新核实本文件。
 
-### 1.2 环境准备（`uv sync` 受阻 → `.venv-dev` 回退）
+### 1.2 `uv sync` 与 `uv run tau2 run --help`
 
-环境约束（均为本机实测）：
+环境约束（本机实测）：
 
 - 沙箱不能写 `~/.cache/uv`：`Failed to initialize cache at '/Users/ghhe/.cache/uv' ... Operation not permitted (os error 1)`，缓存必须放到工作区内；
 - PyPI 直连不可达，只能走镜像 `https://mirrors.aliyun.com/pypi/simple`（2026-11-24 实测可达）。
 
-官方默认路径尝试：
+正式命令（`upstream/tau2-bench` 下）：
 
 ```bash
-cd upstream/tau2-bench
 UV_CACHE_DIR="$PWD/.uv-cache" uv sync
-```
-
-**失败，未完成**：`.venv` 的锁被其它并发 uv 进程持有（`lsof .venv/.lock` 实测 4 个 PID：54185 / 54211 / 54265 / 54539），`uv sync` 等锁期间被 SIGKILL，日志为空。该锁不属于本任务，未强杀他人进程。
-
-回退方案（不改上游仓库内任何文件，环境目录被 `.gitignore` 覆盖）：
-
-```bash
-cd upstream/tau2-bench
-# .venv-dev 由前一次 UV_PROJECT_ENVIRONMENT=$PWD/.venv-dev 的 uv sync 创建（该次被 SIGKILL，仅留下 venv 骨架）
-UV_CACHE_DIR="$PWD/.uv-cache" UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple \
-  uv pip install --python .venv-dev/bin/python -e .
+# Resolved 187 packages in 3ms
+# Checked 75 packages in 2ms
 # exit=0
 ```
 
-安装结果（`upstream/tau2-bench/.venv-dev`）：
+过程说明（如实记录）：首次尝试时 `.venv` 被其它并发 uv 进程持锁（`lsof .venv/.lock` 当时显示 4 个 PID：54185 / 54211 / 54265 / 54539），`uv sync` 等锁期间被 SIGKILL、日志为空；为了不空转，先用独立环境 `.venv-dev`（`uv pip install -e .`，exit 0）跑通 `--help`。锁释放后重跑正式 `uv sync` 成功，`.venv-dev` 保留作对照（两套环境的 `--help` 正文逐行相同）。
 
-```
-tau2 2.0.0 | litellm 1.82.6 | pydantic 2.14.4
-tau2 file: /Users/ghhe/Projects/my_github/retail-agent-evolution-lab/upstream/tau2-bench/src/tau2/__init__.py
-```
-
-结论：`tau2==2.0.0` 以 editable 方式装入 `.venv-dev`，指向本仓库锁定的同一份源码；正式 `.venv` 因外部进程占用未建立，`uv sync` 一项记为**未完成（环境阻塞）**。
-
-### 1.3 `tau2 run --help` 原始输出
+`.venv` 完整性核验：
 
 ```bash
-cd upstream/tau2-bench
-UV_PROJECT_ENVIRONMENT="$PWD/.venv-dev" UV_CACHE_DIR="$PWD/.uv-cache" \
-  uv run --no-sync tau2 run --help > /tmp/help_uvrun.txt 2>&1
-# exit=0，300 行，md5 2a952c6c8f1e3ab91b8e970e45922251
+UV_CACHE_DIR="$PWD/.uv-cache" uv run --no-sync python -c "import tau2, litellm, pandas, pydantic, importlib.metadata as m; print('tau2', m.version('tau2'), '| litellm', m.version('litellm'), '| pandas', m.version('pandas'), '| pydantic', m.version('pydantic'))"
+# tau2 2.0.0 | litellm 1.81.11 | pandas 2.3.3 | pydantic 2.13.5
+UV_CACHE_DIR="$PWD/.uv-cache" uv pip check
+# Checked 75 packages in 1ms
+# All installed packages are compatible
 ```
 
-完整输出（原样，首行为 stderr 的 DEBUG 日志）：
+`tau2 run --help` 原始输出（`UV_CACHE_DIR="$PWD/.uv-cache" uv run tau2 run --help > /tmp/help_canonical.txt 2>&1`，exit=0，300 行，md5 `8103379d6f429bba737f6c3ae35d582b`）：
 
 ```text
-2026-11-24 19:10:10.235 +08:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+2026-11-24 19:12:20.474 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
 usage: tau2 run [-h] [--communicate-scorer {semantic,substring}]
                 [--communicate-judge JSON] [--no-localize-db]
                 [--language LANGUAGE] [--benchmark BENCHMARK] [--dry-run]
@@ -389,6 +373,20 @@ options:
                         probability.
 ```
 
+### 1.3 与本实验相关的 CLI 事实（从上面 --help 归纳）
+
+| 参数 | 取值/默认 | 本实验口径 |
+|---|---|---|
+| `--domain` | `{mock,airline,retail,telecom,telecom-workflow,banking_knowledge,intake}` | 固定 `retail`（漏写会展开成多域） |
+| `--benchmark` | `none` / `text` 等 | 正式跑用 `text`（展开 `retail_50`）；冒烟用 `none` + `--task-ids` |
+| `--agent` | 只列已注册的 4 个（`llm_agent` 等） | 自定义 agent 必须先注册再构造 parser（M0-3b 包装脚本） |
+| `--task-ids` | 显式 id 列表 | 冒烟 `3,46,67,76,99`；禁止 `--num-tasks` |
+| `--save-to` | 默认 None → `data/simulations/<id>/results.json` | M0-3b 必须显式 `TAU2_DATA_DIR` 或回拷 `experiments/` |
+| `--workers` | 0 默认（本进程执行） | M1 固定 0 |
+| `--seed` | 300 默认 | 实验取 20261124（V2 §8.2） |
+
+> 注：`--num-tasks` 为随机取样不可复现（PC-007/PC-003 已记录），本实验不使用。
+
 ### 1.4 judge patch 记录（供 M0-4 `frozen.json` 引用）
 
 **为什么必须打 patch**：Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/evaluator_nl_assertions.py:118` 的 `generate(model=DEFAULT_LLM_NL_ASSERTIONS, ...)`；该模型是**模块常量**，上游没有 CLI 开关（`src/tau2/cli.py` 无 `--judge-model` 之类参数，`grep -n "nl-assert" src/tau2/cli.py` 无输出），只能用 patch 换模型。
@@ -549,7 +547,7 @@ EOF
 
 ## 5. 未测 / 遗留
 
-- `uv sync` 到官方默认 `.venv`：**未完成**（被 4 个并发 uv 进程持锁，见 §1.2）；已用 `.venv-dev` 完成等价安装，`uv run --no-sync tau2 run --help` exit 0（§1.3）。
+- `uv sync` 与 `uv run tau2 run --help`：**已完成**（§1.2，exit 0，300 行原始输出已入库）。
 - 未跑任何模型调用（全程零付费）；judge patch 只做静态 `git apply --check`，judge 真实调用未测。
 - 已知 issue 任务 4/5/7 的具体问题内容未细读，只记录文件与体积；M1 报告时按 M0-6 单列。
 - 语音/多语言相关（`tasks_voice.json`、`--benchmark voice`）不在本实验范围，未核实。
