@@ -805,3 +805,31 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 
 - 复核方式：`git show a2d7eb1 -- docs/DESIGN.md` 逐行；上游 `agent_metrics.py:139-147/174-181`、`evaluator.py:123-131` 实读；`docs/EXPERIMENTS.md:53`、`docs/DEVELOPMENT_PLAN_V2.md:293` 对照；未跑仿真、零付费。
 - 另：M0-3b 的 sitecustomize 失败路径 BLOCKER（上节 `54ef28c`）在 `a2d7eb1` 未涉及，仍开放，等 Dev 补 `os._exit` + 两支回归测试后复核。
+
+---
+
+## 补充（2026-11-24 19:43，同 HEAD `a2d7eb1` + 工作区）
+
+- 独立复核 Dev m01082 指的两条，与 19:41 节结论一致：TSR 分母（BLOCKER）已关闭——`evaluated=false` 的 `reward=0.0` 计入 `n_scored`、只剔 infra，与 `docs/EXPERIMENTS.md:53`、上游 `agent_metrics.py:139-145`（只过滤 `INFRASTRUCTURE_ERROR`）一致；§5.11「入口唯一性」（`run_trace.py` in-process，禁止 `--benchmark text` 产 trace）已写死，理由与实测一致。
+- **新增 MINOR（M0-5a 前改一句）**：`docs/DESIGN.md:263` 仍写「**TSR 分母 = `n_scored`**」。`docs/EXPERIMENTS.md:53` 的 TSR ≡ `pass_hat_1` 是**任务 macro**（逐任务 `success_count/num_trials` 再平均），`n_scored` 是 trial 池；infra 剔除后各任务有效 trial 数不等时，`#success/n_scored`（pooled）≠ 任务 macro。建议改成「`n_scored` 是参与汇总的 trial 池（只剔 infra）；TSR 按任务 macro 计算，不得用 `#success/n_scored` 代替」。
+- **M0-3b 失败路径**：19:38 节判 BLOCKER（sitecustomize 的 `raise` 被 CPython `site` 吞掉）成立；我复核工作区未提交修复：`scripts/judge_boot/sitecustomize.py` 改为 stderr + `os._exit(78)`，覆盖非法 JSON/非 object/`retail_lab` ImportError/`apply_judge_override` 异常四支；实测 `PYTHONPATH=scripts/judge_boot:src KARE_JUDGE_CONFIG='{not json' .venv/bin/python -c "print('CHILD RAN')"` → rc=78、无 `CHILD RAN`；`pytest tests/test_judge.py` 工作区 **23 passed**（含非法 JSON、`retail_lab` 不可导入两支）。**待 Dev 提交后按新 HEAD 记通过**；模块 docstring 仍写「直接抛错」，应改「直接退出」。
+
+---
+
+## M0-3b + M0-4 最终复核（`793c203`，2026-11-24 19:44）— 均通过
+
+- 审的是 HEAD `793c203`（`d919d5f` 之上只改 TSR macro 一行与 docstring；`d919d5f` 含 M0-3b fail-closed 修复与 M0-4 `docs/DESIGN.md` 修整）。只核上一轮未关的两处：M0-3b 失败路径 BLOCKER、M0-4 `frozen.judges` 契约 MAJOR + 两条 MINOR。
+
+### M0-3b：通过（0 BLOCKER / 0 MAJOR）
+
+- `scripts/judge_boot/sitecustomize.py:31-40` 用 `_fail()` = stderr(flush) + `os._exit(78)`，不再 `raise`；覆盖四支：非法 JSON、配置非 object、`retail_lab` ImportError、`apply_judge_override` 异常。模块 docstring 已改成「直接退出进程」，不再写「直接抛错」。
+- 当前 HEAD `793c203` 实跑 `pytest tests/ -q` → **23 passed**（rc=0，21 + 2 条新回归）；`/tmp/wtb9@d919d5f` 的 `sitecustomize.py`/`tests` 与 HEAD 同版。
+- 我直接复现两支（不依赖测试）：`PYTHONPATH=scripts/judge_boot:src KARE_JUDGE_CONFIG='{not json'` → **rc=78、stdout 无 `CHILD RAN`**；`PYTHONPATH=/tmp/blocker:scripts/judge_boot:src`（`/tmp/blocker/retail_lab/__init__.py` 抛 ImportError）→ **rc=78、stdout 无业务输出**，stderr 分别是「不是合法 JSON」「retail_lab 不可导入」。
+- 19:36 节对 `b4cc43a` 的「通过」只覆盖了正常路径，以 19:38 → 本节为准。⑥ 真实路径仍按 PC-014 / QA Q14 不计入。
+- **独立复算**：`docs/M0-UPSTREAM.md §1.4` 的 `system_prompt_sha256=d657f9a8…` 用上游真实 `SystemMessage` 路径重算命中（`scripts` 里的 `_prompt_digest` 同算法）；完整 prompt `3bcfd49c…` 依赖那次真实轨迹，未复算。这只证明取证 prompt 与锁定代码一致，不等于我重跑了那次付费调用。
+
+### M0-4：通过（0 BLOCKER / 0 MAJOR），放行写 schema
+
+- **`frozen.judges` MAJOR 关闭。** `docs/DESIGN.md:323-345` 改成「`judges.nl_assertions` 必须原样嵌 `judge_record()`、不展平/不重命名/不补默认值」，并贴出实际形状：`purpose/source/is_upstream_default/provider/model/revision/args{reasoning_effort,api_base}/upstream_original/applied_at(5 处)/api_key_source/api_key_present/code_commit/applied_at_utc/prompt_sha256(可为 null)/file_patch`——与 `src/retail_lab/judge.py` 实读一致（`APPLIED_AT` 恰 5 项，含 `evaluator_nl_assertions.generate`；`args` 无 `temperature` 键）；「GLM-5 覆盖用 temperature=0.0」那句已删；V9/§5.7 只依赖 `provider/model/revision/prompt_sha256` 四键，`prompt_sha256` 为 null 的语义在 §5.8 有兜底。
+- **两条 MINOR 已同步。** `:92` 汇总表 `db_snapshot` 已改为「每条非 infra-error simulation 1 条」；`:272` `n_scored` 已改为「参与汇总的 trial 池」，与 `:263` 的 macro 口径一致；`:89` `message` 也已是「每个有 messages 的 simulation N 条（含 `evaluated=false` 的提前终止轨迹；infra-error 0 条）」，`:209` 明确 infra-error 不出 `db_snapshot`。
+- **跨文件依赖（不属 M0-4 设计缺陷，但必须处理）**：`docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令仍是 `tau2 run --benchmark text`，与 DESIGN §5.11「写 trace 只允许 `scripts/run_trace.py`」冲突——需 PM 走 PC 改 V2，否则 M1-2 按 V2 跑会让 `judge_call`/`cost_by_role.judge` 静默为空；`run_trace.py` 与 `store.py` 尚未实现（`store.py` 在 `:407` 被引用但仓库里不存在，实现时补或改指向）。
