@@ -152,8 +152,8 @@ tau2 run --benchmark text --domain retail --language en \
 - 原生 Agent 可通过统一命令运行（显式 task_ids、单进程、后端固定）。
 - 结果可从 trace 离线复算，判定分三档：
   1. **确定性评估**（**只含 DB 分量 + action/env 断言**，`action_checks` 仅诊断、不 gate）：逐任务全等；DB 快照先做规范化（canonical JSON：键排序、数值统一格式）再比，浮点统一 `1e-6` 容差（与官方 `is_successful` 一致）。**完整 `reward` 的比对属于档②**（NL 分量依赖 judge），档①不得声称「reward 差异=0」；
-  2. **缓存评分复算**（复用首轮 judge verdict）：差异必须为 0。cache key = `task_id × trial × judge 三元组 × prompt_sha256`，并校验 cache 文件 sha256；空缓存不得算「0 差异」，记 `cache_missing` 单列；重放时离线、只读缓存；
-  3. **LLM Judge 重评**：只报翻转率 + judge 模型/版本/prompt hash，不作为一致证据；翻转率需分方向（对→错 / 错→对）。
+  2. **缓存评分复算**（复用首轮 judge verdict）：差异必须为 0。cache key = `run_id`(或 `trace_sha256`) × `task_id` × `trial` × `assertion_index`(或断言文本 sha256) × judge 三元组 × `prompt_sha256`（缺 `assertion_index` 无法定位一题多断言；缺 run 作用域会跨配置命中造假 0 差异，见 RISKS R15），并校验 cache 文件 sha256；空缓存不得算「0 差异」，记 `cache_missing` 单列；重放时离线、只读缓存；
+  3. **LLM Judge 重评**：只报翻转率 + judge 模型/版本/prompt hash，不作为一致证据；翻转率**分母按 assertion 数**（不按任务数），并分方向（对→错 / 错→对）。
 - judge 差异校准：在 Dev 上构造校准集量化 judge 影响（报 flip rate），结论只作诊断。
 - 输出 Baseline 报告与典型成功/失败案例；建立失败分类体系。
 - 成本：实验侧按角色分账出表；团队侧不可测标 N/A。
