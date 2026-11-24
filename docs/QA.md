@@ -17,3 +17,34 @@
 
 - Q：M0 是否只做「调研 + 骨架 + 评估器骨架 + 数据划分」，不跑任何付费任务？（2026-11-24）
 - 状态：OPEN（默认是）
+
+## Q4 数据口径三选一（阻塞 M0-6）
+
+- Q：Test 用哪套？① `retail_50.json`（benchmark text 的冻结子集，n=50，与榜单可比；但实测与官方 test 重叠 22/40、与 train 重叠 28/50）② 官方 `split_tasks.json` 的 test（n=40，train/test 严格不相交，划分干净但功效更低）③ 自管 `--task-ids` 自定义集。
+- 依据：`docs/reviews/Evaluator.md` B1、`docs/reviews/Reviewer.md` BLOCKER 1；上游 tasks 114 / train 74 / test 40 / retail_50 50。
+- 建议：按 Evaluator 方案 ①——Test = retail_50 冻结集，Dev/Regression/Smoke 全部取剩余 64 条非冻结任务；冒烟用 `--task-ids` 显式指定。
+- 影响：决定样本量（n=50 或 40）、成本、能否与官方榜单对比。
+- 状态：OPEN（阻塞 M0-6 与 M1 预算）
+
+## Q5 M0 阶段的付费调用额度
+
+- Q：M0-2 的 DSH demo 与 M1-1 冒烟必然产生模型调用；是否允许「M0 阶段 ≤N 次 demo 级付费调用」，上限多少？QA Q3「M0 不跑任何付费任务」与 M0-2 冲突。
+- 建议：允许 M0-2 单次 spike 限额（如 ≤¥20 或 ≤50 次调用），超限先报批。
+- 状态：OPEN（阻塞 M0-2 的 demo 部分；静态源码核实不受阻）
+
+## Q6 5pp 目标是否降级
+
+- Q：n=50 时 5pp 只相当于 2.5 个任务，检测 5pp（80% power）需约 300–800 任务级样本。是否把「提升 5pp」从验收目标降为方向性期望，主结论改为「任务级配对 Bootstrap CI + 下界是否 >0」？
+- 依据：`docs/reviews/Evaluator.md` B3、`docs/reviews/Reviewer.md` MAJOR 7。
+- 状态：OPEN（不阻塞 M0，阻塞 M6 结论表述）
+
+## Q7 消融实验是否必进最终报告
+
+- Q：B0–B4、C0–C2、D0–D3 约 12 个配置，若全部进报告，轨迹量是主实验的 3–5 倍。是否必需？
+- 状态：OPEN（决定 M1 之后预算量级）
+
+## Q8 `docs/reviews/` 归属与生命周期
+
+- Q：四份计划审查放在 `docs/reviews/`，不在 AGENTS §3 所有权表。是否定为「一次性产物，Chief 汇总进启动报告后归档」？
+- 建议：是；后续正式评审结论仍写 `docs/REVIEW.md`。
+- 状态：OPEN（PM 建议，待 Chief 确认）

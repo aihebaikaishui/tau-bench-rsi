@@ -15,4 +15,17 @@
 - 识别单点瓶颈：Dev 独占 M0-1/2/3/4/7 且在关键路径上，登记为 R9。
 - 任务状态未变，全部仍为 TODO（无实际开工证据）。
 
-当前里程碑：**M0 启动**（未验收）。
+## 2026-11-24 四份计划审查到齐（PM 汇总）
+
+- `docs/reviews/` 四份审查落盘（Dev / Evaluator / Reviewer / PM）。**Reviewer 结论：计划阶段不通过**，理由是数据口径三选一未定、两项验收标准不可达（M1-3 差异 ≤0、Communication Accuracy）、指标定义与官方实现不符。
+- 上游 main@`768f3d8` 实测：Retail tasks 114 / train 74 / test 40 / retail_50 为 benchmark text 的冻结子集（与 test 重叠 22/40，与 train 重叠 28/50）。冒烟 `--num-tasks 5` 取到 test 内任务，冒烟即污染测试集。
+- 因审查结论与原看板冲突，重写 `docs/TASKS.md`：
+  - M0-3 拆 a/b，消掉「锁版本 ↔ 建环境」依赖环；
+  - M0-5 拆 a/b，消除双负责人（AGENTS §4）；
+  - M0-2 标注不阻塞 M1，允许后置；
+  - M0-6 验收改为「先拍板唯一口径 + sha256 冻结 + `--task-ids` 冒烟」；
+  - M0-5a 明确 Retail reward_basis 只有 DB + NL_ASSERTION，无 COMMUNICATE。
+- 新增 `docs/PLAN_CHANGES.md` PC-001…PC-006（待 Chief 追认 / 用户批准），新增 `docs/QA.md` Q4–Q8，新增 `docs/RISKS.md` R9–R12。
+- 阻塞项：Q4 数据口径、Q5 M0 付费额度；两项未决则 M0-6 与 M0-2 demo 不能开工。
+
+当前里程碑：**M0 启动**（未验收；计划阶段审查不通过，待口径拍板后开工）。
