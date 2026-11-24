@@ -167,3 +167,10 @@
 
 - 依据：Chief 2026-11-24 口径（Dev 被停过两次，只发消息不可靠，故写死进 TASKS）。
 - TASKS M0-4 验收 ⑩–⑫ 改为：`trace_sha256` **run 级**（整份 trace 一个值，存 `frozen.json`，可选 trace 首行 meta；不写进每条 record 以免自指；算法 = record 按固定行序 canonical JSON 键排序后剔除该字段自身再 hash）；`assertion_index` 挂**断言评估记录**（每 task 1–4 条，不挂消息级），记录带 `task_id`/`trial`/judge 三元组/`prompt_sha256`；证据需一条真实 dry-run trace 展示两字段 + 缺字段时 schema 校验报错（正反两例）。
+
+## 2026-11-24 QA Q10 关闭复核（PM）
+
+- Evaluator 提交 `8138257`（data/splits 五项修正）与 `3e234ae`（EXPERIMENTS 分母/issue/Latency 定稿）；PM 独立复跑并逐项核对，Q10 改 RESOLVED。
+- 核对命令：`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split …/split_tasks.json --subset …/task_subsets/retail_50.json --dir data/splits` → `retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes` / `official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114` / `ALL CHECKS PASSED`，exit=0。
+- **哈希变更（更正前记录）**：`smoke.json` 加 `status` 字段后 sha256 由 `6e323bac…` 变为 `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1`，`manifest.json` 变为 `22db917d…`；test/dev/regression/holdout 四份逐字节未变。此后以新值为准。
+

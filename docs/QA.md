@@ -77,14 +77,16 @@
 
 ## Q10 Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项（归 Evaluator）
 
-- 来源：`docs/REVIEW.md`「V2 审核」MINOR 4 与「独立复核补充」（2026-11-24）。PM 不改这些文件，只登记跟踪。
-- 待办（Owner: Evaluator）：
-  1. `data/splits/*/manifest.json` 的 `source` 仍指向 `/tmp/...` 与另一 Bot 工作区（`split_tasks_json` 指 `/Users/ghhe/Projects/my_github/tau2-bench/...`），仓库自身不可重建；应改为上游相对路径 + sha256。
-  2. `official40` 不是「干净备选」：其 test 40 条中有 18 条会在 retail50 开发中被接触（dev 8：`5,27,61,90,94,101,108,111`；regression 3：`9,12,55`；holdout 7：`33,45,51,60,62,77,100`），且含 issue task `5`。`data/splits/README.md` §3 需补「若改口径到 official40，这 18 条已被开发接触，不能当未接触 Test」。
-  3. `docs/EXPERIMENTS.md` 三层表 ① 仍写「复算 reward 与在线逐条比对，差异=0」不可执行：应改为「① 比对 DB 分量 + action_checks（诊断），完整 reward 比对归 ②」。
-  4. `smoke.json` 无 `status` 字段，五份集合文件状态字段不一致。
-  5. `verify_splits.py` 汇总行的 `disjoint=yes` 是打印常量，检出重叠时仍打印，应改为按校验结果输出。
-- 状态：OPEN（不阻塞 M0 验收，但第 1、3 项须在 M1-3 前关闭）
+- 来源：`docs/REVIEW.md`「V2 审核」MINOR 4 与「独立复核补充」（2026-11-24）。
+- 状态：**RESOLVED**（2026-11-24，Evaluator 提交 `8138257` + `3e234ae`；PM 独立复跑复核）。
+- 五项处置与 PM 核对结果：
+  1. manifest `source` 绝对路径 → `data/README.md:41`、`data/splits/README.md:90` 已写「路径不构成校验契约，契约是 sha256」（文件内绝对路径仍在，属历史记录，不再作校验依据）。✅
+  2. official40 被开发接触 → 备份规则已写（64 条非 test 禁开发、读取留痕）。✅
+  3. EXPERIMENTS 三层表① → `docs/EXPERIMENTS.md:113` 现为「只比对 DB 终态 / action_checks / 非 LLM env_assertions，差异必须 = 0；不在此层复算完整 reward」，NL 归档②。✅
+  4. `smoke.json` 补 `status=FROZEN`；**内容随之变化**：sha256 由 `6e323bac…` 变为 `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1`，manifest sha256 变为 `22db917d1d3018bf2e6f3a9c399991447f50cf66f6380254fb074d2b552ac682`；其余四集合（test/dev/regression/holdout）逐字节未变。✅
+  5. `verify_splits.py` 的 `disjoint` 已实算，负向测试 exit=1。✅
+- PM 复核命令与输出（2026-11-24）：`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split …/split_tasks.json --subset …/task_subsets/retail_50.json --dir data/splits` → `retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes`；`ALL CHECKS PASSED`，exit=0。
+- 影响：M1-3 前必须关闭的第 1、3 项已关闭。
 
 ## 定版指标口径（2026-11-24，随 Q4/Q6 一并生效）
 
