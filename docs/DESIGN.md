@@ -364,11 +364,13 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 
 | 关注点 | 取值 |
 |---|---|
-| 实现 | `src/retail_lab/judge.py`：`apply_judge_override()` / `require_judge_override()` / `judge_record()` / `reset_for_tests()` |
-| 生效位置（4 处） | `tau2.config.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`、`tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)` |
-| 生效值 | `openai/zai.glm-5`、`api_base=http://127.0.0.1:8787/v1`、`temperature=0.0`；env `RETAIL_LAB_JUDGE_MODEL`/`_BASE_URL` 可覆盖 |
+| 实现 | `src/retail_lab/judge.py`：`apply_judge_override()` / `require_judge_override()` / `judge_record()` / `judge_calls()` / `install_generate_hook()` / `reset_for_tests()` |
+| 生效位置（5 处） | `tau2.config.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`、`tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`、`tau2.evaluator.evaluator_nl_assertions.generate`（包装） |
+| 生效值 | `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、`temperature=0.0`；env `RETAIL_LAB_JUDGE_MODEL`/`_BASE_URL` 可覆盖 |
+| 网关协议 | 8787 是 **Anthropic Messages** 协议：`POST /v1/messages` 200、`/v1/chat/completions` 404 ⇒ 必须 `anthropic/` 前缀（2026-11-24 实测） |
 | 上游默认 | `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort": "low"}`（`config.py:49-50`）⇒ `is_upstream_default=false` |
-| 密钥 | 只读 `OPENAI_API_KEY`；记录只写来源与是否存在，不写值 |
+| 密钥 | 依次读 `RETAIL_LAB_JUDGE_API_KEY` / `KARE_GATEWAY_KEY` / `RETAIL_LAB_JUDGE_API_KEY_FILE`，导出到 `ANTHROPIC_API_KEY`；记录只写 `api_key_source` 与布尔 |
+| generate 包装 | 剥 ```json 围栏（上游 `evaluator_nl_assertions.py:123` 直接 `json.loads`）＋逐次记账（`response_model`/tokens/`upstream_cost_usd`/`fence_stripped`）；幂等且可卸载 |
 | 入口 | `scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用，并 `require_judge_override()` 兜底（未覆盖即失败） |
 | 门禁失败退出码 | `run_tau2.py` 返回 2（与 `check_upstream.py` 一致） |
 

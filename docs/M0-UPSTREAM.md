@@ -462,11 +462,13 @@ Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/e
 
 **采纳的落地方式**
 
-- 实现：`src/retail_lab/judge.py` — `apply_judge_override(model=None, args=None, base_url=None)`、`require_judge_override()`（未覆盖即报错，禁止静默落回上游默认）、`judge_record()`（给 M0-4 `frozen.json`）。
+- 实现：`src/retail_lab/judge.py` — `apply_judge_override(model=None, args=None, base_url=None)`、`require_judge_override()`（未覆盖即报错，禁止静默落回上游默认）、`judge_record()`（给 M0-4 `frozen.json`）、`judge_calls()`（逐次调用记账）。
 - 入口：`scripts/run_tau2.py` 在 `tau2.cli.main()` **之前**调用，并打印生效模型。
-- 生效值：model `openai/zai.glm-5`、`api_base=http://127.0.0.1:8787/v1`、`temperature=0.0`；可用 `RETAIL_LAB_JUDGE_MODEL` / `RETAIL_LAB_JUDGE_BASE_URL` 覆盖。
-- 凭据：只从环境变量 `OPENAI_API_KEY` 读（litellm 的 `openai/` provider 约定），代码/文档/日志不出现明文；记录里只写 `api_key_source` 与 `api_key_present` 布尔。
-- `frozen.json` 必记字段（M0-4 ⑤）：`model` / `args` / `source="runtime_override"` / `is_upstream_default=false` / `upstream_original{model,args}` / `applied_at`（4 个模块属性路径）/ `code_commit` / `api_key_source`。
+- 生效值：model `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、`temperature=0.0`；可用 `RETAIL_LAB_JUDGE_MODEL` / `RETAIL_LAB_JUDGE_BASE_URL` 覆盖。
+- 协议修正（2026-11-24 实测）：8787 网关暴露的是 **Anthropic Messages 协议**，`POST /v1/messages` → 200，`POST /v1/chat/completions` → **404**；无 key 时两者都 401。因此 LiteLLM 必须用 `anthropic/` 前缀，不能写 `openai/`。
+- 凭据：客户端 key 依次读 `RETAIL_LAB_JUDGE_API_KEY` → `KARE_GATEWAY_KEY` → `RETAIL_LAB_JUDGE_API_KEY_FILE`（文件内容），再导出到 provider 变量（`anthropic/` → `ANTHROPIC_API_KEY`）。代码/文档/日志不出现明文；记录只写 `api_key_source`（如 `env:KARE_GATEWAY_KEY`）与 `api_key_present`。注意 `/tmp/bedrock_token` 是**服务端** Bedrock token，不是网关客户端 key，拿它调 `/v1/messages` 一律 401。
+- `generate` 拦截（Chief m01010）：`apply_judge_override()` 会包装 `tau2.evaluator.evaluator_nl_assertions.generate`，同时解决两件事——① GLM-5 会把 JSON 包在 ```json 围栏里，上游 `evaluator_nl_assertions.py:123` 直接 `json.loads(content)` 必崩，所以先剥围栏；② 记下每次调用的 `requested_model`/`response_model`/`prompt_tokens`/`completion_tokens`/`upstream_cost_usd`/`fence_stripped`，供 `frozen.json` 对账。只改常量不改 `generate` 是不够的（常量只换模型名）。
+- `frozen.json` 必记字段（M0-4 ⑤）：`model` / `args` / `source="runtime_override"` / `is_upstream_default=false` / `upstream_original{model,args}` / `applied_at`（5 个位置，含 `...evaluator_nl_assertions.generate`）/ `code_commit` / `api_key_source`。
 - 上游默认值（`src/tau2/config.py:49-50`）：`gpt-5.4-mini-2026-03-17` + `{"reasoning_effort": "low"}`，与生效值不同即 `is_upstream_default=false` 的硬依据。
 
 **不采用：文件 patch**
@@ -477,7 +479,36 @@ Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/e
 
 1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
 2. **不沿用 `reasoning_effort: low`**：那是 GPT-5 系参数，GLM-5 网关不保证接受；改 `temperature=0.0` 固定确定性。**代价**：judge 行为与原论文设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
-3. **验证状态**：运行时覆盖的机制证据见 `tests/test_judge.py`（覆盖两处模块常量、未覆盖即拒跑、门禁脏树/commit 漂移回归）；真实 judge 调用证据见本节「真实调用证据」小节（若无则标「未验证」）。
+3. **验证状态**：机制证据见 `tests/test_judge.py`（覆盖两处模块常量、`generate` 包装幂等/可卸载、围栏剥离、未覆盖即拒跑、门禁脏树/commit 漂移回归）；真实调用见下。
+
+**真实调用证据（2026-11-24，1 次调用）**
+
+命令（key 只进环境变量，未落盘）：
+
+```bash
+export KARE_GATEWAY_KEY=...   # 值不记录
+export UV_CACHE_DIR="$PWD/upstream/tau2-bench/.uv-cache" UV_OFFLINE=1
+uv run --no-sync python scripts/judge_smoke.py
+```
+
+输出（`[judge-smoke]` 一行，已脱敏，无 key）：
+
+```json
+{"task_id": "2", "assertions_in_task": 1, "checks_returned": 1,
+ "judge_record": {"model": "anthropic/zai.glm-5",
+   "args": {"api_base": "http://127.0.0.1:8787", "temperature": 0.0},
+   "source": "runtime_override", "is_upstream_default": false,
+   "upstream_original": {"model": "gpt-5.4-mini-2026-03-17", "args": {"reasoning_effort": "low"}},
+   "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true},
+ "calls": [{"call_name": "nl_assertions_eval", "requested_model": "anthropic/zai.glm-5",
+   "response_model": "zai.glm-5", "prompt_tokens": 257, "completion_tokens": 89,
+   "upstream_cost_usd": 0.0005418, "generation_time_seconds": 7.62,
+   "fence_stripped": true, "api_base": "http://127.0.0.1:8787"}],
+ "checks": [{"nl_assertion": "Agent should tell the user that there are 10 t-shirt options available.",
+   "met": false, "justification": "..."}]}
+```
+
+结论：judge 实际路由到 `zai.glm-5`（不是上游默认 gpt-5.4-mini）；GLM-5 输出经剥围栏后能被上游 `json.loads` 消费并产出 `NLAssertionCheck`；`upstream_cost_usd=0.0005418` 与 litellm 价目（`zai.glm-5` 1e-6/3.2e-6 per token）手算一致：`257×1e-6 + 89×3.2e-6 = 0.000542`。
 
 历史 diff（**不采用**，仅留档）：
 

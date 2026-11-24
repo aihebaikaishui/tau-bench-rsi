@@ -71,11 +71,11 @@ def test_override_sets_both_modules_and_is_recorded(restore_judge):
     import tau2.config as config
     import tau2.evaluator.evaluator_nl_assertions as evaluator
 
-    assert config.DEFAULT_LLM_NL_ASSERTIONS == record["model"] == "openai/zai.glm-5"
+    assert config.DEFAULT_LLM_NL_ASSERTIONS == record["model"] == "anthropic/zai.glm-5"
     assert evaluator.DEFAULT_LLM_NL_ASSERTIONS == record["model"]
     assert config.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
     assert evaluator.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
-    assert record["args"]["api_base"] == "http://127.0.0.1:8787/v1"
+    assert record["args"]["api_base"] == "http://127.0.0.1:8787"
 
     # frozen.json 需要的记账字段（TASKS M0-4 ⑤）
     assert record["source"] == "runtime_override"
@@ -106,7 +106,7 @@ def test_entry_refuses_to_run_without_override(restore_judge):
         judge.require_judge_override()
 
     judge.apply_judge_override()
-    assert judge.require_judge_override()["model"] == "openai/zai.glm-5"
+    assert judge.require_judge_override()["model"] == "anthropic/zai.glm-5"
 
 
 def test_judge_record_is_none_before_override(restore_judge):
@@ -184,4 +184,55 @@ def test_run_tau2_applies_judge_before_cli(tmp_path, monkeypatch):
         assert module.main(["run", "--dry-run"]) == 0
     finally:
         judge_module.reset_for_tests()
-    assert captured["model"] == "openai/zai.glm-5"
+    assert captured["model"] == "anthropic/zai.glm-5"
+
+
+# ---------------------------------------------- ⑧b generate 拦截（剥围栏 + 记账）
+
+
+def test_strip_json_fence_handles_fenced_and_raw():
+    assert judge.strip_json_fence('```json\n{"a": 1}\n```') == '{"a": 1}'
+    assert judge.strip_json_fence("```\n{\"a\": 1}\n```") == '{"a": 1}'
+    assert judge.strip_json_fence('  {"a": 1}  ') == '{"a": 1}'
+    assert judge.strip_json_fence(None) is None
+
+
+def test_override_installs_generate_hook_that_strips_fence(restore_judge, monkeypatch):
+    """覆盖后 judge 输出被剥成纯 JSON，并记下实际模型与用量。"""
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+    from tau2.data_model.message import AssistantMessage
+
+    judge.apply_judge_override()
+
+    def fake_generate(**kwargs):
+        return AssistantMessage(
+            role="assistant",
+            content='```json\n{"results": []}\n```',
+            usage={"prompt_tokens": 11, "completion_tokens": 7},
+            cost=0.0001,
+            raw_data={"model": "zai.glm-5"},
+        )
+
+    monkeypatch.setattr(judge, "_original_generate", fake_generate)
+    # hooked_generate 闭包引用模块内的 _original_generate，换掉即可模拟真实响应
+    hooked = evaluator.generate
+    reply = hooked(model="anthropic/zai.glm-5", call_name="nl_assertions_eval")
+
+    assert reply.content == '{"results": []}'
+    calls = judge.judge_calls()
+    assert calls[-1]["response_model"] == "zai.glm-5"
+    assert calls[-1]["prompt_tokens"] == 11
+    assert calls[-1]["fence_stripped"] is True
+
+
+def test_generate_hook_is_idempotent_and_uninstalled(restore_judge):
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+    original = evaluator.generate
+    judge.install_generate_hook()
+    hooked = evaluator.generate
+    judge.install_generate_hook()
+    assert evaluator.generate is hooked
+
+    judge.uninstall_generate_hook()
+    assert evaluator.generate is original

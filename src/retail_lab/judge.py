@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,14 +33,23 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # 默认值：PC-008 选定的 Bedrock GLM-5 网关（本地），统一给 Agent/User/Judge。
-# `openai/` 前缀让 LiteLLM 走 OpenAI 兼容协议；`api_base` 由本模块塞进 args。
-JUDGE_MODEL_DEFAULT = "openai/zai.glm-5"
-JUDGE_BASE_URL_DEFAULT = "http://127.0.0.1:8787/v1"
+# 实测（2026-11-24）：8787 网关暴露的是 **Anthropic Messages 协议**
+# （`POST /v1/messages`；`/v1/chat/completions` 返回 404），所以模型前缀用
+# `anthropic/`，`api_base` 由本模块塞进 args。网关自己的门禁 key 是
+# `KARE_GATEWAY_KEY`（kare-harness `services/kare_ai/llm_gateway.py:395` 校验
+# `x-api-key` 或 `Bearer`），**不是** 服务端用的 Bedrock token。
+JUDGE_MODEL_DEFAULT = "anthropic/zai.glm-5"
+JUDGE_BASE_URL_DEFAULT = "http://127.0.0.1:8787"
 JUDGE_ARGS_DEFAULT: dict = {"temperature": 0.0}
 
 MODEL_ENV = "RETAIL_LAB_JUDGE_MODEL"
 BASE_URL_ENV = "RETAIL_LAB_JUDGE_BASE_URL"
-API_KEY_ENV = "OPENAI_API_KEY"  # LiteLLM 对 `openai/*` 读取的变量名
+# 客户端 key：先看专用变量，再看 kare-harness 网关约定变量，最后看文件变量。
+API_KEY_ENV = "RETAIL_LAB_JUDGE_API_KEY"
+GATEWAY_KEY_ENV = "KARE_GATEWAY_KEY"
+API_KEY_FILE_ENV = "RETAIL_LAB_JUDGE_API_KEY_FILE"
+# 不同 provider 前缀对应 LiteLLM 读取的进程变量名（key 本身只进进程环境）
+_PROVIDER_KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 
 # 生效位置（写进 frozen.json，便于复核者直接定位）
 APPLIED_AT = (
@@ -47,7 +57,14 @@ APPLIED_AT = (
     "tau2.config.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
     "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS",
     "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+    "tau2.evaluator.evaluator_nl_assertions.generate",
 )
+
+# 实测：GLM-5 会把 JSON 包在 ```json 围栏里，而上游
+# `evaluator_nl_assertions.py:123` 直接 `json.loads(assistant_message.content)`，
+# 不剥围栏就必崩。拦截 `generate` 同时解决两件事（Chief m01010 的要求）：
+# 剥离围栏、记下每次 judge 调用的实际模型与 usage（供 frozen.json 记账）。
+_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 
 
 class JudgeOverrideError(RuntimeError):
@@ -55,6 +72,8 @@ class JudgeOverrideError(RuntimeError):
 
 
 _state: dict | None = None
+_calls: list[dict] = []
+_original_generate = None
 
 
 def _judge_modules():
@@ -75,6 +94,95 @@ def _git_head() -> str:
         ).stdout.strip()
     except Exception:  # noqa: BLE001 - 记账字段，取不到就如实写 unknown
         return "unknown"
+
+
+def _resolve_api_key(model: str) -> tuple[bool, str]:
+    """找出客户端 key 并导出到 LiteLLM 读取的变量名；返回 (是否存在, 来源描述)。
+
+    纪律：key 只在进程环境里，不写进任何文件/日志/返回记录（AGENTS.md §8）。
+    """
+    provider = model.split("/", 1)[0] if "/" in model else ""
+    target_env = _PROVIDER_KEY_ENV.get(provider)
+    if target_env and os.environ.get(target_env):
+        return True, f"env:{target_env}"
+
+    for env_name in (API_KEY_ENV, GATEWAY_KEY_ENV):
+        value = (os.environ.get(env_name) or "").strip()
+        if value:
+            if target_env:
+                os.environ[target_env] = value
+            return True, f"env:{env_name}"
+
+    key_file = (os.environ.get(API_KEY_FILE_ENV) or "").strip()
+    if key_file:
+        try:
+            value = Path(key_file).read_text(encoding="utf-8").strip()
+        except OSError:
+            return False, f"file:{key_file}(unreadable)"
+        if value:
+            if target_env:
+                os.environ[target_env] = value
+            return True, f"file:{key_file}"
+        return False, f"file:{key_file}(empty)"
+
+    return False, "none"
+
+
+def strip_json_fence(text: str | None) -> str | None:
+    """剥掉模型自己加的 ``` 围栏；没有围栏时只 strip 首尾空白。"""
+    if not text:
+        return text
+    match = _FENCE_RE.search(text)
+    if match:
+        return match.group(1).strip()
+    return text.strip()
+
+
+def _record_call(kwargs: dict, reply) -> None:
+    """记下一次 judge 调用的实际路由与用量（不含密钥）。"""
+    raw = getattr(reply, "raw_data", None) or {}
+    usage = getattr(reply, "usage", None) or {}
+    _calls.append(
+        {
+            "call_name": kwargs.get("call_name"),
+            "requested_model": kwargs.get("model"),
+            "api_base": kwargs.get("api_base"),
+            "response_model": raw.get("model"),
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "upstream_cost_usd": getattr(reply, "cost", None),
+            "generation_time_seconds": getattr(reply, "generation_time_seconds", None),
+            "fence_stripped": False,
+        }
+    )
+
+
+def install_generate_hook() -> None:
+    """把 `evaluator_nl_assertions.generate` 换成记账 + 剥围栏的包装（幂等）。"""
+    global _original_generate
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+    if getattr(evaluator.generate, "_retail_lab_hook", False):
+        return
+
+    _original_generate = evaluator.generate
+
+    def hooked_generate(**kwargs):
+        reply = _original_generate(**kwargs)
+        _record_call(kwargs, reply)
+        stripped = strip_json_fence(reply.content)
+        if stripped != (reply.content or "").strip():
+            reply.content = stripped
+            _calls[-1]["fence_stripped"] = True
+        return reply
+
+    hooked_generate._retail_lab_hook = True  # type: ignore[attr-defined]
+    evaluator.generate = hooked_generate
+
+
+def judge_calls() -> list[dict]:
+    """已发生的 judge 调用记录（供 frozen.json 对账与取证）。"""
+    return copy.deepcopy(_calls)
 
 
 def apply_judge_override(
@@ -112,6 +220,8 @@ def apply_judge_override(
     setattr(evaluator, "DEFAULT_LLM_NL_ASSERTIONS_ARGS", dict(effective_args))
 
     provider = model.split("/", 1)[0] if "/" in model else "unknown"
+    key_present, key_source = _resolve_api_key(model)
+    install_generate_hook()
     record = {
         "purpose": "nl_assertions",
         "source": "runtime_override",
@@ -121,8 +231,8 @@ def apply_judge_override(
         "args": copy.deepcopy(effective_args),
         "upstream_original": copy.deepcopy(upstream_original),
         "applied_at": list(APPLIED_AT),
-        "api_key_source": f"env:{API_KEY_ENV}",
-        "api_key_present": bool(os.environ.get(API_KEY_ENV)),
+        "api_key_source": key_source,
+        "api_key_present": key_present,
         "code_commit": _git_head(),
         "applied_at_utc": datetime.now(timezone.utc)
         .replace(microsecond=0)
@@ -150,7 +260,21 @@ def judge_record() -> dict | None:
     return copy.deepcopy(_state) if _state is not None else None
 
 
+def uninstall_generate_hook() -> None:
+    """恢复原 `generate`（单测与一次性脚本收尾用）。"""
+    global _original_generate
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+    if _original_generate is not None and getattr(
+        evaluator.generate, "_retail_lab_hook", False
+    ):
+        evaluator.generate = _original_generate
+    _original_generate = None
+
+
 def reset_for_tests() -> None:
     """仅供单测恢复进程状态；业务代码不得调用。"""
     global _state
+    uninstall_generate_hook()
     _state = None
+    _calls.clear()
