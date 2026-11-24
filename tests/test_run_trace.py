@@ -249,7 +249,8 @@ def test_judge_call_records_price_and_identity(rt, pricing, judge_on):
     calls = [
         {
             "requested_model": "anthropic/zai.glm-5",
-            "args": {"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"},
+            "reasoning_effort": "low",
+            "temperature": None,
             "prompt_tokens": 257,
             "completion_tokens": 105,
             "upstream_cost_usd": 0.000593,
@@ -336,7 +337,8 @@ def test_frozen_two_phase_and_trace_roundtrip(rt, pricing, judge_on, tmp_path, m
         [
             {
                 "requested_model": "anthropic/zai.glm-5",
-                "args": {"reasoning_effort": "low"},
+                "reasoning_effort": "low",
+                "temperature": None,
                 "prompt_tokens": 257,
                 "completion_tokens": 105,
                 "system_prompt_sha256": "abc",

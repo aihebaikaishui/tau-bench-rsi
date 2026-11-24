@@ -325,10 +325,8 @@ def judge_call_records(
                 "provider": judge_mod.provider_of(call.get("requested_model")),
                 "model": call.get("requested_model") or judge_mod.JUDGE_MODEL_DEFAULT,
                 "revision": judge_mod.revision(),
-                "temperature": None,
-                "reasoning_effort": (call.get("args") or {}).get("reasoning_effort")
-                if isinstance(call.get("args"), dict)
-                else None,
+                "temperature": call.get("temperature"),
+                "reasoning_effort": call.get("reasoning_effort"),
                 "prompt_sha256": call.get("prompt_sha256") or call.get("system_prompt_sha256"),
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
@@ -839,10 +837,26 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
 
-    from retail_lab.trace import main as validate_main
+    from retail_lab.trace import TraceValidationError, validate_trace
 
-    print(f"[run_trace] wrote {trace_path} ({len(records)} records)")
-    return validate_main([str(trace_path), "--frozen", str(frozen_path)])
+    print(f"[run_trace] wrote {trace_path} ({len(records)} records)", flush=True)
+    try:
+        summary = validate_trace(trace_path, frozen_path)
+    except TraceValidationError as exc:
+        marker = out_dir / "VALIDATION_FAILED.txt"
+        marker.write_text(
+            f"{exc.render()}\ntrace={trace_path}\nfrozen={frozen_path}\n",
+            encoding="utf-8",
+        )
+        print(f"[run_trace] 自校验失败，产物不可用：{exc.render()}", file=sys.stderr, flush=True)
+        print(f"[run_trace] 原因写在 {marker}；修好后删除该目录再重跑", file=sys.stderr, flush=True)
+        return 1
+    print(
+        f"[run_trace] validate_trace OK: {summary['n_records']} records, "
+        f"run_id={summary['run_id']}, trace_sha256={summary['trace_sha256']}",
+        flush=True,
+    )
+    return 0
 
 
 def _accumulate(
