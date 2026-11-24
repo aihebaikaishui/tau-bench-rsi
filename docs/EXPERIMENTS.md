@@ -116,6 +116,7 @@ ALL CHECKS PASSED
 
 - ① 只做诊断、不 gate；它是「不调模型就能证明的那部分」，完整官方 reward 的复算由 ② 负责。① 无法复算的项（缺失字段、trace 截断、需 judge 的断言）记为 `unrecomputable`，单列不计入 mismatch。
 - ② 缓存缺失时不得临时重调模型来「补齐再比」，记 `cache_missing` 并单独报告。
+- ② 缓存键必须完整：`run_id` 或 `trace_sha256` × `task_id` × `trial` × `assertion_index`（或断言文本 sha256）× judge 三元组（provider/model/version）× `prompt_sha256`；缺任一项都不得命中（跨 run 命中会制造「假 0 差异」，见 `docs/RISKS.md` R15）。其中 `assertion_index` 与 `trace_sha256` 必须由 M0-4 trace schema 逐条落盘，**M0-4 验收须包含这两个字段**，否则 M1-3 的档②不可复算。比较用 canonical JSON（键排序 + 相对误差 `1e-6`）。
 - ③ 的 judge 版本必须冻结并记录：模型名、temperature、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
 - ③ 需要付费调用，计入实验预算；未获批准时该层写「未测」。
 - 三层都只做审计，均不替换官方评分；过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a，不 gate 官方 reward。
