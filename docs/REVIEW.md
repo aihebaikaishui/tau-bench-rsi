@@ -106,3 +106,498 @@ python3 data/splits/verify_splits.py \
   --split /tmp/tau2-review/data/tau2/domains/retail/split_tasks.json \
   --subset /tmp/tau2-review/data/tau2/task_subsets/retail_50.json
 ```
+
+---
+
+## M0-6 数据划分冻结（2026-11-24）
+
+- 审核对象：`data/splits/retail50/**`（`manifest.json` + `test/dev/regression/holdout/smoke.json`）、`data/splits/official40/**`、`data/splits/README.md`、`docs/EXPERIMENTS.md`
+- 冻结提交：`bc3134d feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber`；文档更正 `1fbb722` / `5e72a60` / `fe85626`；上游 clone `/tmp/tau2-review`（main @ `768f3d8`）
+- 方法：逐项核对 manifest 字段 → 独立重算五个集合（不调用 `verify_splits.py` 的结论）→ 自己跑 `verify_splits.py` → 用 `build_splits.py` 重建到 `/tmp` 做确定性 diff。**只读 `data/`，未改任何冻结文件；未跑任何付费评测。**
+
+### 结论：**通过（M0-6 可收口）**，附 3 条 MINOR，不阻塞
+
+冻结数据本身正确、可复现、与上游 `retail_50` 逐条一致；清单 6 项中第 5 项「README/EXPERIMENTS 明写禁用 `--num-tasks 5`」只部分满足（见 MINOR-1），属文档补字，不影响数据有效性。
+
+### 逐项核对
+
+1. **manifest 冻结字段与 sha256：通过。** `status=FROZEN`、`frozen=true`；`decision` 记录 `Q4 / approver=user / decided_at=2026-11-24`，`basis`=「用户 2026-11-24 批准：Test = retail_50（n=50），作为唯一正式 Test 口径」；`generator.script_version=2.0.0`、`script_sha256=b76a42c6…` 与 `data/splits/build_splits.py` 实际 sha256 一致。五个集合文件的 sha256 与 manifest `sets.*.sha256` 全部相等（test `f12fcb92…`、dev `9681a700…`、regression `def5df78…`、holdout `7d510ec2…`、smoke `6e323bac…`）。
+2. **五集合规模与互斥：通过。** test 50 / dev 30 / regression 16 / holdout 18 / smoke 5；`smoke⊂dev=true`；test、dev、regression、holdout 两两交集均为 0；并集 **114**（不是 119），unique 114，所有 ID 在 0–113；已知 issue 任务 4/5/7 全在 dev；smoke=3,46,67,76,99 全在 dev。manifest 的 `tile_check={union_n:114, all_114:true, smoke_subset_of_dev:true}` 与实测一致。
+3. **与上游 `retail_50` 一致性：通过。** `data/splits/retail50/test.json` 的 `task_ids` 与 `/tmp/tau2-review/data/tau2/task_subsets/retail_50.json` 的 `task_ids` **逐条相等（含顺序）**；上游文件 sha256=`dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be`，与 manifest `source.subset_json_sha256` 一致。交叉核对：test∩官方 train=28、test∩官方 test=22（与 Q4 声明一致，无改号/删增）。
+4. **official40：通过。** `data/splits/official40/manifest.json` 为 `status=BACKUP-ALTERNATIVE`、`frozen=false`、`status_note` 明写「Kept as alternative caliber only; not used in experiments. Do not delete.」；目录保留 test/dev/regression/smoke，无 holdout；README §3 与 EXPERIMENTS 均写明不参与实验、不得删除。
+5. **README/EXPERIMENTS 措辞：部分通过（MINOR-1）。** FROZEN 状态、Test 封存、Holdout「只在最终报告启用」、official40 不用于正式评估均已写明；`docs/EXPERIMENTS.md:28` 有「Smoke 必须 `--task-ids` 显式指定（`--num-tasks` 会落到 Test）」，但 README 与 EXPERIMENTS 都**没有字面「禁用 `--num-tasks 5`」**，`data/splits/README.md` 也没有「冒烟必须 `--task-ids`」这句（该禁令只出现在 `docs/QA.md` Q4「冒烟只用 `--task-ids`，禁用 `--num-tasks`」）。不影响数据，但建议在 README 冒烟行补一句。
+6. **独立复跑 `verify_splits.py`：通过。** 真实输出：
+
+```text
+$ python3 data/splits/verify_splits.py \
+    --tasks  /tmp/tau2-review/data/tau2/domains/retail/tasks.json \
+    --split  /tmp/tau2-review/data/tau2/domains/retail/split_tasks.json \
+    --subset /tmp/tau2-review/data/tau2/task_subsets/retail_50.json
+retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes smoke⊂dev=yes
+official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes
+hashes:
+  tasks.json     8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8  (114 tasks)
+  split_tasks    ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20
+  retail_50      dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be
+ALL CHECKS PASSED
+```
+
+### 额外独立验证（超出清单）
+
+- **确定性**：`python3 data/splits/build_splits.py --frame retail50 --tasks /tmp/tau2-review/.../tasks.json --split .../split_tasks.json --subset .../retail_50.json --out /tmp/m06-rebuild` 重建后，5 个集合文件除 `generated_at` 外与仓库逐字段相同；`manifest.json` 仅 `source` 三个输入路径不同（我传入的是 `/tmp` 路径），`status/decision/sets/tile_check` 全同 → 冻结文件确由脚本生成、未被手改。
+- **上游 hash 实算**：`sha256(tasks.json)=8e03ebce…`、`sha256(split_tasks.json)=ed0580ec…`、`sha256(retail_50.json)=dc7490f0…`，与 manifest `source.*` 记录一致。
+
+### MINOR（不阻塞收口）
+
+1. **文档缺字**：README/EXPERIMENTS 未写「禁用 `--num-tasks 5`」，README 缺「冒烟必须 `--task-ids`」。建议 `data/splits/README.md` §2 冒烟行与 `docs/EXPERIMENTS.md:28` 各补一句；或明确以 `docs/QA.md` Q4 为准并在两处引用。
+2. **`verify_splits.py` 对上游锁定的校验偏弱**：它要求 `source.*_sha256` / `upstream_commit` 字段存在并打印实算 hash，但**不 assert `sha256(输入文件) == manifest 记录值`**，也不校验 `decision.approver/decided_at`。本次我手工比对一致；建议补 3 行 assert，否则换一个上游 commit 只要集合仍能拼成 114 也可能 PASS。
+3. **test 的 strata 元数据漂移**：当前 manifest 记 test `multi=17 / address_only=1`（task 17 记 address_only），而更早 PROVISIONAL 版是 `multi=16 / address_only=2`；`task_ids` 与上游一致，故只是本地分类器标签变化。建议 README 注明 strata 由本地 `write_profile` 分类器计算、仅供分层报告，与上游 `retail_50.json` 的 `strata` 不是同一口径。
+
+### 未测 / 边界
+
+- 未跑任何 `tau2` 仿真或付费评测（M0-6 不需要）；未验证 `--task-ids` 在真实运行时确实只取指定任务（留给 M1-1 冒烟验收）。
+- 冻结的可信度依赖「git 历史 + sha256 + 用户 Q4 批准」；`build_splits.py` 自身硬编码 FROZEN/decision（第 44、74-78、86-87 行），若脚本与数据被同一次提交改写，本地校验无法区分——需靠 commit review（`bc3134d` 已在 PLAN_CHANGES PC-003 记录）。
+
+### 独立复核补充（Reviewer，2026-11-24 19:03，另一个 Reviewer 会话重跑）
+
+数据划分结论维持：**通过**。以下更正 1 处事实、把清单第 5 项改判为不通过，并补 1 MAJOR / 2 MINOR；均有可重跑命令支撑。
+
+1. **事实更正（确定性 diff）**：重建到 `/tmp/m06-rebuild` 后，五个集合文件逐字节相同；`manifest.json` 只有两处不同——`generated_at` 与 `source.split_tasks_json`（我传入 `/tmp/tau2-review/...`，原记录为 `/Users/ghhe/Projects/my_github/tau2-bench/...`）。`tasks_json`/`subset_json` 原 manifest 本就记录 `/tmp` 路径，与我传入值相同。故「逐字节一致（generated_at 除外）」只对五个集合文件成立；manifest 含绝对输入路径，**跨路径重建不可能逐字节一致**，README §4 的措辞应收窄。
+2. **第 5 项改判：不通过（口径不可判定）**。三层表 ① 写「复算 reward 与在线逐条比对，差异必须 = 0」，但 114 条中 112 条 `reward = DB × NL_ASSERTION`，NL_ASSERTION 由 LLM judge 给出：① 若不调模型则无法复算完整 reward，若复用 verdict 就等价于 ②，该行按原文不可执行。与用户批准的 Q11/PC-009「确定性评估＝DB 状态、工具回执等无随机性分量，逐任务全等」冲突。建议改为「① 比对 DB 分量 + action_checks（action_checks 仅诊断、不 gate），完整 reward 比对归 ②」。证据：`docs/QA.md:97-99`、`docs/PLAN_CHANGES.md:119-126`、committed `docs/EXPERIMENTS.md` 三层表。因 TASKS 的 M0-6 验收 ①–⑨ 不含此节，**M0-6 数据划分仍可通过**；此项归 M0-5a 文档收口，但必须在 M1-3 验收前关闭，否则 M1-3 无法判定。
+3. **MAJOR（新增）official40 不是「干净备选」**：其 test 40 条中有 **18 条**将在 retail50 的开发中被接触——dev 8 条（`5,27,61,90,94,101,108,111`）、regression 3 条（`9,12,55`）、holdout 7 条（`33,45,51,60,62,77,100`）；且 official40 test 含已知 issue 任务 `5`（retail50 test 不含）。README/EXPERIMENTS 只写「不参与实验」，未说明这层污染。建议 `data/splits/README.md` §3 补一句：若未来改口径到 official40，这 18 条已被开发接触，不能当未接触 Test。
+4. **MINOR（新增）**：① `smoke.json` 无 `status` 字段，`verify_splits.py` 对 smoke 显式跳过 payload status 校验，五份集合文件的状态字段不一致；② `verify_splits.py` 汇总行的 `disjoint=yes` 是**打印常量**，即使检出重叠也照打（只是随后列 FAILED），建议改为按校验结果输出。
+5. **新增正面证据**：GitHub API 独立确认 `01e812d1d1c4df6d8d2299bf175e482527112244` 是 `data/tau2/domains/retail/tasks.json` 最后一次修改提交（2026-03-18，commit message 为 τ³-bench 1.0.0）；本机 shallow clone 无法证明这一点，故另行取证，与 manifest 声明一致。
+
+---
+
+## V2 审核 `docs/DEVELOPMENT_PLAN_V2.md`（2026-11-24）
+
+- 审核对象：Chief 指定 commit `2402150`（310 行）；审时文档已被 PM 按 Evaluator 意见改到 **407 行 @ `ab188e3`**。本结论针对当前版本；2402150 的 5 条 MAJOR 多数已修复（Holdout 用法、Dev 有效基数、复算三档、issue/Test 口径），未闭合项见下。
+- 方法：逐节对照原件 `docs/DEVELOPMENT_PLAN.md`（未改）、PC-001…PC-012、QA、冻结产物；独立复算划分；对照上游 `sierra-research/tau2-bench@768f3d8` 源码。**未跑付费评测。**
+- 结论：**不通过（0 BLOCKER / 2 MAJOR / 8 MINOR）**。M0-6 数据划分已另行通过（第 109-170 行）；修完 2 条 MAJOR 可复审。
+
+### MAJOR
+
+**M1. §4.2 未写 benchmark 模式，而冒烟与 Test 必须用两种不同模式。** 冒烟任务 `3,46,67,76,99`（§8.1）不在 `retail_50` 冻结子集内；`--benchmark text` 下 `--task-ids` 必须 ⊂ 冻结子集，否则报 `Requested task IDs are outside the frozen subset; use --benchmark none for custom tasks`（`src/tau2/runner/presets.py:288-294`）。照 §4.2 字面写 `--benchmark text --task-ids 3,46,...` 必失败；改 `--benchmark none` 才能跑，但那是 custom run，默认 User Sim 是 `gpt-4.1-2025-04-14`（`docs/running-the-benchmark.md:199-211`），须显式 `--user-llm`。关闭标准：写死两条命令模板——冒烟 `--benchmark none --domain retail --task-ids 3 46 67 76 99 --user-llm <gateway> --workers 0`；Test `--benchmark text --domain retail --language en`（完整 50 条，不给 task-ids）。并把 `--workers 0` 语义写清：released 下 0 被提升为 1 个 worker 进程，custom 才是 in-process（`src/tau2/runner/cli.py:284-296`）。
+
+**M2. §4.3.1 的 judge 证据链错误，且 GLM-5 judge 不能按文中方式切换。** 上游 NL-assertion judge 默认是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`（`src/tau2/config.py:49-50`；`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`），不是 `gpt-4.1`（那是 agent/user 默认，`src/tau2/config.py:28-29`；`config.py:24` 是空行）。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 环境变量（全仓 grep 为空），换 GLM-5 只能改上游 `config.py` 或进程内注入常量。关闭标准：更正事实与行号；写明 judge 属 patched upstream——M0-1 记录补丁 diff + sha256，`frozen.json` 记 `is_upstream_default=false` 与 `prompt_sha256`；§4.3.1 规则 3 的结论不变（换 judge 即不得与榜单比）。
+
+### MINOR
+
+1. §8.1 Dev 行仍保留「Smoke 5 若与 Dev 冲突…M0-6 核实」旧条件句，与下一行「已核实定稿」重复；删旧句。
+2. §九 目录仍写 `official40/（ARCHIVED-BACKUP）`，§8.1 与 manifest 已统一 `BACKUP-ALTERNATIVE`；改齐。
+3. §十二 第 2 条仍把 M0-6 写成「Evaluator 核实可行性并重建」待办，实际已冻结（`bc3134d`）；改为已完成。
+4. `data/splits/*/manifest.json` 的 `source` 仍指向 `/tmp/...` 与另一 Bot 工作区，仓库自身不可重建（PLAN-001 MINOR 未关闭）；改成上游相对路径 + sha256。
+5. §4.4 档①「逐任务完全一致」未给 DB 快照规范化规则（行序、数值格式）；建议定义 canonical JSON（排序键 + `1e-6`），否则不同 dump 会假负。
+6. §7.7/§8.4/§8.5.1 只说 tripwire 的「结论句式」，未写越线后的后果（是否影响 M6 验收/回滚）；建议明确「越线只记负结果，不改变已发布版本；M6 验收不以 Holdout 为门」。
+7. §4.3 引官方 `get_cost` 行号错（实际 `src/tau2/utils/llm_utils.py:778`，非 599-627）；§8.2 成本式「Σ(角色) + judge」在 roles 含 judge 时会重复计数，写明 roles = agent + user。
+8. §一「不要求正向结果」仍挂 PC-011，但 PC-011 正文无此内容（PC-012 也没有）；补 PC 或引用启动会决定。另变更索引「审批」列 §8.5 行写的是审核编号而非审批人，建议改「Chief + PC-009/010」。
+
+### 已独立核实一致（正面）
+
+- 划分：`python3 data/splits/verify_splits.py ...` → `ALL CHECKS PASSED`；test 50 与 `retail_50.json` 逐条相同；dev30/reg16/holdout18/smoke5，union 114，除 dev∩smoke=5 外两两不交；smoke `3,46,67,76,99` ⊂ Dev；issue 4/5/7 全在 Dev；test∩官方 train=28、∩官方 test=22。
+- 指标：Retail `reward_basis` 确为 `(DB, NL_ASSERTION)×112`、`(DB)×2`、COMMUNICATE 0；`pass_hat_k` 在 `num_trials<k` 时 `raise ValueError`（`src/tau2/metrics/agent_metrics.py:113-127`）；`get_cost` 只算 agent+user（`src/tau2/utils/llm_utils.py:778`）。
+- 统计：n=50 Wilson 半宽 13.4pp、n=18 约 20.9pp，与 §5.5/§8.5.1 一致。
+
+### M0-6 复核
+
+- 同第 109-170 行（另一 Reviewer 会话的详审）：**数据划分通过**，本节不重复。剩余收尾项归 M0-5a（指标口径）与 M1-3（复算），不影响划分冻结。
+
+---
+
+## PLAN-002 V2 复审（当前 407 行版，2026-11-24 19:18）
+
+- 审核对象变化：PM 指定的 `2402150`（310 行）已被 `7b643a3`、`1db1b80`、`b3c838e`、`243bec1` 改到当前 **407 行**（工作区仍有未提交改动）。上一节（第 173 行起）审的是 310 行版；本节以当前版本为准，逐条标注已关闭/未关闭。
+- 方法：逐节对照 8 项用户决定与 PC-001…PC-012；对上游 `sierra-research/tau2-bench` 的 `768f3d8`（当前 main）与 `01e812d1`（V2 §8.1 写的数据 commit）两个版本的源码分别核对。未跑付费评测。
+- **结论：不通过（1 BLOCKER / 5 MAJOR / 11 MINOR）**。M0 其余任务可继续；**B1 关闭前 M0-4 不应开工**（judge 字段会写错）。
+
+### BLOCKER
+
+**B1 §4.3.1 judge 溯源有三处事实错误，且缺少"让 judge 走网关"的可执行机制。**（§4.3.1，V2:118-126）
+
+1. V2 引 `src/tau2/config.py:24`「默认 judge = `gpt-4.1-2025-04-14`、temperature 0」——这只在 `01e812d1`（2026-03-18）成立（`config.py:23-24`，且 24 是 temperature 常量行）。V2 全文没有写"代码锁定哪个 commit"，`docs/M0-UPSTREAM.md` 也尚不存在。按当前 main `768f3d8`（2026-11-20），默认 judge 是 `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort":"low"}`（`src/tau2/config.py:49-50`），**没有 temperature**。两种锁定下 `is_upstream_default` 的基线正好相反。
+2. V2 写「可用环境变量 `TAU2_NL_ASSERTIONS_LLM` 覆盖」——**该变量不存在**。`768f3d8` 的 `src/tau2` 内 `TAU2_` 只有 `TAU2_DATA_DIR`、`TAU2_CONTROLLER_TOKEN`、`TAU2_VOICE_ID_*`；`01e812d1` 的 `config.py` 也无 getenv；CLI 无 judge 参数。judge 是模块常量，直接传给 `generate`（`src/tau2/evaluator/evaluator_nl_assertions.py:117-121`）。
+3. V2 引 `evaluator_nl_assertions.py:209 调 generate` 也不对：`768f3d8` 该文件共 197 行、调用在 117；`01e812d1` 在 121。
+4. 后果：用户决定③要求 Agent/User/Judge 全走 GLM-5，但计划没给 judge 的覆盖手段——只能改上游常量（patch），计划既没写、也没报批。M0-4 的 `frozen.json` 模式（V2:122）写 `temperature/max_tokens`，对 reasoning judge 不适用；TASKS M0-4 ⑤ 同样写「温度」。
+5. 关闭标准：① §8.1/§4.3.1 写死代码 commit 与 config 行号；② judge 块改为 `provider/model/revision/args（temperature 或 reasoning_effort）/prompt_sha256/is_upstream_default/code_commit`；③ 写明改 judge 的手段（patch `DEFAULT_LLM_NL_ASSERTIONS` + 记 patch sha256，或包装层）并报用户批准；④ 改掉两处行号。
+
+### MAJOR
+
+**M1（PLAN-001 MAJOR 2 未闭环）C 组的金标隔离仍只有禁令。** §7.2 只覆盖 M4 的 Optimizer；§6.4 没有「DSH 运行时只挂 Retail MCP 工具、禁用 shell/file 工具」的硬约束，也没有验收项。DSH 默认 profile 带文件工具（PLAN-001 已取证），C 组进程可直接读 `data/tau2/domains/retail/tasks.json`（含 actions/nl_assertions）与 `data/splits/retail50/test.json`。关闭：§6.4 加一条硬约束 + M3 验收加负向测试（agent 尝试读 `data/` 必须失败）。
+
+**M2（PLAN-001 MAJOR 4 未闭环）自定义 Agent 仍无注册/启动路径。** V2 全文无 registry、入口、消息格式的任何约束；上游三条硬约束不变：`--agent` 的 choices 来自 `get_options().agents`（`src/tau2/cli.py:78-83`）、console 入口只有 `tau2 = tau2.cli:main`（`pyproject.toml:95-96`）、工厂签名 `factory(tools, domain_policy, **kwargs)`（`src/tau2/registry.py:112-136`）；另有 assistant 消息 content 与 tool_calls 互斥（`src/tau2/agent/AGENTS.md:37`）。B/C/D 在 `tau2 run` 内仍无启动路径 → M2 无法开工。关闭：指定「注册 + 入口」方案并给 `--dry-run` 证据；可放 M0-7/DESIGN，但 V2 必须指明落点。
+
+**M3（承接上一节 M3，未修）benchmark 模式未写定。** §4.2 仍只写 `--task-ids`，不写 `--benchmark`；后果可验证：custom 默认 User Sim 为 `gpt-4.1-2025-04-14`（`src/tau2/config.py:31`），released 默认 `openai/gpt-5.5`（`:320`，由 `src/tau2/runner/presets.py:307` `setdefault` 注入）；released 还把 `--workers 0` 提升为 1（`src/tau2/cli.py:178`）。§8.2 的 frozen 字段没有 benchmark 名与 revision。关闭：给完整命令模板 + `--dry-run --json` 证明 5 calls；`frozen.json` 记 benchmark/revision；报告写明「任务集同榜单、模型不同，不可与榜单数字比」。 模板还必须写死 `--max-concurrency 1`：默认 3（`src/tau2/config.py:9`），`--workers 0` 只是单进程、最多 3 个 sim 并发（`src/tau2/runner/batch.py:1146`），V2 §4.2 的「工具/DB 进程内共享」约束并未被它锁住；否则给 per-task 环境隔离证据。
+
+**M4 Dev 基数与 issue 口径三份文档互斥。** §8.1 写「有效分析基数 = 25（30−5）」，但同段又说 issue 4/5/7「不计模型错误」→ 失败分析基数应为 **22（30−5−3）**；PC-012 item 3 说「Dev 分析报含/不含两版 TSR」，而 TASKS M0-6 ⑧ 与 V2 说「不设两套分母」。关闭：定一个口径（建议 Dev 报 n=30；剔 issue 的敏感性分析 n=27；失败分析基数 22），同步 PC-012/§8.1。
+
+**M5（承接上一节 M2，未修）§一新增研究目标无有效变更卡。** V2:37-43 的「不要求正向结果、要求真实可信可复现」标为「用户 2026-11-24」，但 PC-011 只批准「原件不改、另生成 V2」；`QA.md`、`STARTUP_REPORT.md` 均无此决定。关闭：补一张用户批准的 PC（研究目标级）或删除该句。
+
+### MINOR
+
+1. **缓存键缺 `assertion_index`**（§4.4 Tier②，V2:135）：每题 1–4 条 `nl_assertions`，键只有 `task_id × trial × judge × prompt_sha256` 无法定位到条目，建议加 `assertion_index` 或 assertion 文本 sha256。Tier① 还需写「只重放已存 trace」与 DB 快照规范化（行排序键、浮点 `1e-6`）；Tier③ 翻转率分母（assertion 数 vs 任务数）未定义。缓存键还需含 **run 作用域**（`run_id` 或 `trace_sha256`）：同一 `task_id × trial` 在不同 Agent 配置下 verdict 不同，跨 run 命中会在 Tier② 制造「假 0」；比较用 canonical JSON（键排序 + `1e-6`）。
+2. **`--task-ids` 语法错**：argparse 为 `nargs="+"`（`src/tau2/cli.py:130-135`），`--task-ids 3,46,67,76,99` 会把整串当成**一个** ID；正确写法是 `--task-ids 3 46 67 76 99`。§8.1 与附录 A 的写法要改，M1-1 用 `--dry-run --json` 钉死。
+3. **TSR 估计量未定义**：官方 `is_successful` 按每个 sim 判 0/1、TSR 为 sim 均值（`src/tau2/metrics/agent_metrics.py:129-143`）；3 trials 时 n=150 但有聚类，V2 的 Wilson n=50 只有在「每任务一个伯努利」时成立。建议点估计=sim 均值、CI 用任务级 cluster bootstrap，或声明 Wilson n=50 为保守近似。
+4. §4.3 主口径仍写「官方 Reward」：judge 换 GLM-5 后是「官方公式 + 非官方 judge」，主表应改称「reward（按官方公式）」，与 §4.3.1.3 的可比性限制一致。
+5. §4.3.1(4) 的敏感性检查「换另一后端判分」与 §3.1「不得混用后端」冲突；需写明这是一次性诊断、单独预算、不进主表。
+6. §8.5.1 预注册主比较「建议 A vs D」越过了 §3.1 的链式对照（A↔B/B↔C/C↔D）；主比较应由用户/Chief 定，且 A vs D 不能支撑归因。
+7. `official40` 标签不一致：§9 仍写 ARCHIVED-BACKUP，manifest/TASKS 为 `BACKUP-ALTERNATIVE`；§8.1 残留「Smoke 5 若与 Dev 冲突…M0-6 核实」的条件句（已核实，应改定稿）。
+8. 变更索引把 `--workers 0`、工具归属、Optimizer 隔离、M0 出口挂到 PC-003/008/009/007，但这些卡里没有对应内容；属实现约束，应移入 DESIGN 或补卡，不在索引里冒充用户批准。
+9. **judge 成本目前不可机械算**（§8.5.3 标 ✅）：官方 `get_cost` 只含 agent+user，judge 的 token/usage 未落 `SimulationRun`；须先按 §4.3 在 trace 里补 judge 调用级记账，再把该行改为「自建记账后 ✅」。§8.2 的「Token 预算」同样没有执行点（tau2 无该参数），需写适配层强制点，否则删掉。
+10. **§5.1–5.4 的 Bad Case 来源未限定**：只写「由 Baseline 真实 Bad Case 驱动」，未写「只取 Dev/Regression，不得用 Test/Holdout 的失败轨迹」——与决定⑥重复但不完整；§5.5「与 A 组噪声下限分离」也未定义（PC-006 是「配对 CI 下界 >0」）。
+11. **§8.2 写「写死」但值仍是占位**：`max_steps`/超时/每 trial seed 列表/价格表单价都留给 M0-1；规则与现状矛盾，M0-1 验收须逐项给出数值并回填，否则「缺一项即不可复核」无法执行。
+
+### 与 PLAN-001 的闭环核对
+
+- 已闭环：B1（三套分母 → §8.1 定版）、B2（三档复算，**仅计划层**）、M1（指标）、M3（工具归属）、M5（5pp）、M6（过程指标）、M7（规模表）、M8（STARTUP_REPORT:28 已改）。
+- 未闭环：M2（C 组隔离）→ 本 M1；M4（Agent 注册）→ 本 M2。
+- 新开门：judge 机制（B1）、benchmark 模式（M3）、Dev 口径（M4）、目标语句（M5）。
+- 注：B2 虽在 V2 关闭，但 committed `docs/EXPERIMENTS.md` 三层① 仍写「复算 reward 与在线逐条比对，差异必须 = 0」，与 V2 §4.4 冲突；M0-5a 未同步前，M1-3 仍不可判定。
+
+### 附录 A（我的判断）
+
+1. **可行**：我独立复算过（见 M0-6 节：test 50 逐条同序、union 114、smoke⊂dev、issue 全在 Dev）。
+2. **功效不足成立**：n=18 Wilson 95% 半宽 **20.9pp**（p=.5；不是 23pp），配对 MDE≈29.5pp。可作 tripwire，但「一次」须定义为「一次冻结批次（18 × ≥3 trials），结果只看一次、不得据结果重跑或再调阈值」。
+3. **清单可执行**：同意「可机械算 / 依赖 judge / M4 前未测」三分；建议把 `pass_hat_k` 绑 trials≥3 写进 `frozen.json`。
+4. **未测**：V2 把它列为 M0-2/M3 前置条件是正确的；M3 前不得当既成事实，也不得写「等价」。
+5. **仍不够严**：补上缓存键粒度（含 assertion_index）、DB 规范化、翻转率分母，Tier② 的「0 差异」才算可判定。
+
+### PM 四问直接答复（Reviewer，2026-11-24 19:30）
+
+> 本节把 §208–260 的复核映射到 PM 的四个问题；新增意见已并入上节 MINOR 9–11，不改上文结论。
+
+**① 8 项决定是否忠实落实 / 有无擅自改口径或漏项**
+
+| # | 用户决定 | V2 落点 | 判定 |
+|---|---|---|---|
+| 1 | Test=retail_50 冻结 + 剩余 64 分 Dev30/Reg16/Holdout18 | §8.1、§12 | 落实；但 Dev 基数与 issue 口径三份文档互斥（M4） |
+| 2 | M0 demo ≤¥20；M1 预算未授权 | §12 第 5 条、§8.2 末 | 落实 |
+| 3 | Bedrock GLM-5 网关；两套 Runtime 公平性验证 | §3.1/3.2、§6.4、§8.2 | 意图落实；judge 覆盖机制不可执行（B1），§6.4 公平性缺验收证据项 |
+| 4 | 5pp 降为方向性，主结论改效应量 + 配对 CI | §5.5 | 落实；「与 A 组噪声下限分离」未定义（与 PC-006「下界 >0」不一致，MINOR 10） |
+| 5 | 三层指标 + 三档离线复算 | §4.3/§4.4/§8.5.3 | 框架落实；Tier② 的键与比较规则不足（MINOR 1），judge 成本未建账（MINOR 9） |
+| 6 | Test 与失败轨迹不得用于优化 | §7.2、§8.1、§11.13 | 落实；§5.1–5.4 Bad Case 来源未限定 Dev（MINOR 10） |
+| 7 | 保留原计划、V2 逐项记录 | git 核对 `DEVELOPMENT_PLAN.md` 未改；变更索引 | 落实 |
+| 8 | 实验消耗与团队消耗分账 | §3.2、§8.5.2、§11.11 | 落实；judge 记账未建（MINOR 9） |
+
+- **无擅自降低口径**；但有 3 处新增尚无用户级变更卡：§8.5.1 预注册主比较「A vs D」（MINOR 6）、§4.3.1(4) 换另一后端做敏感性检查（MINOR 5，且与决定③「不得混用后端」冲突）、§一 目标句（M5）。
+- **漏项**：PLAN-001 M2/M4 未闭环（本 M1/M2）；§8.2「Token 预算」无执行点（MINOR 9）；§8.2 多处「写死」的值仍是占位（MINOR 11）。
+
+**② 三层指标与三档复算是否可判定（尤其缓存 verdict 差异=0）**
+
+可判定，但**按现文 Tier② 的「0 差异」还不能算证明**：
+
+- **Tier①**：DB 分量 + action_checks 可机械比；须定义 canonical DB 快照（排序键 + `1e-6`），否则会假负。
+- **Tier②**：复用缓存 verdict 的方向正确，但 cache key 缺 `assertion_index` 与 **run 作用域**（`run_id`/`trace_sha256`）；比较粒度未定义 canonical JSON。补上后差异=0 才可判定；否则空缓存、跨 run 串味都可能报 0。
+- **Tier③**：只报翻转率 + judge 三元组，可判定；分母（assertion 数 vs 任务数）与重评子集须写死。
+- 另：trials≥3 时 TSR 的 n=150 有任务内聚类，Wilson n=50 只能当保守近似（MINOR 3）。
+
+**③ 附录 A 五问**
+
+与 §254–260 的结论一致，不重复。补 #4 边界：若两套 Runtime 工具格式不等价，不只是 `tool calls` 不能跨组比，**C vs B 的 TSR 归因也会被污染**；决定③的「不满足即提替代模型方案」仍是 M3 前置门，附录 A 的「只要求报告标注」不能替代该门。
+
+**④ 与 PLAN-001 的 BLOCKER/MAJOR 闭环**
+
+与 §247–252 一致（B1/B2/M1/M3/M5/M6/M7/M8 已闭；M2/M4 未闭）。补两条关闭证据：
+
+- **M2（C 组隔离）**：M3 验收要有负向测试——DSH profile 不带 shell/file 工具，Agent 尝试读 `data/` 必须失败；只有禁令不算闭环。
+- **M4（Agent 注册）**：M0-7/DESIGN 给出注册方案 + `tau2 run --dry-run` 证据，并写明 assistant 消息 `content` 与 `tool_calls` 互斥的适配层。
+
+**结论**：PLAN-002 **不通过**（1 BLOCKER / 5 MAJOR / 11 MINOR）。修完 B1 与 M1–M5 后可复审；**B1 关闭前 M0-4 的 judge 字段不得定稿**。M0-6 数据划分不受影响（已另行通过）。
+
+---
+
+## PLAN-003 V2 复审（HEAD `742e46e`，429 行，2026-11-24 19:52）
+
+- 审核对象：`docs/DEVELOPMENT_PLAN_V2.md` @ `742e46e`（429 行）；diff 基线为我上次审的 `243bec1`（407 行），修订提交 `5e4b623`、`8138257`、`742e46e`。方法：逐条核 PM 四点声明 + 回源码复验，未跑付费评测。
+- **结论：通过（0 BLOCKER / 0 MAJOR / 8 MINOR）**。B1 已实质关闭，M0-4 的 judge 字段可解冻；M4/M1 的实质内容已落到 V2 与 STARTUP_REPORT，残留为任务卡/章节滞后，按 MINOR 处理。
+
+### 关闭核验（逐条回源码）
+
+**B1 关闭**（V2 §4.3.1，429 行版）：
+1. judge 事实已改对：默认 NL-assertion judge = `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort":"low"}`（`src/tau2/config.py:49-50`），并区分了 `01e812d1` 的 `gpt-4.1` 旧值与当前 main 的 agent/user 默认；我实读两版本一致。
+2. 「`TAU2_NL_ASSERTIONS_LLM` 不存在」属实：`768f3d8` 全仓 grep `TAU2_NL_ASSERTIONS` 无匹配（不只 `src/tau2`）。
+3. 覆盖机制写清：只能 patch 上游 `config.py` 或进程内注入；M0-1 记补丁 diff + sha256；`frozen.json` 记 `is_upstream_default=false`；与 PC-010 的 judge 记账要求衔接。
+4. 行号已改 `evaluator_nl_assertions.py:118-121`；实读 `768f3d8` 该文件，`generate` 调用确在 `:118-121`，文件 197 行。
+
+**M4 实质关闭、文本残留**：V2 §8.1（Dev TSR 分母 30 / 失败分析基数 22 / 敏感性表 27）与 PC-012 第 3 条已一致；但 `docs/TASKS.md` M1-4 行末仍写「有效基数 25（剔除 Smoke 5 需声明）」，与同一行的 22/27 自相矛盾（MINOR 1）。
+
+**M3 关闭**：§4.2 已给完整命令模板（冒烟 `--benchmark none` + `--task-ids 3 46 67 76 99`；Test `--benchmark text` 不给 task-ids）、显式 `--user-llm`、`--workers` 两种语义。三条源码断言我逐一复验：`presets.py` 的报错文案一致（"outside the frozen subset; use --benchmark none for custom tasks"）、`run_benchmark` 下 `--workers 0` 被覆盖为 `DEFAULT_BENCHMARK_WORKERS=1`（`src/tau2/config.py:319`、`src/tau2/runner/cli.py:284-296`）、`presets.py:307` 注入 released 的 `gpt-5.5`。残留并发缺口见 MINOR 6。
+
+**M2 关闭**：`docs/TASKS.md` M0-3b ④ 已写「注册入口能在 parser 构造前注册自定义 agent（`--agent enhanced` 不报 invalid choice）」，有可验收标准。
+
+**M1 部分闭环**：`docs/STARTUP_REPORT.md` P0-4 的关闭标准已含「Agent 侧进程级不可读 `data/`，工具白名单入 trace；Optimizer 单独限权，校准集与优化集隔离」；但 V2 §6.4 仍无一条 DSH profile 硬约束，§7.2 的「影响」写成「M4 需要进程级隔离」（应为 M3/整个 C 组，MINOR 7）。
+
+### 仍开放 MINOR（均不阻塞 M0-4 开工，M1-3/M3 前须清）
+
+1. `docs/TASKS.md` M1-4 删除「有效基数 25（剔除 Smoke 5 需声明）」；同一行已写 22/27，保留 25 会让报告中口径再次分叉。
+2. `docs/TASKS.md` M0-4 ⑤ 仍写 `frozen.json` 记「温度/judge 版本」，未含 `reasoning_effort`、`is_upstream_default`、patch sha256；M0-1 卡也未列「补丁 diff + sha256」。M0-4 验收前补，否则与 V2 §4.3.1 打架。
+3. V2 §4.3.1 的 `config.py:28-29` 应为 **`:30-31`**（实读：28/29 是 `DEFAULT_AGENT_IMPLEMENTATION`/`DEFAULT_USER_IMPLEMENTATION`，模型常量在 30/31）。
+4. V2 §8.1 表格 smoke 行仍写 `--task-ids`（`3,46,67,76,99`）的逗号形式；§4.2 模板已正确用空格，两处要统一（argparse `nargs="+"` 不切逗号）。
+5. §4.4 Tier② cache key 仍缺 `assertion_index` 与 run 作用域（`run_id`/`trace_sha256`）：每题 1–4 条 nl_assertions，跨 run 复用会在同 `task_id×trial` 上制造「假 0」。M1-3 前补。
+6. §4.2 模板未写 `--max-concurrency 1`：默认值是 3（`src/tau2/config.py:9`），`--workers 0` 只锁进程数，`src/tau2/runner/batch.py:1146` 用 `ThreadPoolExecutor(max_workers=config.max_concurrency)` 并发 3 个 sim；V2「工具/DB 进程内共享」的约束并未被 `--workers 0` 锁住。M1-1 冒烟前定：加 `--max-concurrency 1`，或给出 per-task 环境隔离证据。
+7. §6.4 补一条 C 组硬约束（DSH profile 只挂 Retail MCP、禁 shell/file 工具），§7.2「影响」的 M4 改为 M3；M3 验收加负向测试（Agent 读 `data/` 必须失败）。
+8. 其余措辞项仍在：§4.3/§8.5.1 仍称「官方 Reward」（换 judge 后应为「按官方公式」）；§8.5.1 预注册主比较仍写「建议 A vs D」；变更索引仍把实现约束挂到 PC-003/008/009/007。均不影响开工，M1 报告前收敛。
+
+### 附录 A2 数字
+
+V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp」。我 PLAN-002 写的 20.9pp 与 21.0pp 是同一值（p=.5、n=18，Wilson 半宽 20.97pp）的不同舍入，**不需要改**；若要统一，用 21.0pp。
+
+### M0-6 附属变更（不影响本结论）
+
+`8138257` 给 `retail50/smoke.json` 补了 `status:FROZEN`，导致 smoke 的 sha256 从 `6e323bac…` 变为 `ec1fc9aa…`、`build_splits.py` 与 manifest `script_sha256` 变为 `06076c1b…`；**Test/Dev/Regression/Holdout 四个 payload 未变**（test 仍 `f12fcb92…`，我重算 sha256 与 manifest 逐一 MATCH）。`verify_splits.py` 复跑 `ALL CHECKS PASSED`，`disjoint` 行已按我 PLAN-002 的 MINOR 改成条件输出（`disjoint=yes (0 overlapping pairs)`）。
+
+### 放行
+
+- **PLAN-003 通过**：M0-4 解除「B1 前不开工」冻结。开工前只需做 MINOR 2（TASKS M0-4 ⑤ / M0-1 卡各补一行），其余 MINOR 按上表时点清。
+- 未测：未跑任何仿真、未调用任何付费 LLM；本结论只基于源码与文档核对。
+
+---
+
+## M0-6 复看（第 5 项与三条 MINOR，2026-11-24 19:58）
+
+- 任务：Evaluator 在 `5204f17`/`243bec1` 后要求复看 M0-6 清单第 5 项（三层复算可判定性）与第 3、4 项。结论：**第 5 项改判通过；M0-6 清单 1–6 项全部通过**。
+- 第 5 项（`docs/EXPERIMENTS.md:88-92`，`5204f17`）：① 只复算可机械判定子集（DB 终态断言、`action_checks`、非 LLM 的 `env_assertions`），与在线逐条 diff=0，**明确不在此层复算完整 reward**，`unrecomputable` 单列；② 用首轮 judge verdict 缓存复算**完整官方 reward**（DB × NL_ASSERTION），差异=0；③ judge 重评只报翻转率（分方向）。三档边界已闭合，与我 M0-6 节的意见一致。
+- 第 3 项（`data/splits/verify_splits.py:73-104`）：已对 `source.tasks_json_sha256 / split_tasks_json_sha256 / subset_json_sha256` 与 `generator.script_sha256` 做**实算比对**（我实读代码，不是只查字段），集合文件 sha256 也比对；重跑 `ALL CHECKS PASSED`。剩余 1 MINOR：`:129` 对 smoke 仍跳过 payload `status` 检查，而 `smoke.json` 现已有 `status` 字段，补一行即可（不阻塞）。
+- 第 4 项：`data/README.md:29`、`data/splits/README.md:64` 已写明 official40 test 40 条中 **18 条**在 retail50 口径下被开发接触（dev 8 / reg 3 / holdout 7）、且 test 含 issue `5`；determinism 措辞已限定为「集合文件逐字节一致；manifest 含 `generated_at` 与绝对路径会变」（`docs/EXPERIMENTS.md:31`、`data/splits/README.md:100`）。
+- 未跑仿真、未调付费模型；本复看只基于文档与脚本，另重跑了一次 `verify_splits.py`（本地哈希）以确认 `ALL CHECKS PASSED`。
+
+---
+
+## M0-5a 指标口径（`docs/EXPERIMENTS.md` @ `c0764d6`，2026-11-24）
+
+- 审核对象：`docs/EXPERIMENTS.md` 第 45–181 行（主体来自 `67b5820`；`c0764d6` 只补了 Tier② 缓存键）。方法：逐条对照 `/tmp/tau2probe` @ `768f3d8fe8528b4f32a5096f9ed008ae50f48ead` 的源码与 `data/tau2/domains/retail/tasks.json` 实测；未跑仿真、未调任何付费模型。
+- **结论：不通过（0 BLOCKER / 4 MAJOR / 9 MINOR）**。pass^k 主体与剔除规则已对齐官方；4 条 MAJOR 都会让 M0-5b 实现出与官方/已定版 V2 不同的数字，修完可复审。
+
+### 已核实通过项（回源码）
+
+1. `pass_hat_k` 公式、`num_trials<k` 抛 `ValueError`、任务级 groupby、macro 汇总、`excluded_tasks` 不记 0 —— 与 `src/tau2/metrics/agent_metrics.py:113-127`、`:169-191`、`:240-244` 一致。
+2. `INFRASTRUCTURE_ERROR` 剔除、`error_trials` 单列 —— `agent_metrics.py:129-170`（`get_metrics_df`）、`:213-222`；官方 `AgentMetrics.infra_error_count` 即此计数。
+3. Retail 事实：114 条，`reward_basis` 112 条 `[DB, NL_ASSERTION]`、2 条 `[DB]`；`communicate_checks` 0 条、`env_assertions` 0 条、`nl_assertions` 非空 40 条。因此「不单列 DB、不报 COMMUNICATE」与实测一致。
+4. NL_ASSERTION 是 AND 二值（`evaluator_nl_assertions.py:44-49`），`avg_reward` 是轨迹均值（`agent_metrics.py:239`），百分位线性插值。
+5. judge 类指标「M4 前未测」+ 人工标注 κ≥0.6 门槛：边界合理，且明确禁止用临时 LLM 判分冒充。
+6. Tier② 缓存键（`:119`）已含 `assertion_index`/`trace_sha256`/judge 三元组/prompt_sha256，与 M0-4 ⑩ 对齐。
+
+### MAJOR
+
+- **M1 TSR 的估计量没定死，且与 `pass^1` 不再同值**。`:53` 写「TSR = 成功轨迹数 / 有效轨迹数」（pooled），`:66` 写「k=1 与 TSR 同值」。官方 `compute_metrics` 不做 pooled TSR：`pass^1` 是**按任务算 `success_count/num_trials`、再对在场任务取算术平均**（`agent_metrics.py:240-244` + `:169-191`）；一旦某任务 infra error 被剔、各任务有效 trials 不等，pooled 与 macro 不同（V2 §8.5.1 的 Wilson n=50 也隐含按任务）。另外「至少成功 1 次」是 pass@k 语义，不是 pass^k。→ 定版为：TSR ≡ 官方 `pass_hat_1`（任务 macro）；pooled 值如要报只能作附注；删掉「同值」的绝对表述，改为「各任务有效 trials 全相等时与 pooled 相同」。
+- **M2 Token/Cost 的「数据来源字段」写错，照抄会把成本报成 0**。`:89` 写 `SimulationRun.agent_usage`、`:91` 写 `agent_cost/user_cost`：`agent_usage` 只在音频全双工 run 赋值（`full_duplex_orchestrator.py:644`；字段注释 `simulation.py:1123-1127` 明写「audio-native」），文本 run 为 `None`；更危险的是网关模型（`zai.glm-5`）不在 LiteLLM 价目表时 `get_response_cost` 捕获异常后 `return 0.0`（`llm_utils.py:126-159`），而 `get_cost` 会把 0.0 当有效成本（`llm_utils.py:778-805`），于是 `agent_cost=0.0` 被静默计入。→ 来源改为「逐条 `message.usage` 的 token 数（与 `get_token_usage` 同口径，`llm_utils.py:807-820`）+ 自建价格表 `price_table_version`」，并写明：未知模型成本记 `null`/N/A，禁止 0；`agent_cost/user_cost` 只作交叉校验。
+- **M3 单比例 CI 与已定版 V2 冲突，且两个区间数字标错方法**。`:153` 要求「每个比例值都必须配任务级配对 Bootstrap」：单臂（Test 单配置、Smoke/Dev 单组）没有配对对象，执行时只能自己配自己（CI=0）或退回独立重采样，两者都不对；V2 §8.5.1（333-341 行）定的是**单比例 Wilson 95%，配对 Bootstrap 只用于 Δ**。同时 `:78` 的「±13.9pp（Wilson）」实为正态近似（n=50、p=.5，Wilson=**13.36pp**，V2 写 13.4）；`:235` 的「n=18 ±23pp（Wilson）」也错，Wilson=**20.97pp**（V2 写 21.0，且 V2 已无 23）。→ 表格区分「单臂：Wilson」与「配对 Δ：Bootstrap 10k/seed/percentile」，并把两处数字改 13.4 / 21.0。
+- **M4 ① 确定性层对 Retail 实际只剩 DB，且没说清「怎么复算 DB」**。零售 114 条 `action_checks`、`env_assertions` 全为空（实测 0），`:113` 列的「动作检查/非 LLM env_assertions」是空集；更关键的是 DB 分量不能读回 `reward_info.db_check` 当复算结果。官方 `EnvironmentEvaluator` 先用 `task.evaluation_criteria.actions`（金标 actions，不是 `action_checks`）执行出 gold env，再 `set_state(..., message_history=full_trajectory, strict=strict_replay)` 重放预测 env，最后比 `get_db_hash/get_user_db_hash`（`evaluator_env.py:52-53`、`:83-123`）；直接读回 `db_check` 就是自证。→ 写明：① 的输入 = trace `message` 记录（含 `tool_calls.arguments`、tool 回执、`execution_status`）+ `task.initial_state` + 冻结 env 代码 + trace `db_snapshot`；算法 = 重建 env → 重放 → 比 `db_sha256`；`strict_replay` 取值与理由必须写。M0-4 DESIGN §5 已落 `message`/`db_snapshot`，只差本文写清算法。
+
+### MINOR（不阻塞复审，M1 报告前清）
+
+1. `:137-146` 模板与 V2 §8.3 不一致：缺 `avg turns`、judge 翻转率、Regression 16 / Holdout 18 行；表头未要求 judge 三元组摘要，而 TSR 的 40/114 条依赖 NL judge。
+2. `:146`「冻结 refs」缺 `frozen.json` sha256 / agent 模型与参数 / 每任务 trials，达不到它自称的「缺一不可复现」。
+3. `:168` judge 字段列 `temperature/top_p/max_tokens`，但上游默认 judge 用 `{"reasoning_effort":"low"}` 且无 temperature（`config.py:49-50`）；TASKS M0-4 ⑤ 已写「temperature 或 reasoning_effort」，本文应同步加 `reasoning_effort`、删掉必填 temperature 的暗示。
+4. `:88` Tool Execution Success 需把 `execution_status="rejected"`（终止工具捆绑调用被拒，`orchestrator.py:905`、`message.py:582-584`）单列，不能混入「执行失败」。
+5. `:90`「n=50 时 P95 落在第 48/49 位」算错：`numpy.percentile` linear 的 index=0.95×49=46.55，插值在**第 47/48 位**（相邻两个次序统计量）；不影响「n≥100 才报 P95」的结论。
+6. `:127`「指标必须可从 `trace.jsonl` 离线复算」过强：TSR/NL 依赖缓存 verdict（②）与 judge 版本，单靠 trace 不够；改为「trace + 缓存 verdict + 冻结 judge 元数据」。
+7. `:90`「judge 时延单列」没有来源：`SimulationRun.duration` 在对话结束时即固定（`orchestrator.py:809/828`），评估在其后（`runner/simulation.py:142-153`），不含 judge；agent/user 侧可用 `message.generation_time_seconds`，judge 侧须 M0-4 插桩。
+8. `:55`/`:120` 把 `temperature` 当 judge 必填，与真实调用参数不符（同第 3 条，可合并修）。
+9. `docs/TASKS.md:44` M0-5a 验收 ② 仍要求「Communication 按是否非空分层给分母」，与同一行 ⑤「不报 COMMUNICATE」及本文 `:58` 冲突（owner=PM）；不改则任务无法按验收表判通过。
+
+### 建议改动（按序）
+
+1. 先改 M1/M3：TSR 定成 `pass_hat_1` macro，CI 表分「单臂 Wilson / 配对 Δ Bootstrap」，13.4 与 21.0 两个数字改对。
+2. 再改 M2：Token/Cost 来源字段与 `null`/0 规则（直接决定成本表真假）。
+3. 再改 M4：把 ① 的复算算法与输入写死（金标 `actions` ≠ `action_checks`，禁读回 `db_check`）。
+4. MINOR 1/2/3/4/6/7 可一次性收；MINOR 9 转 PM 改 TASKS 验收文本。
+
+### 不确定项
+
+- `:153` 的「每个比例值配配对 Bootstrap」是否本意只指 Δ（则属措辞）；我按字面判 MAJOR。若澄清为「单臂 Wilson、Δ 才 bootstrap」，此条降 MINOR。
+- 官方没有名为 TSR 的字段，只有 `is_successful`/`pass_hat_1`；名字是否保留由 Evaluator/PM 定，但估计量必须是 macro。
+- ① 的 `strict_replay` 在「冻结 commit + 旧 trace 重评」时官方默认 `True`（`evaluator_env.py:41-43` 注释建议历史重评改 `False`）；本实验 pin commit 后是否足够，待 M1-3 实跑验证。
+- κ 的样本量按「轨迹数 ≥30」还是「每个指标待判条目 ≥30」：`:101` 两种读法都通，建议按后者，否则稀有违规的 κ 不稳。
+
+- 复核命令：`git log -1 -- docs/EXPERIMENTS.md`（c0764d6）；上游源码核对均为 `grep -n`/`sed -n`，见各条 `file:line`；未跑仿真、未调付费模型。
+
+---
+
+## M0-1 + M0-3a 审核（2026-11-24 19:22，commit `3d29547`/`c55b4ef`）
+
+- 审核对象：`docs/M0-UPSTREAM.md`（工作区 555 行；HEAD `c55b4ef` 版 523 行）、`configs/patches/0001-judge-glm5.patch`、`upstream/tau2-bench` @ `768f3d8`。结论：**通过（M0-1 ①–⑥、M0-3a ①–③ 均满足）**；2 条 MAJOR 需在把 M0-1 标 DONE 前修掉，均不阻塞 M0-3b 开工。
+- **独立复算（未采信文档）**：
+  - `git log -1` = `768f3d8fe8528b4f32a5096f9ed008ae50f48ead 2026-11-20 23:12:57 -0800`，与 §1.1 逐字一致；clone 工作树干净。
+  - 三份 sha256 全部重算命中：tasks `8e03ebce…`、split `ed0580ec…`、retail_50 `dc7490f0…`；114 / {train 74,test 40,base 114} / 50；`retail_50∩test=22`、`∩train=28`。
+  - §2.4 文件字节数逐项相等（tasks 345,982；db 2,811,616；policy 6,699/136 行；issue 4/5/7 5,257,159 / 13,002,644 / 8,043,615）；`initial_state` 114 条全 null；actions 112 / communicate 36 / nl_assertions 40；`reward_basis` 分布 `{('DB','NL_ASSERTION'):112, ('DB',):2}` ✓。
+  - §3 抽查 12 处 `file:line` 全部命中：`llm_agent.py:54/115`、`cli.py:79-83`、`orchestrator.py:364/274/168`、`environment.py:41`、`evaluator.py:89`、`agent_metrics.py:113`、`registry.py:112`、`simulation.py:20`、`batch.py:1010`。
+  - §4 抽查 A4/A5/A6/A7/A9 全部属实（`environment.py:25` 抛 solo ValueError；`:29` `db.model_copy(deep=True)`；help 文案 `data/simulations/<save_to>/results.json`；custom 默认 workers=0）。
+  - judge patch：sha256 `9838658d…` 实测一致；在干净 `768f3d8` 上 `git apply --check` **exit 0**；目标 `config.py:49-50` 属实（默认 `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort":"low"}`）；`evaluator_nl_assertions.py:118` 确为 `generate(model=DEFAULT_LLM_NL_ASSERTIONS, ...)` 的模块常量调用，无 CLI 开关；`is_upstream_default=false` 依据成立。**全程零模型调用**同此口径，judge 真实行为未验，留 M1-1。
+  - M0-3a：§1.2 的 help 原始输出确为 **300 行**且 `md5(第 76–375 行内容) = 8103379d6f429bba737f6c3ae35d582b`，与文档声明逐字节可复算（`/tmp/help_canonical.txt` 已被 19:13 的重跑覆盖，md5 变为 `7d79a13b…`，但入库块自身可验，不影响结论）。`.venv` 离线可用：`tau2 2.0.0 | litellm 1.81.11 | pandas 2.3.3 | pydantic 2.13.5`；我复跑 `--dry-run`（`--offline`）**exit 0**，输出与 §1.3.1 一致（`workers=0`、`max_concurrency=3`、`seed=300`、`num_trials=1`、communicate judge `gpt-5.5`），且未创建 `data/simulations/`、upstream `git status` 仍空。
+- **MAJOR-1｜`--num-tasks` 的事实写错，且被当成禁用理由**：§1.3 注与 §4 A2 称其为「随机取样不可复现」。源码是确定性**前 N 条**：`src/tau2/runner/helpers.py:97` `tasks = tasks[:num_tasks]`；released 路径 `src/tau2/runner/presets.py:297-298` `selected_ids = selected_ids[: template.num_tasks]`。实测 custom `--benchmark none --num-tasks 5` → `tasks[:5] = 0,1,2,3,4`（dev 0/2/3/4、regression 1、smoke 3），**可复现且不落 Test**。因此 `data/README.md:39` 与 `docs/EXPERIMENTS.md:28`「用 `--num-tasks` 会静默落到 Test」只在 `--benchmark text`（retail_50 前 5 条 = 6,8,11,13,14）成立。禁用规则本身不变（显式 id 更可控），但**理由必须改成「确定性前 N 条 + 跨模式落点不同」**，否则以后会有人按错误理由排查。M0-UPSTREAM 归 Dev 改；后两份文档请 Dev 转 Evaluator 同步。
+- **MAJOR-2｜§1.3.1 的 dry-run 证据只在工作区，未提交**：`git diff docs/M0-UPSTREAM.md` 有 32 行新增（`--dry-run` 零成本编排验证），HEAD `c55b4ef` 不含。M0-8 要求证据仓库内可查，按 `feat(M0-1): …` 补一次提交即可。我已在工作区复跑通过，内容可信。
+- MINOR：① `environment.py:25-26` 应为 `:25`（raise 在 25，26 已是 `if db is None`）；② §1.2 `uv sync` 的 “Resolved/Checked” 仅有文本摘录、无 raw 日志文件，离线无法复算（可接受，.venv 与 help 已可复跑）；③ A2 指向「PC-007 已记录」，但 PC-007 正文并无 `--num-tasks` 论述，实际依据在 data/README 与 EXPERIMENTS，指针需改。
+- 未测：未复跑 `uv sync`（需网络/镜像）；未调用任何模型；judge 真实调用与 GLM-5 网关连通性留 M1-1 / M0-2。复现命令：`git -C upstream/tau2-bench log -1`、三份 sha256、`git apply --check ../../configs/patches/0001-judge-glm5.patch`、`uv run --offline tau2 run --domain retail --task-ids 3 46 67 76 99 --dry-run`。
+- **状态：本节为快照，不作定稿结论**。Chief 2026-11-24 19:1x 指示 M0-1 先别审、等 `docs/M0-UPSTREAM.md` 定稿且 `file:line` 不再变动后再复审；本节对应工作区 555 行快照 + `c55b4ef`，定稿后需重跑 §3 抽样与 sha256 复核。
+
+---
+
+## PLAN-004 V2 复审（2026-11-24 19:30，HEAD `d2d2024`，451 行）
+
+- 审核对象：`docs/DEVELOPMENT_PLAN_V2.md` @ `d2d2024`（自 PLAN-003 的 `742e46e` 起含 `974c9f8`/`0c9fa56`/`d2d2024` 三次修订），连带 `docs/TASKS.md`、`docs/PLAN_CHANGES.md`。结论：**通过（0 BLOCKER / 1 MAJOR / 2 MINOR）**，MAJOR 须在 M1-2 规模报批前修正，不阻塞 M0。
+- 已核对并确认改对：§4.2 命令模板补 `--language en --seed 20261124 --workers 0`；§4.4 档② cache key 加 `assertion_index`+`run_id`/`trace_sha256`，档③翻转率分母按 assertion；§6.4/§7.2 补 DSH profile 硬约束与「M3 需要」更正；§4.3 latency 补「n<100 写样本不足」；§8.2 新增「上游默认 → 本实验取值」12 行表；TASKS M1-4 残留「基数 25」已删（改 22/27）、M0-4 ⑩⑪ 写清 run 级 `trace_sha256` 与断言级 `assertion_index`、M3 隔离行含负向测试。§8.2 的 `seed 300`、`max_steps config.py:4`、`max_errors :5`、`max_concurrency :9`、`communicate judge gpt-5.5+low`、`review_model claude-opus-4-5` 逐项对源码/`--dry-run` 输出核对属实。
+- **MAJOR-1｜§4.2:105 的规模数字错了 2 倍**：「`--benchmark text` 不给 domain/language 会展开成 **9 语言 × 3 domain = 450 个槽位**」。实测（`uv run --offline tau2 run --benchmark text --dry-run --json`，exit 0）首行为：`text-v1: en, es, pt, hi, zh, ko × airline, retail, telecom; **900 calls**`；`data/tau2/benchmarks/text.json` 的 `cells` = **18**（6 语言 × 3 domain），`src/tau2/runner/presets.py:62-64`「None selects all released languages」。即 900 槽位、6 语言，不是 450、9 语言。命令模板本身已显式 `--domain retail --language en`，跑起来仍是 50 条；但这句会被用于规模/成本估算（2× 低估），M1-2 报批前必须改。
+- **MINOR-1**：§4.3:138 仍写「`gpt-4.1-2025-04-14` 是 agent/user 默认（`config.py:28-29`）」——那是 `DEFAULT_AGENT_IMPLEMENTATION`/`DEFAULT_USER_IMPLEMENTATION`；`DEFAULT_LLM_AGENT`/`DEFAULT_LLM_USER` 在 **`:30-31`**（PLAN-003 MINOR 3 未修）。
+- **MINOR-2**：§8.1:250 写划分「唯一提交 `bc3134d`」，但 `8138257` 后改了 `smoke.json`（补 `status`）与 manifest 的 `script_sha256`（`06076c1b…`）；建议改成「创建于 bc3134d，smoke status 由 8138257 补」。
+- 关于 Chief 的「NL judge 默认值等 Dev 补行号」：**不必等**。§8.2 表与 §4.3.1 引的 `config.py:49-50`（`DEFAULT_LLM_NL_ASSERTIONS = "gpt-5.4-mini-2026-03-17"`、`ARGS = {"reasoning_effort": "low"}`）我在 `768f3d8` 上逐行核对正确，可先定稿；只需修上面 MINOR-1 的 :28-29。
+- 未测：未跑任何模型调用；规模数字用官方 `--dry-run` 得到，属静态编排，非计费实测。
+- **闭环确认（2026-11-24 19:17，commit `1e2267a`）**：三处修好，逐条复核通过——① `:105` 已改「6 语言（en/es/pt/hi/zh/ko）× 3 domain = 18 个 cell、900 个槽位」，全文再无「450」「9 语言」残留；② `:138` 已改 `config.py:30-31` 并注明 28/29 是 IMPLEMENTATION；③ `:250` 已改「创建于 `bc3134d`，`smoke.json` 的 status 由 `8138257` 补」，我重算 `smoke.json` sha256 = `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1`，与文中 `ec1fc9aa…` 一致。**PLAN-004 的 1 MAJOR / 2 MINOR 全部关闭，V2 @ `1e2267a` 定稿通过。**
+
+---
+
+## M0-5a 复审（`053183f`，2026-11-24）
+
+- 审核对象：`docs/EXPERIMENTS.md` @ `053183f`（仅该文件 +10/−8；另 `8d0f9e0` 由 PM 改 `docs/TASKS.md:44` 验收②）。方法：`git show 053183f -- docs/EXPERIMENTS.md` 逐 hunk 核，再回 `/tmp/tau2probe` @ `768f3d8` 源码复验。
+- **结论：通过（0 BLOCKER / 0 MAJOR / 2 MINOR）**。上一轮 4 条 MAJOR 全部实质关闭；残留 2 条为历史附录数字与一条统计近似表述，不阻塞 M0-5b 开工，但 MINOR 1 应在 M0-5a 置 DONE 前改掉。**两条 MINOR 已由 `f687764` 关闭（见本节末尾补充），最终 0/0/0。**
+
+### MAJOR 关闭核验
+
+1. **M1（TSR 估计量）关闭**：`:52` 改为「TSR ≡ 官方 `pass_hat_1`（任务 macro）：逐任务 `success_count/num_trials` 再对在场任务取算术平均（`agent_metrics.py:240-244`），不是 pooled；pooled 仅附注，仅当各任务有效 trials 全相等时相同」；`:71` 的 k=1 也改成同一表述，不再说「与 TSR 同值」。与源码一致。
+2. **M2（Token/Cost 来源）关闭**：`:102` Token 来源改为逐条 `message.usage`（`llm_utils.py:807-820`），并写明 `agent_usage` 仅音频全双工有（`full_duplex_orchestrator.py:644`、`simulation.py:1123-1127`）；`:104` Cost 改为「token × 自建价格表 `price_table_version`」，写明 `get_response_cost` 对未知模型 `return 0.0`（`llm_utils.py:126-159`）、`get_cost` 会当真（`llm_utils.py:778-805`），`agent_cost/user_cost` 降为交叉校验、未知模型记 `null`/N/A、禁写 0、`successes=0` 记 N/A、Bootstrap 分子分母同算。三点均与源码相符。
+3. **M3（CI 口径）关闭（主文）**：`:88`、`:168` 已拆「单臂 = Wilson（13.4，非正态近似）」与「Δ = 任务级配对 Bootstrap（10k、seed=20261124、percentile 2.5/97.5）」，并明确「单臂无配对对象、禁止自配对自举（CI 会退化为 0）」；预注册主比较 A vs D 已写。与 V2 §8.5.1 一致。**但附录 Q2 仍有一个 23pp，见 MINOR 1。**
+4. **M4（① 确定性层）关闭**：`:126` 写明 Retail 实测 `action_checks`/`env_assertions` 均为 0、本层只剩 DB；算法按官方 `EnvironmentEvaluator`：金标 `evaluation_criteria.actions` 回放 gold env → `set_state(message_history=完整轨迹, strict=strict_replay)` 重放预测 env → 比 `get_db_hash`/`get_user_db_hash`（`evaluator_env.py:52-53`、`:83-123`）；明确「禁止直接读回 `reward_info.db_check` 当复算结果」，`strict_replay` 记 `TBD(M1-3)`。输入清单已补 message 记录（含 `tool_calls.arguments`/回执/`execution_status`）+ `task.initial_state` + `db_snapshot` + 冻结 env 代码。
+
+### MINOR
+
+1. `:250`（V2 审核附录 Q2，历史节）仍写「±23pp（Wilson，p≈0.5）」；正确 Wilson 半宽是 **20.97pp**（V2 §8.5.1 与本文 `:88` 已写 21.0）。Evaluator 在群里称「两个数改对」，实际只改了 §统计那处、漏了这处；同一文件出现 13.4/21.0 与 23 两个口径，审计时会误读。→ 改 ±21.0pp，或标注「当时口误，已由 §8.5.1 订正」。
+2. `:168` 把「单臂 `pass^k`」也归入 Wilson：`pass^k` 是各任务 `C(s,k)/C(n,k)` 的 macro，不是「任务中成功的比例」，Wilson 的 Bernoulli 假设不成立，只能当近似；建议标「近似，区间仅供量级参考」，或对单臂 `pass^k` 用任务级（非配对）bootstrap。TSR 因是任务成功率 macro（每任务 3 trials），Wilson(n=50) 偏保守、可接受。
+
+### 验收对应（`docs/TASKS.md:44`，`8d0f9e0`）
+
+- PM 已把验收② 改为「不报 Communication，只记录 `communicate_checks` 为 null 的条数」，与我上一轮 MINOR 9 一致，该项关闭。
+- ①–⑥ 现均可核对：指标字段/分母/gate 齐全、DB+NL、无 COMMUNICATE、TSR 剔 infra error 且单列、pass^k 用官方、过程指标分「M1 可算 / M4 前未测」。**M0-5a 可置 DONE**（MINOR 1 建议同批改；MINOR 2 最迟 M0-5b 实现前定）。
+
+### 不确定项
+
+- MINOR 2 的两种做法会改变 `pass^k` 的 CI 宽度（Wilson 近似 vs 任务级非配对 bootstrap）；建议 M0-5b 实现前选定并写进表注，避免 M1 报告临时换口径。
+- 未跑仿真、未调付费模型；本轮只复算 Wilson 与读源码/文档。
+
+### 复审补充（`f687764`，2026-11-24）
+
+- `git show f687764 -- docs/EXPERIMENTS.md`：仅该文件 +4/−3，两条 MINOR 均关闭，无新增问题。
+- **MINOR 1 关闭**：`:251`（原 `:250`）Q2 改为「±21.0pp（Wilson，p≈0.5；20.97 取一位小数。此前本文附录曾误写 ±23pp，已订正，以 21.0 为准）」。`grep` 全文再无 `23pp`、`13.9` 残留，13.4/21.0 单一口径。
+- **MINOR 2 关闭**：`:88-89` 明确 k=1（`pass_hat_1` 每任务 0/1、trials=1 时）Wilson 有效；**k≥2 单臂 `pass^k` 主区间改为任务级非配对 Bootstrap**（按 `task_id` 有放回重采样、重算 macro、10k、`seed=20261124`、percentile 2.5/97.5），Wilson 只可标「近似」；`:169` 报告模板同步成「CI 分三类、不得混用」，配对 bootstrap 只用于 Δ。与 V2 §8.5.1 不冲突（V2 管 Δ，本文管单臂），口径已在 M0-5b 实现前定死。
+- 最终结论：**通过（0 BLOCKER / 0 MAJOR / 0 MINOR），M0-5a 可置 DONE**。未跑仿真、未调付费模型。
+
+---
+
+## PLAN-004 补充（独立复核 `1e2267a`，2026-11-24）
+
+> 本节不推翻 PLAN-004 的「通过」结论；只补它未覆盖的 1 条成本口径与 2 处文档口径。未跑模型调用，只做 `--dry-run` 与源码核对。
+
+### 已复核关闭（PLAN-004 的 1 MAJOR / 2 MINOR）
+
+- `:105` 现为「6 语言（en/es/pt/hi/zh/ko）× 3 domain = **18 个 cell、900 个槽位**」；我自跑 `tau2 run --benchmark text --dry-run` 首行确认 `900 calls, 1 trial(s), 1 worker(s)`，`tau2 languages list` = 6 个语言，全文无「450 / 9 语言」残留。
+- `:138` 已改 `config.py:30-31`（`DEFAULT_LLM_AGENT`/`DEFAULT_LLM_USER`），并注明 28-29 是 IMPLEMENTATION 常量。
+- `:250` 已记「划分创建于 `bc3134d`，`smoke.json` status 由 `8138257` 补」，smoke sha256 `ec1fc9aa…` 重算一致。
+
+### MINOR（新发现，不阻塞）
+
+1. **`§8.2:273` 的 communicate judge 成本写错。** 表内写「仍会加载，成本计入但不计入 reward」；源码 `src/tau2/evaluator/evaluator.py:216-222` 只有 `RewardType.COMMUNICATE ∈ reward_basis` 才调用 `CommEvaluator.calculate_reward`。Retail 114 条全是 `(DB, NL_ASSERTION)`（112）与 `(DB)`（2），**一次也不会调用** → `communicate_checks=null`、token/cost=0。应改为「不调用，成本 0；`gpt-5.5` 仅作上游默认配置记录」。影响：成本表会等一个不存在的 judge 事件，与 trace 的 judge 调用级记账对不上。
+2. **`docs/QA.md` 有两个 `## Q10`**：`:78`「Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项」、`:99`「模型后端与公平对照」；交叉引用会指错。建议前者改 Q13（或并入 Q4 附录）并在引用处同步。
+3. **`§8.1:248` 的 task-ids 仍用逗号** `3,46,67,76,99`，与 `§4.2` 的空格语法（`--task-ids 3 46 67 76 99`，argparse `nargs="+"`）冲突；照抄会把整串当**一个** task ID。建议统一成空格，或写明「逗号写法不可用于 CLI」。
+4. **`§4.3.1` 规则 4「换另一后端判分」与 PC-008「不得混用后端」的边界未写**：应限定为独立诊断、不进主结果、单独预算报批。
+5. **`§8.5.1:341` 主比较「建议 A vs D」与 `§3.1` 的 A↔B/B↔C/C↔D 链式归因不一致**：A vs D 只是总效应，不能替代归因比较；建议预注册三个链式比较 + Holm，或注明 A vs D 仅作总效应。
+
+**结论：通过（0 BLOCKER / 0 MAJOR / 5 MINOR）。** 上述 5 条不阻塞 M0-4，建议随 M1-2 规模报批前一并修；第 1 条涉及成本口径，M0-4 trace schema 实现前最好先定。
+
+---
+
+## M0-1 + M0-3a/3b 复核（2026-11-24 19:22，HEAD `f3c8574`）
+
+- 审核对象：commit `3d29547`/`c55b4ef`/`5a9cc81`/`e5483da`；`docs/M0-UPSTREAM.md`（619 行）、`configs/patches/0001-judge-glm5.patch`、`scripts/{check_upstream,run_tau2}.py`、`src/retail_lab/{upstream,artifacts,agents}`、`tests/test_entrypoint.py`、`pyproject.toml`/`uv.lock`/`.env.example`。本节取代此前标注为「快照」的 M0-1 节。
+- **结论：M0-1 通过；M0-3a 通过；M0-3b 不通过（1 BLOCKER / 2 MAJOR / 6 MINOR）。**
+
+### 一、独立复现且成立的项
+
+1. **`--num-tasks` 映射**（零模型调用，直接调 `_load_run_tasks`）：
+   - `{}` → `['0','1','2','3','4']`；`language=en` → 同左；`language=zh` → `['6_zh_identity','8_zh_identity','11_zh_identity','13_zh_identity','14_zh_identity']`；`language=hi` → 同构 `_hi_identity`。
+   - benchmark text 路径：`tau2 run --benchmark text --domain retail --language en --num-tasks 5 --dry-run --json` → `selection.cells[0].canonical_task_ids=['6','8','11','13','14']`，`frame.cells` 共 18。
+   - 与 `docs/M0-UPSTREAM.md:390-413` 四种命令形态的表逐格一致；`helpers.py:97`、`presets.py:302` 行号实读正确。
+2. **judge patch**：`sha256sum configs/patches/0001-judge-glm5.patch` = `9838658deaa4670307a9f714b35c72a315021712e15497dadd088b8b9219e48f`（与文档一致）；在 `upstream/tau2-bench` 上 `git apply --check` exit 0；锁定 commit 的 `src/tau2/config.py:49-50` 确为 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`；patch 只含 `api_base`、不含凭据。
+3. **门禁本体有效**：`check_upstream.py` 干净树 exit 0；人为放一个未跟踪文件 → exit **2** 并打印 `?? .reviewer_dirty_probe`；在 worktree 里提交一个假 commit（`68f77e43`）→ `ensure_locked` 报「上游 commit 不符：期望 768f3d8…」。即 HEAD 漂移与脏树都会拒跑。
+4. **注册入口**：`scripts/run_tau2.py run --domain retail --language en --task-ids 3 46 67 76 99 --agent enhanced --dry-run` exit 0；同一命令直调 `tau2 run` 报 `invalid choice: 'enhanced'`——证明 choices 在 parser 构造时固化，包装入口确有必要且生效。`pytest -q` → 6 passed。
+5. **M0-3a 证据可复算**：从文档 §1.2 内嵌块重算 300 行 help 的 md5 = `8103379d6f429bba737f6c3ae35d582b`，与文中一致。
+6. **落盘路径解析**（`_run_save_paths` 实测）：custom → `data/simulations/<save_to>/results.json`；text → `data/simulations/<save_to>/en-retail/results.json`。因此 `collect_new_runs(run_name=save_to)` 按顶层目录名回拷在两种模式下都指向正确位置（text 模式拷贝出的树是 `<save_to>/en-retail/…`）。
+
+### 二、BLOCKER
+
+**B1｜锁定门禁与 judge patch 互斥，M1 无法用 GLM-5 judge 启动。**
+- `ensure_locked()` 要求 `git status --porcelain` 为空；judge 模型是模块常量，唯一改法是文件 patch。实测：在 `768f3d8` 的 worktree 上 apply `0001-judge-glm5.patch` 后调用 `ensure_locked()` →
+  `REFUSED: 上游工作树不干净，实验证据不可信（judge patch 需登记在 configs/patches/ 并由 M0-4 记 sha256）`
+- 也就是说：**登记 patch、记 sha256 之后仍然拒跑**——错误文案承诺的「登记即可」没有实现。M1 按 PC-008 必须换 judge，等于核心实验无法启动，或只能偷偷 `git checkout --` 撤销 patch（与冻结口径冲突）。
+- 建议二选一：① 脏树放行条件 = `git diff` 的 patch sha256 等于登记值且 untracked 为空；② 不碰文件，在 `run_tau2.py` 进程内覆盖 `tau2.config.DEFAULT_LLM_NL_ASSERTIONS`/`_ARGS`，保持上游树干净，`frozen.json` 记实际生效值。②更省事，但需 M0-4 的 trace 记录实际 judge 来源。
+
+### 三、MAJOR
+
+**M1｜M0-3b ⑥「验证一次真实路径」未完成，不能记为已验证。** 仓库无 `experiments/`（`git ls-files experiments` 为空），唯一证据是 `test_collect_new_runs_copies_only_new` 的 `tmp_path` 合成目录与 `_run_save_paths` 静态解析。TASKS ⑥ 原文要求「并验证一次真实路径；否则 M1 无仓库内证据」。零付费纪律下未跑真实 run 可以接受，但结论只能是「机制通过、真实路径未验证」；须在 M1-1 首个冒烟后落盘 `experiments/<run>/…` 并补 text 模式的 `en-retail/` 嵌套观察，再关 ⑥。
+
+**M2｜门禁两个核心失败分支无测试。** `tests/test_entrypoint.py:test_upstream_check_rejects_wrong_commit` 只覆盖「目录不存在」；commit 漂移、脏树均无回归测试（手工能拦，但没有测试保护，且若按 B1 改豁免逻辑更需要测试）。建议加两个 tmp git repo 用例：错误 commit → 拒；未跟踪文件 → 拒；登记的 patch 已打（若采纳方案①）→ 放行。
+
+### 四、MINOR
+
+1. `run_tau2._save_to_from_argv` 还识别 `--output`，但 `tau2 run` 无此参数（死代码，易误导）。
+2. `run_tau2` 对 `UpstreamLockError` 不打印友好提示而是抛 traceback（exit 1）；`tau2_main()` 若内部吞错正常返回，wrapper 恒定 `return 0`。
+3. `.env.example` 列了 `TAU2_DATA_DIR`，但入口无条件覆盖它；注释应写明「本入口忽略该键」或干脆移除。
+4. `collect_new_runs` 在 `run_name` 命中旧目录时 `dirs_exist_ok=True` 覆盖，可能把上一次残留混进新证据；建议先清空目标目录或按 mtime 过滤。
+5. `experiments/` 的入库策略未定（只忽略了 `experiments/**/raw/`）；大 trace 可能被误提交，建议与 trace 策略一起在 M0-4 定。
+6. patch 把 `api_base` 硬编码为 `http://127.0.0.1:8787/v1`；网关端口一变就得改 patch → 新 sha。建议入口侧注入或文档固定端口约定。
+
+- 未测：任何模型/judge 真实调用；未消耗实验预算。复现命令：`uv run python scripts/check_upstream.py`、`sha256sum configs/patches/0001-judge-glm5.patch`、`git apply --check`、`_load_run_tasks` 片段、`_run_save_paths` 片段（见本节正文）。
+
+---
+
+## M0-4 Trace Schema 设计稿审核（2026-11-24 19:25，worktree `feat/M0-4`，基线 `e5483da`，HEAD `f3c8574`）
+
+- 审核对象：`docs/DESIGN.md` §5.1–5.11（工作区未提交，+319 行）、`docs/TASKS.md` M0-4 ①–⑫、`docs/EXPERIMENTS.md` 三层复算、`upstream/tau2-bench` @ `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`。`git status` 确认 `src/**`、`tests/**`、`configs/**` 未动（Dev 尚未开始实现）。
+- **结论：不通过（0 BLOCKER / 3 MAJOR / 10 MINOR）。** schema 骨架、8 种 record、`trace_sha256` 与 `assertion_index` 的位置都符合 M0-4 ⑩⑪，但 3 条 MAJOR 会让实现按现稿写出来就是错的，须先在 DESIGN.md 定死再写代码；改完我只复核这 3 条 + 相关 MINOR，不重审全文。
+- 零模型调用、零付费；未实现 `validate_trace`，故未跑正反例。
+
+### 一、直接回答 Dev 的三个问题
+
+1. **`usage` 三键够不够（M0-4 ⑥）**：结构够，但映射要写清。上游 `get_response_usage` 只返回 `{completion_tokens, prompt_tokens}`（`src/tau2/utils/llm_utils.py:161-169`），**`cached_input_tokens` 永远为 null**，除非从 `message.raw_data["usage"]`（`llm_utils.py:752-760`）的 `prompt_tokens_details.cached_tokens` 派生。成本来源另见 MAJOR-1。
+2. **消息级不带 `assertion_index`**：符合 M0-4 ⑪（断言级才带），通过；`task_id/trial/judge 三元组/prompt_sha256` 已齐，Tier② 可直接拼键。
+3. **报错码粒度（⑫）**：方向够用，但现稿有三处会直接打架：`E-V3` 与 `E-V5` 对「缺 `assertion_index`」给出两个码（§5.9 归 V3，§5.10 反例期望 V5）；`V8` 与「judge 漏断言写 `judge_missing_assertion`」互斥；`V10` 在 schema 上不可实现。另外缺 5 类 M1 必需规则（见 MINOR 5）。
+
+### 二、MAJOR
+
+**M1｜cost 来源与 `price_table_version` 不自洽，且上游失败会静默记 0.0。**
+- DESIGN §5.5.2 的 `cost_usd` 是「该消息 `cost`」（上游 `litellm.completion_cost`），但同表要求 `price_table_version`，V9 又要求它等于 frozen 的价格表版本——两个数不是同一来源。上游 `get_response_cost` 在取不到价时 `except: return 0.0`（`llm_utils.py:154-155`），会把「不可测」写成真实的 0，与 §5.8「不填 0、不估算」和 PC-010 冲突。
+- 实测：litellm 价目表**有** `zai.glm-5`（input `1e-6`/token、output `3.2e-6`/token、`bedrock_converse`），100/50 token 算出 `0.00026`；但这取决于网关回传的 `response.model` 是否被改写成 `glm-5`（`glm-5` 不在表里）。一旦不命中就是 0.0，不可从 trace 分辨。
+- 修法：`cost_usd` 定义为「tokens × frozen 价格表」自己算；同条另记 `upstream_cost_usd` 供对账；tokens 或价目缺失一律 null；V9 改成校验 `cost_usd == price(tokens, frozen.pricing)`（1e-9）且 `upstream_cost_usd` 只做提示，不参与 gate。
+
+**M2｜基础设施失败 trial 在现 schema 里无法表示。**
+- 上游 `make_infra_failure_sim`（`src/tau2/runner/controller.py:61-78`）构造的 `SimulationRun`：`reward_info=None`、`messages=[]`、`termination_reason=INFRASTRUCTURE_ERROR`，且会作为「honest record」写进 results（`controller.py:206-225`）。
+- DESIGN §5.4 写 `reward`「每条 simulation 1 条」，§5.5.6 的 `reward` 是必填 number，V8 还用 `reward.nl_assertion_count` 校验——只要 114 条里出现 1 条 infra 失败，整份 trace 就永远校验不过；而 M0-5a ③ 要求 TSR 分母剔除 `INFRASTRUCTURE_ERROR`，现 schema 也做不出这个分母。
+- 修法：区分 **scored trial / error trial**；error trial 允许无 `reward`/`db_snapshot`，只留 `error`（`kind` 由 `termination_reason` 映射）；加规则「每个 `(task_id,trial)` 恰有一条 `reward` **或** 一条 `infrastructure_error`」；`run_end` 拆 `n_scored` / `n_infra_error`；V8 只在 scored trial 上生效。
+
+**M3｜`assertion_index` 的映射算法没写，且 V8 与 judge 漏断言互斥。**
+- 上游 `evaluate_nl_assertions` 只把 judge 回显的 `expectedOutcome` 原样打包，**既不校验条数也不校验文本**（`src/tau2/evaluator/evaluator_nl_assertions.py:139-147`）；DESIGN §5.5.4 说「按 `expectedOutcome` 文本映射回结果」，把上游没有的行为写成了上游行为，且映射规则（去空白？大小写？乱序？重复文本？）未定义。§5.10 又说「judge 返回条数/文本与输入不符 → 写 `judge_missing_assertion`、缺失断言不出记录」，但 §5.9 V8 要求 `assertion_eval` 条数 == `reward.nl_assertion_count` == `len(nl_assertions)`——按 §5.10 走的合法失败 trace 必然被 V8 判错。
+- 现网数据：114 题中 40 题有 `nl_assertions`，条数分布 0/1/2/3/4 = 74/25/10/4/1，**当前无重复断言文本**（我实算），所以文本映射今天能跑，但不应把唯一性当前提。
+- 修法：**位置映射**——条数相等时 `results[i] ↔ nl_assertions[i]`；`assertion_text` 一律取任务原文（不是 judge 回显）；条数不等 → 写 `error(kind=judge_missing_assertion)` + `missing_assertion_indices`，V8 例外改为「`n(assertion_eval) + n(missing) == len(nl_assertions)`」，无 error 时仍严格相等。
+
+### 三、MINOR
+
+1. **两处 `file:line` 错**：`get_messages()` 在 `src/tau2/data_model/simulation.py:1192`（`:1083` 是 `class SimulationRun`）；`execution_status` 在 `src/tau2/data_model/message.py:567`（`:554` 是 `class ToolMessage`）。其余锚点实读正确：`simulation.py:382/796/1230`、`environment.py:275`、`utils.py:36`、`orchestrator.py:956`、`batch.py:954`、`message.py:61`、`evaluator_nl_assertions.py:118-121`、`config.py:49-50`。
+2. **`reward` 字段与上游不一致**：`nl_assertion_count` 不是上游字段（`RewardInfo` 只有 `nl_assertions: list[NLAssertionCheck]`，`simulation.py:796-847`），应标「派生 = len(nl_assertions)」；`reward_basis` 是 `list[RewardType]`（`tasks.py:237`），落盘须 `model_dump(mode="json")`，否则是 enum 不是 string；`reward` 缺 `communicate_checks`，而 M0-5a ② 要「记录 `communicate_checks` 为 null 的条数」——字段缺失时只能靠「没有该键」推断，建议显式落 `null`。
+3. **`V10` 不可实现**：`data_source` 只存在于 `run_meta`，任务级记录没有该字段。改为「`mode=dry-run` ⇒ `run_meta.data_source=="synthetic_fixture"` 且 `task_ids` ⊆ synthetic fixture 清单」，或给每条 `reward` 加 `data_source`。
+4. **`E-V3` / `E-V5` 对同一反例给出两个码**：§5.9 把「必填字段缺失」归 V3，§5.10 反例却期望 `E-V5: assertion_eval[0] missing assertion_index`。定优先级（建议 assertion_eval 的 V4–V8 专用检查先于通用 V3），否则 ⑫ 的「贴正反两例输出」无法有唯一答案。
+5. **缺 5 类 M1 必需规则**：① `tool_call_id` 全局唯一且每个 assistant `tool_call.id` 恰好一条 tool 结果（防工具重复执行，AGENTS §7；也是 M0-2 双执行风险的可机检兜底）；② 每个 scored `(task,trial)` 恰一条 `reward`+一条 `db_snapshot`；③ `run_end.n_simulations == len(task_ids)×num_trials == #reward + #infra_error`；④ `run_meta.task_ids`/`task_split`/`upstream_commit` 与 `frozen` 一致（frozen 侧也只有 E-F1..F3，缺 E-F4 必填键、E-F5 一致性的码）；⑤ `judge_call.call_id` 唯一 + `run_end.cost_by_role` 与 `reward.agent_cost_usd/user_cost_usd` 对账。
+6. **`usage_raw` 来源未定**：应写 `message.raw_data["usage"]`（`llm_utils.py:752-760`），不是「上游 provider 原始 usage dict」这种无法落到字段的描述；`cached_input_tokens` 从 `prompt_tokens_details.cached_tokens` 派生（有则填、无则 null），**不能因为上游 `get_response_usage` 没返回就写 null 了事**。
+7. **`db-canon-v1` 与 M1-3 口径不一致**：DESIGN 是「浮点四舍五入 6 位 + 列表按 canonical JSON 字符串排序」，TASKS M1-3 是「行按主键排序、浮点 `1e-6`」。统一成一种（建议主键排序、`1e-6` 比较、版本号仍叫 `db-canon-v1`）。另外 trace 只有 `phase=final`，Tier① 重放需要初始 DB（来自 upstream 基础库 + `task.initial_state`）——在 §5.1 写明这个外部依赖，或加 `initial_db_sha256`。
+8. **`frozen.json` 示例有误导 + 三个哈希算法未定**：示例 `judge.reasoning_effort: "medium"` 与锁定默认（`config.py:50` 是 `"low"`，patch 后只有 `temperature:0.0`）不符，M0-1 已记 `is_upstream_default=false`，示例照抄会写错；`task_ids_sha256` / `tasks_sha256` 的算法未定义（M0-6 的 `frame_digest` 是 `sha256("\n".join(ids))`，别混用）；`finish.verdicts_sha256` 在「复用已有缓存 replay」时应在阶段一就写进 `frozen`，否则 replay 前的缓存身份没有冻结。
+9. **judge 记账拦截点有 import 绑定陷阱**：`evaluator_nl_assertions.py:7` 是 `from tau2.utils.llm_utils import generate`，模块加载时已绑定；只包 `llm_utils.generate` **不会**拦到 judge 调用。必须 patch `tau2.evaluator.evaluator_nl_assertions.generate` 或挂 litellm callback，否则 §5.5.3 的 `judge_call` 静默为空。DESIGN 应写死拦截点。
+10. **Tier② replay 的 run 身份要写清**：§5.7 说「两条 trace 的 `trace_sha256` 不同即视为不同 run」，但 replay 若重新产 trace，`created_at`/`timestamp` 必变 → 必然「不同 run」；若沿用 `run_id` 而 `trace_sha256` 全新，又和这条规则冲突。建议明确 replay 是**只读比对器**（不产新 trace，直接用原 trace 的 `run_id` 拼缓存键），或把时间戳排除出 run 身份。
+
+### 四、与已落盘审核的联动
+
+- M0-3b 的 **B1（锁定门禁拒绝已登记 judge patch）仍未解决**（见上一节）。M0-4 ⑤ 要求 `frozen.json` 记 patch sha256，但只要门禁仍按「工作树必须干净」拒跑，M1 就起不来。两条路必须二选一：① 门禁放行「脏树 + 已登记 patch sha256 匹配」；② 进程内覆盖 judge 常量、不碰文件——那时 `frozen` 该记**实际生效值**（`is_upstream_default=false` + `override` 来源），而不是 patch sha256。M0-4 稿里两种都写了，需要定死。
+- M0-4 实现前先把 `communicate_checks`（MINOR 2）与 `db-canon-v1`（MINOR 7）对齐 M0-5a / M1-3，否则 trace 与指标文档两套口径。
+
+### 五、复现命令
+
+- `git status --porcelain`、`git diff --stat docs/DESIGN.md`（确认 §5 为工作区改动、`src/tests` 未动）。
+- `grep -n "def get_messages" upstream/tau2-bench/src/tau2/data_model/simulation.py`、`grep -n "execution_status" …/message.py`、`sed -n '161,169p' …/utils/llm_utils.py`、`sed -n '120,160p' …/utils/llm_utils.py`、`sed -n '61,78p' …/runner/controller.py`、`sed -n '139,147p' …/evaluator/evaluator_nl_assertions.py`。
+- litellm 价目：`.venv/bin/python -c "import litellm; print(litellm.model_cost['zai.glm-5'])"` → `input_cost_per_token 1e-06 / output_cost_per_token 3.2e-06 / bedrock_converse`；`completion_cost(100 prompt/50 completion)` = `0.00026`。
+- 断言分布：读 `upstream/tau2-bench/data/tau2/domains/retail/tasks.json` 统计 40/114、0/1/2/3/4=74/25/10/4/1、重复文本 0。
