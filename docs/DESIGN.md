@@ -89,7 +89,7 @@ experiments/<exp-id>/
 | `message` | 每个有 `messages` 的 simulation N 条（= 上游 trajectory 长度，含 `evaluated=false` 的提前终止轨迹；infra-error 的 `messages=[]` 故 0 条） | 对话与工具回执 | task_id、trial、turn_idx、role、actor、tool_calls、usage |
 | `judge_call` | 每个 judge 调用 1 条 | judge 调用级记账 | purpose、provider/model/revision、prompt_sha256、tokens、cost |
 | `assertion_eval` | 每条 nl_assertion 1 条 | Tier② 缓存键载体 | task_id、trial、assertion_index、assertion_text_sha256、met、prompt_sha256、judge |
-| `db_snapshot` | 每条 simulation 1 条（收尾） | Tier① DB 重放 | task_id、trial、db_sha256、db、upstream_db_hash |
+| `db_snapshot` | 每条非 infra-error simulation 1 条（收尾） | Tier① DB 重放 | task_id、trial、db_sha256、db、upstream_db_hash |
 | `reward` | 每个**有 `RewardInfo` 的** simulation 恰 1 条（含未进入评估的 0.0，见 §5.5.6 `evaluated`）；仅 infra-error trial 不出 reward，改出 `error(kind="infrastructure_error")` | 官方评估结果原样落盘 | evaluated、reward、reward_basis、db_check、action_checks、communicate_checks、nl_assertions 计数 |
 | `error` | 0..N | 基础设施/任务/评估异常分开统计 | kind（含 `infrastructure_error` / `judge_missing_assertion`）、task_id、trial、message、retryable |
 | `run_end` | 恰好 1（最后一行） | run 汇总与收尾 | tokens_by_role、cost_by_role、n_simulations、n_scored、n_infra_error、n_errors |
@@ -269,7 +269,7 @@ experiments/<exp-id>/
 | `record_kind` | string | 是 | `"run_end"` |
 | `finished_at` | string | 是 | ISO-8601 UTC |
 | `n_simulations` | integer | 是 | 期望 = len(task_ids) × num_trials |
-| `n_scored` | integer | 是 | = `#reward`（**含** max_steps 等 `evaluated=false` 的 0.0）；**TSR 分母 = `n_scored`**，只剔 infra |
+| `n_scored` | integer | 是 | = `#reward`（**含** max_steps 等 `evaluated=false` 的 0.0）；这是**参与汇总的 trial 池**（只剔 infra），TSR 按任务 macro 计算，见 §5.5.6 |
 | `n_not_evaluated` | integer | 是 | = `#reward(evaluated=false)`，**仅诊断**，不参与 TSR 分母 |
 | `n_infra_error` | integer | 是 | = `#error(kind="infrastructure_error")`；`n_scored + n_infra_error == n_simulations`（V11） |
 | `n_errors` | integer | 是 | `error` 记录总数（含非 infra 错误，含 `judge_missing_assertion`） |
