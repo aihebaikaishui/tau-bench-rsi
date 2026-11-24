@@ -592,11 +592,42 @@ def _load_tasks(task_ids: list[str]) -> list[Any]:
     return [tasks[task_id] for task_id in task_ids]
 
 
+SPLITS_DIR = REPO_ROOT / "data" / "splits" / "retail50"
+
+
 def _check_subset(task_ids: list[str], subset: str, *, allow_partial: bool) -> None:
-    """`task_ids ⊆ subset`；Test 必须整 50 条，除非显式 `--allow-partial`（DESIGN §5.11）。"""
+    """`task_ids ⊆ subset`；Test 必须整 50 条，除非显式 `--allow-partial`（DESIGN §5.11）。
+
+    两处 subset 目录：
+    - 上游 `data/tau2/task_subsets/<name>.json`（Test=retail_50，sha 由 benchmark manifest 冻结）；
+    - 本仓库冻结划分 `data/splits/retail50/<name>.json`（test/dev/regression/holdout/smoke，M0-6）。
+    """
+    project_path = SPLITS_DIR / f"{subset}.json"
+    if not (UPSTREAM_DIR / "data" / "tau2" / "task_subsets" / f"{subset}.json").exists() and project_path.exists():
+        payload = json.loads(project_path.read_text(encoding="utf-8"))
+        if payload.get("status") != "FROZEN":
+            print(f"{project_path} 未 FROZEN（status={payload.get('status')!r}），不允许跑实验", file=sys.stderr)
+            raise SystemExit(2)
+        subset_ids = payload["task_ids"]
+        extra = [task_id for task_id in task_ids if task_id not in set(subset_ids)]
+        if extra:
+            print(f"task_ids 不在冻结划分 {subset}：{extra}", file=sys.stderr)
+            raise SystemExit(2)
+        if len(task_ids) != len(set(task_ids)):
+            print(f"task_ids 有重复：{task_ids}", file=sys.stderr)
+            raise SystemExit(2)
+        if not allow_partial and len(task_ids) != len(subset_ids):
+            print(
+                f"划分 {subset} 有 {len(subset_ids)} 条，只给了 {len(task_ids)} 条；"
+                "小规模标定请加 --allow-partial",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+        return
+
     path = UPSTREAM_DIR / "data" / "tau2" / "task_subsets" / f"{subset}.json"
     if not path.exists():
-        print(f"subset 不存在：{path}", file=sys.stderr)
+        print(f"subset 不存在：{path}（本仓库划分目录 {SPLITS_DIR} 也没有 {subset}.json）", file=sys.stderr)
         raise SystemExit(2)
     payload = path.read_bytes()
     import hashlib

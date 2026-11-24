@@ -523,3 +523,14 @@ def test_max_steps_defaults_to_locked_200(rt, monkeypatch, tmp_path):
             ]
         )
     assert captured["max_steps"] == 200
+
+
+def test_smoke_split_uses_project_frozen_ids(rt):
+    """本项目冻结划分 data/splits/retail50/smoke.json = 3 46 67 76 99（M0-6）。"""
+    rt._check_subset(["3", "46", "67", "76", "99"], "smoke", allow_partial=False)
+
+
+def test_smoke_split_rejects_id_outside(rt):
+    with pytest.raises(SystemExit) as exc:
+        rt._check_subset(["6"], "smoke", allow_partial=True)
+    assert exc.value.code == 2
