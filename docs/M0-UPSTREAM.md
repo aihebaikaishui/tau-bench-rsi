@@ -490,7 +490,7 @@ benchmark 模式强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`，`DEFAUL
 **关键取舍**
 
 1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
-2. **不沿用 `reasoning_effort: low`**：那是 GPT-5 系参数，GLM-5 网关不保证接受；改 `temperature=0.0` 固定确定性。**代价**：judge 行为与原论文设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
+2. **判分参数沿用上游默认 `{"reasoning_effort": "low"}`，不改 `temperature`**（V2 §4.3.1 / TASKS M0-4 ⑤）：只换模型、不动判分参数，才能把差异全部归因到 judge 模型而非解码设置。网关不认识 `reasoning_effort` 会静默忽略（实测不报错），整份入参照记进 `judge_record()["args"]`。**代价**：judge 行为仍与原论文的 GPT-5-mini 设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
 3. **验证状态**：机制证据见 `tests/test_judge.py`（覆盖两处模块常量、`generate` 包装幂等/可卸载、围栏剥离、未覆盖即拒跑、门禁脏树/commit 漂移回归）；真实调用见下。
 
 **真实调用证据（2026-11-24，1 次调用）**
@@ -551,10 +551,12 @@ uv run --no-sync python scripts/judge_smoke.py
  DEFAULT_LLM_ENV_INTERFACE_TEMPERATURE = 0.0
 ```
 
-关键设计取舍：
+> **历史留档（已被 ADR-0008 取代）**：下面这几条是当时「打文件 patch」方案的取舍，保留原文仅供追溯；最终方案是运行时覆盖、判分参数沿用上游 `reasoning_effort="low"`、不打 patch（见 §1.4 上文）。
+
+当时的关键设计取舍：
 
 1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
-2. **`reasoning_effort: low` 被去掉**：那是 GPT-5 系参数，GLM-5 网关不保证接受；改为 `temperature: 0.0` 固定确定性。**代价**：judge 行为与原论文设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，且不与官方分数直接横比。
+2. ~~**`reasoning_effort: low` 被去掉**~~（**已否决**：最终沿用上游 `reasoning_effort="low"`，只换模型不改判分参数）。
 3. **凭据不进 patch**：`api_key` 由环境变量注入（litellm 的 `openai/` provider 读 `OPENAI_API_KEY`）；patch 里只有 `api_base`。
 4. **未测（零模型调用纪律）**：patch 只做了静态校验，judge 真实调用未跑，留给 M1-1 冒烟时验证；若 GLM-5 不返回上游要求的 JSON 结构，`evaluator_nl_assertions.py` 的 `json.loads` 会直接失败，届时走 PLAN_CHANGES 报备再改。
 
