@@ -116,7 +116,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | 4 | M0-5b ④ | 测试用了非法 trace（`test_cost_missing_is_null_not_zero` 追加 `_reward("a",0,1.0)` 致 (a,0) 两条 reward，违反 V11） | **CLOSED**（`c40f64c`）：越界/重复 reward 不再静默丢弃，测试与断言同步修正 | Dev（已关） | 已关 |
 | 5 | M0-5b ⑤ | `test_all_infra_task_is_excluded_not_zero` 注释与断言相反（a=1/2→0.5、b 记 0→0.25） | **OPEN**（`c40f64c` 声称注释已与断言一致，PM 未逐行复核，Reviewer 可抽查） | Dev（测试） | 随 M1-1 |
 | 6 | M0-5b ⑥ | DESIGN §7 测试数过期（写 13 passed，实为 15）；验收③「贴输出」缺一次真实 CLI 输出 | **OPEN** | Dev | 随 M1-1 |
-| 7 | M0-7 ① | ADR-0011 工具链省略中间跳 | **CLOSED**（`c40f64c`）：补 `orchestrator.py:335` → `environment.get_response` → `environment.py:483` → `make_tool_call`（`:158`） | Dev（已关） | 已关 |
+| 7 | M0-7 ① | ADR-0011 工具链省略中间跳 | **CLOSED**（`c40f64c`）：补 `orchestrator.py:339` → `environment.get_response` → `environment.py:483` → `make_tool_call`（`:158`） | Dev（已关） | 已关 |
 | 8 | M0-7 ② | **B/C/D 组前置条件**：`scripts/run_trace.py` 没有 `retail_lab.agents.register_all()`，B/C/D 从 trace 入口跑会报 `Agent factory 'enhanced' not found` | **OPEN** | Dev | **B/C/D 组开工前（最迟 M2-1）** |
 | 9 | M0-7 ③ | DESIGN 状态行过期（第 3 行「骨架（M0-7 由 Dev 补全…）」、§5 头部「待 PM / Reviewer 复核」停在 M0-4 送审时） | **OPEN** | Dev（文档） | 随 M1-1 |
 | 10 | M0-7 ④ | §3.1 措辞「要求两个方法」但列出构造函数 + 两个方法 | **OPEN** | Dev（文档） | 随 M1-1 |

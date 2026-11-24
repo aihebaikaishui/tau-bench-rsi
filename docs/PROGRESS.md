@@ -412,6 +412,6 @@
 ## 2026-11-24 4 条 M0 复核 MINOR 关闭（PM 记录）
 
 - `28c675a`：工具执行成功率分母钉死为 `executed_ok / executed`、`rejected` 单列 → §4.2 #1 CLOSED（DESIGN:631 / EXPERIMENTS:105 / metrics.py:372 三处一致）。
-- `c40f64c`：`scripts/metrics.py` 入口先 `validate_trace` 并守 run 作用域（#3 CLOSED，实测 4 条 reward 的 `task_id` 改 `999` → rc=1 报 `E-V2 trace_sha256 重算不符`）；越界/重复 reward 不再静默丢弃（#4 CLOSED）；ADR-0011 补 `orchestrator.py:335 → environment.py:483 → :158` 中间跳（#7 CLOSED）。
+- `c40f64c`：`scripts/metrics.py` 入口先 `validate_trace` 并守 run 作用域（#3 CLOSED，实测 4 条 reward 的 `task_id` 改 `999` → rc=1 报 `E-V2 trace_sha256 重算不符`）；越界/重复 reward 不再静默丢弃（#4 CLOSED）；ADR-0011 补 `orchestrator.py:339 → environment.py:483 → :158` 中间跳（#7 CLOSED）。
 - 其余 **8 条 OPEN** 进 M1（不是 9 条：12 − 4 = 8）。#5（测试注释）虽随 `c40f64c` 提交，PM 未逐行核对断言，标 OPEN 待 Reviewer 抽查。
 - PROGRESS A.3「未提交改动」改为「无（工作树干净，HEAD `c40f64c`）」。
