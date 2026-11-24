@@ -30,6 +30,57 @@
 - `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，不参与任何实验、不得删除。
 - `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。重跑必须逐字节复现（`generated_at` 除外）。
 
+冻结依据（`data/splits/retail50/manifest.json`）：`status=FROZEN`、`frozen=true`、`decision={decision: Q4, approver: user, decided_at: 2026-11-24}`、五份 `<set>.json` 的 sha256 记在 `sets[*].sha256`；`generator.script_version=2.0.0` + 脚本 sha256。校验实际输出（2026-11-24）：
+
+```text
+retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes smoke⊂dev=yes
+official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes
+hashes:
+  tasks.json     8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8  (114 tasks)
+  split_tasks    ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20
+  retail_50      dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be
+ALL CHECKS PASSED
+```
+
+## 指标口径（M0-5a，定版 2026-11-24）
+
+依据：`tau2/metrics/agent_metrics.py`（`is_successful`、`pass_hat_k`、`get_metrics_df`）、`tau2/utils/llm_utils.py`（`get_cost`、`get_token_usage`），判定见 `docs/QA.md` Q6/Q10/Q11 与 PC-006/PC-009/PC-010。官方 Reward 与判定逻辑**不改**。
+
+### 结果主指标（只报这三个）
+
+| 指标 | 官方字段 / 计算 | 分母与缺失规则 |
+|---|---|---|
+| Task Success Rate（TSR） | `is_successful(reward)`：`1-1e-6 ≤ reward ≤ 1+1e-6` 记成功；TSR = 成功轨迹数 / 有效轨迹数 | 分母剔除 `termination_reason=INFRASTRUCTURE_ERROR`，剔除条数单列 `error_trials` |
+| Reward（avg_reward） | 官方 `AgentMetrics.avg_reward` = 轨迹 `reward` 算术平均 | 同上；`reward` = `reward_basis` 各分量**相乘**（Retail 112 条 `[DB, NL_ASSERTION]`、2 条 `[DB]`） |
+| NL_ASSERTION 通过 | judge 判定取与后作为 reward 分量；单列通过率仅作诊断 | judge 模型/版本/temperature/system prompt sha256 必须写进实验配置 |
+
+**不单列 DB Accuracy**：DB 是 reward 的乘积因子（哈希等价二值分量），只可作诊断（`db_check` 通过/失败条数）。
+**不报 Communication Accuracy**：Retail 114 条 `reward_basis` 中 COMMUNICATE 出现 0 次。
+
+### pass^k
+
+沿用官方 `pass_hat_k(num_trials, success_count, k) = C(success, k) / C(trials, k)`（`math.comb`；`trials < k` 官方直接报错，不返回 0）。先按任务算、再对任务取平均；只报 k ≤ 每任务实际 trial 数。基础设施错误在 `get_metrics_df` 阶段先剔除，不进入 trials 计数。
+
+### 统计与结论形式（5pp 已降级）
+
+- 主结论 = **效应量（ΔTSR 及其 95% CI）+ 任务级配对 Bootstrap（10,000 次、固定 seed=20261124、按 task_id 配对）+ 下界是否 > 0**。
+- 5pp 只作方向性期望、**不作验收目标**；n=50、p≈0.5 时单比例 95% CI 半宽约 ±13.9pp（Wilson）。
+- 每个数字必须带 n、剔除的 `error_trials`、集合名、是否含已知 issue 任务、是否剔除 Smoke。
+
+### 过程指标（只做诊断，不 gate Reward）
+
+| 指标 | 可否机械计算 | 现状 |
+|---|---|---|
+| Tool Calls | 可：trace 中 `tool_calls` 计数（含失败），按任务/轨迹汇总 | M1 可算 |
+| Token Usage | 可：`get_token_usage` 同口径；按角色（agent / user simulator / judge）分开记 | M1 可算 |
+| Latency | 可：`SimulationRun.duration`（秒）逐轨迹，报 avg / P50 / P95，百分位用线性插值（`numpy.percentile` 默认）；judge 时延单列 | M1 可算 |
+| Cost | 部分：`SimulationRun.agent_cost` / `user_cost`（`get_cost` 汇总 assistant/user 消息 `cost`）；任一消息无 cost 则该侧为 `None`，不得补 0 | judge 成本官方**未单列字段**，需按 judge 调用次数×单价另记；缺失写「未测」 |
+| Tool Execution Success / Tool Semantic Accuracy | 语义判定依赖官方 `judges/tool_use.py`，非确定性 | M4 前「未测」，记录 judge 版本 |
+| Policy Violation / False Promise / Over-refusal Rate | 无官方定义，需自建 judge + 人工校准 | M4 前「未测」 |
+| Response Quality | 无官方标量，仅 NL_ASSERTION / communicate_info 诊断信号 | M4 前「未测」 |
+
+未实跑的一律写「未测」，不得用估算值冒充测量值。
+
 ## 评估口径：三层可复算性（用户第 5 条）
 
 官方 Reward 与官方评估逻辑**不改**。下列三层只用于审计「在线结果能不能被独立复算」，不替换官方评分：
