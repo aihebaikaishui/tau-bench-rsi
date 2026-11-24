@@ -1,0 +1,14 @@
+# 汇率口径（唯一来源）：frozen.json 的 budget、$ 与 ¥ 的换算都引用这里。
+# 为什么单独成文件：汇率是会变的外部事实，不能硬编码在脚本里，也不能事后改
+# 已冻结的 frozen.json；改动时升 version，历史 run 引用的 version 不回溯。
+version: "2026-11-24.1"
+as_of: "2026-11-24"
+base_currency: USD
+quote_currency: CNY
+fx_cny_per_usd: 7.25
+source: >-
+  M0 报批口径：用户批准的 M0 总花费硬上限 ¥20，按 1 USD = 7.25 CNY 折算；
+  与 docs/EXPERIMENTS.md 的 ¥0.75/任务、¥3.41、累计 ¥5.5 同一汇率。
+note: >-
+  这是记账口径，不是实时行情。正式实验前如需按当日牌价更新，升 version 后新 run 引用新值；
+  已冻结的 run 保留旧 version，不回溯修改。

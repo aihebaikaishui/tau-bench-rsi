@@ -111,6 +111,97 @@ def message_cost(
 # --------------------------------------------------------------------------- #
 
 
+POLICY_PATH = UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "policy.md"
+FX_PATH = REPO_ROOT / "configs" / "fx.yaml"
+
+
+def _project_status() -> dict:
+    """`git status` 指纹：区分「只动了未跟踪文档」与「跑了未提交代码」。
+
+    排除 `experiments/**`：实验产物按 ADR-0009 只入库 frozen.json，trace 不提交，
+    它们的出现/改动不代表代码未提交（否则每次跑完 run 都等于「脏树」）。
+    """
+    args = ["status", "--porcelain", "--", ".", ":(exclude)experiments/**"]
+    text = _git(args, REPO_ROOT)
+    lines = sorted(line for line in text.splitlines() if line.strip())
+    return {
+        "project_dirty": bool(lines),
+        "project_status_sha256": sha256_text("\n".join(lines)),
+        "project_status_excluded": ["experiments/**"],
+        "project_status_n": len(lines),
+    }
+
+
+def _agent_prompt_sha256(policy_path: Path = POLICY_PATH) -> str:
+    """上游 agent system prompt 的 sha256（domain policy + 固定指令）。
+
+    prompt 由 `upstream/tau2-bench/src/tau2/agent/llm_agent.py:89-92` 的
+    `SYSTEM_PROMPT.format(domain_policy=…, agent_instruction=AGENT_INSTRUCTION)`
+    决定，domain policy 在冻结时就能读到，所以这里能采到真实值。
+    采不到（缺文件/上游改签名）时返回 `N/A：…`，**不留裸 null**。
+    """
+    try:
+        from tau2.agent.llm_agent import AGENT_INSTRUCTION
+        from tau2.agent.llm_agent import SYSTEM_PROMPT as AGENT_SYSTEM_PROMPT
+
+        policy = policy_path.read_text(encoding="utf-8")
+        return sha256_text(
+            AGENT_SYSTEM_PROMPT.format(domain_policy=policy, agent_instruction=AGENT_INSTRUCTION)
+        )
+    except Exception as exc:  # pragma: no cover - 防御式，正常路径可构造
+        return f"N/A：无法构造 agent system prompt（{type(exc).__name__}: {exc}）"
+
+
+USER_SIMULATOR_SOURCE = UPSTREAM_DIR / "src" / "tau2" / "user" / "user_simulator.py"
+
+
+def _user_prompt_sha256(task_ids: list[str], tasks_bytes: bytes) -> tuple[str, dict]:
+    """user simulator prompt 按两段记录（Chief m02137 收口）。
+
+    user simulator 的 system prompt 由任务指令插值生成
+    （`upstream/tau2-bench/src/tau2/user/user_simulator.py:29 SYSTEM_PROMPT` +
+    `:40 build_user_system_prompt(instructions=…)`），run 级没有唯一整份值，
+    因此拆成两段：模板文件 sha256 + 每个 task 的 `user_scenario.instructions`
+    canonical sha256。任一段取不到时显式写 N/A 与原因，不留裸 null、不编造。
+    """
+    try:
+        template_sha = sha256_text(USER_SIMULATOR_SOURCE.read_text(encoding="utf-8"))
+    except OSError as exc:  # pragma: no cover - 上游缺文件是环境错误
+        template_sha = f"N/A：读不到 user_simulator.py（{type(exc).__name__}: {exc}）"
+
+    by_task: dict[str, str] = {}
+    index: dict[str, Any] = {}
+    try:
+        for task in json.loads(tasks_bytes.decode("utf-8")):
+            index[str(task.get("id"))] = task
+    except (ValueError, AttributeError) as exc:  # pragma: no cover - 防御式
+        index = {}
+        parse_error = f"N/A：tasks.json 解析失败（{type(exc).__name__}: {exc}）"
+    else:
+        parse_error = None
+    for task_id in task_ids:
+        if parse_error is not None:
+            by_task[str(task_id)] = parse_error
+            continue
+        task = index.get(str(task_id)) or {}
+        instructions = (task.get("user_scenario") or {}).get("instructions")
+        by_task[str(task_id)] = (
+            sha256_canonical(instructions)
+            if instructions is not None
+            else "N/A：该 task 无 user_scenario.instructions"
+        )
+    return template_sha, by_task
+
+
+def _role_defaults(role: str) -> dict:
+    """上游默认实现与模型（`tau2/config.py:30-35`）。"""
+    from tau2.config import DEFAULT_LLM_AGENT, DEFAULT_LLM_USER
+
+    if role == "agent":
+        return {"implementation": "llm_agent", "model": DEFAULT_LLM_AGENT}
+    return {"implementation": "user_simulator", "model": DEFAULT_LLM_USER}
+
+
 def build_frozen(
     *,
     exp_id: str,
@@ -127,13 +218,21 @@ def build_frozen(
     llm_agent: str,
     llm_user: str,
     budget: dict | None = None,
+    fx: dict | None = None,
+    cap_cny: float | None = None,
+    approved_by: str | None = None,
+    run_argv: list[str] | None = None,
+    policy_path: Path = POLICY_PATH,
 ) -> dict:
     upstream_commit = _git(["rev-parse", "HEAD"], UPSTREAM_DIR)
-    project_dirty = bool(_git(["status", "--porcelain"], REPO_ROOT))
+    project = _project_status()
     tasks_bytes = task_set_path.read_bytes()
     judge_record = judge_mod.judge_record()
     if judge_record is None:  # 未覆盖 judge 就拒绝写 frozen，避免静默用上游默认
         raise SystemExit("judge 未覆盖：先 apply_judge_override()（见 ADR-0008）")
+    agent_default = _role_defaults("agent")
+    user_default = _role_defaults("user_simulator")
+    user_prompt_template, user_prompt_by_task = _user_prompt_sha256(task_ids, tasks_bytes)
     return {
         "exp_id": exp_id,
         "group": group,
@@ -143,13 +242,18 @@ def build_frozen(
             "repo": "https://github.com/sierra-research/tau2-bench",
             "commit": upstream_commit,
             "version": _upstream_version(),
-            "clone_date": _git(["log", "-1", "--format=%cI"], UPSTREAM_DIR),
+            # 这是上游 HEAD 的提交时间，不是本地 clone 时间（旧名 clone_date 有歧义）
+            "commit_committed_at": _git(["log", "-1", "--format=%cI"], UPSTREAM_DIR),
             "dirty": False,
         },
         "code": {
             "project_commit": _git(["rev-parse", "HEAD"], REPO_ROOT),
-            "project_dirty": project_dirty,
+            **project,
         },
+        # is_upstream_default 的语义（DESIGN §5.6，Chief m02075 裁决）：
+        # 「该角色的实现、模型与参数是否**全部**沿用上游默认」。本项目的 agent/user
+        # 都换成了网关 GLM-5，所以是 false，并补 upstream_original 记上游默认值。
+        # judge 侧同名键同一语义（只换模型也是 false）。
         "agent": {
             "implementation": agent_impl,
             "provider": llm_agent.split("/")[0] if "/" in llm_agent else "unknown",
@@ -157,8 +261,12 @@ def build_frozen(
             "revision": "unknown",
             "temperature": None,
             "reasoning_effort": None,
-            "prompt_sha256": None,
-            "is_upstream_default": agent_impl == "llm_agent",
+            "prompt_sha256": _agent_prompt_sha256(policy_path),
+            "prompt_sha256_scope": "上游 agent system prompt（domain policy + 固定指令）",
+            "is_upstream_default": (
+                agent_impl == agent_default["implementation"] and llm_agent == agent_default["model"]
+            ),
+            "upstream_original": dict(agent_default),
             "patch_sha256": None,
         },
         "user_simulator": {
@@ -168,8 +276,15 @@ def build_frozen(
             "revision": "unknown",
             "temperature": None,
             "reasoning_effort": None,
-            "prompt_sha256": None,
-            "is_upstream_default": True,
+            "prompt_sha256": user_prompt_template,
+            "prompt_sha256_by_task": user_prompt_by_task,
+            "prompt_sha256_scope": (
+                "模板文件 sha256（upstream/tau2-bench/src/tau2/user/user_simulator.py:29 "
+                "SYSTEM_PROMPT + :40 build_user_system_prompt）；逐任务 instructions 见 "
+                "prompt_sha256_by_task"
+            ),
+            "is_upstream_default": llm_user == user_default["model"],
+            "upstream_original": dict(user_default),
             "patch_sha256": None,
         },
         "judges": {"nl_assertions": judge_record},
@@ -180,14 +295,70 @@ def build_frozen(
             "task_ids_sha256": sha256_canonical(task_ids),
             "tasks_sha256": sha256_text(tasks_bytes.decode("utf-8")),
         },
+        # 证据可复现（M1-0 第 6 条，Chief m02137）：把实际 argv 落进 frozen，
+        # 每个 run 的证据都能逐字重放，不靠文档里的命令模板。
+        "run": {
+            "argv": list(sys.argv) if run_argv is None else list(run_argv),
+            "command": " ".join(["python", *sys.argv[1:]]) if run_argv is None else " ".join(run_argv),
+            "cwd": str(Path.cwd()),
+            "python": sys.version.split()[0],
+        },
         "seed": seed,
         "num_trials": num_trials,
         "max_steps": max_steps,
-        "budget": budget or {"currency": "USD", "max_total_usd": None, "approved_by": None},
+        "budget": budget
+        if budget is not None
+        else build_budget(
+            fx=fx or load_fx(),
+            cap_cny=cap_cny,
+            approved_by=approved_by,
+        ),
         "pricing": {
             "version": pricing["version"],
             "file_sha256": pricing["file_sha256"],
             "effective_date": pricing.get("effective_date"),
+        },
+    }
+
+
+def load_fx(path: Path = FX_PATH) -> dict:
+    """读 `configs/fx.yaml`（汇率唯一来源，Chief m02137）；附版本与文件 sha256。"""
+    import yaml
+
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["file_sha256"] = sha256_text(path.read_bytes().decode("utf-8"))
+    return data
+
+
+def build_budget(
+    *,
+    fx: dict,
+    cap_cny: float | None,
+    approved_by: str | None,
+    approved_at: str | None = None,
+    scope: str = "M0 阶段总花费（含标定）",
+) -> dict:
+    """M0 预算块（Chief m02075 MINOR-1 / m02137）。
+
+    上限**不**由脚本常量决定：必须由调用方（用户批准后的 run 配置）通过
+    `--budget-cap-cny` 传入；汇率从 `configs/fx.yaml` 读，frozen 只引用它的版本号。
+    未传上限时如实记 null，不替用户设限。
+    """
+    rate = float(fx["fx_cny_per_usd"])
+    cap_usd = round(cap_cny / rate, 2) if cap_cny is not None else None
+    return {
+        "approved_by": approved_by,
+        "approved_at": approved_at,
+        "scope": scope,
+        "cap_amount": cap_cny,
+        "cap_currency": "CNY",
+        "cap_usd": cap_usd,
+        "fx": {
+            "version": fx.get("version"),
+            "file_sha256": fx.get("file_sha256"),
+            "as_of": fx.get("as_of"),
+            "fx_cny_per_usd": rate,
+            "source": fx.get("source"),
         },
     }
 
@@ -683,6 +854,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="agent / user simulator 走的网关 base URL（judge 用同一网关）",
     )
     parser.add_argument("--max-errors", type=int, default=10)
+    parser.add_argument(
+        "--budget-cap-cny",
+        type=float,
+        default=None,
+        help="用户批准的本次 run 花费上限（CNY）；不传则 frozen 记 null，脚本不替用户设限",
+    )
+    parser.add_argument("--budget-approved-by", default="user")
     parser.add_argument("--subset", default=DEFAULT_SUBSET)
     parser.add_argument(
         "--allow-partial",
@@ -732,6 +910,9 @@ def main(argv: list[str] | None = None) -> int:
         agent_impl=args.agent,
         llm_agent=args.llm_agent,
         llm_user=args.llm_user,
+        fx=load_fx(),
+        cap_cny=args.budget_cap_cny,
+        approved_by=args.budget_approved_by if args.budget_cap_cny is not None else None,
     )
     write_frozen(frozen_path, frozen)
 

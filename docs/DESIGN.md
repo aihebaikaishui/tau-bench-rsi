@@ -290,18 +290,30 @@ experiments/<exp-id>/
     "exp_id": "...", "group": "A", "mode": "experiment",
     "created_at": "...Z",
     "upstream": { "repo": "...", "commit": "768f3d8...", "version": "2.0.0",
-                  "clone_date": "...", "dirty": false },
-    "code":     { "project_commit": "...", "project_dirty": false },
-    "agent":    { "implementation": "llm_agent", "provider": "...", "model": "...",
-                  "revision": "...", "temperature": 0.0, "reasoning_effort": null,
-                  "prompt_sha256": "...", "is_upstream_default": true,
+                  "commit_committed_at": "...", "dirty": false },
+    "code":     { "project_commit": "...", "project_dirty": false,
+                  "project_status_sha256": "...",
+                  "project_status_excluded": ["experiments/**"],
+                  "project_status_n": 0 },
+    "agent":    { "implementation": "enhanced", "provider": "anthropic", "model": "anthropic/zai.glm-5",
+                  "revision": "unknown", "temperature": null, "reasoning_effort": null,
+                  "prompt_sha256": "<sha256 或 'N/A：原因'>",
+                  "prompt_sha256_scope": "上游 agent system prompt（domain policy + 固定指令）",
+                  "is_upstream_default": false,
+                  "upstream_original": { "implementation": "llm_agent", "model": "gpt-4.1-2025-04-14" },
                   "patch_sha256": null },
-    "user_simulator": { /* 同 agent 结构，implementation="user_simulator" */ },
+    "user_simulator": { /* 同 agent 结构；prompt_sha256 = 模板文件 sha256，
+                           prompt_sha256_by_task = 每个 task 指令 sha256，见下 */ },
     "judges": { "nl_assertions": <judge_record() 原样，见下> },
     "tasks":    { "split": "smoke", "task_ids": ["3","46"], "n": 2,
                   "task_ids_sha256": "...", "tasks_sha256": "..." },
-    "seed": 0, "num_trials": 1, "max_steps": 100,
-    "budget":   { "currency": "USD", "max_total_usd": 5.0, "approved_by": "user" },
+    "seed": 0, "num_trials": 1, "max_steps": 200,
+    "run":      { "argv": ["scripts/run_trace.py", "--exp-id", "..."],
+                  "command": "python scripts/run_trace.py ...", "cwd": "...", "python": "3.12.4" },
+    "budget":   { "approved_by": "user", "approved_at": null, "scope": "M0 阶段总花费（含标定）",
+                  "cap_amount": 20.0, "cap_currency": "CNY", "cap_usd": 2.76,
+                  "fx": { "version": "2026-11-24.1", "file_sha256": "...", "as_of": "2026-11-24",
+                          "fx_cny_per_usd": 7.25, "source": "..." } },
     "pricing":  { "version": "2026-11-24", "file_sha256": "...", "effective_date": "..." }
   },
   "frozen_sha256": "<canonical(frozen) 的 sha256>",
@@ -320,7 +332,12 @@ experiments/<exp-id>/
 
 - 阶段一：写 `frozen` + `frozen_sha256`，`finish=null`；`frozen_sha256` 即 PM 要的「不能事后改动」凭证，由 `run_meta.frozen_sha256` 交叉校验（V2）。
 - 阶段二：只填 `finish`；`frozen` 块与 `frozen_sha256` 不动。
-- `max_total_usd` 由用户批准额度决定，**不参与**自动扣费判断，仅记录。
+- `budget` 由用户批准额度决定，**不参与**自动扣费判断，仅记录：`approved_by` / `approved_at` / `scope`、`cap_amount` + `cap_currency`、折算 `cap_usd`、以及 `fx` 子块（`version`/`file_sha256`/`as_of`/`fx_cny_per_usd`/`source`）。上限**不由脚本常量决定**：必须通过 run 配置传入 `--budget-cap-cny`，未传时如实记 `null`；汇率只从 `configs/fx.yaml` 读（当前 `version=2026-11-24.1`、`fx_cny_per_usd=7.25`、`as_of=2026-11-24`），与 `docs/EXPERIMENTS.md` 的 ¥ 口径同一汇率，改汇率升 version、不回溯改已冻结的 frozen。
+- `run.argv` / `run.command` / `run.cwd` / `run.python`：把实际调用参数逐字落进 frozen（M1-0 第 6 条），每条证据可原样重放，不依赖文档里的命令模板。argv 里不含密钥（key 只经环境变量传入）。
+- `is_upstream_default` 的唯一语义（Chief m02075 裁决，**agent / user_simulator / judge 三处同名同义**）：「该角色的实现、模型与参数是否**全部**沿用上游默认」。本项目 agent 换成 `enhanced` + `anthropic/zai.glm-5`、user simulator 换模型、judge 只换模型，三者都是 `false`；每个角色另带 `upstream_original` 记上游默认值（agent/user 由 `tau2/config.py:30-35` 的 `DEFAULT_LLM_AGENT`/`DEFAULT_LLM_USER` 给出，judge 见 §6）。已入库的两份标定 `frozen.json` 是不可变证据，不按新语义改写，差异由 Evaluator 在 `EXPERIMENTS.md` 加更正注记。
+- `code.project_dirty` 只覆盖**代码/文档**，`git status --porcelain` 时排除 `experiments/**`（实验产物不入库，见 ADR-0009）；同时记 `project_status_sha256`（排除后的排序行文本）与 `project_status_n`，用于区分「只是未跟踪文档」与「跑了未提交代码」。
+- `upstream.commit_committed_at` 是上游 HEAD 的**提交时间**（旧名 `clone_date` 有歧义，已改名）。
+- `prompt_sha256` 不再留裸 `null`：agent 在冻结时按上游 `llm_agent.py:89-92` 的 `SYSTEM_PROMPT.format(domain_policy=…, agent_instruction=AGENT_INSTRUCTION)` 采集真实 sha256；user simulator 的 prompt 由任务指令插值生成（上游 `user_simulator.py:29 SYSTEM_PROMPT` + `:40 build_user_system_prompt`），run 级无唯一值，**按两段记**：`prompt_sha256` = 模板文件 `upstream/tau2-bench/src/tau2/user/user_simulator.py` 的 sha256，`prompt_sha256_by_task` = `{task_id: sha256(canonical(task.user_scenario.instructions))}`；任一段取不到时写 `"N/A：<原因>"`，不留裸 `null`、不编造。
 - `pricing` 是**唯一**成本来源：所有 `cost_usd` 由 tokens × 该表算出（§5.5.2/§5.5.3/§5.5.6），上游自报值另存 `upstream_cost_usd` 只做对账（评审 MAJOR-1）。`pricing.file_sha256` 必须指向 `configs/pricing.yaml` 的实际内容，V9 用它核对 `price_table_version`。
 - `judges.nl_assertions` **必须原样嵌 `retail_lab.judge.judge_record()`**（不做字段展平、不重命名、不补默认值）。实际输出形状（`src/retail_lab/judge.py`）：
 

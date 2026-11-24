@@ -536,3 +536,111 @@ def test_smoke_split_rejects_id_outside(rt):
     with pytest.raises(SystemExit) as exc:
         rt._check_subset(["6"], "smoke", allow_partial=True)
     assert exc.value.code == 2
+
+
+# --------------------------------------------------------------------------- #
+# frozen 的审计字段（Chief m02075 MAJOR + 4 MINOR、m02137 argv）
+# --------------------------------------------------------------------------- #
+
+
+def _frozen_for_audit(rt, pricing, task_set_path, **kwargs):
+    params = dict(
+        exp_id="audit-test",
+        group="calibration",
+        mode="experiment",
+        task_ids=["3"],
+        task_split="smoke",
+        task_set_path=task_set_path,
+        seed=0,
+        num_trials=1,
+        max_steps=20,
+        pricing=pricing,
+        agent_impl="enhanced",
+        llm_agent="anthropic/zai.glm-5",
+        llm_user="anthropic/zai.glm-5",
+        run_argv=["scripts/run_trace.py", "--exp-id", "audit-test", "--task-ids", "3"],
+    )
+    params.update(kwargs)
+    return rt.build_frozen(**params)
+
+
+def test_frozen_is_upstream_default_means_all_of_impl_model_args(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+
+    # 换了模型 ⇒ 不是上游默认；但 upstream_original 记上游默认值（语义统一，MAJOR）
+    assert frozen["agent"]["is_upstream_default"] is False
+    assert frozen["agent"]["upstream_original"] == {
+        "implementation": "llm_agent",
+        "model": "gpt-4.1-2025-04-14",
+    }
+    assert frozen["user_simulator"]["is_upstream_default"] is False
+    assert frozen["user_simulator"]["upstream_original"]["model"] == "gpt-4.1-2025-04-14"
+    assert frozen["judges"]["nl_assertions"]["is_upstream_default"] is False
+
+    # 上游默认组合时才是 true
+    default = _frozen_for_audit(
+        rt, pricing, task_set, agent_impl="llm_agent", llm_agent="gpt-4.1-2025-04-14"
+    )
+    assert default["agent"]["is_upstream_default"] is True
+
+
+def test_frozen_prompt_sha256_is_never_bare_null(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+    agent_sha = frozen["agent"]["prompt_sha256"]
+    assert isinstance(agent_sha, str) and len(agent_sha) == 64  # 真实采到
+    # user simulator prompt 分两段：模板文件 sha256 + 逐任务 instructions sha256
+    user = frozen["user_simulator"]
+    assert isinstance(user["prompt_sha256"], str) and len(user["prompt_sha256"]) == 64
+    assert user["prompt_sha256_by_task"]["3"]
+    assert len(user["prompt_sha256_by_task"]["3"]) == 64
+    assert "prompt_sha256_by_task" in user["prompt_sha256_scope"]
+    assert frozen["agent"]["prompt_sha256_scope"]
+
+
+def test_frozen_code_status_fingerprint_excludes_experiments(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+    code = frozen["code"]
+    assert code["project_status_excluded"] == ["experiments/**"]
+    assert isinstance(code["project_status_sha256"], str) and len(code["project_status_sha256"]) == 64
+    assert isinstance(code["project_status_n"], int)
+    assert "project_dirty" in code
+
+
+def test_frozen_clone_date_renamed_to_commit_committed_at(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+    assert "clone_date" not in frozen["upstream"]
+    assert frozen["upstream"]["commit_committed_at"]
+
+
+def test_frozen_budget_comes_from_run_config_and_fx_file(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    fx = rt.load_fx()
+    assert fx["fx_cny_per_usd"] == pytest.approx(7.25)  # 与 EXPERIMENTS 同一汇率
+    frozen = _frozen_for_audit(rt, pricing, task_set, fx=fx, cap_cny=20.0, approved_by="user")
+    budget = frozen["budget"]
+    assert budget["approved_by"] == "user"
+    assert budget["cap_amount"] == pytest.approx(20.0)
+    assert budget["cap_currency"] == "CNY"
+    assert budget["cap_usd"] == pytest.approx(round(20.0 / 7.25, 2))
+    assert budget["fx"]["version"] == fx["version"]
+    assert budget["fx"]["as_of"] and budget["fx"]["source"]
+
+    # 没传上限：脚本不替用户设限，如实记 null
+    bare = _frozen_for_audit(rt, pricing, task_set, fx=fx)
+    assert bare["budget"]["cap_amount"] is None
+    assert bare["budget"]["cap_usd"] is None
+    assert bare["budget"]["approved_by"] is None
+
+
+def test_frozen_records_argv_for_replay(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+    run = frozen["run"]
+    assert run["argv"][:2] == ["scripts/run_trace.py", "--exp-id"]
+    assert "--task-ids" in run["command"]
+    assert run["cwd"].endswith("retail-agent-evolution-lab")
+    assert run["python"]
