@@ -601,3 +601,157 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 - `grep -n "def get_messages" upstream/tau2-bench/src/tau2/data_model/simulation.py`、`grep -n "execution_status" …/message.py`、`sed -n '161,169p' …/utils/llm_utils.py`、`sed -n '120,160p' …/utils/llm_utils.py`、`sed -n '61,78p' …/runner/controller.py`、`sed -n '139,147p' …/evaluator/evaluator_nl_assertions.py`。
 - litellm 价目：`.venv/bin/python -c "import litellm; print(litellm.model_cost['zai.glm-5'])"` → `input_cost_per_token 1e-06 / output_cost_per_token 3.2e-06 / bedrock_converse`；`completion_cost(100 prompt/50 completion)` = `0.00026`。
 - 断言分布：读 `upstream/tau2-bench/data/tau2/domains/retail/tasks.json` 统计 40/114、0/1/2/3/4=74/25/10/4/1、重复文本 0。
+
+---
+
+## M0-3b 复核（运行时 judge 覆盖，`15522ec`，2026-11-24 19:30）
+
+- 审核对象：`15522ec`（`src/retail_lab/judge.py` +156、`scripts/run_tau2.py`、`tests/test_judge.py` +187、ADR-0008、`docs/M0-UPSTREAM.md` §1.4、`configs/patches/README.md`）。为排除工作区并发改动影响，测试与复现都在干净 worktree `/tmp/wt15522`（`git worktree add /tmp/wt15522 15522ec`，upstream 用软链）上做。
+- **结论：不通过（1 BLOCKER / 2 MAJOR / 3 MINOR）。** PC-014 的「门禁不放宽、运行时覆盖」方向对，`ensure_locked` 与覆盖不再互斥；但**覆盖到不了 benchmark 模式的 worker 进程**，而 Test 只能跑 benchmark 模式。
+- 已跑：`pytest tests/test_judge.py` → **9 passed**（`/tmp/wt15522`，PYTHONPATH 指该 worktree 的 `src` 与 upstream `src`）；子进程复现实测（见 B1）；未调模型、零付费。
+
+### 一、通过项
+
+1. 覆盖机制本身成立：上游调用点确实**调用时查模块全局**——`evaluator_nl_assertions.py:118` `model=DEFAULT_LLM_NL_ASSERTIONS`、`:121` `**DEFAULT_LLM_NL_ASSERTIONS_ARGS`，所以 `setattr` 该模块即生效；`tau2.config` 同步改也不冗余。
+2. 门禁两分支已有回归测试：`tests/test_judge.py` 的 clean / commit 漂移 / dirty / 入口 exit 2 四例齐（此前 MAJOR-2 关闭），且入口 `run_tau2.py` 在 `tau2.cli.main` 前完成覆盖有专门用例（9 passed 可证）。
+3. `require_judge_override()` 的失败路径正确：未覆盖即 `JudgeOverrideError`，错误文案点名会静默落回 `gpt-5.4-mini`。
+4. 幂等与 `upstream_original` 保留首份快照的逻辑正确；`file_patch=None` 与 patch 只留档一致；密钥只读环境、记录只写来源与存在性。
+
+### 二、BLOCKER
+
+**B1｜运行时覆盖到不了 benchmark 模式的 worker 进程，Test 会静默用上游 judge。**
+- 代码路径：`--benchmark text` 时 `benchmark_workers()` 强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`，常量 `DEFAULT_BENCHMARK_WORKERS=1`、`config.py:319`）→ `batch.py:1074-1078` 调 `drive_batches()` → `controller.py:375-389 _spawn_worker` 用
+  `subprocess.Popen([sys.executable, "-m", "tau2.runner.worker", ...], env=os.environ.copy())`
+  起**独立 Python 进程**；worker 在 `runner/simulation.py:142` 调 `evaluate_simulation`，NL judge 在那里执行。父进程的模块常量覆盖不随 `env` 传过去。
+- 实测复现（干净 worktree，父进程先 `apply_judge_override()`，再起子进程打印常量）：
+  ```
+  parent: openai/zai.glm-5
+  child : gpt-5.4-mini-2026-03-17
+  ```
+- 后果：`run_tau2.py` 里 `require_judge_override()` 在父进程通过，stderr 还打印「judge=glm-5」，而真正判分的 worker 用的是上游默认；`frozen.json` 会按父进程记录 `is_upstream_default=false`+glm-5 —— **记录与实际判定不一致**，且所有 Test/benchmark 结果都受影响。这比原 patch 方案更隐蔽（patch 至少改的是所有进程读到的文件）。
+- 修法（可行性已验证）：给**每个** Python 子进程都注入同一覆盖。最小改动是 `scripts/judge_boot/sitecustomize.py`：当 `RETAIL_LAB_JUDGE_MODEL` 存在时 `import retail_lab.judge; judge.apply_judge_override()`；`run_tau2.py` 启动时把该目录**前插到 `PYTHONPATH`** 并设 env。我实测 `PYTHONPATH=/tmp/sc_test python -c ...` 时 `sitecustomize.py` 自动执行（打印 marker 成功），worker 的 `env=os.environ.copy()` 会继承 `PYTHONPATH`。替代方案：worker 侧加 `-c 'import retail_lab.judge; ...; runpy...'` 的启动器，但 controller 是上游代码，动它不如 sitecustomize。
+- 验收：加一条回归测试——父进程覆盖后 `subprocess` 起一个新解释器读 `evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS` 必须等于 glm-5；并在 M1-1 首个 benchmark 冒烟后从 worker 日志/trace 确认判定用的是 glm-5。
+
+### 三、MAJOR
+
+**M1｜`judge_record()` 不满足 V2 §4.3.1 / TASKS M0-4 ⑤ 的 frozen.json judge 字段。**
+- 现字段（`15522ec:src/retail_lab/judge.py:110-132`）：`provider/model/args/upstream_original/is_upstream_default/source/applied_at/api_key_source/api_key_present/code_commit/applied_at_utc/file_patch`。
+- 缺 `revision`（或可 pin 的 version）、`prompt_sha256`；且 `reasoning_effort` 既不在 `args` 也不在记录里——`JUDGE_ARGS_DEFAULT = {"temperature": 0.0}`（`:38`）把上游的 `{"reasoning_effort": "low"}` 顶掉了，属于**判分参数变更**，必须在记录里显式写 `reasoning_effort=null` 并说明为何不用（GLM-5 网关是否接受该参数要写明）。
+- 这三项都是 M1-3 Tier② 缓存键（judge 三元组 + prompt_sha256）与 V2 §4.3.1 的必填项；也影响「判分 prompt 冻结」——`prompt_sha256` 至少应记 system prompt 的规范化 hash（每通 user 部分不同）。
+- 修法：`apply_judge_override()` 记录加 `revision`（取网关回传或 `"unknown"`，不得编造）、`prompt_sha256`（system prompt 规范化 sha256，变量部分留到 `judge_call`）、`reasoning_effort: null`；`args` 里保留实际入参全量。
+
+**M2｜M0-3b ⑥「验证一次真实路径」仍未完成。**
+- 仓库仍无 `experiments/`；证据只有 `tmp_path` 合成目录的单测与 `_run_save_paths` 静态解析。TASKS ⑥ 要求真实路径一次落盘；须 M1-1 首冒烟后补 `experiments/<run>/…`（含 text 模式 `en-retail/` 嵌套）再关 ⑥。零付费下未跑可接受，但不能记 DONE。
+
+### 四、MINOR
+
+1. `_git_head()` 在非 git 目录静默返回 `"unknown"`（我在 `/tmp` 副本跑测试时触发）——`frozen.json` 的 `code_commit` 会失真；建议取不到时报错或写 `"unknown:<原因>"` 并在 validate 里拒绝。
+2. `api_key_present=false` 只记录不失败；真跑时会在第一次 judge 调用才报 provider 认证错，建议入口 fail fast（缺 `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` 直接退出）。
+3. 工作区 `src/retail_lab/judge.py` 已有未提交改动（默认模型改 `anthropic/zai.glm-5`、按 provider 选 key env），与 `15522ec` 不一致。本节只对 `15522ec` 负责；请把该改动提交后再复核一次，别用未提交状态去跑实验。
+
+---
+
+## M0-4 三条 MAJOR 复核（DESIGN @ `15522ec`，2026-11-24 19:31）
+
+- 范围：只核 Chief 转述的三条（cost 自算+对账、infra-error trial 表示、assertion_index 位置映射 + V8 例外），不重审全文。
+- **结论：三条均未落实，暂不放行写代码。** 我逐行对过 `docs/DESIGN.md` §5（`15522ec` 版，仍是我评审的同一稿；工作区无 DESIGN 改动），现状与要求如下。
+
+1. **cost 自算 + 对账（MAJOR-1）——未落实。** `docs/DESIGN.md:145` 仍写 `cost_usd` 为「该消息 cost」、`price_table_version` 只是并列要求；没有 `upstream_cost_usd` 对账字段，V9（`:343`）只校验「有 cost 就必须有 price_table_version」，不校验自算值。按现稿实现，上游 `get_response_cost` 取不到价时 `return 0.0`（`src/tau2/utils/llm_utils.py:154-155`）会静默变成 0 成本，无法从 trace 区分。
+   接受标准：`cost_usd = tokens × frozen.pricing` 自算；同条补 `upstream_cost_usd` 只作对账告警、不参与 gate；tokens 或价目缺失 → `null`；V9 改为 `cost_usd == price(tokens, frozen.pricing)` 误差 1e-9；`run_end.cost_total_usd` 按同一算法。
+
+2. **infra-error trial（MAJOR-2）——未落实。** §5.4 仍写 `reward`「每条 simulation 1 条」、§5.5.6 `reward` 必填、V8（`:342`）读 `reward.nl_assertion_count`。上游 `make_infra_failure_sim` 造出的 run 是 `reward_info=None`、`messages=[]`、`termination_reason=INFRASTRUCTURE_ERROR`（`src/tau2/runner/controller.py:61-78`）。出现 1 条 infra 失败，trace 就永远过不了 V8，也做不出 M0-5a ③ 的剔除分母。
+   接受标准：区分 scored / error trial；error trial 允许无 `reward`、`db_snapshot`，只留 `error`（kind 由 `termination_reason` 映射）；加规则「每个 `(task_id,trial)` 恰有一条 `reward` 或一条 `infrastructure_error`」；`run_end` 拆 `n_scored`/`n_infra_error`（保留 `n_simulations`）；V8 只在 scored trial 上生效。
+
+3. **assertion_index 位置映射与 V8 例外（MAJOR-3）——部分落实、仍互斥。** §5.5.4 已写 0 基 `assertion_index`、V5 唯一性（这部分到位）；但 `:193` 仍写「按 `expectedOutcome` **文本**映射回结果」——上游 `evaluate_nl_assertions` 既校验条数也不校验文本（`evaluator_nl_assertions.py:139-147` 只是原样打包），文本映射规则（空白/大小写/乱序/重复）仍没定义。并且 `:193` 说漏断言时「缺失断言不出记录」、V8 却要求条数严格相等 → 合法失败 trace 必被 V8 判错。
+   接受标准：条数相等时**位置映射** `results[i] ↔ nl_assertions[i]`；`assertion_text` 取任务原文；条数不等 → `error(kind="judge_missing_assertion")` + `missing_assertion_indices`；V8 改为「`n(assertion_eval) + n(missing) == len(nl_assertions)`」，无 error 时仍严格相等；`reward.nl_assertion_count` 标为派生值。
+
+- 说明：这三条本来就是我 `c7f89d8` 那节 M0-4 审核的 MAJOR-1/2/3，`15522ec` 的 DESIGN 稿是同一版本（文件历史只有 `9e2b11b` 与 `15522ec` 两次），所以我按「未落实」判；DEV 改完 DESIGN 后我只复核这三条 + 相关 MINOR（尤其 `:193`、`:145`、`:200-226`、`:342`、`:343`），不再重审全文。M0-4 的其余 10 条 MINOR 仍按原节时点清。
+
+---
+
+## M0-4 三条 MAJOR 复核（DESIGN @ `0cdc76c`，2026-11-24 19:33）
+
+- 只核三条：cost 自算+对账、infra-error trial 表示、assertion_index 位置映射 + V8 例外。`docs/DESIGN.md` +58/−27。
+- **结论：2 条关闭、1 条仍有缺口（1 MAJOR），暂不放行写代码。** 只需改 V8 的适用范围一行。
+
+### 已关闭
+
+1. **MAJOR-1 cost 关闭。** `:145`/`:169`/`:224-225` 全部改成 tokens × `frozen.json.pricing` 自算，新增 `upstream_cost_usd`/`upstream_agent_cost_usd`/`upstream_user_cost_usd` 只做对账；缺 tokens 或价目 → null；`:321` 定「pricing 是唯一成本来源」，`configs/pricing.yaml` 真实存在；新增 V13 结算对账（reward 的 role 成本 = 同题 message 汇总，±1e-9）。我原意见里「0.0 与 null 都要分辨」也保留了。
+2. **MAJOR-2 infra-error trial 表示关闭（主体）。** `:93` `reward` 只对 scored simulation 出；infra 失败改出 `error(kind="infrastructure_error")` + `termination_reason`；`:264-265` 加 `n_scored`/`n_infra_error`，新增 V11（每个 `(task_id,trial)` 恰一条 reward 或一条 infra error，且和 == n_simulations）；`:377` 加了 infra-error 正例 fixture。
+3. **MAJOR-3 位置映射关闭。** `:196-200` 改成 `results[i] ↔ nl_assertions[i]` 位置映射、`assertion_text` 取任务原文、条数不等写 `missing_assertion_indices`、V8 例外为 `n(assertion_eval)+n(missing)==len(nl_assertions)`；`:165-170` 明确上游不校验条数/文本（`evaluator_nl_assertions.py:139-147` 实读一致）。
+
+### 仍开放（1 MAJOR）
+
+**M｜V8 没有限定「实际进入评估的 trial」，infra/提前终止的题仍会误报。**
+- `:367` 现文：V8 = 同 `(task_id,trial)` 的 `n(assertion_eval)+n(missing)==len(nl_assertions)`，只排除了「无 nl_assertions 的 74 题」。
+- 但上游对**非** `AGENT_STOP`/`USER_STOP` 的 run 直接返回 `RewardInfo(reward=0.0, reward_basis=None)`（`src/tau2/evaluator/evaluator.py:126-137`），既不会有 `assertion_eval`，也不会走 `judge_missing_assertion`：
+  - infra 失败（`controller.py:61-78`，无 reward）→ 该题若有断言，V8 必报错；
+  - `MAX_STEPS`/`TOO_MANY_ERRORS`/`AGENT_ERROR`/`USER_ERROR` 会出 reward=0（属 scored、要计入 TSR 分母），但同样没有断言判定 → V8 也必报错。
+- 也就是说：**只要某题有 nl_assertions 且出现 1 次提前终止，整份 trace 就过不了 V8**，与 MAJOR-2 想解决的问题同类。
+- 修法：V8 限定为「`termination_reason ∈ {agent_stop, user_stop}` 且出 `reward` 的 trial」；其余 trial 由 V11 管。改 `:367` 一行 + `:376-379` 的 fixture 说明即可。
+
+### MINOR
+
+1. V9 仍只校验 `price_table_version` 与 frozen 一致，没校验 `cost_usd == price(tokens, pricing)` 的逐条算式；V13 只覆盖汇总。建议 V9 增一条（或注明由实现层单测覆盖）。
+2. `db-canon-v1` 文字写「与 M1-3 同一套口径」，但 M1-3 的 TASKS 表述（主键排序、`1e-6`）与本节（`round(x,6)`、canonical JSON 排序）仍不是逐字一致；实现前对齐一次措辞即可。
+
+- 复核方式：`git show 0cdc76c -- docs/DESIGN.md` 逐行对比；上游 `evaluator.py:126-137`、`controller.py:61-78` 实读；`ls configs/pricing.yaml` 存在。未跑仿真、零付费。
+
+---
+
+## M0-3b 复核（`b4cc43a`，2026-11-24 19:36）— 通过
+
+- 按 Chief m00950 裁决，只复核两件：worker 覆盖链、`judge_record` 的 `revision`/`prompt_sha256`/`args`；⑥ 真实路径按 PC-014 / QA Q14 不计入本次结论。
+- 结论：**通过（0 BLOCKER / 0 MAJOR / 4 MINOR）**。上一节针对 `15522ec` 的 B1（worker 覆盖丢失）与两条 MAJOR 已关闭。
+
+### 证据（全部实跑/实读）
+
+1. **worker 覆盖链成立。** `scripts/judge_boot/sitecustomize.py:31-58` 仅在 `KARE_JUDGE_CONFIG` 存在时 `apply_judge_override()`，JSON 非法或 `retail_lab` 不可导入直接抛错（不静默回落）；`scripts/run_tau2.py:47-66 _export_worker_env()` 把 `scripts/judge_boot` + `src` 前插进 `PYTHONPATH` 并写 `KARE_JUDGE_CONFIG`（只含 model/args/base_url/revision/api_key_source，**不含 key**），发生在导入 tau2 CLI 之前；`controller.py:375-389` 的 `env=os.environ.copy()` 使 worker 继承。我实跑干净 worktree `b4cc43a`（`/tmp/wtb4` + upstream 软链）：`pytest -q` → **21 passed**（全仓 6+15），其中三条新回归：
+   - `test_child_process_gets_override_via_sitecustomize`：子进程 stdout 首词 `anthropic/zai.glm-5`、stderr 有 `[judge_boot]`；
+   - `test_child_process_without_config_keeps_upstream_default`：无配置时首词 `gpt-5.4-mini-2026-03-17`、无 `[judge_boot]`（证明不会误伤普通子进程）；
+   - `test_worker_module_import_gets_override`：`import tau2.runner.worker` 后读到 glm-5（覆盖的是真实 worker 导入路径）。
+2. **`judge_record()` 字段补齐。** `judge.py:232` 增加 `revision`（入参 > `RETAIL_LAB_JUDGE_REVISION` > `"unknown"`，不编造）；`:289-305` 的 `prompt_sha256` 取首次调用 `system_prompt_sha256`（无调用为 null）；`:47` `JUDGE_ARGS_DEFAULT={"reasoning_effort": "low"}`，不再注入 `temperature`，单测断言 `"temperature" not in record["args"]`。
+3. **缺 key 快速失败。** `scripts/run_tau2.py:104-110`：非 dry-run/help 且 `api_key_present=false` → exit 3。
+
+### MINOR
+
+1. **`prompt_sha256` 在写 frozen 的进程里会是 null。** judge 调用发生在 benchmark worker 进程，父进程 `_calls` 为空；M0-4 若在父进程写 `frozen.finish`，只能拿到 null。M0-5a 若走 `run_simulation` 直调（单进程）则无此问题；text 模式一定要从 worker 回传 judge_call 或接受 null 并在验收里写明。建议 M0-4 实现时明确这一点。
+2. **`revision` 默认 `"unknown"`，没有从网关响应取。** 首调 `raw_data["model"]` 已记在 `judge_calls`，但没有回填到 `judge_record()`；frozen 里的 revision 建议优先用响应值，取不到才写 unknown。
+3. **exit 3 缺 key 分支无回归测试**（只有代码路径）。
+4. **`docs/DESIGN.md` frozen 示例的 judge 仍写 `temperature: 0.0` / `reasoning_effort: null`**（约 :291），与本次实现（只有 `reasoning_effort: low`）不一致；M0-4 落字段表时一并改，另把 frozen 的 `prompt_sha256`（system prompt）与 `judge_call.prompt_sha256`（完整 prompt）在命名或说明上区分，避免同一个名字两种口径。
+
+- 复核方式：干净 worktree 实跑 pytest；实读 `sitecustomize.py`/`run_tau2.py`/`judge.py`/`tests`；未发任何真实 judge 请求（零付费）。
+
+---
+
+## M0-4 第二轮复核（HEAD `f45dfd6`，2026-11-24 19:40）— 不通过
+
+- 审的是 `f45dfd6`（在 `b4cc43a` 之上只改 `docs/DESIGN.md`）。M0-3b 已在上节通过；本节只判 M0-4 是否可放行写代码。
+- **结论：不通过（1 BLOCKER / 1 MAJOR / 0 MINOR）**，M0-4 仍不得开工。
+
+### 已关闭（相对 19:33 那节）
+
+1. **V8 适用范围关闭。** `:375` 已限定「有 `reward` 且 `evaluated=true`」，`evaluated=false` 的 trial 交 V11；`:389` 补了反例 4（`max_steps` + 有 nl_assertions + 无 assertion_eval 必须通过 V8）。与上游 `evaluator.py:123-131` 一致。
+2. **MAJOR-1 cost、MAJOR-3 assertion 位置映射**：`f45dfd6` 未回退，仍维持上节「关闭」的判断（`:145`/`:169` 自算+对账、`:196-200` 位置映射、V8 例外式）。
+
+### BLOCKER：TSR 分母被改成「只算 `evaluated=true`」，与冻结口径和官方 `pass_hat_1` 冲突
+
+- 现稿：`DESIGN:222`「只有 `evaluated=true` 的 trial 进 TSR 分母」、`:241-242`「`max_steps`/`timeout`/`too_many_errors`/`agent_error`… **不进 TSR 分母**」、`:261`「TSR 分母只用 `n_scored`」、`:270` 同义、V11（`:378`）把三者之和定义成 `n_simulations`。
+- 但冻结口径是：**TSR ≡ 官方 `pass_hat_1`**（`docs/EXPERIMENTS.md:53`），分母 = 「有效 trials ≥ 1 的任务；**只剔除** `termination_reason=INFRASTRUCTURE_ERROR` 的轨迹」；`docs/DEVELOPMENT_PLAN_V2.md:293` 明写「模型自身放弃/拒答**算失败**，不算 error」。
+- 上游实现同样只剔 infra：`agent_metrics.py:129-151` `get_metrics_df()` 仅在 `termination_reason == INFRASTRUCTURE_ERROR` 时过滤，`success = is_successful(reward)`；`get_tasks_pass_hat_k()`（`:169-191`）按 `task_id` 分组，分母就是该任务剩下**全部** trials；`compute_metrics` 的 `evaluated_sims`（`:222-226`）也只排除 infra。`max_steps` 的 `reward=0.0` 会作为失败留在分母里。
+- 后果：只要出现提前终止，按 `f45dfd6` 算出的 TSR 会**系统性偏高**（把失败 trial 从分母拿掉），且不是“口径不同”而是与官方 `pass_hat_1` 不等价；`EXPERIMENTS.md:105` 的 `per_scored` 成本也会同步偏高。这是四组共用的唯一主指标，写进 schema 后不可事后补。
+- 例子：50 题里 5 题 `max_steps`、其余全成功 → 正确 TSR = 45/50 = 90%；`f45dfd6` 口径 = 45/45 = 100%。
+- 修法（改措辞，不动结构）：`n_scored` 恢复为 `#reward`（`evaluated=true` + `evaluated=false`），TSR 分母 = `#reward`（即所有有 `RewardInfo` 的 trial），只剔除 `n_infra_error`；`evaluated` 与 `n_not_evaluated` 保留为**诊断字段**（说明“是否真跑了断言检查”），不进分母；V11 三者和不变；`per_scored` 用 `#reward`。DESIGN `:222`/`:241-242`/`:261`/`:270` 四处与 `docs/EXPERIMENTS.md:53` 对齐一次。
+
+### MAJOR：Test 若按 V2 §4.2 走 `tau2 run --benchmark text`，`judge_call`/`assertion_eval` 记账会整体丢失
+
+- `DESIGN:414` 的记录都来自 `judge_calls()`，而它在 `judge.py:80` 只是一个**进程内** list；`text` 模式下 worker 是独立进程（`cli.py:284-296` 强制 `workers>=1` → `controller.py:375-389` `Popen`），judge 在 worker 里调（`runner/simulation.py:142`），父进程 `judge_calls()` 为空。
+- 这不是“`prompt_sha256` 是 null”那么小（上节 MINOR 1）：`§5.5.3 judge_call` 会**一条都没有**，`judge` 侧 tokens/cost 全缺（`run_end.cost_total_usd` 只能 null），Tier② 的 `assertion_eval.judge`/`prompt_sha256` 也没来源——M0-4 ⑦ 与 M1-3 都依赖它。
+- 与 `DESIGN:394-398 §5.11` 冲突：那里选了「包装脚本 + 直调 `run_simulation`」（单进程，能拿到 judge_calls），但 `V2 §4.2` 的 Test 命令是 `tau2 run --benchmark text`，且 `§5.11` 自己写「M3 前锁单进程」在 text 模式下**做不到**（workers 被强制为 1）。两条路必须写死一条：
+  - (a) 主实验/Test 一律 in-process（直调 `run_simulation` 或 `--benchmark none` + 自校验冻结子集），并在 `run_tau2.py` 里实现 task_ids ⊂ retail_50 的检查；或
+  - (b) 保留 `tau2 run --benchmark text`，则 worker 必须把每次 judge 调用（`call_id`/`prompt_sha256`/tokens/cost）落盘回传（如 `KARE_JUDGE_CONFIG` 里加 `calls_jsonl` 路径，worker 追加写、父进程合并去重）。
+- 验收：M1-1 首个 `--benchmark text` 冒烟后，trace 里 `judge_call` 条数 == 实际 judge 调用数（可从 worker stderr/网关日志对账），且 `cost_by_role.judge` 非 null。这条不写清楚，M0-4 写出来的 `judge_call` 会在真实 Test 上静默为空。
+
+### 复核方式
+
+`git show f45dfd6` 逐行、`docs/DESIGN.md` 现文实读；`docs/EXPERIMENTS.md:53`、`docs/DEVELOPMENT_PLAN_V2.md:293`、`agent_metrics.py:129-151/169-191/222-226`、`judge.py:80/213`、`controller.py:375-389`、`cli.py:284-296` 实读；未跑模型、未跑真实 benchmark（零付费）。
