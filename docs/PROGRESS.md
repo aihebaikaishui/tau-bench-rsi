@@ -59,3 +59,10 @@
 - **Q6 结论口径**：5pp 降为方向性期望，主结论 = 效应量 + 任务级配对 Bootstrap CI（10k、固定 seed）+ 下界是否 >0。PC-006 获批。
 - **定版指标口径**（写入 QA 与 TASKS M0-5a）：不单列 DB Accuracy（reward 乘积因子）、不报 COMMUNICATE、pass^k 用官方 `pass_hat_k`、基础设施错误不计入分母。
 - 待执行（Evaluator，M0-6）：`retail50/manifest.json` 改 FROZEN；`official40/` 标 `ARCHIVED-BACKUP`；`data/splits/README.md` 与 `docs/EXPERIMENTS.md` 同步。
+
+## 2026-11-24 Chief 修订 AGENTS §7 / 划分节（PM 核对）
+
+- Chief commit `01bd00b`：AGENTS §3 允许 README「运行方式」节委托 Dev；§7 新增「Test 固定 retail_50（FROZEN）+ Holdout 规则」；并在 `docs/EXPERIMENTS.md` 补「数据划分（M0-6）」节。
+- PM 核对出三处不一致，已登记：① 无任何 Holdout 划分与来源，114 条已被四集合用尽（QA Q9 / R13）；② 文档称 FROZEN 但 `retail50/manifest.json` 仍是 PROVISIONAL（R14）；③ EXPERIMENTS 划分节仍写「Q4 未拍板，两套都 PROVISIONAL」，与已拍板事实相反（记入 M0-6 验收 ⑧）。
+- 未改 `docs/EXPERIMENTS.md` 与 `data/splits/**`（Evaluator 所有），只在本文件与 TASKS/QA/RISKS 记录。
+

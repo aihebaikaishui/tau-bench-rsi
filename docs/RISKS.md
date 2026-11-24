@@ -14,3 +14,5 @@
 | R10 | 数据口径三套分母（114/74/40/50）混用：冒烟 5 条落在官方 test 内，50 与 40 不可比 | 高 | 高 | M0-6 先拍板唯一口径（Q4）；splits 附 sha256 与互斥校验；口径未定不接受任何 SR 数字 | Evaluator / PM | OPEN |
 | R11 | 指标口径与官方实现不符（Retail 无 COMMUNICATE、DB 为乘积分量、pass^k 非自定义），实现出不存在的量 | 高 | 高 | M0-5a 先出官方字段 ← 分母 ← 是否 gate 的三列表，Dev 再实现；官方 Reward 零修改 | Evaluator / Dev | OPEN |
 | R12 | 预算规模低估 3–5 倍（漏消融与 D 组迭代），且单轨迹含 agent+user+judge 三次计费 | 高 | 高 | M1 前出主实验/消融/迭代三张规模表（PC-004）；先 5 任务标定再报批 | PM / Evaluator | OPEN |
+| R13 | AGENTS §7 承诺了 Holdout 集，但项目无 holdout 划分也无来源（114 条已被四集合用尽），最终报告将无 Holdout 可报 | 高 | 中 | Q9 先定「是否设 Holdout / 从哪来」；未定前 AGENTS 该条视为待定，不进验收 | PM / Chief | OPEN |
+| R14 | 文档声明与制品状态不一致：AGENTS/EXPERIMENTS 写 Test=FROZEN，而 `data/splits/retail50/manifest.json` 仍为 PROVISIONAL；EXPERIMENTS 划分节仍写「Q4 未拍板」 | 高 | 中 | M0-6 执行时一并改 manifest 与 EXPERIMENTS 措辞；PM 在验收前逐条核对声明与文件实际 status | Evaluator / PM | OPEN |
