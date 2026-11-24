@@ -327,3 +327,9 @@
 - 该节脚注：per successful task `$0.1176` 只作上限参考，**不得进预算公式**；不含重试、communicate judge、人工标注、网关失败重跑。
 - 与 `docs/DESIGN.md §5.12.1` 锚点 $0.035/任务 的对照：实测为其 **2.69 倍**（原因见 EXPERIMENTS §4）。
 - 约束：PM 不另算；报批金额只在用户批准的报批件里出现；未批不得支出。
+
+## 2026-11-24 任务板推进：M0-5b/M1-0 进 REVIEW、M0-4 进 ACCEPTANCE、M0-7 开工（PM）
+
+- 依据：Chief 2026-11-24。
+- TASKS：**M0-5b → REVIEW**（`c96bc48`）；**M1-0 → REVIEW**（`af0974b`，① 语义统一的关闭判定在 Reviewer）；**M0-4 → ACCEPTANCE**（④ 已通过、⑥ 明确挂 M1-1）；**M0-7 → IN PROGRESS**（Dev 已开工）。
+- 待 Reviewer 给出 M0-5b 与 M1-0 结论；M0-8 提纲等 Chief 给，**在此之前不动 `docs/STARTUP_REPORT.md`**。
