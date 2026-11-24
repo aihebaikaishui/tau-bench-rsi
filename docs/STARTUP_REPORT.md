@@ -1,18 +1,22 @@
 # 启动报告 — Retail Agent Evolution Lab
 
-日期：2026-11-24 ｜ 编制：Chief ｜ 依据：`docs/DEVELOPMENT_PLAN.md`（542 行）、`AGENTS.md`、`docs/TASKS.md`、
-`docs/reviews/{Dev,Reviewer,Evaluator,PM}.md`、`docs/PLAN_CHANGES.md` PC-001…PC-006、`docs/QA.md` Q1–Q8
+日期：2026-11-24（v2，按用户已批准决定更新）｜ 编制：Chief
+依据：`docs/DEVELOPMENT_PLAN.md`（542 行，原版保留）、`docs/DEVELOPMENT_PLAN_V2.md`、`AGENTS.md`、`docs/TASKS.md`、
+`docs/reviews/{Dev,Reviewer,Evaluator,PM}.md`、`docs/PLAN_CHANGES.md`（PC-001…PC-012）、`docs/QA.md`（Q1–Q10）
 上游核对：`sierra-research/tau2-bench` commit `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（2026-11-20），
 Chief 于 2026-11-24 在临时 clone 上独立复核任务数与 `retail_50`，未改动上游仓库。
 
 ## 一、结论
 
-**方向通过，计划阶段不通过。** 四组对照 + 官方 Reward 冻结 + 单一冻结口径的骨架是对的；
-但按现计划直接开工，会在数据划分、指标口径、工具执行归属、可复现性四处返工，且成本被低估 2–5 倍。
+**方向通过，计划阶段不通过**（原判，依据四份审查）。骨架是对的：四组对照 + 官方 Reward 冻结 + 单一冻结口径。
+但按原始计划直接开工会在数据划分、指标口径、工具执行归属、可复现性四处返工，且成本被低估 2–5 倍。
 
-M0 期间不跑付费评测。用户确认「口径 + 预算 + M0-2 付费额度」后进 M1。
+**用户已于 2026-11-24 批准启动条件**（Q1–Q10，PC-003…PC-012）：模型后端 Bedrock GLM-5 网关、Test = `retail50`、
+M0-2 付费上限 ¥20、5pp 降为方向性期望、三层复算、成本分账、V2 计划由 PM 生成并由 Reviewer/Evaluator 独立审核。
 
-四份审查一致同意：
+M0 不跑正式评测。**M1 预算暂不批**：先用 5 任务标定单任务成本，再另行报批；未批不得跑 M1-2。
+
+三条共识（四份审查一致，未变）：
 1. 任何成功率数字在「唯一冻结口径」定下来之前都不可比、不可引用。
 2. 冒烟/开发集不能取自冻结测试集，必须用 `--task-ids` 显式钉死。
 3. 600 条轨迹不是真实规模，预算不能按 600 报批。
@@ -27,24 +31,23 @@ M0 期间不跑付费评测。用户确认「口径 + 预算 + M0-2 付费额度
 | 50 与官方划分重叠 | ∩ test = **22/40**，∩ train = **28/50** | 未写 | 「50 冻结」≠「官方 test」 |
 | 冒烟命令实际行为 | `--benchmark none --num-tasks 5` → base 前 5 条 **id 0–4** | §4.2 用 `--num-tasks 5` | 安全但无权威性；若改 `--benchmark text` 取冻结集前 5 条 id **6/8/11/13/14**，这 5 条属 retail_50 测试集、落在官方 train（official40 的 dev/regression），**不在官方 test** |
 | Retail reward_basis | 112 条 `(DB, NL_ASSERTION)`，2 条 `(DB)`，**无 COMMUNICATE** | 设「Communication Accuracy」结果指标 | 零售域算不出来 |
-| NL 判定 | 40 题含 `nl_assertions`，由 LLM judge 判定（默认 gpt-5.4-mini-2026-03-17，待锁版本复核） | 未冻结 judge | 离线复算可能翻转 |
-| 已知问题任务 | **id 5**（官方 test）未认证即可查订单；id 4/7 亦带 `issues` | 未写 | 保留不剔除，报告需单列含/不含 task 5 的 TSR |
+| NL 判定 | 40 题含 `nl_assertions`，由 LLM judge 判定（上游默认 gpt-5.4-mini-2026-03-17，改为 GLM-5 属 patch） | 未冻结 judge | 离线复算可能翻转 |
+| 已知问题任务 | **id 5**（官方 test）未认证即可查订单；id 4/7 亦带 `issues` | 未写 | 保留不剔除；retail50 口径下 task 5 不在 Test，**Test 内无已知 issue → 不设「含/不含 issue」两套分母**（PC-012）；3 条 issue 留在 dev（失败分析基数 22、剔 issue 敏感性 27） |
 | `retail_50` 的 frame.digest | 用当前代码无法复现 | — | 冻结只认**文件 sha256**，digest 仅记录 |
 
 结论：§4.2 的命令与 §8.1 的「50 冻结」不是同一批任务，114 / 40 / 50 三套成功率不可比。
-两套划分已生成并校验通过（`data/splits/`，`verify_splits.py` → ALL CHECKS PASSED），等 Q4 拍板。
+**Q4 已定（2026-11-24）**：Test = `retail50` FROZEN（n=50）；`official40` 保留为 `BACKUP-ALTERNATIVE`，不用于实验、不删除。
+五集合 50 / 30 / 16 / 18 + smoke 5⊂dev，`verify_splits.py` → `ALL CHECKS PASSED`（并集 114、两两不交），冻结提交 `bc3134d`。
 
 ## 三、四个 BLOCKER（M0 内必须关闭）
 
-### P0-1 唯一冻结口径与数据划分（Owner：Evaluator，M0-6）
-- 关闭标准：选中一套由 PROVISIONAL 改 FROZEN，另一套删除并记录理由；报告头写死
-  commit、`tasks.json` / `split_tasks.json` / subset 的 sha256、显式 task_ids；冒烟用 `--task-ids`，禁用 `--num-tasks 5`。
-- 两套（均不相交、并集 114）：
-  - **A `official40`**：Test = 官方 test 40；Smoke 5（`46,63,67,76,99`）/ Dev 30 / Regression 39。划分最干净，但与榜单不可直比，n 更小。
-  - **B `retail50`**：Test = `retail_50` 50 条；Smoke 5（`3,46,67,76,99`）/ Dev 29 / Regression 30。可与公开榜单对齐，n=50，最终评估成本 +25%，需声明 28 条 test 原属官方 train。
-- **Chief 建议 B（`retail50`）**：已批准计划 §8.1 的默认就是「官方冻结的 Retail 50 作为最终测试集」，选 B 是沿用计划、不构成口径变更；
-  且只有 B 能与公开榜单对齐。B 的代价是 +25% 最终评估成本与「28 条 test 原属官方 train」的声明，但本项目不在 tau2 数据上训练，
-  只要 Dev/Regression 完全不碰这 50 条，就没有实际泄漏。A 更干净，但不可与榜单比，n=40 与 n=50 都测不出 5pp。
+### P0-1 唯一冻结口径与数据划分（Owner：Evaluator，M0-6）— **已关闭**
+- 口径：`--benchmark none` + `--task-ids`（禁 `--num-tasks`）+ commit `768f3d8` + 三份数据 sha256 + 显式 task_ids；
+  Test = `retail50`（FROZEN 2026-11-24），Dev 30 / Regression 16 / Holdout 18，Smoke 5（`3,46,67,76,99`）⊂ Dev。
+- 泄漏防线：28 条 Test 原属官方 train，但本项目不在 tau2 数据上训练；Dev/Regression/Holdout 不碰这 50 条（manifest 硬校验）。
+  Holdout 18 任何阶段不得用于开发/调参/优化，只在最终报告启用。
+- 证据：`data/splits/retail50/`（`status=FROZEN`）、`docs/EXPERIMENTS.md` 划分节、Reviewer PASS（`docs/REVIEW.md`「M0-6 数据划分冻结」）。
+- 备选：`official40`（Test 40 / Dev 30 / Regression 39 / Smoke 5）仅存档，不与榜单直比。
 
 ### P0-2 工具执行归属（Owner：Dev，M0-2）
 - 事实：τ²-bench orchestrator 执行 tool_calls；DSH `session.run()` 跑完整内部 loop，工具只能走 MCP。两边都执行 → 重复执行。
@@ -52,72 +55,86 @@ M0 期间不跑付费评测。用户确认「口径 + 预算 + M0-2 付费额度
 - 建议路径：DSH 经进程内 MCP 调**绑定当前 Task 的同一个 Environment**，Adapter 只回文本，工具由 DSH 侧执行一次；
   锁定 `--workers 0`（多进程会打断进程内 MCP/DB）；上游还要求 assistant `content` 与 `tool_calls` 互斥，adapter 需规范化。
 
-### P0-3 指标口径（Owner：Evaluator，M0-5a）
+### P0-3 指标口径（Owner：Evaluator，M0-5a）— **已关闭**
 - 事实：`Communication Accuracy` 在零售 114 题出现 0 次；DB 是 reward 乘积因子；「有效执行」未定义；
-  `pass^k` 官方是 `C(s,k)/C(n,k)`，仅 k=trials 时与「3 次全成功」等价。
-- 关闭标准：每个指标三列落表（官方字段名 / 分母 / 是否 gate reward）；主指标只留 TSR(官方 reward)、DB、NL_ASSERTION，
-  其余标 diagnostic；`INFRASTRUCTURE_ERROR` 不计入分母、单列 `error_trials`。口径未定前 Dev 不写评测代码。
+  `pass^k` 官方是 `C(s,k)/C(n,k)`，仅 k=trials 时与「3 次全成功」等价；主指标 TSR = 官方 `pass_hat_1`（任务级 macro）。
+- 落地：`docs/EXPERIMENTS.md` @ `f687764`（Reviewer 最终 0 BLOCKER / 0 MAJOR / 0 MINOR，M0-5a 置 DONE）。
+- 关键约定：单臂 TSR 用 Wilson；单臂 pass^k(k≥2) 用任务级非配对 Bootstrap；Δ 用任务级配对 Bootstrap（10k，seed=20261124），不得混用；
+  `INFRASTRUCTURE_ERROR` 不计入分母、单列 `error_trials`；DB 复算必须用金标 actions 回放 + `set_state` 重放，禁止读回 `db_check` 自证。
 
 ### P0-4 可复现（Owner：Reviewer 验 / Evaluator 落，M0-4、M1-3）
 - 事实：金标 `tasks.json[*].evaluation_criteria.actions` 与 `nl_assertions` 与 Agent 同仓可读；目前只有禁令、无隔离。
-- 关闭标准：judge 模型/参数/prompt 版本随 run 冻结并写入 `frozen.json`；M1-3 拆成「复用已存 verdict 差异=0」与「重跑只报翻转率」两档；
+- 关闭标准：judge 模型/参数/prompt 版本随 run 冻结并写入 `frozen.json`（含 `is_upstream_default=false`、patch sha256）；
+  M1-3 拆三档（确定性逐条 diff=0 / 复用缓存 verdict diff=0 / judge 重评只报翻转率）；
   Agent 侧进程级不可读 `data/`，工具白名单入 trace；Optimizer 单独限权，校准集与优化集隔离。
 
-## 四、计划结构问题（PM 已提案，Chief 追认情况）
+## 四、计划结构问题（处理与状态）
 
 | # | 问题 | 处理 | 状态 |
 |---|---|---|---|
-| 1 | M0-5、M1-2 双负责人，违反 AGENTS §4 | 拆 M0-5a（Evaluator）/ M0-5b（Dev）；M1-2 归 Dev，Evaluator 审核 | PC-002，Chief 追认 |
-| 2 | M0-1 ↔ M0-3 依赖环 | 拆 M0-3a 最小环境 → M0-1 锁版本 → M0-3b 工程化 | PC-001，Chief 追认 |
-| 3 | M0-2 要付费，与 Q3「M0 不付费」矛盾 | M0-2 标「不阻塞 M1」，需 Q5 小额额度；否则只做静态核实 | PC-005，Chief 追认 |
-| 4 | 成本按 600 报批 | 按配置数重算，见第六节 | PC-004，待用户 |
+| 1 | M0-5、M1-2 双负责人，违反 AGENTS §4 | 拆 M0-5a（Evaluator）/ M0-5b（Dev）；M1-2 归 Dev，Evaluator 审核 | PC-002，APPROVED |
+| 2 | M0-1 ↔ M0-3 依赖环 | 拆 M0-3a 最小环境 → M0-1 锁版本 → M0-3b 工程化 | PC-001，APPROVED |
+| 3 | M0-2 要付费，与 Q3「M0 不付费」矛盾 | M0-2 标「不阻塞 M1」，额度 ¥20（Q5） | PC-005，APPROVED |
+| 4 | 成本按 600 报批 | 按配置数重算，见第六节 | PC-004，口径 APPROVED / 预算未授权 |
 | 5 | 里程碑无 gate（谁签收、什么算过、不过退哪） | 增加 G0/G1/G2，见下 | 本报告新增 |
-| 6 | 5pp 在 n=50 下测不出（95% CI ≈ ±13.9pp，5pp ≈ 2.5 个任务） | 5pp 降为方向性期望；主结论改「效应量 + 任务级配对 Bootstrap CI + 下界是否 >0」 | PC-006，待用户 |
+| 6 | 5pp 在 n=50 下测不出（CI ≈ ±13.4pp，5pp ≈ 2.5 个任务） | 降为方向性期望；主结论 = 效应量 + 任务级配对 Bootstrap CI + 下界是否 >0 | PC-006，APPROVED |
 | 7 | Dev 独占 M0 五项且都在关键路径（R9） | M0-3a 先行；M0-5a/M0-6 由 Evaluator 并行；M0-2 后置 | 已在看板 |
+| 8 | Test 口径未定（114/40/50 三套） | Test = retail50 FROZEN + Dev 30 / Regression 16 / Holdout 18 | PC-003 / PC-007，APPROVED 并落地 |
+| 9 | 模型与 judge 未定，两套 Runtime 公平性无验证 | 统一 Bedrock GLM-5 网关；M0-2 出参数对照表，不满足就提替代方案 | PC-008，APPROVED |
+| 10 | 离线复算「差异=0」不可达 | 三层指标 + 三档复算（确定性 / 缓存 verdict / judge 重评翻转率） | PC-009，APPROVED |
+| 11 | 实验消耗与团队开发消耗混算 | 分开统计：实验逐条记账，团队侧不可测标 N/A、不估造 | PC-010，APPROVED |
+| 12 | 原始计划需保留 | 保留原版，PM 生成 `DEVELOPMENT_PLAN_V2.md`，逐项记 PLAN_CHANGES，Reviewer/Evaluator 独立审核 | PC-011，APPROVED |
 
 ### 建议的 gate
 
-- **G0（M0 出口，零付费）**：M0-1 锁 commit + M0-5a EVAL_SPEC + M0-6 splits 冻结，Reviewer 复核通过。
-- **G1（M1 入口，付费闸门）**：M0-2 go/no-go + M0-4 trace schema + 5 任务标定出单任务成本 + 用户书面批准预算口径。
-- **G2（M1 出口）**：Baseline 报告含 n 与 CI、M1-3 两档复算结论、judge 版本与 `frozen.json` 入库。
+- **G0（M0 出口，零付费）**：M0-1 锁 commit + M0-5a EVAL_SPEC + M0-6 splits 冻结 + M0-4 trace schema，Reviewer 复核通过。
+- **G1（M1 入口，付费闸门）**：M0-2 go/no-go + 5 任务标定出单任务成本 + 用户书面批准 M1 预算。
+- **G2（M1 出口）**：Baseline 报告含 n 与 CI、M1-3 三档复算结论、judge 版本与 `frozen.json` 入库。
 
-## 五、修订后的 M0 顺序（与 TASKS.md 一致）
+## 五、M0 状态与顺序
 
-1. **M0-3a 最小环境**（Dev，无前置）→ **M0-1 锁版本 + 假设核实表**（Dev）。
-2. 并行：**M0-5a 指标口径**（Evaluator）、**M0-6 数据划分**（Evaluator，依赖 Q4）、**M0-2 spike**（Dev，依赖 Q5，可后置）。
-3. **M0-3b 工程化** → **M0-4 trace + 入口** → **M0-5b 评测器实现**。
-4. **M0-7 架构与 ADR**（DSH 部分若 M0-2 未完成，标「待验证假设」）。
-5. **M0-8 汇总审查**（Chief + PM）→ 用户验收 → G1。
+| 任务 | 状态（2026-11-24） |
+|---|---|
+| M0-3a 最小环境 | 通过（Reviewer：help 300 行逐字节可复算、`--dry-run` exit 0） |
+| M0-1 锁版本 + 假设核实表 | 交付 `3d29547`/`c55b4ef`；Reviewer 初审通过，2 条 MAJOR 待清后才置 DONE |
+| M0-6 数据划分 | **DONE**（Reviewer PASS，`bc3134d`） |
+| M0-5a 指标口径 | **DONE**（`f687764`，0/0/0） |
+| M0-4 trace + 统一入口 | 开发中（DESIGN §5 已定字段；看板待同步） |
+| M0-3b / M0-5b | M0-3b 待 M0-1 收尾；M0-5b 待 M0-4 + M0-5a（后者已 DONE） |
+| M0-2 DSH spike | 待做（¥20 已批，不阻塞 M1） |
+| M0-7 架构与 ADR | 待 M0-1、M0-4 |
+| M0-8 汇总审查（本报告） | v2 已出；待 M0-4/M0-5b 后收尾 |
 
 ## 六、成本
 
-口径：1 条 scored task = Agent + User Simulator（+ judge）三次计费。
+口径：1 条 scored task = Agent + User Simulator（+ judge）三次计费；实验消耗与团队消耗分账（PC-010）。
 
 | 项 | 数量 |
 |---|---|
-| 主实验 4 组 × Test n × 3 trials（n=50） | 600 |
+| 主实验 4 组 × Test n=50 × 3 trials | 600 |
 | 消融 12 配置（B0–B4 5、C0–C2 3、D0–D3 4），1 trial | +600 |
 | 同上若按 3 trials | +1,800 |
 | D 组 3 轮进化重跑 | +150 ~ +450 |
 | 合计 | **约 1,350 – 2,850 条**，即计划的 2–5 倍（PC-004） |
 
-若 Q4 选 A（n=40），主实验降至 480，合计约 1,080 – 2,280；本表按计划默认口径（B，n=50）计。
-绝对金额无法给：模型与单价未定（Q1）。流程：先 5 任务标定单轨迹 token/费用 × 配置数 × trials × ≥1.3 安全系数，
-报「per scored task」与「per successful task」两栏。
+绝对金额待标定：模型已定（Bedrock GLM-5 网关），单价随 `configs/pricing.yaml` 版本冻结。
+流程：先 5 任务标定单轨迹 token/费用 × 配置数 × trials × ≥1.3 安全系数，报「per scored task」与「per successful task」两栏，再批 M1 预算。
 
-## 七、需要用户拍板
+## 七、已拍板决定（2026-11-24，用户）
 
-- **D1（Q1）模型与预算**：Agent / User Simulator / Judge 用什么模型，M1 预算上限多少。备选：全部 DeepSeek；
-  Agent 用 DeepSeek、Judge 用更强模型；走已有 Bedrock GLM-5 网关。Judge 必须冻结；若偏离官方 judge，报告不得与榜单数字比。
-- **D2（Q4）Test 口径**：B `retail50`（**Chief 建议**，与计划 §8.1 一致、可与榜单比）或 A `official40`（更干净、不与榜单比）；拍板后删另一套并改 FROZEN。
-- **D3（Q5）M0-2 付费额度**：是否允许单任务 DSH↔MCP↔Environment spike，上限多少（建议 ≤¥20 或 ≤50 次调用）。
-- **D4（Q6）5pp 是否降级**为方向性期望，主结论改 CI + 效应量。
-- **D5（Q7）消融范围**：B0–B4、C0–C2、D0–D3 是否全部进报告？直接决定第六节的 600 还是 2,850。
+- **D1 模型与预算（Q1）**：后端 = Bedrock GLM-5 网关（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`），Agent / User Simulator / Judge 三者统一；
+  **M1 预算暂不批**（用户填 0），标定后另行报批。若偏离官方 judge，报告不得与榜单数字比。
+- **D2 Test 口径（Q4）**：B `retail50`（n=50）。`official40` 保留备选、不用于实验。
+- **D3 M0-2 付费额度（Q5）**：≤ **¥20**，超限先报批；不做就如实标「未跑 demo」。
+- **D4 5pp（Q6）**：降为方向性期望，主结论用效应量 + 任务级配对 Bootstrap CI + 下界是否 >0。
+- **D5 消融范围（Q7）**：**仍开放**——是否全部进最终报告直接决定 600 还是 2,850，M1 预算报批时一并定。
 
-用户确认前不派 M0 执行任务（计划书要求「经用户确认后再开始执行」）。
+仍未决（不阻塞 M0）：M1 预算金额（等标定）、消融范围（Q7）、M0-2 spike 待执行。
 
 ## 八、证据
 
 - 四份审查：`docs/reviews/Dev.md`、`docs/reviews/Reviewer.md`、`docs/reviews/Evaluator.md`、`docs/reviews/PM.md`
-- 口径与划分：`docs/PLAN_CHANGES.md` PC-003、`docs/QA.md` Q4、`data/splits/README.md`、`data/splits/verify_splits.py`
+- 口径与划分：`docs/PLAN_CHANGES.md`（PC-001…PC-012）、`docs/QA.md`（Q1–Q10）、`data/splits/README.md`、`verify_splits.py`
+- 指标与复算：`docs/EXPERIMENTS.md`（`f687764`）、`docs/REVIEW.md`（M0-5a 复审节）
+- 上游与 patch：`docs/M0-UPSTREAM.md`（`3d29547`/`c55b4ef`）、`configs/patches/0001-judge-glm5.patch`
 - 上游复核：`/tmp/tau2probe` @ `768f3d8`（只读）
