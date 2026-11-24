@@ -308,25 +308,22 @@
 
 | 项 | 内容 | 负责人 | 阻塞性 |
 |---|---|---|---|
-| QA Q7 | 消融（B0–B4/C0–C2/D0–D3）是否必进最终报告 | 用户/Chief | 不阻塞 M0；决定 M1 之后的预算量级 |
+| QA Q7 | 消融（B0–B4/C0–C2/D0–D3）是否必进最终报告 | 用户/Chief | 不阻塞 M0；决定 M1 之后选哪一档预算（中/大） |
 | QA Q8 | `docs/reviews/` 归属与生命周期（建议一次性产物，Chief 汇总后归档） | Chief | 不阻塞 M0 |
-| PC-004 金额 | M1 预算报批件（单价 $0.0941×1.3=$0.1223；规模数字需 Evaluator 三档表） | 用户批准 | **未批不得跑 M1-2** |
-| R1–R16 | 全部 OPEN（R13/R14 已 RESOLVED、R8 MITIGATING） | 见 RISKS 表各负责人 | R15（缓存键粒度）M1-3 前必修；R16 待办不阻塞 |
+| PC-004 金额 | M1 预算报批件：三档数字已在 `docs/EXPERIMENTS.md:303-308`，**待用户选定档位并批准**；未批不得跑 M1-2 | 用户 | **阻塞 M1-2** |
+| M0-5b / M0-7 / M1-0 | 未完工 | Dev | 阻塞 M0 收口与 M1 开工 |
+| M0-2 | 可选（DSH spike） | Dev | 不阻塞 M1 |
+| R15 | 缓存键粒度（Tier②） | Dev（实现）/ Evaluator（口径） | M1-3 前必修 |
+| R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
+| R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未跟踪/未提交 | `docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有过他人未提交改动（PM 未碰） | Dev / Chief | 提交前需作者自己推 |
+| 未提交改动 | `docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有他人未提交改动（PM 未碰） | Dev / Chief | 报告定稿前需作者自己推 |
 
 ### A.4 M1 预算三档数字的出处
 
-- 规模表（主实验 / 消融 / 迭代）：**`docs/EXPERIMENTS.md`，Evaluator 出**；截至本文该文件**尚无三档规模数字**（只有分母口径与「模型调用次数须含 agent+user+judge 三类」的定义要求，:232），故预算总量**暂无数字可引用**。
-- 单价：`configs/pricing.yaml` v2026-11-24.1（$1.00 in / $3.20 out per 1M tokens，`file_sha256=6b0cdb5c…`）；实测 mean **$0.0941/任务**（n=5，`experiments/m0-calib/`，见 QA Q15 / PC-004 表）。
-- 报批单价基准：$0.0941 × ≥1.3 = **$0.1223/任务**（PC-004 草案）。
-- 已有计划值：原「50 × 4 组 × 3 次 = 600 条」；PLAN-001 MAJOR-7 实测区间估计 **1,350–2,850 条**（含消融与迭代）。
-- 约束：PM 不另算一套数字；报批件金额只在用户批准的报批件里出现。
-
-## 2026-11-24 M1-0 追加 2 条（Chief）
-
-- 依据：Chief 2026-11-24（其中 ⑦ 来自 Chief 退回 Dev 的实现）。
-- TASKS M1-0 新增 **⑥**：`scripts/run_trace.py` 把实际 `argv` 原样写入 `frozen.json`（本批 `m0-calib` 两个 run 均未落 argv，只能按模板复现）。
-- TASKS M1-0 新增 **⑦**：汇率与预算上限离开脚本常量——`fx_cny_per_usd: 7.25`（带 `as_of` + 来源）进 `configs/`，¥20 上限作 run 配置参数传入，`frozen.json` 引配置版本号。实测 Dev 现为硬编码：`scripts/run_trace.py:117` `BUDGET_CNY_CAP = 20.0`、`:118` `BUDGET_FX_CNY_PER_USD = 7.10`（Chief 已退回）。
-- M1-0 ① 增加判定条件：改完由 **Reviewer** 复核 `docs/DESIGN.md §5.6` 只剩一套 `is_upstream_default` 语义，**Dev 自述不算关闭**。
-
+- **三档数字在 `docs/EXPERIMENTS.md:303-308`**（Evaluator 出，2026-11-24；标注「未授权，待用户批」）：小 600 轨迹 **$56.5 → ×1.3 $73.5**；中 1,200 **$112.9 → $146.8**；大 2,400 **$225.8 → $293.6**；大+D 迭代 3,000 **$282.3 → $367.0**。消融 12 配置 = B0–B4(5) + C0–C2(3) + D0–D3(4)。
+- 单价：实测 mean **$0.0941/任务**（n=5，`experiments/m0-calib/`，QA Q15）；`configs/pricing.yaml` v2026-11-24.1（$1.00 in / $3.20 out per 1M，`file_sha256=6b0cdb5c…`）。
+- 换算自检（Evaluator 已给）：600 × 0.0941 = $56.46 ≈ $56.5，×1.3 = $73.4 ≈ $73.5；「大」= 主对照 600 + 消融 1,800 = 2,400 条 = $225.8。
+- 该节脚注：per successful task `$0.1176` 只作上限参考，**不得进预算公式**；不含重试、communicate judge、人工标注、网关失败重跑。
+- 与 `docs/DESIGN.md §5.12.1` 锚点 $0.035/任务 的对照：实测为其 **2.69 倍**（原因见 EXPERIMENTS §4）。
+- 约束：PM 不另算；报批金额只在用户批准的报批件里出现；未批不得支出。
