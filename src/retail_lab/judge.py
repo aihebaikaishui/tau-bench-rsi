@@ -208,6 +208,23 @@ def install_generate_hook() -> None:
     evaluator.generate = hooked_generate
 
 
+def reset_calls() -> None:
+    """清空已记录的调用（每次 simulation 前调用，便于按 task 切片）。"""
+    _calls.clear()
+
+
+def provider_of(model: str | None) -> str:
+    """`anthropic/zai.glm-5` → `anthropic`（无前缀时 `unknown`）。"""
+    if not model or "/" not in model:
+        return "unknown"
+    return model.split("/", 1)[0]
+
+
+def revision() -> str:
+    """当前生效的 judge 版本标识（未覆盖时为 `unknown`）。"""
+    return _state["revision"] if _state else "unknown"
+
+
 def judge_calls() -> list[dict]:
     """已发生的 judge 调用记录（供 frozen.json 对账与取证）。"""
     return copy.deepcopy(_calls)

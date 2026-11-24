@@ -1,0 +1,800 @@
+#!/usr/bin/env python
+"""M0-4 ④：唯一的 trace 生产入口（in-process 直调 `run_simulation`）。
+
+为什么不用 `tau2 run --benchmark text`：benchmark 模式强制 `workers>=1`
+（`upstream/tau2-bench/src/tau2/runner/cli.py:284-296` → `batch.py:1074-1078`
+→ `controller.py:375-389 _spawn_worker`），judge 调用发生在 worker 进程里，
+父进程的 `judge_calls()` 收不到，`judge_call` / `cost_by_role.judge` 会静默为空
+（`docs/DESIGN.md` §5.11）。这里在**一个进程**内构建 orchestrator、跑
+`run_simulation`、立刻把记录写盘，然后自校验。
+
+两阶段（DESIGN §5.6）：
+1. 跑之前写 `frozen.json`（`finish=null`）——配置在此刻冻结，事后不可改；
+2. 跑完写 `trace.jsonl`，回填 run 级 `trace_sha256`，再把 `finish` 补回
+   `frozen.json`（只动 `finish` 块）。
+
+用法：`python scripts/run_trace.py --exp-id m1-1-smoke --task-ids 6 8 --num-trials 1`
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from retail_lab import judge as judge_mod  # noqa: E402
+from retail_lab.trace import (  # noqa: E402
+    HASH_SPEC,
+    SCHEMA_VERSION,
+    canonical_json,
+    compute_frozen_sha256,
+    compute_trace_sha256,
+    sha256_canonical,
+    sha256_text,
+)
+from retail_lab.upstream import UPSTREAM_DIR, ensure_locked  # noqa: E402
+
+DEFAULT_SUBSET = "retail_50"
+PRICING_PATH = REPO_ROOT / "configs" / "pricing.yaml"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _git(rev_args: list[str], cwd: Path) -> str:
+    try:
+        out = subprocess.run(
+            ["git", *rev_args], cwd=cwd, capture_output=True, text=True, check=True
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:  # pragma: no cover
+        return f"unknown({type(exc).__name__})"
+    return out.stdout.strip()
+
+
+# --------------------------------------------------------------------------- #
+# 价目表
+# --------------------------------------------------------------------------- #
+
+
+def load_pricing(path: Path = PRICING_PATH) -> dict:
+    """读 `configs/pricing.yaml`（唯一成本来源，DESIGN §5.6）。"""
+    import yaml
+
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["file_sha256"] = sha256_text(path.read_bytes().decode("utf-8"))
+    return data
+
+
+def price_of(pricing: dict, role: str) -> dict | None:
+    roles = pricing.get("roles") or {}
+    entry = roles.get(role) or {}
+    model_id = entry.get("model")
+    models = pricing.get("models") or {}
+    if model_id is None or model_id not in models:
+        return None
+    model = models[model_id]
+    if "input_per_1m" not in model or "output_per_1m" not in model:
+        return None
+    return {
+        "input_per_1m": float(model["input_per_1m"]),
+        "output_per_1m": float(model["output_per_1m"]),
+    }
+
+
+def message_cost(
+    pricing: dict, role: str, input_tokens: int | None, output_tokens: int | None
+) -> float | None:
+    """`tokens × 价目`；缺 token 或价目 ⇒ None（**不填 0**，DESIGN §5.8）。"""
+    if input_tokens is None or output_tokens is None:
+        return None
+    price = price_of(pricing, role)
+    if price is None:
+        return None
+    return input_tokens / 1e6 * price["input_per_1m"] + output_tokens / 1e6 * price[
+        "output_per_1m"
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# frozen.json（阶段一）
+# --------------------------------------------------------------------------- #
+
+
+def build_frozen(
+    *,
+    exp_id: str,
+    group: str,
+    mode: str,
+    task_ids: list[str],
+    task_split: str,
+    task_set_path: Path,
+    seed: int | None,
+    num_trials: int,
+    max_steps: int,
+    pricing: dict,
+    agent_impl: str,
+    llm_agent: str,
+    llm_user: str,
+    budget: dict | None = None,
+) -> dict:
+    upstream_commit = _git(["rev-parse", "HEAD"], UPSTREAM_DIR)
+    project_dirty = bool(_git(["status", "--porcelain"], REPO_ROOT))
+    tasks_bytes = task_set_path.read_bytes()
+    judge_record = judge_mod.judge_record()
+    if judge_record is None:  # 未覆盖 judge 就拒绝写 frozen，避免静默用上游默认
+        raise SystemExit("judge 未覆盖：先 apply_judge_override()（见 ADR-0008）")
+    return {
+        "exp_id": exp_id,
+        "group": group,
+        "mode": mode,
+        "created_at": _now(),
+        "upstream": {
+            "repo": "https://github.com/sierra-research/tau2-bench",
+            "commit": upstream_commit,
+            "version": _upstream_version(),
+            "clone_date": _git(["log", "-1", "--format=%cI"], UPSTREAM_DIR),
+            "dirty": False,
+        },
+        "code": {
+            "project_commit": _git(["rev-parse", "HEAD"], REPO_ROOT),
+            "project_dirty": project_dirty,
+        },
+        "agent": {
+            "implementation": agent_impl,
+            "provider": llm_agent.split("/")[0] if "/" in llm_agent else "unknown",
+            "model": llm_agent,
+            "revision": "unknown",
+            "temperature": None,
+            "reasoning_effort": None,
+            "prompt_sha256": None,
+            "is_upstream_default": agent_impl == "llm_agent",
+            "patch_sha256": None,
+        },
+        "user_simulator": {
+            "implementation": "user_simulator",
+            "provider": llm_user.split("/")[0] if "/" in llm_user else "unknown",
+            "model": llm_user,
+            "revision": "unknown",
+            "temperature": None,
+            "reasoning_effort": None,
+            "prompt_sha256": None,
+            "is_upstream_default": True,
+            "patch_sha256": None,
+        },
+        "judges": {"nl_assertions": judge_record},
+        "tasks": {
+            "split": task_split,
+            "task_ids": task_ids,
+            "n": len(task_ids),
+            "task_ids_sha256": sha256_canonical(task_ids),
+            "tasks_sha256": sha256_text(tasks_bytes.decode("utf-8")),
+        },
+        "seed": seed,
+        "num_trials": num_trials,
+        "max_steps": max_steps,
+        "budget": budget or {"currency": "USD", "max_total_usd": None, "approved_by": None},
+        "pricing": {
+            "version": pricing["version"],
+            "file_sha256": pricing["file_sha256"],
+            "effective_date": pricing.get("effective_date"),
+        },
+    }
+
+
+def _upstream_version() -> str:
+    try:
+        from importlib.metadata import version
+
+        return version("tau2")
+    except Exception:  # pragma: no cover
+        return "unknown"
+
+
+def write_frozen(path: Path, frozen: dict) -> None:
+    payload = {"frozen": frozen, "frozen_sha256": compute_frozen_sha256(frozen), "finish": None}
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def finish_frozen(path: Path, *, trace_sha256: str, n_records: int, counters: dict) -> None:
+    """阶段二：只补 `finish`，`frozen` 与 `frozen_sha256` 不动（DESIGN §5.6）。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["finish"] = {
+        "finished_at": _now(),
+        "trace_sha256": trace_sha256,
+        "verdicts_sha256": None,
+        "n_records": n_records,
+        **counters,
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# 记录转换
+# --------------------------------------------------------------------------- #
+
+
+def _usage_of(message: Any) -> dict:
+    raw = getattr(message, "usage", None) or {}
+    cached = None
+    raw_data = getattr(message, "raw_data", None) or {}
+    details = (raw_data.get("usage") or {}).get("prompt_tokens_details") or {}
+    if isinstance(details, dict):
+        cached = details.get("cached_tokens")
+    return {
+        "input_tokens": raw.get("prompt_tokens"),
+        "output_tokens": raw.get("completion_tokens"),
+        "cached_input_tokens": cached,
+    }
+
+
+def _tool_calls_of(message: Any) -> list[dict] | None:
+    calls = getattr(message, "tool_calls", None)
+    if not calls:
+        return None
+    out = []
+    for call in calls:
+        out.append(
+            {
+                "id": call.id,
+                "name": call.name,
+                "arguments": getattr(call, "arguments", None),
+                "requestor": getattr(call, "requestor", "assistant"),
+            }
+        )
+    return out
+
+
+def message_records(
+    run: Any,
+    *,
+    task_id: str,
+    trial: int,
+    pricing: dict,
+) -> list[dict]:
+    """上游 `SimulationRun.get_messages()` → `message` 记录（§5.5.2）。"""
+    records: list[dict] = []
+    for turn_idx, message in enumerate(run.get_messages()):
+        role = getattr(message, "role", None)
+        if role == "assistant":
+            actor, cost_role = "agent", "agent"
+        elif role == "user":
+            actor, cost_role = "user_simulator", "user_simulator"
+        else:
+            actor, cost_role = "environment", None
+        usage = _usage_of(message)
+        cost = None
+        if cost_role is not None:
+            cost = message_cost(pricing, cost_role, usage["input_tokens"], usage["output_tokens"])
+        records.append(
+            {
+                "record_kind": "message",
+                "task_id": task_id,
+                "trial": trial,
+                "turn_idx": turn_idx,
+                "role": role,
+                "actor": actor,
+                "content": getattr(message, "content", None),
+                "tool_calls": _tool_calls_of(message),
+                "tool_call_id": getattr(message, "id", None) if role == "tool" else None,
+                "tool_error": getattr(message, "error", None) if role == "tool" else None,
+                "execution_status": getattr(message, "execution_status", None) if role == "tool" else None,
+                "usage": usage if any(v is not None for v in usage.values()) else None,
+                "usage_raw": (getattr(message, "raw_data", None) or {}).get("usage") or None,
+                "generation_time_seconds": getattr(message, "generation_time_seconds", None),
+                "timestamp": getattr(message, "timestamp", None),
+                "cost_usd": cost,
+                "upstream_cost_usd": getattr(message, "cost", None) if cost_role else None,
+                "price_table_version": pricing["version"] if cost is not None else None,
+            }
+        )
+    return records
+
+
+def judge_call_records(
+    calls: list[dict],
+    *,
+    task_id: str,
+    trial: int,
+    pricing: dict,
+    start_index: int = 0,
+) -> list[dict]:
+    """`judge.judge_calls()` 的增量切片 → `judge_call` 记录（§5.5.3）。"""
+    records = []
+    for offset, call in enumerate(calls):
+        input_tokens = call.get("prompt_tokens")
+        output_tokens = call.get("completion_tokens")
+        cost = message_cost(pricing, "judge", input_tokens, output_tokens)
+        records.append(
+            {
+                "record_kind": "judge_call",
+                "task_id": task_id,
+                "trial": trial,
+                "call_id": f"call-{start_index + offset}",
+                "purpose": "nl_assertions",
+                "provider": judge_mod.provider_of(call.get("requested_model")),
+                "model": call.get("requested_model") or judge_mod.JUDGE_MODEL_DEFAULT,
+                "revision": judge_mod.revision(),
+                "temperature": None,
+                "reasoning_effort": (call.get("args") or {}).get("reasoning_effort")
+                if isinstance(call.get("args"), dict)
+                else None,
+                "prompt_sha256": call.get("prompt_sha256") or call.get("system_prompt_sha256"),
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cached_input_tokens": call.get("cached_tokens"),
+                "cost_usd": cost,
+                "upstream_cost_usd": call.get("upstream_cost_usd"),
+                "price_table_version": pricing["version"] if cost is not None else None,
+                "latency_ms": None,
+                "response_sha256": call.get("response_sha256"),
+            }
+        )
+    return records
+
+
+def assertion_records(
+    run: Any,
+    *,
+    task: Any,
+    task_id: str,
+    trial: int,
+    call_id: str | None,
+    prompt_sha256: str | None,
+) -> tuple[list[dict], list[dict]]:
+    """`reward_info.nl_assertions` → `assertion_eval` + 缺失断言 `error`（§5.5.4 位置映射）。"""
+    assertions = list(getattr(task.evaluation_criteria, "nl_assertions", None) or [])
+    checks = list((getattr(run.reward_info, "nl_assertions", None) or []) if run.reward_info else [])
+    judge_triple = {
+        "provider": judge_mod.provider_of(judge_mod.JUDGE_MODEL_DEFAULT),
+        "model": judge_mod.JUDGE_MODEL_DEFAULT,
+        "revision": judge_mod.revision(),
+    }
+    records: list[dict] = []
+    for index, check in enumerate(checks[: len(assertions)]):
+        text = assertions[index]
+        records.append(
+            {
+                "record_kind": "assertion_eval",
+                "task_id": task_id,
+                "trial": trial,
+                "assertion_index": index,
+                "assertion_text": text,
+                "assertion_text_sha256": sha256_text(text),
+                "met": bool(check.met),
+                "justification": check.justification or "",
+                "judge": judge_triple,
+                "prompt_sha256": prompt_sha256 or "",
+                "verdict_source": "judge",
+            }
+        )
+    missing = list(range(len(checks), len(assertions)))
+    errors: list[dict] = []
+    if missing:
+        errors.append(
+            {
+                "record_kind": "error",
+                "kind": "judge_missing_assertion",
+                "termination_reason": None,
+                "missing_assertion_indices": missing,
+                "task_id": task_id,
+                "trial": trial,
+                "message": f"judge 回显 {len(checks)} 条，任务定义 {len(assertions)} 条",
+                "retryable": None,
+                "at": _now(),
+            }
+        )
+    return records, errors
+
+
+def _termination_value(run: Any) -> str:
+    """`TerminationReason` 的字符串值（pydantic str-enum 用 `.value`）。"""
+    reason = getattr(run, "termination_reason", None)
+    value = getattr(reason, "value", reason)
+    text = str(value)
+    return text.split(".")[-1].strip().lower()
+
+
+def reward_record(
+    run: Any,
+    *,
+    task: Any,
+    task_id: str,
+    trial: int,
+    pricing: dict,
+    messages: list[dict],
+) -> dict | None:
+    info = getattr(run, "reward_info", None)
+    if info is None:
+        return None
+    termination = _termination_value(run)
+    evaluated = termination in ("agent_stop", "user_stop")
+    assertions = list(getattr(task.evaluation_criteria, "nl_assertions", None) or [])
+    agent_cost = sum(m["cost_usd"] for m in messages if m["actor"] == "agent" and m["cost_usd"] is not None)
+    user_cost = sum(
+        m["cost_usd"] for m in messages if m["actor"] == "user_simulator" and m["cost_usd"] is not None
+    )
+    agent_measurable = any(m["actor"] == "agent" and m["cost_usd"] is not None for m in messages)
+    user_measurable = any(
+        m["actor"] == "user_simulator" and m["cost_usd"] is not None for m in messages
+    )
+    return {
+        "record_kind": "reward",
+        "task_id": task_id,
+        "trial": trial,
+        "evaluated": evaluated,
+        "reward": float(info.reward),
+        "reward_basis": [str(b) for b in (info.reward_basis or [])] or None,
+        "reward_breakdown": _dump(getattr(info, "reward_breakdown", None)),
+        "db_check": _dump(info.db_check),
+        "action_checks": [_dump(a) for a in info.action_checks or []] or None,
+        "communicate_checks": [_dump(c) for c in info.communicate_checks or []] or None,
+        "env_assertions": [_dump(a) for a in info.env_assertions or []] or None,
+        "nl_assertion_count": len(assertions),
+        "termination_reason": termination,
+        "duration_seconds": float(run.duration),
+        "agent_cost_usd": agent_cost if agent_measurable else None,
+        "user_cost_usd": user_cost if user_measurable else None,
+        "upstream_agent_cost_usd": getattr(run, "agent_cost", None),
+        "upstream_user_cost_usd": getattr(run, "user_cost", None),
+        "agent_usage": _dump(getattr(run, "agent_usage", None)),
+        "seed": getattr(run, "seed", None),
+    }
+
+
+def _dump(obj: Any) -> Any:
+    if obj is None:
+        return None
+    if hasattr(obj, "model_dump"):
+        return obj.model_dump()
+    if isinstance(obj, (list, tuple)):
+        return [_dump(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _dump(v) for k, v in obj.items()}
+    return obj
+
+
+def db_snapshot_record(*, task_id: str, trial: int, environment: Any) -> dict:
+    db = environment.tools.db.model_dump()
+    canonical = _db_canon(db)
+    return {
+        "record_kind": "db_snapshot",
+        "task_id": task_id,
+        "trial": trial,
+        "phase": "final",
+        "db_sha256": sha256_canonical(canonical),
+        "db": canonical,
+        "db_normalization": "db-canon-v1",
+        "upstream_db_hash": environment.get_db_hash() if hasattr(environment, "get_db_hash") else None,
+    }
+
+
+def _db_canon(db: Any) -> Any:
+    """`db-canon-v1`：键排序、浮点 round 6、对象列表按 canonical 字符串排序。"""
+    if isinstance(db, dict):
+        return {str(k): _db_canon(db[k]) for k in sorted(db, key=str)}
+    if isinstance(db, list):
+        items = [_db_canon(item) for item in db]
+        if all(isinstance(item, dict) for item in items):
+            return sorted(items, key=canonical_json)
+        return items
+    if isinstance(db, float):
+        return round(db, 6)
+    return db
+
+
+# --------------------------------------------------------------------------- #
+# 组装
+# --------------------------------------------------------------------------- #
+
+
+def make_run_meta(
+    *,
+    frozen_block: dict,
+    run_id: str,
+    task_ids: list[str],
+    seed: int | None,
+) -> dict:
+    return {
+        "record_kind": "run_meta",
+        "schema_version": SCHEMA_VERSION,
+        "hash_spec": HASH_SPEC,
+        "run_id": run_id,
+        "exp_id": frozen_block["exp_id"],
+        "group": frozen_block["group"],
+        "mode": frozen_block["mode"],
+        "data_source": "synthetic_fixture" if frozen_block["mode"] == "dry-run" else "upstream",
+        "created_at": frozen_block["created_at"],
+        "upstream_commit": frozen_block["upstream"]["commit"],
+        "upstream_version": frozen_block["upstream"]["version"],
+        "task_split": frozen_block["tasks"]["split"],
+        "task_ids": task_ids,
+        "seed": seed,
+        "num_trials": frozen_block["num_trials"],
+        "max_steps": frozen_block["max_steps"],
+        "trace_sha256": "",
+        "frozen_sha256": compute_frozen_sha256(frozen_block),
+    }
+
+
+def make_run_end(*, records: list[dict], pricing: dict, cost_by_role: dict, tokens_by_role: dict) -> dict:
+    rewards = [r for r in records if r["record_kind"] == "reward"]
+    infra = [
+        r for r in records if r["record_kind"] == "error" and r["kind"] == "infrastructure_error"
+    ]
+    errors = [r for r in records if r["record_kind"] == "error"]
+    totals = [cost_by_role.get(r) for r in ("agent", "user_simulator", "judge")]
+    return {
+        "record_kind": "run_end",
+        "finished_at": _now(),
+        "n_simulations": len(rewards) + len(infra),
+        "n_scored": len(rewards),
+        "n_not_evaluated": sum(1 for r in rewards if not r["evaluated"]),
+        "n_infra_error": len(infra),
+        "n_errors": len(errors),
+        "tokens_by_role": tokens_by_role,
+        "cost_by_role_usd": cost_by_role,
+        "cost_total_usd": sum(totals) if all(v is not None for v in totals) else None,
+    }
+
+
+def stamp_run_id(records: list[dict], run_id: str) -> list[dict]:
+    """给 `run_meta` 之外的每条记录补公共字段 `run_id`（§5.4）。"""
+    for record in records[1:]:
+        record["run_id"] = run_id
+    return records
+
+
+def seal_trace(records: list[dict]) -> list[dict]:
+    """回填 run 级 `trace_sha256`（§5.3）：写入 `run_meta`，hash 输入剔除自身。"""
+    records[0]["trace_sha256"] = compute_trace_sha256(records)
+    return records
+
+
+def write_trace(path: Path, records: list[dict]) -> None:
+    lines = [json.dumps(record, ensure_ascii=False) for record in records]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# 主流程
+# --------------------------------------------------------------------------- #
+
+
+def _gateway_args(llm_agent: str, llm_user: str, api_base: str | None) -> dict:
+    """anthropic/* 模型走本地网关时补 `api_base`；其它 provider 原样不动。"""
+    if not api_base:
+        return {}
+    models = (llm_agent, llm_user)
+    if any(model.startswith("anthropic/") for model in models):
+        return {"api_base": api_base}
+    return {}
+
+
+def _load_tasks(task_ids: list[str]) -> list[Any]:
+    from tau2.domains.retail.environment import get_tasks
+
+    tasks = {str(task.id): task for task in get_tasks()}
+    missing = [task_id for task_id in task_ids if task_id not in tasks]
+    if missing:
+        raise SystemExit(f"任务不存在：{missing}")
+    return [tasks[task_id] for task_id in task_ids]
+
+
+def _check_subset(task_ids: Iterable[str], subset: str) -> None:
+    path = UPSTREAM_DIR / "data" / "tau2" / "task_subsets" / f"{subset}.json"
+    if not path.exists():
+        raise SystemExit(f"subset 不存在：{path}")
+    ids = set(json.loads(path.read_text(encoding="utf-8"))["task_ids"])
+    extra = [task_id for task_id in task_ids if task_id not in ids]
+    if extra:
+        raise SystemExit(f"task_ids 不在 {subset}：{extra}（DESIGN §5.11 只允许冻结 frame 内任务）")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="生成 trace.jsonl + frozen.json（M0-4 ④）")
+    parser.add_argument("--exp-id", required=True)
+    parser.add_argument("--group", default="dry-run")
+    parser.add_argument("--mode", default="experiment", choices=["experiment", "dry-run"])
+    parser.add_argument("--task-ids", nargs="+", required=True)
+    parser.add_argument("--num-trials", type=int, default=1)
+    parser.add_argument("--max-steps", type=int, default=100)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--agent", default="llm_agent")
+    parser.add_argument("--llm-agent", default="anthropic/zai.glm-5")
+    parser.add_argument("--llm-user", default="anthropic/zai.glm-5")
+    parser.add_argument(
+        "--api-base",
+        default=os.environ.get("RETAIL_LAB_LLM_BASE_URL", judge_mod.JUDGE_BASE_URL_DEFAULT),
+        help="agent / user simulator 走的网关 base URL（judge 用同一网关）",
+    )
+    parser.add_argument("--max-errors", type=int, default=10)
+    parser.add_argument("--subset", default=DEFAULT_SUBSET)
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    if args.mode == "experiment" and args.group == "dry-run":
+        raise SystemExit("mode=experiment 时 --group 不能是 dry-run")
+    if args.mode == "dry-run":
+        raise SystemExit(
+            "dry-run 不落 trace：本脚本只产出真实 run 的 trace；"
+            "零成本编排验证用 tests/fixtures/dry_run/ 的固件"
+        )
+
+    ensure_locked()
+    _check_subset(args.task_ids, args.subset)
+
+    out_dir = args.output or (REPO_ROOT / "experiments" / args.exp_id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    trace_path = out_dir / "trace.jsonl"
+    frozen_path = out_dir / "frozen.json"
+    if trace_path.exists():
+        raise SystemExit(f"{trace_path} 已存在，拒绝覆盖已有 run")
+
+    pricing = load_pricing()
+    judge_mod.apply_judge_override()
+    judge_mod.require_judge_override()
+
+    frozen = build_frozen(
+        exp_id=args.exp_id,
+        group=args.group,
+        mode=args.mode,
+        task_ids=args.task_ids,
+        task_split=args.subset,
+        task_set_path=UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json",
+        seed=args.seed,
+        num_trials=args.num_trials,
+        max_steps=args.max_steps,
+        pricing=pricing,
+        agent_impl=args.agent,
+        llm_agent=args.llm_agent,
+        llm_user=args.llm_user,
+    )
+    write_frozen(frozen_path, frozen)
+
+    from tau2.data_model.simulation import TextRunConfig
+    from tau2.runner.build import build_text_orchestrator
+    from tau2.runner.simulation import run_simulation
+
+    tasks = _load_tasks(args.task_ids)
+    llm_args = _gateway_args(args.llm_agent, args.llm_user, args.api_base)
+    config = TextRunConfig(
+        domain="retail",
+        agent=args.agent,
+        llm_agent=args.llm_agent,
+        llm_user=args.llm_user,
+        llm_args_agent=llm_args,
+        llm_args_user=dict(llm_args),
+        max_steps=args.max_steps,
+        max_errors=args.max_errors,
+        seed=args.seed,
+    )
+
+    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{args.exp_id}-{uuid.uuid4().hex[:8]}"
+    records: list[dict] = [make_run_meta(frozen_block=frozen, run_id=run_id, task_ids=args.task_ids, seed=args.seed)]
+    tokens_by_role: dict[str, dict | None] = {r: None for r in ("agent", "user_simulator", "judge")}
+    costs_by_role: dict[str, float | None] = {r: None for r in ("agent", "user_simulator", "judge")}
+    judge_call_seq = 0
+
+    for trial in range(args.num_trials):
+        for task in tasks:
+            judge_mod.reset_calls()
+            orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
+            run = run_simulation(orchestrator)
+            task_id = str(task.id)
+
+            calls = judge_mod.judge_calls()
+            call_records = judge_call_records(
+                calls, task_id=task_id, trial=trial, pricing=pricing, start_index=judge_call_seq
+            )
+            judge_call_seq += len(call_records)
+            last_call = call_records[-1] if call_records else None
+
+            messages = message_records(run, task_id=task_id, trial=trial, pricing=pricing)
+            assertions, assertion_errors = assertion_records(
+                run,
+                task=task,
+                task_id=task_id,
+                trial=trial,
+                call_id=last_call["call_id"] if last_call else None,
+                prompt_sha256=last_call["prompt_sha256"] if last_call else None,
+            )
+            if last_call:
+                for record in assertions:
+                    record["call_id"] = last_call["call_id"]
+            reward = reward_record(
+                run, task=task, task_id=task_id, trial=trial, pricing=pricing, messages=messages
+            )
+
+            records.extend(messages)
+            records.extend(call_records)
+            records.extend(assertions)
+            records.extend(assertion_errors)
+            if reward is not None:
+                records.append(reward)
+                records.append(
+                    db_snapshot_record(task_id=task_id, trial=trial, environment=orchestrator.environment)
+                )
+            else:
+                termination = _termination_value(run)
+                records.append(
+                    {
+                        "record_kind": "error",
+                        "kind": "infrastructure_error"
+                        if "infrastructure" in termination.lower()
+                        else "simulation_error",
+                        "termination_reason": termination,
+                        "missing_assertion_indices": None,
+                        "task_id": task_id,
+                        "trial": trial,
+                        "message": f"上游未给 RewardInfo（termination_reason={termination}）",
+                        "retryable": None,
+                        "at": _now(),
+                    }
+                )
+
+            _accumulate(tokens_by_role, costs_by_role, messages, call_records)
+
+    run_end = make_run_end(
+        records=records, pricing=pricing, cost_by_role=costs_by_role, tokens_by_role=tokens_by_role
+    )
+    records.append(run_end)
+    stamp_run_id(records, run_id)
+    seal_trace(records)
+    write_trace(trace_path, records)
+    finish_frozen(
+        frozen_path,
+        trace_sha256=records[0]["trace_sha256"],
+        n_records=len(records),
+        counters={
+            "n_scored": run_end["n_scored"],
+            "n_not_evaluated": run_end["n_not_evaluated"],
+            "n_infra_error": run_end["n_infra_error"],
+            "n_errors": run_end["n_errors"],
+        },
+    )
+
+    from retail_lab.trace import main as validate_main
+
+    print(f"[run_trace] wrote {trace_path} ({len(records)} records)")
+    return validate_main([str(trace_path), "--frozen", str(frozen_path)])
+
+
+def _accumulate(
+    tokens_by_role: dict, costs_by_role: dict, messages: list[dict], calls: list[dict]
+) -> None:
+    for role, actor in (("agent", "agent"), ("user_simulator", "user_simulator")):
+        usage = [m["usage"] for m in messages if m["actor"] == actor and m["usage"]]
+        if usage:
+            agg = tokens_by_role[role] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0}
+            for item in usage:
+                for key in ("input_tokens", "output_tokens", "cached_input_tokens"):
+                    if item.get(key) is not None:
+                        agg[key] = (agg[key] or 0) + item[key]
+            tokens_by_role[role] = agg
+        costs = [m["cost_usd"] for m in messages if m["actor"] == actor and m["cost_usd"] is not None]
+        if costs:
+            costs_by_role[role] = (costs_by_role[role] or 0.0) + sum(costs)
+    if calls:
+        agg = tokens_by_role["judge"] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0}
+        for call in calls:
+            for key in ("input_tokens", "output_tokens", "cached_input_tokens"):
+                if call.get(key) is not None:
+                    agg[key] = (agg[key] or 0) + call[key]
+        tokens_by_role["judge"] = agg
+        costs = [c["cost_usd"] for c in calls if c["cost_usd"] is not None]
+        if costs:
+            costs_by_role["judge"] = (costs_by_role["judge"] or 0.0) + sum(costs)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

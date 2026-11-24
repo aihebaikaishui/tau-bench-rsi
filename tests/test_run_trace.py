@@ -1,0 +1,433 @@
+"""M0-4 ④：`scripts/run_trace.py` 的记录转换与 frozen 两阶段（不跑模型）。"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from retail_lab import judge as judge_mod  # noqa: E402
+from retail_lab import trace as trace_mod  # noqa: E402
+
+
+def _load_run_trace():
+    path = REPO_ROOT / "scripts" / "run_trace.py"
+    spec = importlib.util.spec_from_file_location("run_trace_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture()
+def rt():
+    return _load_run_trace()
+
+
+@pytest.fixture()
+def pricing(rt):
+    return rt.load_pricing()
+
+
+@pytest.fixture()
+def judge_on(monkeypatch):
+    monkeypatch.setenv("KARE_GATEWAY_KEY", "test-key")
+    judge_mod.apply_judge_override()
+    yield
+    judge_mod.reset_for_tests()
+
+
+def _message(role: str, content=None, tool_calls=None, **extra):
+    base = dict(
+        role=role,
+        content=content,
+        tool_calls=tool_calls,
+        usage=extra.pop("usage", None),
+        raw_data=extra.pop("raw_data", None),
+        generation_time_seconds=extra.pop("generation_time_seconds", None),
+        timestamp=extra.pop("timestamp", None),
+        cost=extra.pop("cost", None),
+    )
+    base.update(extra)
+    return SimpleNamespace(**base)
+
+
+def _call(id_="call_1", name="get_order_details", arguments=None, requestor="assistant"):
+    return SimpleNamespace(id=id_, name=name, arguments=arguments, requestor=requestor)
+
+
+def _run(messages, reward_info, termination="agent_stop", duration=12.5):
+    return SimpleNamespace(
+        get_messages=lambda: messages,
+        reward_info=reward_info,
+        termination_reason=termination,
+        duration=duration,
+        agent_cost=0.11,
+        user_cost=0.21,
+        agent_usage={"prompt_tokens": 100, "completion_tokens": 20},
+        seed=7,
+        task_id="6",
+    )
+
+
+def _task(assertions):
+    return SimpleNamespace(
+        id="6",
+        evaluation_criteria=SimpleNamespace(nl_assertions=assertions),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 价目
+# --------------------------------------------------------------------------- #
+
+
+def test_pricing_cost_is_tokens_times_frozen_price(rt, pricing):
+    # zai.glm-5: 1.00 / 3.20 USD per 1M tokens
+    assert rt.message_cost(pricing, "agent", 1_000_000, 0) == pytest.approx(1.0)
+    assert rt.message_cost(pricing, "judge", 0, 1_000_000) == pytest.approx(3.2)
+    assert rt.message_cost(pricing, "agent", 257, 105) == pytest.approx(
+        257 / 1e6 * 1.00 + 105 / 1e6 * 3.20
+    )
+
+
+def test_missing_tokens_gives_none_not_zero(rt, pricing):
+    assert rt.message_cost(pricing, "agent", None, 10) is None
+    assert rt.message_cost(pricing, "agent", 10, None) is None
+    assert rt.message_cost(pricing, "agent", None, None) is None
+
+
+def test_unknown_role_gives_none(rt, pricing):
+    assert rt.message_cost(pricing, "nobody", 1, 1) is None
+
+
+# --------------------------------------------------------------------------- #
+# 记录转换
+# --------------------------------------------------------------------------- #
+
+
+def test_message_records_map_roles_and_costs(rt, pricing):
+    messages = [
+        _message("user", "hi", usage={"prompt_tokens": 10, "completion_tokens": 5}),
+        _message(
+            "assistant",
+            None,
+            tool_calls=[_call()],
+            usage={"prompt_tokens": 100, "completion_tokens": 20},
+            cost=0.11,
+            raw_data={"usage": {"prompt_tokens_details": {"cached_tokens": 64}}},
+        ),
+        _message(
+            "tool",
+            "ok",
+            id="call_1",
+            requestor="assistant",
+            execution_status="executed",
+            error=None,
+        ),
+    ]
+    records = rt.message_records(_run(messages, None), task_id="6", trial=0, pricing=pricing)
+    assert [r["turn_idx"] for r in records] == [0, 1, 2]
+    assert [r["actor"] for r in records] == ["user_simulator", "agent", "environment"]
+    assert records[0]["cost_usd"] == pytest.approx(10 / 1e6 * 1.0 + 5 / 1e6 * 3.2)
+    assert records[1]["tool_calls"] == [
+        {"id": "call_1", "name": "get_order_details", "arguments": None, "requestor": "assistant"}
+    ]
+    assert records[1]["usage"]["cached_input_tokens"] == 64
+    assert records[1]["upstream_cost_usd"] == 0.11
+    assert records[1]["price_table_version"] == pricing["version"]
+    assert records[2]["tool_call_id"] == "call_1"
+    assert records[2]["execution_status"] == "executed"
+    assert records[2]["cost_usd"] is None and records[2]["price_table_version"] is None
+
+
+def test_message_records_keep_null_usage_when_upstream_missing(rt, pricing):
+    records = rt.message_records(_run([_message("assistant", "x")], None), task_id="6", trial=0, pricing=pricing)
+    assert records[0]["usage"] is None
+    assert records[0]["cost_usd"] is None
+
+
+def test_reward_record_uses_upstream_reward_and_sums_costs(rt, pricing):
+    messages = [
+        _message("user", "hi", usage={"prompt_tokens": 10, "completion_tokens": 5}),
+        _message("assistant", "hello", usage={"prompt_tokens": 100, "completion_tokens": 20}),
+    ]
+    info = SimpleNamespace(
+        reward=0.75,
+        reward_basis=["DB", "NL_ASSERTION"],
+        reward_breakdown=None,
+        db_check=None,
+        action_checks=None,
+        communicate_checks=None,
+        env_assertions=None,
+        nl_assertions=[],
+    )
+    run = _run(messages, info)
+    message_records = rt.message_records(run, task_id="6", trial=0, pricing=pricing)
+    reward = rt.reward_record(
+        run, task=_task([]), task_id="6", trial=0, pricing=pricing, messages=message_records
+    )
+    assert reward["evaluated"] is True
+    assert reward["reward"] == 0.75
+    assert reward["nl_assertion_count"] == 0
+    assert reward["agent_cost_usd"] == pytest.approx(100 / 1e6 * 1.0 + 20 / 1e6 * 3.2)
+    assert reward["upstream_agent_cost_usd"] == 0.11
+    assert reward["termination_reason"] == "agent_stop"
+
+
+def test_reward_record_marks_not_evaluated_for_max_steps(rt, pricing):
+    info = SimpleNamespace(
+        reward=0.0,
+        reward_basis=None,
+        reward_breakdown=None,
+        db_check=None,
+        action_checks=None,
+        communicate_checks=None,
+        env_assertions=None,
+        nl_assertions=[],
+    )
+    run = _run([_message("assistant", "x")], info, termination="max_steps")
+    reward = rt.reward_record(
+        run, task=_task([]), task_id="6", trial=0, pricing=pricing, messages=rt.message_records(
+            run, task_id="6", trial=0, pricing=pricing
+        )
+    )
+    assert reward["evaluated"] is False
+    assert reward["reward"] == 0.0
+
+
+def test_assertion_records_use_task_text_and_judge_triple(rt, judge_on):
+    task = _task(["A 断言", "B 断言", "C 断言"])
+    checks = [
+        SimpleNamespace(nl_assertion="A 断言", met=True, justification="ok"),
+        SimpleNamespace(nl_assertion="B 断言", met=False, justification="没做到"),
+    ]
+    run = _run([], SimpleNamespace(nl_assertions=checks))
+    records, errors = rt.assertion_records(
+        run, task=task, task_id="6", trial=0, call_id="call-0", prompt_sha256="deadbeef"
+    )
+    assert [r["assertion_index"] for r in records] == [0, 1]
+    assert [r["assertion_text"] for r in records] == ["A 断言", "B 断言"]
+    assert records[1]["met"] is False
+    assert records[0]["judge"] == {
+        "provider": "anthropic",
+        "model": judge_mod.JUDGE_MODEL_DEFAULT,
+        "revision": judge_mod.revision(),
+    }
+    assert records[0]["prompt_sha256"] == "deadbeef"
+    assert len(errors) == 1
+    assert errors[0]["kind"] == "judge_missing_assertion"
+    assert errors[0]["missing_assertion_indices"] == [2]
+
+
+def test_assertion_records_ignore_extra_checks(rt, judge_on):
+    task = _task(["只有一条"])
+    checks = [
+        SimpleNamespace(nl_assertion="只有一条", met=True, justification="ok"),
+        SimpleNamespace(nl_assertion="多出来的", met=True, justification="?"),
+    ]
+    records, errors = rt.assertion_records(
+        _run([], SimpleNamespace(nl_assertions=checks)),
+        task=task,
+        task_id="6",
+        trial=0,
+        call_id=None,
+        prompt_sha256=None,
+    )
+    assert len(records) == 1
+    assert errors == []
+
+
+def test_judge_call_records_price_and_identity(rt, pricing, judge_on):
+    calls = [
+        {
+            "requested_model": "anthropic/zai.glm-5",
+            "args": {"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"},
+            "prompt_tokens": 257,
+            "completion_tokens": 105,
+            "upstream_cost_usd": 0.000593,
+            "system_prompt_sha256": "abc",
+            "fence_stripped": True,
+        }
+    ]
+    records = rt.judge_call_records(calls, task_id="6", trial=0, pricing=pricing, start_index=3)
+    assert records[0]["call_id"] == "call-3"
+    assert records[0]["provider"] == "anthropic"
+    assert records[0]["reasoning_effort"] == "low"
+    assert records[0]["cost_usd"] == pytest.approx(257 / 1e6 * 1.0 + 105 / 1e6 * 3.2)
+    assert records[0]["upstream_cost_usd"] == 0.000593
+
+
+def test_db_snapshot_is_canonical(rt):
+    class FakeDB:
+        def model_dump(self):
+            return {
+                "b": [{"y": 2, "x": 1.0}, {"y": 1, "x": 2.0}],
+                "a": 1.23456789,
+            }
+
+    env = SimpleNamespace(tools=SimpleNamespace(db=FakeDB()))
+    record = rt.db_snapshot_record(task_id="6", trial=0, environment=env)
+    assert record["db"]["a"] == 1.234568  # round 6
+    assert record["db"]["b"][0] == {"x": 1.0, "y": 2}  # 对象列表按 canonical 字符串排序
+    assert record["db"]["b"][1] == {"x": 2.0, "y": 1}
+    assert record["db_normalization"] == "db-canon-v1"
+
+
+# --------------------------------------------------------------------------- #
+# frozen 两阶段 + 全链路校验
+# --------------------------------------------------------------------------- #
+
+
+def test_frozen_two_phase_and_trace_roundtrip(rt, pricing, judge_on, tmp_path, monkeypatch):
+    frozen = rt.build_frozen(
+        exp_id="unit-test",
+        group="dry-run",
+        mode="dry-run",
+        task_ids=["6"],
+        task_split="retail_50",
+        task_set_path=rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json",
+        seed=7,
+        num_trials=1,
+        max_steps=20,
+        pricing=pricing,
+        agent_impl="llm_agent",
+        llm_agent="anthropic/zai.glm-5",
+        llm_user="anthropic/zai.glm-5",
+    )
+    assert frozen["judges"]["nl_assertions"]["model"] == "anthropic/zai.glm-5"
+    assert frozen["tasks"]["n"] == 1
+    assert frozen["pricing"]["version"] == pricing["version"]
+
+    frozen_path = tmp_path / "frozen.json"
+    rt.write_frozen(frozen_path, frozen)
+    payload = json.loads(frozen_path.read_text(encoding="utf-8"))
+    assert payload["finish"] is None
+    assert payload["frozen_sha256"] == trace_mod.compute_frozen_sha256(payload["frozen"])
+
+    task = _task(["A 断言"])
+    checks = [SimpleNamespace(nl_assertion="A 断言", met=True, justification="ok")]
+    info = SimpleNamespace(
+        reward=1.0,
+        reward_basis=["NL_ASSERTION"],
+        reward_breakdown=None,
+        db_check=None,
+        action_checks=None,
+        communicate_checks=None,
+        env_assertions=None,
+        nl_assertions=checks,
+    )
+    run = _run(
+        [
+            _message("user", "hi", usage={"prompt_tokens": 10, "completion_tokens": 5}),
+            _message("assistant", "hello", usage={"prompt_tokens": 100, "completion_tokens": 20}),
+        ],
+        info,
+    )
+    messages = rt.message_records(run, task_id="6", trial=0, pricing=pricing)
+    calls = rt.judge_call_records(
+        [
+            {
+                "requested_model": "anthropic/zai.glm-5",
+                "args": {"reasoning_effort": "low"},
+                "prompt_tokens": 257,
+                "completion_tokens": 105,
+                "system_prompt_sha256": "abc",
+            }
+        ],
+        task_id="6",
+        trial=0,
+        pricing=pricing,
+    )
+    assertions, assertion_errors = rt.assertion_records(
+        run, task=task, task_id="6", trial=0, call_id=calls[0]["call_id"], prompt_sha256="abc"
+    )
+    for record in assertions:
+        record["call_id"] = calls[0]["call_id"]
+    reward = rt.reward_record(run, task=task, task_id="6", trial=0, pricing=pricing, messages=messages)
+
+    class FakeDB:
+        def model_dump(self):
+            return {"a": 1}
+
+    records = [
+        rt.make_run_meta(frozen_block=frozen, run_id="run-1", task_ids=["6"], seed=7),
+        *messages,
+        *calls,
+        *assertions,
+        *assertion_errors,
+        reward,
+        rt.db_snapshot_record(
+            task_id="6", trial=0, environment=SimpleNamespace(tools=SimpleNamespace(db=FakeDB()))
+        ),
+    ]
+    run_end = rt.make_run_end(
+        records=records,
+        pricing=pricing,
+        cost_by_role={
+            "agent": reward["agent_cost_usd"],
+            "user_simulator": reward["user_cost_usd"],
+            "judge": calls[0]["cost_usd"],
+        },
+        tokens_by_role={},
+    )
+    records.append(run_end)
+    rt.stamp_run_id(records, "run-1")
+    rt.seal_trace(records)
+
+    trace_path = tmp_path / "trace.jsonl"
+    rt.write_trace(trace_path, records)
+    rt.finish_frozen(
+        frozen_path,
+        trace_sha256=records[0]["trace_sha256"],
+        n_records=len(records),
+        counters={"n_scored": run_end["n_scored"], "n_infra_error": run_end["n_infra_error"]},
+    )
+
+    loaded = trace_mod.load_trace(trace_path)
+    trace_mod.validate_records(loaded, frozen=payload["frozen"])
+    finished = json.loads(frozen_path.read_text(encoding="utf-8"))
+    assert finished["finish"]["trace_sha256"] == records[0]["trace_sha256"]
+    assert finished["frozen_sha256"] == payload["frozen_sha256"]  # frozen 未被改
+
+
+def test_frozen_requires_judge_override(rt, pricing, monkeypatch):
+    judge_mod.reset_for_tests()
+    with pytest.raises(SystemExit) as exc:
+        rt.build_frozen(
+            exp_id="x",
+            group="dry-run",
+            mode="dry-run",
+            task_ids=["6"],
+            task_split="retail_50",
+            task_set_path=rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json",
+            seed=0,
+            num_trials=1,
+            max_steps=10,
+            pricing=pricing,
+            agent_impl="llm_agent",
+            llm_agent="anthropic/zai.glm-5",
+            llm_user="anthropic/zai.glm-5",
+        )
+    assert "judge 未覆盖" in str(exc.value)
+
+
+def test_cli_rejects_tasks_outside_subset(rt, monkeypatch, tmp_path):
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    with pytest.raises(SystemExit) as exc:
+        rt.main(["--exp-id", "x", "--task-ids", "999", "--mode", "experiment", "--group", "g"])
+    assert "retail_50" in str(exc.value)
+
+
+def test_cli_rejects_dry_run_mode(rt, monkeypatch):
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    with pytest.raises(SystemExit) as exc:
+        rt.main(["--exp-id", "x", "--task-ids", "6", "--mode", "dry-run"])
+    assert "dry-run" in str(exc.value)
