@@ -275,7 +275,7 @@ ALL CHECKS PASSED
 | 上游 | commit `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（τ²-bench 2.0.0） |
 | 本项目 | commit `9ff0693ec6ad80ad0d1e6701bc6ca64755d91bcc`，`project_dirty=true`（复现需同一工作区状态） |
 | 质量门 | 两个 run `validate_trace` 均 OK；`n_errors=0`、`n_infra_error=0` |
-| 命令 | `python scripts/run_trace.py --exp-id m0-calib-task3 --group calibration --task-ids 3 --allow-partial`；`python scripts/run_trace.py --exp-id m0-calib --group calibration --task-ids 3 46 67 76 99 --allow-partial`（`run_trace.py` 文档串记载；实际运行未把 argv 写进产物，逐字命令按此模板） |
+| 命令 | `python scripts/run_trace.py --exp-id m0-calib-task3 --group calibration --task-ids 3 --allow-partial`；`python scripts/run_trace.py --exp-id m0-calib --group calibration --task-ids 3 46 67 76 99 --allow-partial`（`run_trace.py` 文档串记载；**实际运行未把 argv 写进产物**，逐字命令只能按此模板复现）。改进项（M1-0，Dev 实现，本文档只记限制）：`scripts/run_trace.py` 应把 `argv` 原样落进 `frozen.json`，之后所有 run 的命令必须可直接引用。 |
 | trace_sha256 | task3 `b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`；rest `45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba` |
 
 > **注记（2026-11-24，语义更正）**：已入库的 `experiments/m0-calib/*/frozen.json` 里 `agent.is_upstream_default` 与 `user_simulator.is_upstream_default` 为 `true`，那是**旧语义**（当时按「实现类是否上游 `llm_agent`/`user_simulator`」取值），实际模型是 `anthropic/zai.glm-5`、judge 也做了运行时覆盖。新语义定为「实现 + 模型 + 参数**全部**沿用上游默认才为 true」，未来 run 遇任何模型/参数覆盖一律置 `false`。已入库 frozen 是不可变证据，**不修改**，仅在此加注记；引用旧 run 的判官/模型字段时以上表为准。
@@ -320,3 +320,20 @@ ALL CHECKS PASSED
   3. **价目表口径相同但模型不同**：锚点用同一 `pricing.yaml` 的 GLM-5 价格换算 gpt-4.1 的 token 估计，gpt-4.1 与 GLM-5 的分词/系统提示长度不同，这部分不可分离。
   4. **max_steps=200 与上游默认一致**（`tau2/config.py:4 DEFAULT_MAX_STEPS = 200`），所以差异**不是**步数上限放宽造成的；本批 5 条均 `user_stop` 正常终止，未触及步数上限。
 - 结论：$0.035 只能当作「同量级下限参考」，M1 预算应按实测 $0.0941/任务报批。
+
+## 证据索引（M0，供 M0-8 报告直接引用）
+
+每条给：任务项 → 关键 commit → 证据文件 → sha256 / 复现命令 → 谁能独立复算。`experiments/` 下 `trace.jsonl` 按 ADR-0009 不入库，只有 `frozen.json` 入库。
+
+| 任务项 | 关键 commit | 证据文件 | sha256 / 复现方式 | 独立复算方 |
+|---|---|---|---|---|
+| M0-1 上游锁定 | 见 `docs/M0-UPSTREAM.md` | `docs/M0-UPSTREAM.md`；上游 `retail/tasks.json`、`split_tasks.json`、`retail_50.json` | tasks `8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8`；split `ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20`；subset `dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be`；`shasum -a 256` 即可核 | 任何人 |
+| M0-6 划分冻结 | `bc3134d`、`8138257` | `data/splits/retail50/manifest.json` + 五个集合 json | test `f12fcb92…`、dev `9681a700…`、smoke `ec1fc9aa…`、regression `def5df78…`、holdout `7d510ec2…`、manifest `22db917d…`；`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split upstream/tau2-bench/data/tau2/domains/retail/split_tasks.json --subset upstream/tau2-bench/data/tau2/task_subsets/retail_50.json`（exit=0） | 任何人（校验器不依赖我） |
+| M0-6 冒烟口径 | `8138257`、`21c5f9b`、`c93509a` | `data/README.md`、本文件划分节 | 禁用 `--num-tasks`；依据 `runner/helpers.py:97`、`runner/presets.py:296-298`；冒烟 `--task-ids 3 46 67 76 99` | 任何人 |
+| M0-5a 指标口径 | `67b5820`、`3e234ae`、`c0764d6` | 本文件「指标口径」「报告模板」「三层可复算性」 | 引用官方 `agent_metrics.py:12-16`（`is_successful`）、`:118-132`（`pass_hat_k`）、`get_metrics_df` 先剔 `INFRASTRUCTURE_ERROR` | Reviewer / 任何人（对源码） |
+| M0-4 trace schema | `89d3c66`、`e639f57`、`9ff0693` | `src/retail_lab/**`、`scripts/run_trace.py`；`experiments/m0-calib/*/trace.jsonl` | 两个标定 run `validate_trace` 均 OK；`n_errors=0`、`n_infra_error=0` | Dev / 持有 trace 者 |
+| M0-4 成本标定 | `c3168af`、`68515d3`、`a00b8ff` | `experiments/m0-calib/task3/frozen.json`、`experiments/m0-calib/rest/frozen.json` | frozen sha：`4e81c460…`（task3）、`6271724e…`（rest）；`trace_sha256`：`b0bbeb99…`（task3）、`45e7d05d…`（rest）；trace 不入库，复算需向 Dev 取产物 | 我 / Dev（持 trace 者） |
+| M0-3b judge 覆盖 | 见 `docs/DESIGN.md §6`、ADR-0008 | `src/retail_lab/judge.py`、`scripts/judge_boot/sitecustomize.py`、`scripts/run_tau2.py` | 运行时覆盖 5 点、`os._exit(78)` 失败策略、`KARE_JUDGE_CONFIG` 子进程传播 | Reviewer / Dev |
+| M0-4 入口唯一性 | `7f8b32d`、`d3c9b74` | `docs/DESIGN.md §5.11`、`scripts/run_trace.py` | 禁止 `tau2 run --benchmark text` 产 trace（worker 丢 judge 记账） | Reviewer |
+| V2 计划审核 | `89384e2` | 本文件「V2 计划审核」节 | 与 manifest 逐项实测一致；M-1…M-5、D-1/D-2 | Reviewer / PM |
+| 三层可复算 | `bc3134d`、`67b5820`、`c0764d6` | 本文件「评估口径：三层可复算性」 | ①确定性 0 差异、②缓存复算 0 差异（键含 assertion_index/run 作用域）、③judge 只报翻转率 | Reviewer / Dev（M1-3 后） |
