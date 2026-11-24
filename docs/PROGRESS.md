@@ -328,7 +328,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | 无（工作树干净，HEAD `c40f64c`；`docs/REVIEW.md` 有一处 Reviewer 续写，Chief 已叫停，不计入） | — | — |
+| 未提交改动 | 无（工作树干净，记录时 HEAD `35977d9`；`docs/REVIEW.md` 有一处 Reviewer 续写，Chief 已叫停，不计入） | — | — |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -415,3 +415,9 @@
 - `c40f64c`：`scripts/metrics.py` 入口先 `validate_trace` 并守 run 作用域（#3 CLOSED，实测 4 条 reward 的 `task_id` 改 `999` → rc=1 报 `E-V2 trace_sha256 重算不符`）；越界/重复 reward 不再静默丢弃（#4 CLOSED）；ADR-0011 补 `orchestrator.py:339 → environment.py:483 → :158` 中间跳（#7 CLOSED）。
 - 其余 **8 条 OPEN** 进 M1（不是 9 条：12 − 4 = 8）。#5（测试注释）虽随 `c40f64c` 提交，PM 未逐行核对断言，标 OPEN 待 Reviewer 抽查。
 - PROGRESS A.3「未提交改动」改为「无（工作树干净，HEAD `c40f64c`）」。
+
+## 2026-11-24 #5 关闭：遗留 MINOR 现为 CLOSED 5 / OPEN 7（PM）
+
+- M0-5b ⑤ 关闭（`c40f64c`）：`tests/test_metrics.py:214-215` 注释已改为「任务 a 的 2 个 trial 一成一败 → pass_hat_1 = 0.5，且它是 macro 里唯一的任务；任务 b 全被 infra 剔除、不进 macro。若把 b 当失败补一个 0 进 macro，就会变成 0.25」，与断言 `tsr == 0.5`、`excluded_tasks == ["b"]` 一致；原文由 Chief 核对。
+- 遗留 MINOR 统计改为 **CLOSED 5 / OPEN 7**（#2 #6 #8 #9 #10 #11 #12 仍 OPEN）；其中 #8 是 B/C/D 组前置（最迟 M2-1）、#12 需在 M1-2 前决定、#11 随 M1-1。
+- A.3「未提交改动」的 HEAD 更新为 `35977d9`（实际最新提交）。
