@@ -7,6 +7,7 @@
 | exp-id | 日期 | 组 | 配置摘要 | 任务集 | n | 状态 | 报告 |
 |---|---|---|---|---|---|---|---|
 | （待 M1 填写） | | A | | Smoke 5 | 5 | | |
+| m0-calib | 2026-11-24 | calibration | GLM-5 网关、max_steps=200、1 trial | Smoke 5（3/46/67/76/99） | 5 | 实测（成本标定，不进指标） | 本节 |
 
 ## 数据划分（M0-6，FROZEN 2026-11-24）
 
@@ -258,3 +259,61 @@ ALL CHECKS PASSED
 - **通过**（实验设计、划分、指标分层、三档复算方向均正确，§8.1 与 manifest 完全一致）。
 - 放行条件：M-1…M-5 为文档必改（不改代码、不改划分）；D-1 必须在 M0-4 落地（judge 记账入 trace schema，另见 `c0764d6` 缓存键字段要求），D-2 补两句话。M-4 已定稿为 avg+P50+P90（P95 仅 n≥100），已同步 EXPERIMENTS。
 - 审核位置：本文件本节；未改动 `docs/DEVELOPMENT_PLAN_V2.md`。
+
+## M0 成本标定（2026-11-24，实测 n=5）
+
+用途：给 M1 预算报批提供单任务成本基线。**这批 run 只作成本标定，`group="calibration"`，一律不进任何指标、报告与消融统计**（PROGRESS 已定：汇总脚本按 `group` 过滤）。
+
+### 1. 运行条件与产物
+
+| 项 | 值 |
+|---|---|
+| 产物 | `experiments/m0-calib/task3/`（exp_id `m0-calib-task3`）、`experiments/m0-calib/rest/`（exp_id `m0-calib-rest`），各含 `frozen.json` + `trace.jsonl` |
+| 模型 | agent / user simulator / judge 统一 `anthropic/zai.glm-5`（本地网关 `127.0.0.1:8787`，Anthropic Messages 协议） |
+| 配置 | `max_steps=200`、`num_trials=1`、`seed=0`；judge 运行时覆盖，`is_upstream_default=false` |
+| 价目表 | `configs/pricing.yaml`，`version=2026-11-24.1`，sha256 `6b0cdb5c3a2767cb95695a172cd42775032c3857ffef0801114a0eb472ca2c12`；agent/user/judge 同价：in $1.00/1M、out $3.20/1M |
+| 上游 | commit `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（τ²-bench 2.0.0） |
+| 本项目 | commit `9ff0693ec6ad80ad0d1e6701bc6ca64755d91bcc`，`project_dirty=true`（复现需同一工作区状态） |
+| 质量门 | 两个 run `validate_trace` 均 OK；`n_errors=0`、`n_infra_error=0` |
+| 命令 | `python scripts/run_trace.py --exp-id m0-calib-task3 --group calibration --task-ids 3 --allow-partial`；`python scripts/run_trace.py --exp-id m0-calib --group calibration --task-ids 3 46 67 76 99 --allow-partial`（`run_trace.py` 文档串记载；实际运行未把 argv 写进产物，逐字命令按此模板） |
+| trace_sha256 | task3 `b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`；rest `45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba` |
+
+### 2. 单任务实测（USD，线性插值分位数）
+
+| task | reward | agent | user_sim | judge | 合计 | assistant 轮 | 工具调用 |
+|---|---|---|---|---|---|---|---|
+| 3 | 1.0 | 0.0927 | 0.0077 | 0.0053 | **0.1057** | 13 | 11 |
+| 46 | 1.0 | 0.0853 | 0.0176 | 0.0040 | **0.1068** | 14 | 4 |
+| 67 | 1.0 | 0.0551 | 0.0061 | 0.0017 | **0.0630** | 11 | 5 |
+| 76 | 0.0（user_stop，非 infra） | 0.0837 | 0.0122 | 0.0070 | **0.1029** | 11 | 11 |
+| 99 | 1.0 | 0.0797 | 0.0122 | 0（无断言） | **0.0919** | 10 | 11 |
+| 合计 | 4/5 成功 | **0.3965** | **0.0558** | **0.0180** | **0.4704** | — | — |
+
+- 分布（n=5）：mean **0.0941** / p50 **0.1029** / p90 **0.1064** / max **0.1068**；per successful task = 0.4704/4 = **$0.1176**。
+- token 合计：agent in 373,512 / out 7,189；user_sim in 49,136 / out 2,091；judge in 16,347 / out 520；judge 实际调用 **4 次**（task 99 无 `nl_assertions`）。
+- 注：n=5、单 trial、含高复杂度任务 `3`（12 个金标动作），分布很窄（0.063–0.107），只用于量级测算，不当作逐任务精确值。
+
+### 3. M1 预算测算（**未授权，待用户批**）
+
+以 mean $0.0941/任务、1.3 安全系数（V2 §8.1）计：
+
+| 档 | 组成 | 轨迹数 | 估算（USD） | ×1.3（USD） |
+|---|---|---|---|---|
+| 小 | 主对照 A/B/C/D × 50 × 3 trials | 600 | **56.5** | **73.5** |
+| 中 | 小 + 12 个消融配置各 50 × 1 trial | 1,200 | 112.9 | 146.8 |
+| 大 | 小 + 12 个消融配置各 50 × 3 trials | 2,400 | 225.8 | 293.6 |
+| 大 + D 迭代 | 大 + D0–D3 三轮进化 × 50 × 3 轮 | 3,000 | 282.3 | 367.0 |
+
+- 消融 12 配置 = B0–B4(5) + C0–C2(3) + D0–D3(4)。
+- 与 Chief 口径的换算：600 条 × 0.0941 = $56.46 ≈ $56.5；×1.3 = $73.4 ≈ $73.5；12 配置全 3 trials 为 1,800 条 = $169.4，加上主对照 600 条即「大」档 $225.8（约主对照的 4 倍，落在 3–5 倍区间内）。
+- 不含：重试（`max_retries`）、communicate_checks 的 semantic judge、人工标注人力、网关失败重跑。**未授权前不得据此支出。**
+
+### 4. 与 `docs/DESIGN.md §5.12.1` 锚点 $0.035/任务 的对照
+
+- 实测 $0.0941 = 锚点 **2.69 倍**（只算 agent+user simulator：0.4523/5 = $0.0905，为 2.59 倍；judge 摊入后 2.69 倍）。
+- 差异原因（按影响大小）：
+  1. **锚点是从上游 shipped results 反推的，不是 GLM-5 实测轨迹**：token 用「字符数/4」估算（`scripts/cost_anchor.py`），且该文件没有 usage 字段；反推值系统性偏低。
+  2. **真实 GLM-5 轨迹比锚点反推更长**：本次 agent 输入 74,702 token/任务、assistant 10–14 轮、user 消息 5–10 条、工具调用 4–11 次；锚点单任务 agent 输入 p50 约为其一半量级，长轨迹段（p90 消息 34、max 56）在 5 条样本里占比更高。
+  3. **价目表口径相同但模型不同**：锚点用同一 `pricing.yaml` 的 GLM-5 价格换算 gpt-4.1 的 token 估计，gpt-4.1 与 GLM-5 的分词/系统提示长度不同，这部分不可分离。
+  4. **max_steps=200 与上游默认一致**（`tau2/config.py:4 DEFAULT_MAX_STEPS = 200`），所以差异**不是**步数上限放宽造成的；本批 5 条均 `user_stop` 正常终止，未触及步数上限。
+- 结论：$0.035 只能当作「同量级下限参考」，M1 预算应按实测 $0.0941/任务报批。
