@@ -269,11 +269,11 @@
 | M0-6 数据划分冻结 | **DONE** | `bc3134d`（冻结，15 文件 + build/verify 脚本 v2.0.0）、`8138257`（smoke 补 status 等 5 项）；`docs/REVIEW.md` :112、复看 :356；`data/splits/retail50/manifest.json` `status=FROZEN`/`frozen=true`；六份 sha256 见 TASKS M0-6 与 PC-003 |
 | M0-4 Trace 结构与单入口 | **ACCEPTANCE** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
 | M0-5a 指标口径定义 | **DONE** | `f687764`（`053183f` 后复审）；`docs/REVIEW.md` :366、:449、:476；文件 `docs/EXPERIMENTS.md` |
-| M0-5b 评估器骨架实现 | **REVIEW** | `c96bc48`；等 Reviewer 结论；验收见 `docs/TASKS.md` M0-5b ①–④ |
-| M0-7 架构文档 + ADR | **REVIEW** | `7e83ba9`；等 Reviewer 结论；产出 `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0007…0013） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
+| M0-5b 评估器骨架实现 | **DONE** | `c96bc48`；`docs/REVIEW.md:1079`（0/0/5，5 条 MINOR 转 TASKS §4.1） |
+| M0-7 架构文档 + ADR | **DONE** | `7e83ba9`；`docs/REVIEW.md:1036`（0/0/3，MINOR 2 = B/C/D 组前置：trace 入口要接 `register_all()`）；产出 `docs/DESIGN.md`、`docs/DECISIONS.md` | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
-| M1-0 M1 前置项（frozen 字段语义与可审计性） | **REVIEW**（`af0974b`） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
-| M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录。**`docs/STARTUP_REPORT.md` 的处置（Chief 2026-11-24）**：在 M0-8 定稿时并入正式报告、原文件标 `SUPERSEDED`，不留两份事实（PM 不自行改动该文件） |
+| M1-0 M1 前置项（frozen 字段语义与可审计性） | **DONE**（`fc3b0de` 复审 0/0/0） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
+| M0-8 M0 收口报告 | **DEVELOPING（Chief 唯一负责人）** | 输入即本附录。**`docs/STARTUP_REPORT.md` 的处置（Chief 2026-11-24）**：在 M0-8 定稿时并入正式报告、原文件标 `SUPERSEDED`，不留两份事实（PM 不自行改动该文件） |
 
 ### A.2 计划审查的结论与闭合情况
 
@@ -329,7 +329,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | `git status` 只剩 `docs/REVIEW.md`（Reviewer 正在写 M0-5b / M0-7 两段，Chief 提交）；其余文件均已入库 | Reviewer / Chief | 随 Reviewer 收尾 |
+| 未提交改动 | 无——`docs/REVIEW.md` 已由 Chief 提交（`0495b8b`），工作树干净（本次核对时） | — | — |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -378,3 +378,13 @@
 
 - A.3「未提交改动」行：由「`docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有未提交改动」改为据实状态——`git status --porcelain` 现只剩 `docs/REVIEW.md`（Reviewer 在写 M0-5b / M0-7 两段，由 Chief 提交），其余文件均已入库。
 - A.1 M0-8 行补 Chief 的处置决定：`docs/STARTUP_REPORT.md` 在 M0-8 定稿时**并入正式报告、原文件标 `SUPERSEDED`**，不留两份事实；PM 不自行改动该文件。
+
+## 2026-11-24 M0 关键路径收口：M0-5b / M0-7 / M1-0 全部 DONE（PM）
+
+- 依据：Chief 转达 Reviewer 结论，`docs/REVIEW.md` 提交于 `0495b8b`。
+- **M0-5b DONE**（`docs/REVIEW.md:1079`，`c96bc48`）：0 BLOCKER / 0 MAJOR / 5 MINOR；官方评分函数复用、TSR/pass^k 剔除、成本与 trace 对账、未测指标显式化均达标。
+- **M0-7 DONE**（`:1036`，`7e83ba9`）：0/0/3 MINOR；架构图、边界表、Adapter 签名、注册时机、五条不变量与四份 ADR 可核，`file:line` 抽查 23 处全命中，DSH 部分保持假设口吻。
+- **M1-0 DONE**（`:1081`，`fc3b0de`）：首审 1 MAJOR → 复审 0/0/0，**无残留**（frozen 语义、argv、汇率读 `configs/fx.yaml`、`prompt_sha256` 均已落地）。
+- **M0 关键路径已收口，剩余 M0-2 可选**（DSH spike，不阻塞 M1）。M0-8 置 **DEVELOPING**（Chief）。
+- 8 条 MINOR 已登记 `docs/TASKS.md §4.1`：M0-5b 的 5 条（其中 MINOR 1 由 **Evaluator** 在 M1 报告前钉死工具成功率分母）、M0-7 的 3 条（**MINOR 2 = B/C/D 组前置**：`scripts/run_trace.py` 需接入 `retail_lab.agents.register_all()`，否则 `enhanced` factory 找不到）。
+- 附录 A 的「未提交改动」行改为「无」：`docs/REVIEW.md` 已提交，工作树干净。
