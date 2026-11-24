@@ -416,7 +416,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 
 写 trace 的运行**只有一条入口**：`scripts/run_trace.py`（in-process 包装，内部 `run_simulation`），**禁止**用 `tau2 run --benchmark text` 产出 trace。原因：`--benchmark` 强制 `workers>=1`（`cli.py:284-296` → `batch.py:1074-1078` → `controller.py:375-389`），`judge_calls()` 是**进程内**状态（`judge.py:80`），worker 里发生的 judge 调用不会回到父进程 → `judge_call`/`assertion_eval` 整类记录静默为空、`cost_by_role.judge` 只能 null，M0-4 ⑦ 与 M1-3 全坏。sitecustomize 只保证 worker 用对 judge 模型，**不能**把记账传回来。
 
-- `run_trace.py` 启动即自校验：`task_ids ⊆ retail_50`（读上游 `upstream/tau2-bench/data/tau2/task_subsets/retail_50.json`；其 sha256 必须等于 `upstream/tau2-bench/data/tau2/benchmarks/text.json` 的 `task_subsets.<domain>.sha256`，该冻结值的上游来源是 `upstream/tau2-bench/src/tau2/task_subsets/store.py:21-25` 的 `SHIPPED_SUBSET_SHA256`；不一致即按上游约定「发布新 subset 名」，不得改旧文件）且 `len(task_ids) == 50`（Test）或显式加 `--allow-partial` 跑子集（dev/smoke/成本标定），不符即退出码 2。
+- `run_trace.py` 启动即自校验：`task_ids ⊆ retail_50`（读上游 `upstream/tau2-bench/data/tau2/task_subsets/retail_50.json`；其 sha256 必须等于 `upstream/tau2-bench/data/tau2/benchmarks/text.json` 的 `task_subsets.<domain>.sha256`，该冻结值的上游来源是 `upstream/tau2-bench/src/tau2/task_subsets/store.py:21-25` 的 `SHIPPED_SUBSET_SHA256`（**上游路径，本仓库无此文件**）；不一致即按上游约定「发布新 subset 名」，不得改旧文件）且 `len(task_ids) == 50`（Test）或显式加 `--allow-partial` 跑子集（dev/smoke/成本标定），不符即退出码 2。
 - `tau2 run --benchmark text` 只保留两种用途：`--dry-run` 编排冒烟、或不需要 trace 的临时手查；其结果**不得**写入 `experiments/`，`validate_trace` 也不会看到。
 - `docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令已由 PC-015 改为 `scripts/run_trace.py`，与本节一致。
 - 验收（M1-1 首个 text 冒烟后）：`#judge_call` == judge 实际调用次数（与 `judge_calls()` 长度一致）、`cost_by_role.judge` 非 null、`assertion_eval` 条数 == 有断言任务的断言总数。

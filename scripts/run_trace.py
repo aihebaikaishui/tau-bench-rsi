@@ -13,7 +13,8 @@
 2. 跑完写 `trace.jsonl`，回填 run 级 `trace_sha256`，再把 `finish` 补回
    `frozen.json`（只动 `finish` 块）。
 
-用法：`python scripts/run_trace.py --exp-id m1-1-smoke --task-ids 6 8 --num-trials 1`
+用法（5 条 Smoke 标定）：`python scripts/run_trace.py --exp-id m0-calib --group calibration --task-ids 3 46 67 76 99 --allow-partial`
+单条 sanity：`python scripts/run_trace.py --exp-id m0-calib-task3 --group calibration --task-ids 3 --allow-partial`
 """
 
 from __future__ import annotations
