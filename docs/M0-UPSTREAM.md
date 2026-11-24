@@ -58,6 +58,8 @@ UV_CACHE_DIR="$PWD/.uv-cache" uv sync
 
 过程说明（如实记录）：首次尝试时 `.venv` 被其它并发 uv 进程持锁（`lsof .venv/.lock` 当时显示 4 个 PID：54185 / 54211 / 54265 / 54539），`uv sync` 等锁期间被 SIGKILL、日志为空；为了不空转，先用独立环境 `.venv-dev`（`uv pip install -e .`，exit 0）跑通 `--help`。锁释放后重跑正式 `uv sync` 成功，`.venv-dev` 保留作对照（两套环境的 `--help` 正文逐行相同）。
 
+**副作用（已处理，必须知道）**：带 `UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple` 的那次 sync 会重写上游 `uv.lock` 的 registry 地址——`git diff --stat uv.lock` 为 **1614 行增删**，全部是 `pypi.org`/`files.pythonhosted.org` → `mirrors.aliyun.com` 的 `source`/`sdist`/`wheels` URL 改写（hash 不变）。已 `git checkout -- uv.lock` 复原，`upstream/tau2-bench` 工作树干净（`git status` 空），已装好的 `.venv` 不受影响。**纪律**：之后触发 sync 一律用 `uv run --no-sync`（或直接 `.venv/bin/tau2`），不要带镜像索引重跑 sync；每次实验前 `git -C upstream/tau2-bench status --short` 必须为空。
+
 `.venv` 完整性核验：
 
 ```bash
