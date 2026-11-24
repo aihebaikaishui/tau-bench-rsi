@@ -91,6 +91,20 @@ def main() -> int:
         gen = manifest.get("generator", {})
         if not gen.get("script_version") or not gen.get("script_sha256"):
             errors.append(f"{frame}: manifest missing generator version/sha256")
+        build_script = Path(__file__).with_name("build_splits.py")
+        if gen.get("script_sha256") != sha256(build_script):
+            errors.append(
+                f"{frame}: generator sha256 {gen.get('script_sha256')} != actual {sha256(build_script)}"
+            )
+        expected_source = {
+            "tasks_json_sha256": sha256(tasks_path),
+            "split_tasks_json_sha256": sha256(split_path),
+        }
+        if frame == "retail50":
+            expected_source["subset_json_sha256"] = sha256(subset_path)
+        for key, digest in expected_source.items():
+            if manifest.get("source", {}).get(key) != digest:
+                errors.append(f"{frame}: source.{key} {manifest.get('source', {}).get(key)} != actual {digest}")
 
         sets: dict[str, set[str]] = {}
         for name, n in layout["expected"].items():

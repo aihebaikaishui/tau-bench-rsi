@@ -26,6 +26,8 @@
 | Regression | 16 | 候选版本回归门禁 |
 | Holdout | 18 | 可选，任何开发/调参/优化不得使用，只在最终报告启用 |
 
+official40 为 BACKUP-ALTERNATIVE：其中 18 条官方 test 任务在 retail50 口径下会被开发接触（dev 8 / regression 3 / holdout 7），改口径时不能算未接触。
+
 产物：`data/splits/retail50/{test,dev,smoke,regression,holdout}.json` + `manifest.json`（含各文件 sha256、脚本版本、上游 commit）。
 `data/splits/official40/` 保留为 **BACKUP-ALTERNATIVE**（Test=官方 test 40），不参与实验、不得删除。
 
@@ -42,7 +44,7 @@
 ## 4. 脚本用法
 
 ```bash
-# 生成（retail50 唯一口径；确定性，重跑逐字节一致，generated_at 除外）
+# 生成（retail50 唯一口径；集合文件重跑逐字节一致，manifest 的 generated_at/绝对路径会变）
 python3 data/splits/build_splits.py --frame retail50 \
   --tasks <upstream>/retail/tasks.json --split <upstream>/retail/split_tasks.json \
   --subset <upstream>/task_subsets/retail_50.json

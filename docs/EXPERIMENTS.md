@@ -87,15 +87,15 @@ ALL CHECKS PASSED
 
 | 层 | 名称 | 输入 | 判定标准 | 报告字段 |
 |---|---|---|---|---|
-| ① | 确定性评估（deterministic） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 从 trace 离线重放 DB 终态断言、动作检查（action_checks）；复算 reward 与在线逐条比对，**差异必须 = 0** | `deterministic_mismatch`、逐条 diff 文件 |
-| ② | 缓存评分复算（cached replay） | 首轮 judge verdict 缓存（不重新调模型） | 用同一缓存重跑聚合与评分管线，**差异必须 = 0**；出现非 0 视为管线 bug | `replay_mismatch`、缓存 sha256 |
+| ① | 确定性评估（deterministic，不含 LLM 调用） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 只对**可机械判定子集**复算：DB 终态断言、动作检查（action_checks）、非 LLM 的 env_assertions。与在线结果的 DB 分量/逐条检查**差异必须 = 0**。**不在此层复算完整 reward**（`reward = DB × NL_ASSERTION`，NL_ASSERTION 需 judge） | `deterministic_mismatch`、`unrecomputable`、逐条 diff 文件 |
+| ② | 缓存评分复算（cached replay） | 首轮 judge verdict 缓存（不重新调模型）+ trace + 金标 | 用同一缓存复算**完整官方 reward**（DB × NL_ASSERTION 等 gated 分量相乘）及聚合管线，与在线逐条比对，**差异必须 = 0**；非 0 视为管线 bug | `replay_mismatch`、`cache_sha256` |
 | ③ | LLM Judge 重评一致性 | 冻结 judge 版本重新判分 | 只报**翻转率** = 翻转条数 / 重评条数（分 direction：对→错、错→对）；不进入官方 reward | `judge_flip_rate`、`judge_n`、judge 版本三元组 |
 
-- ③ 的 judge 版本必须冻结并记录：模型名、temperature、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
-- ① 无法复算的项（缺失字段、trace 截断）记为 `unrecomputable`，单列不计入 mismatch。
+- ① 只做诊断、不 gate；它是「不调模型就能证明的那部分」，完整官方 reward 的复算由 ② 负责。① 无法复算的项（缺失字段、trace 截断、需 judge 的断言）记为 `unrecomputable`，单列不计入 mismatch。
 - ② 缓存缺失时不得临时重调模型来「补齐再比」，记 `cache_missing` 并单独报告。
+- ③ 的 judge 版本必须冻结并记录：模型名、temperature、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
 - ③ 需要付费调用，计入实验预算；未获批准时该层写「未测」。
-- 过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a；不 gate 官方 reward。
+- 三层都只做审计，均不替换官方评分；过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a，不 gate 官方 reward。
 
 ## 记录规则
 

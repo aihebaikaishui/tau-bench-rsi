@@ -57,6 +57,8 @@ holdout (18):    10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113
 Test = 官方 test 40，Smoke 5（`46,63,67,76,99`）/ Dev 30 / Regression 39，`manifest.json` 标 `status=BACKUP-ALTERNATIVE`、`frozen=false`。
 **不参与任何实验、不得删除**；如未来改口径需走 `docs/PLAN_CHANGES.md`。
 
+注意：**它不是干净备选**。在 `retail50` 口径下被开发接触的 64 条中，有 18 条属于官方 test（retail50 的 dev 8 条、regression 3 条、holdout 7 条）；且 official40 的 test 含已知 issue 任务 `5`。若未来改用 official40，这 18 条不能再当作「未接触的 Test」。
+
 ## 4. 生成与校验（确定性）
 
 ```bash
@@ -91,7 +93,7 @@ ALL CHECKS PASSED
 2. 分层键由**金标动作名**粗分：`exchange_only / return_only / cancel_only / modify_items_only / address_only / payment_only / multi / no_write`；只读动作名，不读动作参数与 expected communicate 文本。
 3. Dev / Regression / Holdout：从非 Test 池（64 条）按分层比例用「最大余数法」依次分配 30 / 16 / 18，层内按 `sha256("retail-split-v1:"+id)` 排序。
 4. Smoke：从 Dev 的 30 条中按五个类别各取 1 个（exchange/return/modify_items/cancel/no_write），层内 sha256 最小者，排除已知 issue 任务。
-5. 重跑必须逐字节复现（`generated_at` 除外），已做 diff 校验。
+5. 重跑时五个集合文件必须**逐字节一致**（已做 diff 校验）；`manifest.json` 含 `generated_at` 与输入绝对路径，跨路径重建会不同，比较时只看其中的集合 sha256。
 
 ## 5. 与评估口径的衔接
 
