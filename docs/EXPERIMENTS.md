@@ -331,39 +331,34 @@ ALL CHECKS PASSED
 
 ## M1-1 首冒烟执行方案（2026-11-24，未执行、未花钱）
 
-目的：验证 M1 首条真实链路（A 组 Baseline）能产出可校验 trace、成本与逐条判定可解释；不是正式结果。执行前须冻结 commit/模型/种子/任务/预算，并由 Chief 批准后才跑。
+目的：验证 A 组 Baseline 首条链路能产出可校验 trace、成本与逐条判定可解释；不是正式结果。执行前冻结 commit/模型/种子/任务/预算，经 Chief 批准后才跑。
 
 **任务（5 条，全部属于冻结 Dev 集 `data/splits/retail50/dev.json`，不碰 Test 50 与 Holdout 18）**
 
 | task_id | 行为族 | 金标动作数 | nl_assertions | 选择理由 |
 |---|---|---|---|---|
-| 3 | modify_items_only | 12 | 1 | 最高复杂度（12 个金标动作），成本上界与长轨迹压力 |
+| 3 | modify_items_only | 12 | 1 | 最高复杂度，成本上界与长轨迹压力 |
 | 46 | return_only | 7 | 2 | 退货 + 双断言，验 judge 多次调用记账 |
 | 67 | no_write | 5 | 1 | 只读路径，验无写操作时 DB 判定 |
-| 76 | cancel_only | 2 | 1 | 最短金标；M0 标定中该题失败（user_stop、reward 0），作复现对照 |
-| 99 | exchange_only | 2 | 0 | 无 `nl_assertions` ⇒ judge 0 次调用是预期，专门验 judge 空调用边界 |
+| 76 | cancel_only | 2 | 1 | 最短金标；M0 标定中失败（reward 0、user_stop），作复现对照 |
+| 99 | exchange_only | 2 | 0 | 无 `nl_assertions` ⇒ judge 0 次调用是预期，验 judge 空调用边界 |
 
-与 M0 成本标定同一组（3/46/67/76/99），便于逐条对照；5 条覆盖 modify_items / return / no_write / cancel / exchange 五族。
+与 M0 成本标定同一组（3/46/67/76/99），逐条可对照；覆盖 modify_items / return / no_write / cancel / exchange 五族。
 
-**命令模板（`scripts/run_trace.py` 真实参数；`--benchmark/--domain/--language/--workers` 不是本脚本参数——脚本只跑 retail、英文、in-process）**
+**命令模板（`scripts/run_trace.py` 真实参数；`--benchmark/--domain/--language/--workers` 不是本脚本参数——只跑 retail、英文、in-process）**
 
 ```bash
-.venv/bin/python scripts/run_trace.py \
-  --exp-id m1-smoke-a --group M1 --mode experiment \
-  --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 \
-  --seed 20261124 --agent llm_agent \
-  --llm-agent anthropic/zai.glm-5 --llm-user anthropic/zai.glm-5 \
-  --api-base http://127.0.0.1:8787 \
-  --subset dev --allow-partial \
-  --budget-cap-cny 10 --budget-approved-by user \
+.venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a --group M1 --mode experiment \
+  --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent \
+  --llm-agent anthropic/zai.glm-5 --llm-user anthropic/zai.glm-5 --api-base http://127.0.0.1:8787 \
+  --subset dev --allow-partial --budget-cap-cny 10 --budget-approved-by user \
   --budget-approved-at <批准时间 ISO8601> --budget-scope "M1-1 5-task smoke"
 ```
 
 - 产物：`experiments/m1-smoke-a/frozen.json`（入库）、`trace.jsonl`（ADR-0009 不入库）；自检失败写 `VALIDATION_FAILED.txt` 且 rc=1。
-- **成本检查点**：5 × $0.0941 = **$0.4705**；×1.3 安全系数 = **$0.6117（≈ ¥4.4**，7.25）。`--budget-cap-cny 10` 为硬上限；实际合计或单条超 **¥10** 立即停并报 Chief。
-- **失败判定（任一即失败）**：`validate_trace` rc ≠ 0；出现 `infrastructure_error`；4 条有断言任务的 `judge_call` 为空（task 99 无断言、0 次调用属预期）；实际成本超 ¥10。
-- **验收**：5 条 trace 全过 `validate_trace`；TSR 与逐条 reward 可解释（对照 M0 标定 3/46/67/99 成功、76 失败，差异须归因）；`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供）。
-
+- **成本检查点**：5 × $0.0941 = $0.4705，×1.3 = **$0.6117（≈ ¥4.4**，7.25）；`--budget-cap-cny 10` 为硬上限，实际合计或单条超 **¥10** 立即停并报 Chief。
+- **失败判定（任一即失败）**：`validate_trace` rc≠0；出现 `infrastructure_error`；4 条有断言任务的 `judge_call` 为空（task 99 无断言、0 次调用属预期）；实际成本超 ¥10。
+- **验收**：5 条 trace 全过 `validate_trace`；TSR 与逐条 reward 可解释（对照 M0：3/46/67/99 成功、76 失败，差异须归因）；`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供）。
 
 ## 证据索引（M0，供 M0-8 报告直接引用）
 
