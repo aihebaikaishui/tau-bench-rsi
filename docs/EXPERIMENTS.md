@@ -58,6 +58,8 @@ ALL CHECKS PASSED
 **不单列 DB Accuracy**：DB 是 reward 的乘积因子（哈希等价二值分量），只可作诊断（`db_check` 通过/失败条数）。
 **不报 Communication Accuracy**：Retail 114 条 `reward_basis` 中 COMMUNICATE 出现 0 次。
 
+**空集 / 全 infra 的可测性口径（有意偏离官方）**：空集或某 run 的全部轨迹都被 infra 剔除时，本项目给 `null` / `N/A`（「不可测」），官方 `AgentMetrics` 在同样输入上给 `avg_reward=0.0`。这是有意的不可测区分——把「没有可评估样本」写成 0 会让「跑挂了」与「确实全错」混为一谈。**引用官方数值时必须声明这一差异**，不得把本模块的 `null` 与官方 `0.0` 混排在同一张表里不作说明。
+
 ### 分母口径（issue 与 Smoke，定稿）
 
 - **Test（50）无已知 issue**（4/5/7 全在 Dev）→ **不设「含/不含 issue 的 TSR」两套分母**，Test TSR 分母固定为有效轨迹数。
@@ -365,4 +367,12 @@ ALL CHECKS PASSED
 - **建议（防御性，非验收项）**：`compute_metrics` 假定输入已过 `validate_trace`。若绕过校验直接喂，未声明 task 的 reward 会计入 `valid_n/pooled` 而不进 TSR（实测 TSR 0.0、pooled 0.5），重复 `(task,trial)` 会重复计数。V11 已拦这两类（`trace.py:543-562、570-590`），建议在函数 docstring 写明前提，或加 3 行断言。
 - **建议（P95 路径）**：实现只有 `latency_percentiles=(50,90)`，CLI 无 `--percentiles`，文档「n≥100 补报 P95」目前无代码路径。n=50 的 M1 不受影响，M2 前补。
 
-实测命令：`.venv/bin/python /tmp/metrics_edge_probe.py`、`/tmp/metrics_probe2.py`（构造记录见脚本；未入仓库）；`pytest tests/test_metrics.py -q` → 13 passed。
+### 修复复核（Dev `c96bc48`，2026-11-24 复跑）
+
+- **M-1 已修**：`pass^k` 的 N/A 文案改为「trials<k 不报：官方 `get_metrics_df` 在管线里把 max_k 收紧到 min trials，不 raise、也不记 0」；实测输出已是新文案，判定值不变（混合例 `pass^3` 仍 N/A、`pass^2=0.6667`）。
+- **M-2 已在两处落地**：① 本节上方「空集 / 全 infra 的可测性口径」写明 null/N-A vs 官方 0.0 的有意偏离与引用声明要求；② `compute_metrics` docstring 同样声明。数值行为不变（全 infra：`tsr=None`、`excluded_tasks` 全列、`judge=0.0` 但 `cost_total=null`）。
+- **M-3 已修并复跑确认**：`judge_calls==0 且 assertion_evals==0` ⇒ `cost_by_role["judge"]=0.0`、`cost_total_usd` 照算（实测 agent 0.02 + user 0.01 ⇒ 总价 `0.03`）；「有 judge 调用但 `cost_usd=null`」仍保持 judge 与总价 `null`（实测 judge `None`、总价 `None`）。
+- 两条建议也已采纳：docstring 写明「输入必须先过 `validate_trace`（V1–V14）」；`VALID_LATENCY_NOTE` 改为「P95 代码路径保留、n≥100 才启用，M2 前补足」。
+- 复跑：`pytest tests/test_metrics.py -q` → **15 passed**（原 13，新增 2 条 M-3 用例）。
+
+实测命令：`.venv/bin/python /tmp/metrics_edge_probe.py`、`/tmp/metrics_probe2.py`（构造记录见脚本；未入仓库）；`pytest tests/test_metrics.py -q` → 15 passed（修复后）。
