@@ -833,3 +833,125 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 - **`frozen.judges` MAJOR 关闭。** `docs/DESIGN.md:323-345` 改成「`judges.nl_assertions` 必须原样嵌 `judge_record()`、不展平/不重命名/不补默认值」，并贴出实际形状：`purpose/source/is_upstream_default/provider/model/revision/args{reasoning_effort,api_base}/upstream_original/applied_at(5 处)/api_key_source/api_key_present/code_commit/applied_at_utc/prompt_sha256(可为 null)/file_patch`——与 `src/retail_lab/judge.py` 实读一致（`APPLIED_AT` 恰 5 项，含 `evaluator_nl_assertions.generate`；`args` 无 `temperature` 键）；「GLM-5 覆盖用 temperature=0.0」那句已删；V9/§5.7 只依赖 `provider/model/revision/prompt_sha256` 四键，`prompt_sha256` 为 null 的语义在 §5.8 有兜底。
 - **两条 MINOR 已同步。** `:92` 汇总表 `db_snapshot` 已改为「每条非 infra-error simulation 1 条」；`:272` `n_scored` 已改为「参与汇总的 trial 池」，与 `:263` 的 macro 口径一致；`:89` `message` 也已是「每个有 messages 的 simulation N 条（含 `evaluated=false` 的提前终止轨迹；infra-error 0 条）」，`:209` 明确 infra-error 不出 `db_snapshot`。
 - **跨文件依赖（不属 M0-4 设计缺陷，但必须处理）**：`docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令仍是 `tau2 run --benchmark text`，与 DESIGN §5.11「写 trace 只允许 `scripts/run_trace.py`」冲突——需 PM 走 PC 改 V2，否则 M1-2 按 V2 跑会让 `judge_call`/`cost_by_role.judge` 静默为空；`run_trace.py` 与 `store.py` 尚未实现（`store.py` 在 `:407` 被引用但仓库里不存在，实现时补或改指向）。
+
+---
+
+## HEAD 追记（`d3c9b74`，2026-11-24 19:48）— 通过结论不变，跨文件依赖已闭合
+
+- 上一节按 `793c203` 写；`7fab2cb` 才是把两条 MINOR 真正改掉的提交（`:92` `db_snapshot` 排除 infra、`:272` `n_scored` 改「trial 池」），`c38c174` 只提交 REVIEW 节。`git diff 7fab2cb..d3c9b74 -- docs/DESIGN.md src/retail_lab/judge.py scripts/judge_boot tests/test_judge.py` 为空，故 M0-3b/M0-4 的通过结论在 `d3c9b74` 继续成立。
+- 更正上一节三处取证：① `:272` 的改动属于 `7fab2cb`，不是 `793c203`；② `store.py` 的引用在 `docs/DESIGN.md:414`（不是 `:407`），仓库仍无该文件；③ `/tmp/wtb9@d919d5f` 那条我无法复现，不作为证据。
+- 跨文件依赖已闭合：`d3c9b74` 的 PC-015 把 V2 §4.2 Test 命令改成 `scripts/run_trace.py`，TASKS M1-1 也加了单入口要求；上一节「需 PM 走 PC 改 V2」作废。
+- 当前 HEAD `d3c9b74` 实跑：`pytest tests/ -q -p no:warnings` → **47 passed in 35.50s**（含 M0-4 schema 的 `tests/test_trace.py` 24 条）；`pytest tests/test_judge.py` → **17 passed**；坏 JSON 子进程独立复现 **rc=78**、stdout 无 `CHILD RAN`。
+- 说明：M0-4 schema 已在 `89d3c66` 提交、`d3c9b74` 把 M0-4 标为 DEVELOPING（差 `scripts/run_trace.py`）；`scripts/run_trace.py`/`tests/test_run_trace.py` 与 `src/retail_lab/judge.py` 当前是未提交 WIP，不在本次设计结论内，实现验收另按 M0-4 ⑫ 做。
+- 结论：**M0-3b 通过；M0-4 设计通过（0 BLOCKER / 0 MAJOR），放行 schema 实现。**
+
+---
+
+## M0-4 schema 实现复核（`89d3c66` @ HEAD `149f67b`，2026-11-24 19:55）— 不通过（1 MAJOR / 6 MINOR）
+
+- 审的是 `89d3c66 feat(M0-4): trace schema + validate_trace（V1–V13）+ 正反例 fixture` 与 `149f67b`（M0-UPSTREAM §1.4 取舍修正）。干净 worktree `/tmp/wtq`（`149f67b` + upstream 软链）实跑：`pytest tests/ -q` → **47 passed**；`python -m retail_lab.trace tests/fixtures/dry_run/trace.jsonl` → rc=0 打印 `OK: 1 run, 8 records, run_id=…`，`trace_infra.jsonl` → rc=0 打印 `OK: 1 run, 3 records`。正例 A 8 条（run_meta/2 message/judge_call/assertion_eval/db_snapshot/reward/run_end）、正例 B 3 条（run_meta/error/run_end）形状与 §5.10 一致；31+ 条测试里没有把被测函数当 oracle 的空转，`_rehash` 用于绕开 V2 抢报，合理。
+
+### MAJOR-1：V11 只校验计数、不校验 `(task_id, trial)` 集合，幽灵任务可通过
+
+- 复现（改 fixture 后重算 hash）：`run_meta.task_ids=["6"]`、`num_trials=1`，把全部任务级记录的 `task_id` 从 `"6"` 改成 `"999"`，`validate_records` **通过**。同样，若一条真任务记录被换成另一条未声明任务、总数不变，也通过。
+- 原因：`check_v11` 只用 `len(task_ids) × num_trials` 与 `n_reward`/`n_infra` 的**总数**比较，没有要求 `set(rewards)|set(infra)` 等于 `{(t, trial) | t ∈ task_ids, trial ∈ [0,num_trials)}` 且每 key 恰一条。DESIGN V11 写的是「每个 `(task_id, trial)` 恰有一条」——集合语义，不是总数语义。
+- 影响：这正是 trace 被拼错/串 run 时最可能的形态；M0-5a 用 trace 算 TSR 时会静默少一道题、多一道题，而校验器放行。修法约 10 行：按 `task_ids × num_trials` 生成期望集合，先比集合相等，再逐 key 比条数（现有幂等检查保留）。
+
+### MINOR
+
+1. `run_end.price_table_version`（DESIGN §5.5.8 必填）未列入 `FIELD_TABLE["run_end"]`；实测从 fixture 的 run_end 删掉该字段仍 rc=0。V3 因此少一条必填检查。补一行即可。
+2. 枚举值未校验：`error.kind`（§5.5.7 五值）、`message.role`/`actor`、`run_meta.group`/`mode`/`data_source`、`assertion_eval.verdict_source` 都只查 `str`。拼错（如 `infra_error`）会静默漏算 V11 计数；建议加允许值集合。
+3. `judge_call` 的「`temperature` 与 `reasoning_effort` 至少一个非 null」（§5.5.3）无规则校验；当前两个都 null 也能过 V3。
+4. `docs/DESIGN.md` §6 表「子进程失败策略」仍写「直接抛错（`RuntimeError`）」，与 `d919d5f` 的 stderr + `os._exit(78)` 矛盾；`M0-UPSTREAM.md` §1.4 已改对，DESIGN 这行漏改。
+5. V2 在给了 `--frozen` 但 `frozen.finish.trace_sha256` 缺失（`finish=null`）时静默跳过；两阶段语义下可解释，但应在 §5.9 V2 行注明「未收尾 run 不做 frozen 比对」，否则读起来像漏校验。
+6. `149f67b` 的 §1.4 第 2 条写「网关不认识 `reasoning_effort` 会静默忽略（实测不报错）」：实测只能证明「带上该字段调用成功」，无法证明被忽略/未生效；建议改成「网关接受该字段（实测不报错）；是否影响输出不可见，故整份入参照记」。
+
+### 正面证据
+
+- `compute_trace_sha256` 逐行 canonical、行序敏感、递归剔除 `trace_sha256`（`trace.py:70-102`），测试有「换行序 hash 变」「嵌套 `trace_sha256` 剔除」两例。
+- V3′ 优先级实现正确：缺 `assertion_index` 走 `E-V3`，越界/重复才 `E-V5`（`trace.py:305-312`、`:395-410`），反例 1 通过。
+- V8 范围限定 `evaluated=true`（`trace.py:455-475`），反例 4（`max_steps` 且有断言、无 assertion_eval）通过，上一轮 MAJOR 没有从后门回来。
+- 入口 `scripts/validate_trace.py` 是薄包装、逻辑在 `retail_lab.trace.main`，退出码 0/1 正确。
+
+### `assertion_eval.run_id` 问题的答复
+
+不需要在 §5.5.4 再列一遍。`record_kind`/`run_id` 是 §5.4 的公共字段，实现里 `_COMMON` 已对 8 类记录统一要求，V7 也把 `run_id` 列入缓存键 7 字段并检查非空——契约在「公共字段」处已闭合。建议在 §5.5.4 表头加一句「另有 §5.4 公共字段 `record_kind`/`run_id`」避免读者以为漏了。
+
+### M0-UPSTREAM `149f67b` 的取舍修正
+
+- §1.4 第 2 条改为「沿用上游 `reasoning_effort=low`、不改 temperature」，与 V2 §4.3.1 / `judge_record()["args"]` 实际形状一致；§1.4 后段旧 patch 取舍已标「历史留档（已被 ADR-0008 取代）」并划掉「去掉 reasoning_effort」，不再会被当现行结论。除上面 MINOR 6 的措辞外，未发现新的事实错误。
+
+---
+
+## M0-4 V11 集合语义 + 6 MINOR + V14 复核（`e639f57`，2026-11-24 20:02）— 通过（0 BLOCKER / 0 MAJOR / 1 MINOR）
+
+- 独立复现（不采信单测）：干净 worktree `/tmp/wte`（`e639f57` + upstream 软链），`pytest tests/ -q` → 79 tests 全过（test_trace 35 / test_run_trace 21 / test_judge 17 / test_entrypoint 6），两个 fixture `python -m retail_lab.trace` rc=0（hash 因新增 `run_end.price_table_version` 变为 `69709034…` / `a4a1c88e…`）。
+- 我自建 2 任务×1 trial 的 trace 做四个对照（每次重算 `trace_sha256`）：
+  | 变体 | 结果 |
+  |---|---|
+  | 基线（task_ids `[6,7]`，各一条 reward） | 通过 |
+  | A 把 task 6 的全部记录改成 `999`（声明仍是 6/7） | `E-V11 task,trial 缺少 1 个 trial…首个 ('6', 0)` |
+  | B 删掉 task 7 的 reward（缺 trial） | `E-V11 …首个 ('7', 0)` |
+  | C 把 task 7 的记录换成 `999`（丢一题换一题） | `E-V11 …首个 ('7', 0)` |
+  | D 同一 key 插入第二条 reward | `E-V11 task_id=6 trial=0 reward 重复 2 条` |
+  四条全部拦住，且与 DESIGN 新 V11「集合语义」一致；`expected_keys = task_ids × range(num_trials)`（`trace.py:558-585`），先比集合再比计数，串 run/拼错 id 不再静默通过。
+- 6 条 MINOR 逐条实测关闭：
+  1. `run_end.price_table_version` 已进 `FIELD_TABLE`；删掉该字段 → `E-V3 缺少必填字段`。`run_trace.py:544-548` 的 `make_run_end` 同步写入。
+  2. 枚举校验生效：`group=E` → `E-V3 枚举值非法`；`message.role=human` → `E-V3`；`error.kind`/`verdict_source` 同规则（`trace.py:241-262`、`:323-328`）。
+  3. 采样参数缺失独立成 **V14**（`trace.py:643-658`）：judge_call 两项都 null → `E-V14`；只有 `reasoning_effort` 非 null 通过（`test_v14_allows_reasoning_effort_only`）。
+  4. `DESIGN.md` §6「子进程失败策略」已改 stderr + `os._exit(78)`，并写了 CPython `site` 吞异常的实测理由，与 `d919d5f` 代码一致。
+  5. `DESIGN.md` V2 行已注明「`finish=null` 时跳过 finish 侧比对，两阶段有意为之」。
+  6. `M0-UPSTREAM.md:493` 已改「网关接受该字段、是否生效不可观测」，不再声称「静默忽略」。
+- 新增测试名与四个对照一一对应（`test_v11_rejects_task_id_outside_run_meta`、`…missing_trial`、`…extra_key_swapped_for_missing`、`…two_trials_same_key`），不是空转。
+- 正面确认：`scripts/run_trace.py:702-707` 对 `--mode dry-run` 直接拒绝落 trace（只允许真实 run 产出 trace），dry-run 仍走 `tests/fixtures/dry_run/`，不存在「固件当指标」的通道；`assertion_records` 读 `task.evaluation_criteria.nl_assertions` 仅用于判分后位置映射，未进入 agent 上下文。
+
+### MINOR（不阻塞，报告阶段处理）
+
+- `group="calibration"` 与 `mode="experiment"` 可同时成立（V3 不约束组合）；DESIGN 只写「不进任何指标/报告」，但没有任何校验或入口拒绝。建议 M1 报告/汇总脚本按 `group=="calibration"` 显式过滤，或在 `validate_trace` 里对 `(mode, group)` 组合加一条约束。
+
+### 放行意见
+
+M0-4 实现（trace schema + `validate_trace` + `run_trace.py` 写入侧）**通过**，可进入真实标定；⑥「真实路径」仍按 PC-014/QA Q14 留到 M1-1 首冒烟用一条真实 `experiments/<run>/trace.jsonl` 关闭，不能用标定代替。
+
+---
+
+## M0-4 ④ 五任务标定证据复核（`experiments/m0-calib/`，2026-11-24 20:13）— ④ 通过；另 1 MAJOR / 4 MINOR（M1 前处理）
+
+审核对象：`experiments/m0-calib/task3/{frozen.json,trace.jsonl}`（36 records）、`experiments/m0-calib/rest/{frozen.json,trace.jsonl}`（121 records）；`frozen.json` 入库于 `68515d3`，trace 按 ADR-0009 不入库。复核时 HEAD `c3168af`。未采信 Chief 转述的数字，全部独立重算。
+
+### ④ 验收项逐条
+
+| 验收项 | 结论 | 证据 |
+|---|---|---|
+| 真实 run 的 trace 存在 | 通过 | 两目录各 1 个 `trace.jsonl`，首行 `run_meta`、末行 `run_end`；`mode=experiment`、`data_source=upstream`、`task_split=smoke`、`task_ids` 分别 `["3"]` 与 `["46","67","76","99"]`，与 `data/splits/retail50/smoke.json`（`[3,46,67,76,99]`）一致 |
+| 字段齐 | 通过 | `python -m retail_lab.trace … --frozen …` 两份均 rc=0；V1–V14 全过（含 V3 必填/枚举、V6 judge↔assertion 配对、V11 集合语义、V14 采样参数） |
+| `trace_sha256` 自洽 | 通过 | 我按 `compute_trace_sha256` 重算：task3 `b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`、rest `45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`，与 `run_meta.trace_sha256`、`frozen.finish.trace_sha256` 三者相等；`finish.n_records` = 36/121 |
+| `judge_call` 条数=实际调用 | 通过 | task3 1 次、rest 3 次（46/67/76 各 1），合计 4；`assertion_eval` 5 条（46 的两条断言共用一次调用），每条 `call_id` 都能在 `judge_call` 中找到对应记录，无孤立评估。task 99 的 `nl_assertions: null` 故无调用——上游数据写法，按 Chief 说明不记问题 |
+| `cost_by_role` 三项非 null | 通过 | task3 `{agent 0.0926626, user 0.007722, judge 0.0053478}`、rest `{agent 0.3038542, user 0.0481052, judge 0.0126632}`；与「message 按 actor 汇总 + judge_call 成本」逐项相等，总额 0.470355 |
+
+### 独立复算（成本）
+
+- 单价表 `configs/pricing.yaml` v2026-11-24.1（$1.00 in / $3.20 out per 1M），`frozen.pricing.file_sha256=6b0cdb5c…` 与实测 `sha256sum` 一致。
+- 逐角色代入 token 重算：agent 88973/1153 → 0.0926626；user 7274/140 → 0.007722；judge 5047/94 → 0.0053478，三位小数内全中，非事后凑数。
+- 分任务总额：3=0.1057324、46=0.1068374、67=0.062958、76=0.1028882、99=0.091939；mean 0.094071、p50 0.1028882、p90 0.1063954、max 0.1068374，与 Chief 报数一致。
+- task 76 的 0.0 分不是 infra：`db_check.db_match=false`、`reward_breakdown={DB:0.0, NL_ASSERTION:1.0}`、第 2 条 `cancel_pending_order` action mismatch、`termination_reason=user_stop`；5 条 smoke 全部 `evaluated=true`、`n_infra_error=0`。
+
+### MAJOR（不阻塞 ④，M1 产报告前必须定清）
+
+1. `frozen.agent.is_upstream_default=true`、`frozen.user_simulator.is_upstream_default=true`，但同块 `model="anthropic/zai.glm-5"`（上游默认 agent/user 是 gpt-5.5 / gpt-4.1）；而 `frozen.judges.nl_assertions.is_upstream_default=false`，理由正是「只换模型」。同一个键在三种角色上用了两套语义：agent/user 侧的代码取 `agent_impl == "llm_agent"`（实现类是否上游），judge 侧取「模型+参数是否上游默认」，DESIGN §5.6 未定义该键语义。M1 报告若引用此字段，会被读成「A 组配置未改」，与 `model` 字段直接矛盾。修法二选一：把键改名为 `implementation_is_upstream` 并在 §5.6 写明定义；或对 agent/user 也置 `false` 并像 judge 一样补 `upstream_original`。已有标定 frozen 不改（不可变），在报告/EXPERIMENTS 里加一句更正注记。
+
+### MINOR
+
+1. `budget={max_total_usd: null, approved_by: null}`：这是一次真实付费 run，预算字段应记批准人/上限（用户已批 M0 ≤¥20）；M1 预算报批前补。
+2. `code.project_dirty=true` 但没有记录 dirty 的来源/diff。经查 run 时（20:03）已存在未跟踪的 `scripts/cost_anchor.py`（20:01），可解释；但字段本身无法区分「只是未跟踪文档」与「跑了未提交代码」。建议记 `git status --porcelain` 的 sha256，或生成 frozen 时排除 `experiments/**` 与已知非运行期文件。
+3. `upstream.clone_date` 实际存的是上游 commit 时间（`_git log -1 --format=%cI` → 2026-11-20T23:12:57-08:00），不是 clone 日期；字段名与内容不符。
+4. `agent.prompt_sha256`、`user_simulator.prompt_sha256` 为 null，无法核对被测 Agent 的 system prompt 版本；DESIGN §5.6 示例给了该字段。M1 写控制变量前需补采集（或在报告中显式标 N/A 及原因）。
+
+### 附注
+
+- `judges.nl_assertions.prompt_sha256=null` 属阶段一预期（frozen 生成时尚未调用 judge），实际 judge prompt 在 `judge_call.prompt_sha256`，已由 V6 校验。
+- trace 按 ADR-0009 不入库（本标定约 7.4MB）；`frozen` 提供 `trace_sha256` + pricing/任务 sha，`validate_trace` 可复算，但前提是拿到本机 trace 文件——clone 后只能验证 frozen 自洽，不能重算 trace。M1 报告引用该证据时需写明这一点。
+
+### 结论
+
+M0-4 ④ 五任务标定证据 **通过**（0 BLOCKER / 0 MAJOR 影响 ④ 本身），可计入 M0-4 验收；上面 1 条 MAJOR 与 4 条 MINOR 在 M1 正式实验/报告前处理。⑥「真实路径」仍按 PC-014/QA Q14 挂 M1-1 首冒烟，不用标定代替。
