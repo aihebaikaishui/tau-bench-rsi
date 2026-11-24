@@ -22,16 +22,43 @@
 - 影响：出问题责任明确；指标口径未定前 Dev 不写评测代码（按 `docs/reviews/Evaluator.md` 建议 1）。
 - 状态：PROPOSED（已在 TASKS.md 落地，待 Chief 追认）
 
-## PC-003 数据划分口径：Test = retail_50 冻结集（研究口径，需用户批准）
+## PC-003 数据划分口径冲突（研究口径，需用户批准）
 
 - 日期：2026-11-24
-- 提出人：PM 汇总（依据 `docs/reviews/Evaluator.md` B1、`docs/reviews/Reviewer.md` BLOCKER 1、`docs/reviews/Dev.md` B1）
-- 现状：已批准计划 §8.1 同时使用「官方 50 冻结」与「官方 test」，实测两者是不同集合（retail_50 与 test 重叠 22/40，与 train 重叠 28/50），且冒烟命令 `--num-tasks 5` 取到的 5 条落在 test 内。
-- 提议：Test = `retail_50.json`（n=50，与榜单可比，附 sha256 + revision 冻结）；Dev / Regression / Smoke 均取剩余 64 条非冻结任务；Smoke 用 `--task-ids` 显式指定；`data/splits/*.json` 记录互斥校验。
-- 影响：样本量 n=50；成本按 50 计；与官方榜单可比；代价是 test 任务曾被用作 train 池来源，需在报告中声明划分依据。
-- 备选：Test = 官方 test 40（train/test 严格不相交，但 n=40、功效更低、不可与榜单比）。
-- 需要：用户拍板（QA Q4），之后由 Evaluator 落 `data/splits/` 并在 `docs/EXPERIMENTS.md` 写口径。
-- 状态：PROPOSED
+- 提出人：PM 汇总（依据 `docs/reviews/Evaluator.md` B1、`docs/reviews/Reviewer.md` BLOCKER 1、`docs/reviews/Dev.md` B1；事实由 Evaluator 2026-11-24 实测）
+- 冲突：已批准计划 §8.1 同时使用「官方 50 冻结任务」与「官方 test」，但两者不是同一集合。口径未定前不接受任何成功率数字。
+
+### 实测事实（可复核）
+
+- Retail 共 **114** 条任务；官方 split = **train 74 / test 40**，严格不相交。
+- `retail_50.json` 是按 `write_profile` 分层 + `seed=42` 从 base 114 抽的 **50** 条：与官方 train 重叠 **28**、与官方 test 重叠 **22**（28+22=50）。所以「50 条冻结」≠「官方 test」。
+- 官方 test 中 **task 5** 是上游 open issue（未认证即可查订单，工具本应报错）。Test 冻结**不剔除**，报告需单列含/不含该任务的 TSR。
+- `retail_50.json` 的 `frame.digest = f05763b3…` 用当前代码无法复现，冻结只以**文件 sha256** 为准，digest 仅作记录。
+- 版本锁定：`retail/tasks.json` 最后修改 commit `01e812d1d1c4df6d8d2299bf175e482527112244`（2026-03-18）；`tasks.json` sha256 `8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8`；官方 split sha256 `ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20`；`retail_50` sha256 `dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be`。
+
+### 两个方案（均已生成 PROVISIONAL，两两不相交、并集 114，`verify_splits.py` → ALL CHECKS PASSED）
+
+| 口径 | Test | Smoke | Dev | Regression | 合计 | 特点 |
+|---|---|---|---|---|---|---|
+| A `official40` | 官方 test，n=40（与 train 严格不相交） | 5（`46,63,67,76,99`） | 30 | 39 | 114 | 划分干净；n=40，功效更低；不可与官方榜单直接比；test 含 task 5 问题任务，需单列 |
+| B `retail50` | `retail_50.json`，n=50（28 条原属官方 train） | 5（`3,46,67,76,99`） | 29 | 30 | 114 | 与公开榜单可比，n=50；最终评估成本 +25%；28 条 test 原属 train，需实验前声明且 Dev/Regression 完全不碰这 50 条 |
+
+产物：`data/splits/official40/` 与 `data/splits/retail50/`，各含 `smoke/dev/regression/test.json` 与 `manifest.json`；生成入口 `data/splits/build_splits.py`，校验入口 `data/splits/verify_splits.py`；口径说明见 `data/splits/README.md`。
+
+### 影响
+
+- **Test 冻结口径**：决定最终评估用的是「官方 test 40」还是「榜单零售 50」；两者结论不能混算、不能互换。
+- **最终样本量**：n=40 vs n=50，直接影响 TSR 的置信区间宽度与最小可检测效应（见 PC-006）。
+- **成本**：B 方案最终评估成本高 25%，且要额外声明 28 条原 train 任务未用于调参。
+- **可比性**：B 可与公开榜单对齐；A 只能内部横比。
+
+### 待办
+
+1. 等用户对 Q4 拍板（本文件不替用户选）。
+2. 拍板后：保留选中目录并将其 `manifest.json` 的 `status` 由 PROVISIONAL 改为 FROZEN；**删除另一套目录**，删除理由与选中依据写进本文件与该目录 `manifest.json`。
+3. 拍板后同步更新 `docs/QA.md` Q4、`docs/TASKS.md` M0-6、`data/splits/README.md`、`docs/EXPERIMENTS.md`（M0-5a）。
+
+- 状态：PROPOSED（等待用户 Q4）
 
 ## PC-004 实验规模表与预算口径（研究口径，需用户批准）
 

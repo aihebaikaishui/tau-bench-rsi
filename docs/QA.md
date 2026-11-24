@@ -18,13 +18,15 @@
 - Q：M0 是否只做「调研 + 骨架 + 评估器骨架 + 数据划分」，不跑任何付费任务？（2026-11-24）
 - 状态：OPEN（默认是）
 
-## Q4 数据口径三选一（阻塞 M0-6）
+## Q4 数据口径二选一（阻塞 M0-6 与 M1 预算）
 
-- Q：Test 用哪套？① `retail_50.json`（benchmark text 的冻结子集，n=50，与榜单可比；但实测与官方 test 重叠 22/40、与 train 重叠 28/50）② 官方 `split_tasks.json` 的 test（n=40，train/test 严格不相交，划分干净但功效更低）③ 自管 `--task-ids` 自定义集。
-- 依据：`docs/reviews/Evaluator.md` B1、`docs/reviews/Reviewer.md` BLOCKER 1；上游 tasks 114 / train 74 / test 40 / retail_50 50。
-- 建议：按 Evaluator 方案 ①——Test = retail_50 冻结集，Dev/Regression/Smoke 全部取剩余 64 条非冻结任务；冒烟用 `--task-ids` 显式指定。
-- 影响：决定样本量（n=50 或 40）、成本、能否与官方榜单对比。
-- 状态：OPEN（阻塞 M0-6 与 M1 预算）
+- Q：最终评估用哪套 Test？两套都已生成（PROVISIONAL，`verify_splits.py` → ALL CHECKS PASSED）：
+  - **A `official40`**：Test = 官方 test n=40（train/test 严格不相交），Smoke 5（`46,63,67,76,99`）/ Dev 30 / Regression 39。
+  - **B `retail50`**：Test = `retail_50.json` n=50（与官方 train 重叠 28、与 test 重叠 22；与公开榜单可比），Smoke 5（`3,46,67,76,99`）/ Dev 29 / Regression 30。
+- 事实：Retail 共 114 条；官方 train 74 / test 40；「50 冻结」≠「官方 test」。官方 test 中 task 5 是上游 open issue，Test 不剔除，报告需单列含/不含该任务 TSR。`retail_50` 的 frame.digest 不可复现，冻结只认文件 sha256。
+- 影响：Test 口径与样本量（40 或 50）、能否与官方榜单比、最终评估成本（B 高 25%）。
+- 参见：`docs/PLAN_CHANGES.md` PC-003；两套划分详情 `data/splits/README.md`。
+- 状态：OPEN（等用户拍板；拍板后删除另一套目录并记录理由）
 
 ## Q5 M0 阶段的付费调用额度
 

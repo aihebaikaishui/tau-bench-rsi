@@ -37,7 +37,7 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-6 | 数据划分：口径拍板 + Smoke / Dev / Regression / Test 冻结 | Evaluator | ← M0-1、Q4 拍板 | TODO | `data/splits/*.json`、`docs/EXPERIMENTS.md` 划分节 | ① 唯一口径写死：benchmark/manifest 名、revision、subset sha256、commit、显式 task_ids；② 四集合互斥，校验命令与输出入库；③ Test 冻结后改动只能走 PLAN_CHANGES；④ Smoke 必须用 `--task-ids` 显式指定，禁止 `--num-tasks 5`（当前取值会落进官方 test）；⑤ 三套分母（114/74/40/50）的取舍与依据写清 |
+| M0-6 | 数据划分：口径拍板 + Smoke / Dev / Regression / Test 冻结 | Evaluator | ← M0-1、Q4 拍板 | TODO | `data/splits/*.json`、`docs/EXPERIMENTS.md` 划分节 | ① 两套 PROVISIONAL 已生成（`official40` / `retail50`，并集 114、两两不相交），等 Q4 选定；② 选中套由 PROVISIONAL 改 FROZEN 并写选中依据，另一套删除并记录理由；③ 冻结口径写死：commit、tasks.json/split/subset 的 sha256、显式 task_ids；④ Test 冻结后改动只能走 PLAN_CHANGES；⑤ Smoke 必须用 `--task-ids` 显式指定，禁止 `--num-tasks 5`；⑥ 已知 issue 任务（4/5/7）保留不剔除，报告规则写入 |
 | M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算）；⑥ Reviewer 复核能支撑 M1-3 离线复算 |
 | M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`；⑤ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
 | M0-5b | 评估器骨架实现 | Dev | ← M0-4、M0-5a | TODO | `src/**`、`tests/**` | ① 官方 Evaluator 逻辑零修改（用 diff 或调用关系说明）；② 机械可算指标实现并单测；③ 对 3 条构造样本判定正确并贴输出；④ judge 类指标如未实现，显式标未测，不留空 |

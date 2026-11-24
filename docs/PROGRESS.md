@@ -29,3 +29,9 @@
 - 阻塞项：Q4 数据口径、Q5 M0 付费额度；两项未决则 M0-6 与 M0-2 demo 不能开工。
 
 当前里程碑：**M0 启动**（未验收；计划阶段审查不通过，待口径拍板后开工）。
+
+## 2026-11-24 PC-003 补实测事实（PM）
+
+- 依据 Evaluator 实测补全 `docs/PLAN_CHANGES.md` PC-003：114 条 / train 74 / test 40；retail_50 与 train 重叠 28、与 test 重叠 22；task 5 为上游 open issue；frame.digest 不可复现，冻结只认文件 sha256；记录 tasks.json commit `01e812d1…` 与三份 sha256。
+- 两套划分均已生成 PROVISIONAL 并入 `data/splits/`：`official40`（Test 40 / Smoke 5 / Dev 30 / Regression 39）与 `retail50`（Test 50 / Smoke 5 / Dev 29 / Regression 30），两两不相交、并集 114，`verify_splits.py` → ALL CHECKS PASSED。
+- PC-003 保持 PROPOSED，不替用户选；Q4 已改为 A/B 并列，拍板后删另一套目录。
