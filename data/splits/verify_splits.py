@@ -126,7 +126,7 @@ def main() -> int:
             rec = manifest.get("sets", {}).get(name, {}).get("sha256")
             if rec != sha256(p):
                 errors.append(f"{frame}/{name}: file sha256 != manifest ({rec} vs {sha256(p)})")
-            if name != "smoke" and d.get("status") != layout["status"]:
+            if d.get("status") != layout["status"]:
                 errors.append(f"{frame}/{name}: payload status {d.get('status')} != {layout['status']}")
 
         if len(sets) != len(layout["expected"]):
