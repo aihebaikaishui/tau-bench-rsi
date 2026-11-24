@@ -85,12 +85,14 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 |---|---|---|---|---|
 | M1-1 首冒烟 | 5（单 trial） | 预估 $0.61，**硬上限 ¥10** | ≈¥4.4（上限 ¥10） | EXPERIMENTS:332 方案；`--budget-cap-cny 10` 由脚本强制，超限即停 |
 | M1-2 A 组全量 | 150 | **$18.4** | ≈¥133 | 150 × $0.1223；EXPERIMENTS §3「单阶段 M1」 |
-| M1-3 离线复算 | 0（离线重放） | ①② **$0**；③ judge 重评**待 Evaluator 报价** | — | ①确定性、②缓存重放不调模型；③要真调 judge，成本未计入上述两档 |
+| M1-3 离线复算 | 0（离线重放） | ①② **$0**；③ judge 重评 **≈$0.216（≈¥1.57）**，保守上限 **≤$0.54（≈¥3.92）** | ≈¥1.57（上限 ≈¥3.92） | ①确定性、②缓存重放不调模型；③要真调 judge，报价见 `docs/EXPERIMENTS.md:141`（Evaluator `3788d4f`） |
 | M1-4 汇总报告 | 0 | $0 | — | 只读 trace/frozen |
 | M1-5 审核验收 | 0 | $0 | — | 文档 |
-| **合计（报批口径）** | 155 | **≤$20（③ 待报价，含在此上限内）** | **≈¥143** | 见下方「预算缺口」；$18.4 只是 A 组全量，不是 M1 全款 |
+| **合计（报批口径）** | 155 | **≤$21（含 ③ 上限）** | **≈¥152** | 见下方「预算缺口」；$18.4 只是 A 组全量，不是 M1 全款 |
 
-- **预算缺口（必须让用户知道）**：`docs/EXPERIMENTS.md §3` 的单阶段 $18.4 只含 150 条全量，**不含 M1-1 的 5 条冒烟**，也不含 M1-3 ③ 的 judge 重评。M1 实际报批应为 **M1-2 $18.4 + M1-1 ≤$1.4（¥10 上限折算）+ M1-3③（待报价）≈ $20 上下（≈¥143）**；报批时按这个总数说，不要只报 $18.4。
+- **报批口径（定稿，2026-11-24）**：**M1 报批 ≤ $21（≈¥152） = A 组全量 $18.4（≈¥133）+ 冒烟 5 条 ≤$1.4（¥10 硬顶）+ judge 重评 ≤$0.54（≈¥3.92）**。拆分依据：$18.4 见 `docs/EXPERIMENTS.md §3` 单阶段 M1；冒烟按 ¥10 硬顶折 $1.4（汇率 7.25）；③ 按 Evaluator 报价 `docs/EXPERIMENTS.md:141`（实付 ≈$0.216、保守上限 ≈$0.54）。
+- **③ 超限即重新报批**：M1-3 ③ 若实际超过 $0.54，须停下重新报批，不得在已批上限内挪用其他项额度。
+- 报批时按 **≤$21** 这个总数说，不要只报 $18.4。
 - 硬约束：未获用户批准不得开跑（PC-004 原文）；M1-1 实际成本超 ¥10 立即停并报 Chief。
 
 ### 4.1 M1 任务板
@@ -100,7 +102,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M1-0 | M1 前置项：frozen 字段语义与可审计性 | Dev | ← M0-5b | **DONE**（`docs/REVIEW.md:1065`；`fc3b0de` 复审 0/0/2 MINOR，见 §4.2） | 已完成，历史验收条件保留在 git 历史（`fc3b0de`） |
 | M1-1 | **首冒烟**：5 条 Dev 集任务跑通 A 组链路 + 成本标定 | Dev | ← M0-4、M0-6、M0-7、**预算批准** | **DRAFT** | ① 按 `docs/EXPERIMENTS.md:332` 方案跑 `3 46 67 76 99`（全部 ⊂ Dev，不碰 Test/Holdout），经 `scripts/run_trace.py` 单入口（PC-015/PC-016）；② 5 条 trace 全过 `validate_trace`（rc=0）；③ 每条按角色记 token/工具轮/时延/重试与 cost，`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供，task 99 为 0 次属预期）；④ TSR 与逐条 reward 可解释（对照 M0 标定 3/46/67/99 成功、76 失败，差异须归因）；⑤ 无 `infrastructure_error`；⑥ 实际成本 ≤ ¥10，`frozen.budget` 记 `approved_by`/`cap_cny`/`scope`；⑦ 落盘路径真实可用（关闭 QA Q14） |
 | M1-2 | **A 组全量**：Baseline 50 题 × 3 trials = 150 条 | Dev | ← M1-1 | **DRAFT** | ① 规模/trials/`max_steps`/种子/`--workers 0`/单价表版本全部写入 `frozen.json`；② 只跑 A 组（`--group M1`），B/C/D 不得混入；③ trace 完整、无人工干预、`--mode experiment`；④ 成本 ≤ **$18.4**，超限即停并报；⑤ 每条 trace 过 `validate_trace` |
-| M1-3 | **离线复算三档**：确定性全等 / 缓存 verdict 0 差异 / judge 重评翻转率 | Evaluator | ← M1-2 | **DRAFT** | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`），不做在线重算；② 缓存 verdict 重放：禁网 + stub，逐条 diff=0，cache miss 记 `cache_missing`（**不得重调模型**）；**缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`**；canonical JSON（键排序 + `1e-6`）；③ judge 重评只报翻转率 + judge 版本/prompt hash，**翻转率分母按 assertion 数**；④ `pass_hat_k` 在 trials<3 记 N/A，不写 0；⑤ **③ 的成本须先报数并获批**（未计入 §4.0 两档） |
+| M1-3 | **离线复算三档**：确定性全等 / 缓存 verdict 0 差异 / judge 重评翻转率 | Evaluator | ← M1-2 | **DRAFT** | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`），不做在线重算；② 缓存 verdict 重放：禁网 + stub，逐条 diff=0，cache miss 记 `cache_missing`（**不得重调模型**）；**缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`**；canonical JSON（键排序 + `1e-6`）；③ judge 重评只报翻转率 + judge 版本/prompt hash，**翻转率分母按 assertion 数**；④ `pass_hat_k` 在 trials<3 记 N/A，不写 0；⑤ **③ 的成本已计入 §4.0 报批 ≤$21（③ 上限 $0.54）**，实际超 $0.54 须停下重新报批 |
 | M1-4 | **Baseline 报告 + 失败分类** | Evaluator | ← M1-2、M1-3 | **DRAFT** | ① `reports/baseline.md` 指标表：点估计 + n + 配对 Bootstrap CI（单臂 Wilson；Δ 才 bootstrap）、Latency avg+P50+P90（P95 仅 n≥100）、失败分析基数 22（30−Smoke 5−issue 3）与剔 issue 敏感性 n=27、分母变化逐项声明；② **汇总脚本必须按 `group` 过滤，`m0-calib`/calibration 的 run 一律不进指标**（验收句：给定 calibration 与 experiment 混合 run 列表，输出里 calibration 计数为 0）；③ 失败分类为 M2 输入；④ 成本分账表（实验侧按角色；团队侧不可测标 N/A）；⑤ 工具成功率分母按 Evaluator 钉死口径（§4.2 ①） |
 | M1-5 | **M1 审核与验收** | Reviewer | ← M1-1…M1-4 | **DRAFT** | ① `docs/REVIEW.md` 出通过结论（0 BLOCKER；MAJOR/MINOR 逐条给处置）；② PM 更新 `docs/PROGRESS.md` 里程碑状态并出阶段总结；③ 任何数字须能由 `frozen.json` + trace 独立复算 |
 
