@@ -15,7 +15,7 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 | 角色 | 负责文件 |
 |---|---|
 | Chief | `README.md`、`AGENTS.md`、阶段汇总与启动报告（README「运行方式」节可委托 Dev 维护） |
-| PM | `docs/TASKS.md`、`docs/PROGRESS.md`、`docs/PLAN_CHANGES.md`、`docs/QA.md`、`docs/LEARNING_NOTES.md`、`docs/RISKS.md` |
+| PM | `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/PLAN_CHANGES.md`、`docs/QA.md`、`docs/LEARNING_NOTES.md`、`docs/RISKS.md` |
 | Dev | `src/**`、`tests/**`、`configs/**`、`docs/DESIGN.md`、`docs/DECISIONS.md` |
 | Reviewer | `docs/REVIEW.md`（只写审核结论，不改业务代码） |
 | Evaluator | `docs/EXPERIMENTS.md`、`data/splits/**`、`experiments/**`、`reports/**` |
@@ -50,7 +50,26 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 - 付费 API 实验先报预算，由用户批准；正式实验前先用 5 个任务标定单任务成本。
 - 禁止伪造数据、硬编码答案、跨任务读取其他任务状态。
 
-## 8. 安全与权限
+## 8. Human Dashboard 机制（面向用户）
+
+`docs/DASHBOARD.md` 是用户日常掌握项目的唯一入口；技术细节仍留在各专业文档，供 Bot 协作与追溯。Dashboard 不拼接原文，必须提炼、去重、结构化。
+
+固定结构（顺序不变）：
+1. 整体进度：里程碑状态、当前阶段。
+2. 当前阶段进度：已完成 / 进行中 / 未完成，按任务 ID。
+3. 最新变化：自上次汇报以来的重要变化。
+4. 关键问题：问题 → 原因 → 方案 → 验证 → 状态。
+5. 核心实验：关键指标、对照、结论（带 n、口径、实验 ID）。
+6. 下一步计划：最重要的 3 个任务及唯一负责人。
+7. 待用户决策：事项、可选方案、推荐方案及理由。
+
+精简硬约束：≤100 行、≤1500 个中文字符；优先表格/状态标记/短结论；不写流水账、重复讨论、无关技术细节；不使用没有计算依据的进度百分比；状态必须区分 `已完成 / 待验证 / 进行中 / 阻塞 / 待审批`。每条重要结论附详细文档路径、任务 ID 或实验 ID。
+
+更新触发：任务完成或状态变化、关键问题发现或解决、新实验结果、技术决策或计划变更、出现待用户确认事项、里程碑验收。普通代码修改不立即汇报。PM 负责维护 Dashboard；Chief 负责向用户汇报并协调待决策事项。Dashboard 必须由 `docs/TASKS.md`、Git 提交、`docs/REVIEW.md`、实验产物等真实证据生成，不得虚构进度。
+
+对话式查询：Chief/PM 应支持「项目总览、当前进度、最新变化、关键问题、技术决策、实验进展、下一步、待我决策」。默认回精简版，用户要求展开时才给细节；日常聊天汇报 ≤300 字。
+
+## 9. 安全与权限
 
 - API Key 只用环境变量注入，不写入代码、文档、日志或记忆。
 - 破坏性操作（删数据、改权限、重写 git 历史）先问用户。
