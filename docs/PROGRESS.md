@@ -270,7 +270,7 @@
 | M0-4 Trace 结构与单入口 | **ACCEPTANCE** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
 | M0-5a 指标口径定义 | **DONE** | `f687764`（`053183f` 后复审）；`docs/REVIEW.md` :366、:449、:476；文件 `docs/EXPERIMENTS.md` |
 | M0-5b 评估器骨架实现 | **REVIEW** | `c96bc48`；等 Reviewer 结论；验收见 `docs/TASKS.md` M0-5b ①–④ |
-| M0-7 架构文档 + ADR | **IN PROGRESS**（Dev 已开工） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
+| M0-7 架构文档 + ADR | **REVIEW** | `7e83ba9`；等 Reviewer 结论；产出 `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0007…0013） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
 | M1-0 M1 前置项（frozen 字段语义与可审计性） | **REVIEW**（`af0974b`） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
 | M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录 |
@@ -287,10 +287,10 @@
 | B2 | 「离线复算差异 ≤0」不可达（judge 可翻转） | **已关** | PC-009 APPROVED（三层 / 三档）；V2 §4.4；TASKS M1-3 |
 | M1 | 指标与官方字段不对齐（DB/COMMUNICATE/pass^k/分母） | **已关** | PC-012 + M0-5a DONE（`f687764`）；V2 §4.3/§8.3 |
 | M2 | 金标泄漏只有禁令、无技术措施 | **未关**（设计已写，实测证据未出） | V2 §6.4 硬约束（Agent 侧不可读 `data/`、工具白名单入 trace）；实测归 M3 开工前 / M0-2 |
-| M3 | 工具执行归属未定 | **未关** | 归 TASKS M0-2 ③（go/no-go 结论） |
+| M3 | 工具执行归属未定 | **设计层已关，实测待 M0-2** | **ADR-0011**（业务工具由 Orchestrator 独占执行、Adapter 只产消息）+ `docs/DESIGN.md §5.11`；go/no-go 实测仍归 TASKS M0-2 ③ |
 | M4 | 自定义 Agent 接入缺启动路径 | **已关** | M0-3b DONE（注册入口 `d919d5f`） |
 | M5 | 「提升 5pp」n=50 不可判定 | **已关** | PC-006 APPROVED（主结论改配对 Bootstrap CI） |
-| M6 | 三个过程指标无定义来源 | **部分**（口径已限为诊断；rubric 未定） | Q7 仍 OPEN（消融是否必进报告）；过程指标只诊断已定 |
+| M6 | 三个过程指标无定义来源 | **部分**（口径已限为诊断；rubric 未定） | **ADR-0013**（指标层只读 trace、复用官方判定函数，不复制也不整管线调用）；过程指标只诊断；Q7 仍 OPEN |
 | M7 | 预算按 600 条报批明显不足 | **部分** | PC-004 口径 APPROVED、金额 **DRAFT 待批**；R12 实测 2.1× |
 | M8 | `docs/STARTUP_REPORT.md:28` 事实错误 | **已关** | `f6761c5` 修正（6/8/11/13/14 属官方 train，不属 test） |
 | m1 | 默认冒烟 5 条含 issue task 4 | **已关** | Smoke 改为显式 `3 46 67 76 99` |
@@ -303,6 +303,18 @@
 **V2 审查链**（`docs/DEVELOPMENT_PLAN_V2.md`）：V2-Evaluator 判 3 BLOCKER + 5 MAJOR → PLAN-002 / PLAN-003 / PLAN-004 逐轮复核 → PLAN-004 补充节**通过**；残留 5 MINOR 已修（`5993180`）。`docs/REVIEW.md` :173/:208/:309/:436/:485。
 
 **M0-4 ④ 复核新增**：1 MAJOR + 4 MINOR（`docs/REVIEW.md` :918）→ 全部转为 **TASKS M1-0**，其中 EXPERIMENTS 的更正注记归 Evaluator。
+
+**M0-7 产出的 ADR 与上文闭合项的对应**（`docs/DECISIONS.md`，M0-7 @`7e83ba9`，Reviewer 未出结论）：
+
+| ADR | 内容 | 闭合/关联的审查项 |
+|---|---|---|
+| ADR-0007 | 写 trace 唯一入口 `scripts/run_trace.py`（in-process 直调 `run_simulation`） | M0-4 复审 MAJOR-2（`judge_call`/token 丢失）；PC-015、**PC-016（§4.2 模板去 `tau2 run`）** |
+| ADR-0008 | judge 换 GLM-5 用运行时覆盖、不打文件 patch | M0-3b BLOCKER（工作树脏导致 `ensure_locked` 拒跑）；PC-014 |
+| ADR-0009 | 实验产物只入库 `frozen.json`，trace 不入库 | M0-4 ④ 证据边界（clone 后只能验 frozen 自洽） |
+| ADR-0010 | 汇率/预算上限/run 参数外部化；`is_upstream_default` 三处同义 | M1-0 ①⑦（M0-4 ④ 复核 MAJOR + MINOR 1/2/3/4） |
+| ADR-0011 | 业务工具由 Orchestrator 独占执行，Adapter 只产消息 | **PLAN-001 MAJOR 3**（工具执行归属未定）——设计层关闭，实测仍归 M0-2 ③ |
+| ADR-0012 | M0 不实现 DSH Adapter，M1 只用原生 Runtime；DSH 相关标「待验证假设」 | PLAN-001「未验证」节（DSH 能力无 spike）；M0-2 范围收敛 |
+| ADR-0013 | 指标层只读 trace、复用官方判定函数，不复制也不整管线调用 | PLAN-001 MAJOR 1/M6（指标定义与官方对齐、过程指标来源） |
 
 ### A.3 仍未决的条目与负责人
 
