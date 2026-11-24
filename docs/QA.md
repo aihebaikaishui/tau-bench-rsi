@@ -88,6 +88,14 @@
 - PM 复核命令与输出（2026-11-24）：`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split …/split_tasks.json --subset …/task_subsets/retail_50.json --dir data/splits` → `retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes`；`ALL CHECKS PASSED`，exit=0。
 - 影响：M1-3 前必须关闭的第 1、3 项已关闭。
 
+## Q14 M0-3b ⑥「真实路径验证」降级
+
+- 日期：2026-11-24｜答复人：Chief
+- 原验收：`scripts/run_tau2.py` 必须验证一次真实落盘路径。
+- 改为：**机制通过**即算达标（代码路径 + 干跑或单测证明 `TAU2_DATA_DIR`/拷贝逻辑生效）；**真实落盘由 M1-1 首次冒烟关闭**。
+- 理由：M0 阶段尚无获批的模型调用预算，真实跑一次要么花钱要么动 Test 边界，机制验证已足；M1-1 本来就要跑 5 条冒烟，天然覆盖。
+- 影响：TASKS M0-3b ⑥ 已改；M1-1 验收需明确包含「落盘路径真实可用」这一条。
+
 ## 定版指标口径（2026-11-24，随 Q4/Q6 一并生效）
 
 - 结果主口径只用官方 Reward 及其分量，**不单列 DB Accuracy**（DB 是 reward 乘积因子，不是独立 accuracy）。

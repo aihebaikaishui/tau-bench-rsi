@@ -210,3 +210,13 @@
 - 依据：`docs/REVIEW.md` M0-5a 复审节（Reviewer，2026-11-24，`f687764` 后 **0/0/0 最终通过**：附录 23→21.0 订正、三类区间口径拆分）；Chief 判定 DONE。
 - TASKS：**M0-5a → DONE**（`f687764`）。M0-5b 依 M0-4 交付后由 Chief 派发，当前仍 TODO。
 - 现状：开放项只剩 M1 预算金额与 Q7 消融范围；启动报告 v2 `01785cf`（Q1–Q10、PC-003…PC-012 已拍板版）在 `feat/M0-4` 分支，随该分支合并。
+
+## 2026-11-24 M0-1/M0-3a 通过、M0-3b 退回（PM 落文档）
+
+- 依据：Reviewer 结论 + Chief 2026-11-24 定方向。
+- TASKS：**M0-1 → DONE**（`3d29547`，Reviewer 复核通过）；**M0-3a → DONE**（此前已置）；**M0-3b → DEVELOPING**（Reviewer 1 BLOCKER + 2 MAJOR，`e5483da` 退回修）；**M0-4 → 暂停在字段表**，等 M0-3b 过审再开工。
+- **PC-014 APPROVED**：判分模型改**运行时覆盖** `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`，不打文件 patch；工作树保持干净、`ensure_locked` 门禁不放宽；`frozen.json` 记生效值 + `is_upstream_default=false`。需 Dev 补 ADR（M0-7）。
+- **QA Q14**：M0-3b ⑥ 真实落盘验证降级为「机制通过」，真实落盘由 M1-1 首冒烟关闭。
+- TASKS M0-3b 新增 ⑦（门禁 `ensure_locked` 需回归测试 + 不满足确实拒跑）⑧（运行时覆盖 + frozen 记生效值）。
+- M0-2 的 ¥20 内划一次**单任务 judge 真实调用**作证据，成本记**实验消耗**、不算团队消耗。
+

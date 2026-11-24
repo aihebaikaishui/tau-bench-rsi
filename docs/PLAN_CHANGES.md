@@ -177,3 +177,14 @@
 - 依据：`--num-tasks` 是**前缀切片**，取哪些任务随加载路径（base / text / 自定义）漂移，不是一个稳定的任务集合；只有显式 task_ids 可审计。
 - 状态：Chief 2026-11-24 认可，保留现措辞。
 
+## PC-014 判分模型改用运行时覆盖，替代文件 patch（工程口径）
+
+- 日期：2026-11-24
+- 提出人：Chief；依据 M0-3b 复审 BLOCKER（Reviewer）：judge 改 GLM-5 若 patch 上游 `config.py`，工作树变脏 → 上游 `ensure_locked` 门禁直接拒跑，M1 无法启动。
+- 原方案（作废）：patch `src/tau2/config.py` 的 `DEFAULT_LLM_NL_ASSERTIONS`/`_ARGS`，M0-1 记 patch diff + sha256。
+- 新方案：**运行时覆盖模块全局**——`import tau2.evaluator.evaluator_nl_assertions as m; m.DEFAULT_LLM_NL_ASSERTIONS = <网关模型>; m.DEFAULT_LLM_NL_ASSERTIONS_ARGS = {...}`。该名字虽按值导入，但调用时查模块全局，因此覆盖生效；上游工作树保持干净，门禁「commit 一致 + 工作树干净」**不放宽**。
+- 记录要求：`frozen.json` 写**实际生效值**（模型/参数）+ `is_upstream_default=false` + 覆盖代码的位置（模块/行/注入点）；不再需要 patch sha256（无 patch）。
+- 理由：放宽门禁等于给「证据不可信」开口子；打补丁会污染上游树，二者都不能接受。
+- 影响：V2 §4.3.1、TASKS M0-3b ⑧ / M0-4 ⑤、M0-1 judge 记录方式；`docs/DECISIONS.md` 需补一条 ADR（Dev 写，归 M0-7 验收）。
+- 状态：**APPROVED**（Chief，2026-11-24）
+
