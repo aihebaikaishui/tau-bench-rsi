@@ -114,7 +114,7 @@
 - **M1 §4.2 benchmark 模式**：写死两条命令模板——冒烟 `--benchmark none --task-ids 3 46 67 76 99 --user-llm … --workers 0`；Test `--benchmark text`（完整 50 条、不给 task-ids）。说明 `--benchmark text` 的 task-ids 必须 ⊂ 冻结子集（`presets.py:288-294`），冒烟套 text 必报 "outside the frozen subset"；两模式 User Simulator 默认不同（custom `gpt-4.1-2025-04-14` / released `gpt-5.5`），命令必须显式 `--user-llm` 并记入 §8.2；`--workers 0` 在 released 下等价 1 个 worker 进程（`runner/cli.py:284-296`）。
 - **M2 judge 证据链更正**：上游 NL-assertion judge 实为 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`（`config.py:49-50`、`evaluator_nl_assertions.py:118-121`），`gpt-4.1` 是 agent/user 默认（`config.py:28-29`）；无 `TAU2_NL_ASSERTIONS_LLM` 环境变量，换 GLM-5 只能 patch `config.py`。写死：M0-1 记补丁 diff + sha256、`frozen.json` 记 `is_upstream_default=false`。
 - MINOR：§8.1 Dev 行删旧条件句；§九 official40 改 `BACKUP-ALTERNATIVE`；§十二 M0-6 改已完成（`bc3134d`，Reviewer PASS）；§4.4 档① 改为「只比 DB 分量 + action/env 断言、canonical JSON（键排序）+ `1e-6`，完整 reward 归 ②」；§7.7 写死 tripwire 越线后果（只记负结果、不改已发布版本、M6 不以 Holdout 为门）；`get_cost` 行号改 `llm_utils.py:778`；成本式注明 roles 只含 agent+user（judge 单列，防重复计数）；变更索引 §一/§8.5 的审批列改正。
-- 未闭环（归 Evaluator，已登记 QA Q10）：manifest `source` 仍带 `/tmp` 绝对路径；official40 有 18 条会被 retail50 开发接触未写明；EXPERIMENTS 三层表 ① 口径待改；smoke.json 缺 status 字段；verify_splits 的 `disjoint=yes` 是打印常量。
+- 未闭环（归 Evaluator，已登记 QA Q13（原 Q10））：manifest `source` 仍带 `/tmp` 绝对路径；official40 有 18 条会被 retail50 开发接触未写明；EXPERIMENTS 三层表 ① 口径待改；smoke.json 缺 status 字段；verify_splits 的 `disjoint=yes` 是打印常量。
 
 ## 2026-11-24 PLAN-002 收到与处置（PM）
 
@@ -173,9 +173,9 @@
 - 依据：Chief 2026-11-24 口径（Dev 被停过两次，只发消息不可靠，故写死进 TASKS）。
 - TASKS M0-4 验收 ⑩–⑫ 改为：`trace_sha256` **run 级**（整份 trace 一个值，存 `frozen.json`，可选 trace 首行 meta；不写进每条 record 以免自指；算法 = record 按固定行序 canonical JSON 键排序后剔除该字段自身再 hash）；`assertion_index` 挂**断言评估记录**（每 task 1–4 条，不挂消息级），记录带 `task_id`/`trial`/judge 三元组/`prompt_sha256`；证据需一条真实 dry-run trace 展示两字段 + 缺字段时 schema 校验报错（正反两例）。
 
-## 2026-11-24 QA Q10 关闭复核（PM）
+## 2026-11-24 QA Q13（原 Q10）关闭复核（PM）
 
-- Evaluator 提交 `8138257`（data/splits 五项修正）与 `3e234ae`（EXPERIMENTS 分母/issue/Latency 定稿）；PM 独立复跑并逐项核对，Q10 改 RESOLVED。
+- Evaluator 提交 `8138257`（data/splits 五项修正）与 `3e234ae`（EXPERIMENTS 分母/issue/Latency 定稿）；PM 独立复跑并逐项核对，Q13 改 RESOLVED。
 - 核对命令：`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split …/split_tasks.json --subset …/task_subsets/retail_50.json --dir data/splits` → `retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes` / `official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114` / `ALL CHECKS PASSED`，exit=0。
 - **哈希变更（更正前记录）**：`smoke.json` 加 `status` 字段后 sha256 由 `6e323bac…` 变为 `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1`，`manifest.json` 变为 `22db917d…`；test/dev/regression/holdout 四份逐字节未变。此后以新值为准。
 
@@ -195,3 +195,12 @@
 - PLAN_CHANGES 新增 **PC-013**：README 冒烟口径措辞属「文档修正，非计划变更」，写明 `--num-tasks` 是前缀切片、随加载路径漂移，故必须 `--task-ids`。Chief 已认可保留。
 - 流程教训保留：Dev 被停过两次（见 2026-11-24 前文），只发消息不可靠，关键约束必须写进 TASKS 验收，不依赖 Bot 间消息到达。
 
+
+## 2026-11-24 PLAN-004 补充 5 条 MINOR 修正（PM）
+
+- 依据：`docs/REVIEW.md` PLAN-004 补充节（Reviewer，2026-11-24，结论 PASS，附 5 条 MINOR）。
+- ① §8.2 communicate judge 改为「**一次都不会调用**」：`evaluator.py:216-222` 仅当 `COMMUNICATE ∈ reward_basis` 才调 `CommEvaluator`，Retail 114 条全无 → **cost=0、`communicate_checks=null`**，原「仍会加载、成本计入」错误。
+- ② `docs/QA.md` 重号：原 Q10（data/splits 遗留项）→ **Q13**，保留「模型后端与公平对照」为 Q10；PROGRESS 交叉引用同步。
+- ③ §8.1 / TASKS M0-6 ⑥ 的 task-ids 由逗号改空格（`--task-ids 3 46 67 76 99`，CLI `nargs="+"`）。
+- ④ §4.3.1 规则 4 补边界：换后端判分的敏感性检查属独立诊断、单独报批、不进主结果、不参与组间比较，与 PC-008 不冲突。
+- ⑤ §8.5.1 补归因口径：A vs D 只是总效应；要归因需预注册 A vs B / B vs C / C vs D 链式比较并做 Holm 校正，否则报告只能写总差异。

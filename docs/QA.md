@@ -75,7 +75,7 @@
 - 入库状态：`data/splits/**` 已入库，冻结提交 **`bc3134d`「feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber」**（15 个文件，含两套 manifest 与生成/校验脚本）；同时新增 `.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`。证据 = commit `bc3134d` + 各集合文件 sha256（manifest 内）。
 - 状态：**RESOLVED**（2026-11-24）
 
-## Q10 Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项（归 Evaluator）
+## Q13 Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项（归 Evaluator；原编号 Q10，因与「模型后端」重号而改）
 
 - 来源：`docs/REVIEW.md`「V2 审核」MINOR 4 与「独立复核补充」（2026-11-24）。
 - 状态：**RESOLVED**（2026-11-24，Evaluator 提交 `8138257` + `3e234ae`；PM 独立复跑复核）。

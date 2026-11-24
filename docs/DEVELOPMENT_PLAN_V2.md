@@ -142,7 +142,7 @@ tau2 run --benchmark text --domain retail --language en \
 1. `frozen.json` 必须有 `judge` 块：`provider` / `model` / `version`（或可 pin 的 revision）/ `temperature` / `reasoning_effort` / `prompt_sha256` / `is_upstream_default`。用 GLM-5 当 judge 属**patched upstream**：M0-1 必须记录补丁 diff 与 sha256，`frozen.json` 记 `is_upstream_default=false`。缺任一项该 run 不可复核，不进主表。
 2. 结果表把 **DB 分量（确定性）与 NL_ASSERTION 分量（judge）分列**；TSR 的离线复算必须依赖**缓存 verdict**（见 §4.4 档②），不允许重跑 judge 后声称「复算一致」。
 3. **换 judge 即换口径**：judge 不是上游默认值时，不得声称与上游公开榜单（或任何引用上游数字的对比）可比；只能与本项目内同 judge 的 run 横比。
-4. **自我偏好风险**：本计划让 judge 与 agent 同为 Bedrock GLM-5（§3.2），LLM-as-judge 存在对同族模型的自我偏好。报告必须显式标注该风险，并至少做一次**敏感性检查**：在 Dev 上抽子集换用另一后端判分，报翻转率与 TSR 差值，作为附录，不替换主口径。
+4. **自我偏好风险**：本计划让 judge 与 agent 同为 Bedrock GLM-5（§3.2），LLM-as-judge 存在对同族模型的自我偏好。报告必须显式标注该风险，并至少做一次**敏感性检查**：在 Dev 上抽子集换用另一后端判分，报翻转率与 TSR 差值，作为附录，不替换主口径。**边界（评审补）**：该检查属**独立诊断**，只做一次、单独报批、不进主结果、不参与任何组间比较，也不得据此改判分口径；与 PC-008「两套 Runtime 不得混用后端」不冲突（后者约束正式 run，前者只约束诊断）。
 5. judge 校准集**只能用 Dev（30 条）**构造，禁止使用 Test / Holdout 的任何金标或轨迹。
 
 ### 4.4 验收标准
@@ -245,7 +245,7 @@ tau2 run --benchmark text --domain retail --language en \
 | Dev | 30 | 失败分析与优化唯一来源；**Smoke 5 是其子集，不另占额**（已核实，`bc3134d`） |
 | Regression | 16 | 回归验证与候选版本选择 |
 | Holdout | 18 | 任何阶段不得用于开发/调参/优化，只在最终报告启用 |
-| Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids`（`3,46,67,76,99`），禁用 `--num-tasks` |
+| Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids 3 46 67 76 99`（CLI 为 `nargs="+"`，**空格分隔**，逗号会被当成一个 ID），禁用 `--num-tasks` |
 
 - 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；**已核实定稿**（2026-11-24，Evaluator 实测），各集合 sha256 见 `data/splits/retail50/manifest.json`；划分创建于 `bc3134d`，`smoke.json` 的 `status` 字段由 `8138257` 补（该次使 smoke sha 变为 `ec1fc9aa…`，其余四份逐字节不变）。
 - 已知 issue 任务 4/5/7 保留不剔除，且**全部落在 Dev；Test 内无已知 issue**，因此**不设「含/不含 issue 的 TSR」两套分母**（retail50 下是空转）。口径定稿：Dev 报告 TSR 分母 = **30**；失败分析基数 = **22**（30 − Smoke 5 − issue 3，人工标注 4/5/7、不计「模型错误」）；另报剔 issue 的敏感性表，分母 **27**；任何分母变化必须在报告中声明。
@@ -270,7 +270,7 @@ tau2 run --benchmark text --domain retail --language en \
 | `language` | en | en | `zh` 等会替换 DB/任务内容，不可跨语言比 reward |
 | `agent-llm` | `gpt-4.1-2025-04-14` | GLM-5 网关 | 用户批准的模型后端 |
 | `user-llm` | `gpt-4.1-2025-04-14` | GLM-5 网关（**必须显式传**） | 两 benchmark 模式默认值不同 |
-| communicate judge | `gpt-5.5` + `reasoning_effort: low` | 不参与评分（Retail COMMUNICATE=0） | 仍会加载，成本计入但不计入 reward |
+| communicate judge | `gpt-5.5` + `reasoning_effort: low` | **一次都不会调用**（Retail 114 条 `reward_basis` 均不含 COMMUNICATE） | `src/tau2/evaluator/evaluator.py:216-222` 仅当 `COMMUNICATE ∈ reward_basis` 才调 `CommEvaluator`；因此 **cost = 0、`communicate_checks = null`**，不得计入成本 |
 | `review_model` | `claude-opus-4-5` | 不启用 | 仅上游人工复核用 |
 | NL-assertion judge | `gpt-5.4-mini-2026-03-17` + `reasoning_effort: low` | GLM-5（patch `config.py`，记 diff + sha256） | §4.3.1 |
 | `num_trials` | 1 | 开发 1 / 最终 ≥3 | §8.2 正文 |
@@ -338,7 +338,7 @@ tau2 run --benchmark text --domain retail --language en \
 | Bootstrap | 10,000 次，seed=`20261124`，配对重采样任务 |
 | 配对报告 | 同时报 discordant 对 `(b, c)` 与 `b − c`，不只报 Δ |
 | 最小可检测效应 MDE | 配对 MDE ≈ **12.5–21.7pp**（discordance 0.1–0.3）；5pp@80% 需 **314–942** 任务 → 不可判 |
-| 多重比较 | A/B/C/D 共 **6 个两两比较**：必须**预注册主比较**（建议 A vs D）作为确认性结论；其余标为探索性，或做 Holm/BH 校正，不得挑选最优者当结论 |
+| 多重比较 | A/B/C/D 共 **6 个两两比较**：必须**预注册主比较**；其余标为探索性，或做 Holm/BH 校正，不得挑选最优者当结论。**A vs D 只是总效应**，不能单独支撑 §3.1 的链式归因：如要归因，需预注册链式比较 **A vs B（增强）/ B vs C（Harness）/ C vs D（进化）**，并对这一组做 Holm 校正后报；不做链式检验时，报告只能写「A 与 D 的总差异」，不得写「X 模块贡献 Y」 |
 | Holdout | n=18：Wilson ±21.0pp、配对 MDE ≈29.5pp → **只能 tripwire**（预注册阈值，M5 前写死），结论句式限「未发现退化」 |
 
 #### 8.5.2 成本算式（BLOCKER B3）
@@ -436,7 +436,7 @@ M1 在 M0 验收 + 成本标定报批后开始；未获批不跑正式实验。
 
 | # | 问题 | 结论 | 落点 |
 |---|---|---|---|
-| 1 | Dev 30 / Regression 16 / Holdout 18 与 Smoke 5 的 ID 关系是否可行 | **可行，已定稿**：并集 114、Test/Dev/Regression/Holdout 两两不交、Smoke `3,46,67,76,99` ⊂ Dev（不另占额）；issue `4/5/7` 全在 Dev，Test 无 issue | `data/splits/retail50/manifest.json`、`bc3134d` |
+| 1 | Dev 30 / Regression 16 / Holdout 18 与 Smoke 5 的 ID 关系是否可行 | **可行，已定稿**：并集 114、Test/Dev/Regression/Holdout 两两不交、Smoke `3 46 67 76 99` ⊂ Dev（不另占额）；issue `4/5/7` 全在 Dev，Test 无 issue | `data/splits/retail50/manifest.json`、`bc3134d` |
 | 2 | Holdout 18 的功效与「只在最终报告启用一次」是否写清 | **功效不够**：Wilson ±21.0pp、配对 MDE≈29.5pp → 改为**预注册 tripwire**，结论限「未发现退化」，阈值 X 由 M5 Release Gate 写死 | §7.7、§8.5.1 |
 | 3 | 三层指标中哪些可机械算 | 已给三档清单：可机械算 / 依赖 judge / M4 前未测；M1 出现第三类数字即违规 | §8.5.3 |
 | 4 | 两套 Runtime 工具调用格式是否等价 | 评测侧只要求：不等价则 `tool calls` 不可跨组直比，报告标注 trace 来源差异（判定归 Dev，M0-2/M3 前给证据） | §6.4、§8.5.3 |
