@@ -91,7 +91,9 @@
 
 ```bash
 # 冒烟（5 条显式 task_ids，全部来自 Dev，不在 retail_50 冻结子集内 → 必须 benchmark none）
-tau2 run --benchmark none --domain retail --language en \
+# 按 ADR-0007 / PC-015：要落 trace 的 run（含 M1-1 冒烟）一律走单入口脚本
+uv run python scripts/run_trace.py \
+  --benchmark none --domain retail --language en \
   --task-ids 3 46 67 76 99 \
   --seed 20261124 --workers 0 \
   --user-llm <网关模型名> --agent-llm <网关模型名>
@@ -104,7 +106,7 @@ uv run python scripts/run_trace.py \
   --user-llm <网关模型名> --agent-llm <网关模型名>
 ```
 
-- **入口唯一（PC-015）**：`tau2 run --benchmark text` 在 released 模式下把 `--workers 0` 提升为 1 个 worker **进程**，judge 调用落在子进程里、无法回落到父进程的 trace 记账，`judge_call` 与 judge token/cost 会丢失（M0-4 复审 MAJOR-2）。因此**凡进报告或冻结的数字，必须由 `scripts/run_trace.py`（in-process 直调 `run_simulation`）产出**；冒烟仍可用 `tau2 run --benchmark none` 做连通性验证。
+- **入口唯一（PC-015 / ADR-0007）**：**模板里不存在 `tau2 run`**——凡产出 trace、进报告或冻结的 run（**含 M1-1 的 5 条冒烟**），一律经 `scripts/run_trace.py`。`tau2 run --benchmark none` 只保留给「不动账的连通性/参数探索」，其输出不得进 `experiments/`（ADR-0007 影响段）。理由：`tau2 run --benchmark text` 在 released 模式下把 `--workers 0` 提升为 1 个 worker **进程**，judge 调用落在子进程里、无法回落到父进程的 trace 记账，`judge_call` 与 judge token/cost 会丢失（M0-4 复审 MAJOR-2）。因此**凡进报告或冻结的数字，必须由 `scripts/run_trace.py`（in-process 直调 `run_simulation`）产出**；冒烟仍可用 `tau2 run --benchmark none` 做连通性验证。
 
 - **`--domain retail --language en` 必须显式写**（Reviewer PLAN-004 实测，`tau2 run --benchmark text --dry-run --json` exit 0）：`--benchmark text` 不给 domain/language 会选中**全部已发布语言**（`src/tau2/runner/presets.py:62-64`），即 **6 语言（en/es/pt/hi/zh/ko）× 3 domain（airline/retail/telecom）= 18 个 cell、900 个槽位**（`data/tau2/benchmarks/text.json` 的 `cells`=18），不是 50 条。此处数字直接进 M1-2 规模与成本估算，不得写错。
 

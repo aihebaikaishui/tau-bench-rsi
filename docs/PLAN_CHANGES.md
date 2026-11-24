@@ -220,3 +220,12 @@
 - 影响：V2 §4.2 命令模板、§9 目录（`scripts/run_trace.py`）、TASKS M0-4 ④ 与 M1-1/M1-2 入口；`run_trace.py` 启动自校验 `task_ids ⊆ retail_50` 且 trace 字段完整（DESIGN §5.11）。
 - 状态：**APPROVED**（Chief，2026-11-24）
 
+## PC-016 §4.2 命令模板彻底去掉 `tau2 run`（落实 ADR-0007 影响段）
+
+- 日期：2026-11-24
+- 提出人：Chief（指示 PM 改自己的文件）；依据 `docs/DECISIONS.md` **ADR-0007** 影响段「§4.2 的 Test 命令需由 PM 走 PC 改成 `scripts/run_trace.py`（跨文件，Dev 不改）」与 **ADR-0010**（run 参数外部化）、PC-015。
+- 现状问题：PC-015 只改了 Test 一行，冒烟模板仍是 `tau2 run --benchmark none …`；而 M1-1 的 5 条冒烟**要求落 trace**（TASKS M1-1），与「Trace 只能由 `run_trace.py` 产出」矛盾——照抄模板就会产出无 `judge_call` 记账的轨迹。
+- 新口径：§4.2 命令模板**两行都走 `scripts/run_trace.py`**（冒烟加 `--benchmark none`，Test 用 `--benchmark text`）；`tau2 run` 只保留给「不动账的连通性/参数探索」，其输出不得进 `experiments/`、不得当报告证据。
+- 影响：V2 §4.2；TASKS M1-1（已写死单入口）；`docs/M0-UPSTREAM.md` 里的 `tau2 run` 示例只作上游行为记录，不是本实验入口。
+- 状态：**APPROVED**（Chief 指示，2026-11-24）
+
