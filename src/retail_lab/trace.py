@@ -1,0 +1,700 @@
+"""M0-4 trace schema 与校验（`validate_trace`）。
+
+规范来源：`docs/DESIGN.md` §5.3（run 级 `trace_sha256`）、§5.4（八种 record_kind）、
+§5.5（逐字段表）、§5.6（frozen.json 两阶段）、§5.7（Tier② 缓存键）、
+§5.8（缺失值语义）、§5.9（V1–V13）。
+
+设计取舍：
+- 记录是**纯 dict**，不自造 ORM/dataclass：trace 是交换格式，M1-3 还要直接
+  从记录的 7 个字段拼缓存键，多一层模型只会让「原样保留上游值」更难保证。
+- 校验失败一律抛 `TraceValidationError(code=..., path=...)`，CLI 打印
+  `<CODE>: <path> <detail>` 并非零退出；CODE 与 `docs/DESIGN.md` §5.9 对齐。
+- `null` 是**合法值**（§5.8：未采集/不适用一律 null），所以类型检查区分
+  「必填但可为 null」与「必填且非 null」。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Iterable, Iterator
+
+SCHEMA_VERSION = "m0-4/1"
+HASH_SPEC = "sha256-canonical-lines-v1"
+RECORD_KINDS = (
+    "run_meta",
+    "message",
+    "judge_call",
+    "assertion_eval",
+    "db_snapshot",
+    "reward",
+    "error",
+    "run_end",
+)
+EVALUATED_TERMINATIONS = frozenset({"agent_stop", "user_stop"})
+
+
+class TraceValidationError(Exception):
+    """单条规则的违反。`code` 形如 `E-V3`，`path` 是字段路径或记录定位。"""
+
+    def __init__(self, code: str, path: str, detail: str) -> None:
+        self.code = code
+        self.path = path
+        self.detail = detail
+        super().__init__(f"{code}: {path} {detail}".rstrip())
+
+    def render(self) -> str:
+        return f"{self.code}: {self.path} {self.detail}".rstrip()
+
+
+# --------------------------------------------------------------------------- #
+# canonical JSON / hash
+# --------------------------------------------------------------------------- #
+
+
+def canonical_json(obj: Any) -> str:
+    """键排序、无多余空格的 UTF-8 JSON 文本（§5.3 第 1 步）。"""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def sha256_canonical(obj: Any) -> str:
+    return sha256_text(canonical_json(obj))
+
+
+def _strip_trace_sha256(obj: Any) -> Any:
+    """递归剔除 `trace_sha256` 键（§5.3：避免自指）。"""
+    if isinstance(obj, dict):
+        return {
+            k: _strip_trace_sha256(v)
+            for k, v in obj.items()
+            if k != "trace_sha256"
+        }
+    if isinstance(obj, list):
+        return [_strip_trace_sha256(v) for v in obj]
+    return obj
+
+
+def compute_trace_sha256(records: Iterable[dict]) -> str:
+    """run 级 hash：记录按**文件行序**，每行一条 canonical JSON，`\\n` 连接，末尾不加。
+
+    行序不重排（§5.3 第 2 步）——重排会让「同一批记录换行序」判成同一 run。
+    """
+    lines = []
+    for record in records:
+        lines.append(canonical_json(_strip_trace_sha256(record)))
+    return sha256_text("\n".join(lines))
+
+
+def compute_frozen_sha256(frozen_block: dict) -> str:
+    """`frozen.json.frozen` 块的规范化 sha256（§5.5.1 `frozen_sha256`）。"""
+    return sha256_canonical(frozen_block)
+
+
+# --------------------------------------------------------------------------- #
+# 字段表（§5.5）。值 = (类型, 是否必填)；类型后缀 "?" 表示「必填但可为 null」。
+# --------------------------------------------------------------------------- #
+
+# 公共字段（DESIGN §5.4）：每条记录都带 record_kind 与 run_id。
+_COMMON: dict[str, str] = {"record_kind": "str", "run_id": "str"}
+
+FIELD_TABLE: dict[str, dict[str, str]] = {
+    "run_meta": {
+        **_COMMON,
+        "schema_version": "str",
+        "hash_spec": "str",
+        "run_id": "str",
+        "exp_id": "str",
+        "group": "str",
+        "mode": "str",
+        "data_source": "str",
+        "created_at": "str",
+        "upstream_commit": "str",
+        "upstream_version": "str",
+        "task_split": "str",
+        "task_ids": "arr",
+        "seed": "int?",
+        "num_trials": "int",
+        "max_steps": "int",
+        "trace_sha256": "str",
+        "frozen_sha256": "str",
+    },
+    "message": {
+        **_COMMON,
+        "task_id": "str",
+        "trial": "int",
+        "turn_idx": "int",
+        "role": "str",
+        "actor": "str",
+        "content": "str?",
+        "tool_calls": "arr?",
+        "tool_call_id": "str?",
+        "tool_error": "bool?",
+        "execution_status": "str?",
+        "usage": "obj?",
+        "usage_raw": "obj?",  # 可选
+        "generation_time_seconds": "num?",
+        "timestamp": "str?",
+        "cost_usd": "num?",
+        "upstream_cost_usd": "num?",
+        "price_table_version": "str?",
+    },
+    "judge_call": {
+        **_COMMON,
+        "task_id": "str",
+        "trial": "int",
+        "call_id": "str",
+        "purpose": "str",
+        "provider": "str",
+        "model": "str",
+        "revision": "str",
+        "temperature": "num?",
+        "reasoning_effort": "str?",
+        "prompt_sha256": "str",
+        "input_tokens": "int?",
+        "output_tokens": "int?",
+        "cached_input_tokens": "int?",
+        "cost_usd": "num?",
+        "upstream_cost_usd": "num?",
+        "price_table_version": "str?",
+        "latency_ms": "int?",
+        "provider_request_id": "str?",  # 可选
+        "response_sha256": "str?",
+    },
+    "assertion_eval": {
+        **_COMMON,
+        "task_id": "str",
+        "trial": "int",
+        "assertion_index": "int",
+        "assertion_text": "str",
+        "assertion_text_sha256": "str",
+        "met": "bool",
+        "justification": "str",
+        "judge": "obj",
+        "prompt_sha256": "str",
+        "call_id": "str",
+        "verdict_source": "str",
+    },
+    "db_snapshot": {
+        **_COMMON,
+        "task_id": "str",
+        "trial": "int",
+        "phase": "str",
+        "db_sha256": "str",
+        "db": "obj",
+        "db_normalization": "str",
+        "upstream_db_hash": "str?",
+    },
+    "reward": {
+        **_COMMON,
+        "task_id": "str",
+        "trial": "int",
+        "evaluated": "bool",
+        "reward": "num",
+        "reward_basis": "arr?",
+        "reward_breakdown": "obj?",
+        "db_check": "obj?",
+        "action_checks": "arr?",
+        "communicate_checks": "arr?",
+        "env_assertions": "arr?",
+        "nl_assertion_count": "int",
+        "termination_reason": "str",
+        "duration_seconds": "num",
+        "agent_cost_usd": "num?",
+        "user_cost_usd": "num?",
+        "upstream_agent_cost_usd": "num?",
+        "upstream_user_cost_usd": "num?",
+        "agent_usage": "obj?",
+        "seed": "int?",
+    },
+    "error": {
+        **_COMMON,
+        "kind": "str",
+        "termination_reason": "str?",
+        "missing_assertion_indices": "arr?",
+        "task_id": "str?",
+        "trial": "int?",
+        "message": "str",
+        "retryable": "bool?",
+        "at": "str",
+    },
+    "run_end": {
+        **_COMMON,
+        "finished_at": "str",
+        "n_simulations": "int",
+        "n_scored": "int",
+        "n_not_evaluated": "int",
+        "n_infra_error": "int",
+        "n_errors": "int",
+        "tokens_by_role": "obj",
+        "cost_by_role_usd": "obj",
+        "cost_total_usd": "num?",
+    },
+}
+
+
+# 表格里标「否」（可选）的字段：缺失合法，存在则按类型校验。
+OPTIONAL_FIELDS: dict[str, frozenset[str]] = {
+    "message": frozenset({"usage_raw"}),
+    "judge_call": frozenset({"provider_request_id"}),
+}
+
+
+def _type_ok(value: Any, spec: str) -> bool:
+    nullable = spec.endswith("?")
+    base = spec.rstrip("?")
+    if value is None:
+        return nullable
+    if base == "str":
+        return isinstance(value, str)
+    if base == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if base == "num":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if base == "bool":
+        return isinstance(value, bool)
+    if base == "obj":
+        return isinstance(value, dict)
+    if base == "arr":
+        return isinstance(value, list)
+    raise AssertionError(f"unknown spec {spec}")
+
+
+# --------------------------------------------------------------------------- #
+# 校验
+# --------------------------------------------------------------------------- #
+
+
+def _loc(record: dict, index: int) -> str:
+    kind = record.get("record_kind", "?")
+    bits = [str(index), kind]
+    for key in ("task_id", "trial", "turn_idx", "assertion_index", "call_id"):
+        if key in record:
+            bits.append(f"{key}={record[key]}")
+    return "[" + " ".join(bits) + "]"
+
+
+def check_fields(record: dict, index: int) -> None:
+    """V3：必填字段缺失或类型错（`null` 合法取决于该字段是否可空）。"""
+    kind = record.get("record_kind")
+    if kind not in FIELD_TABLE:
+        raise TraceValidationError("E-V3", _loc(record, index), f"未知 record_kind={kind!r}")
+    spec = FIELD_TABLE[kind]
+    optional = OPTIONAL_FIELDS.get(kind, frozenset())
+    for field, type_spec in spec.items():
+        path = f"{_loc(record, index)}.{field}"
+        if field not in record and field in optional:
+            continue
+        if field not in record:
+            raise TraceValidationError("E-V3", path, "缺少必填字段")
+        if not _type_ok(record[field], type_spec) and not (
+            record[field] is None and type_spec.endswith("?")
+        ):
+            raise TraceValidationError(
+                "E-V3", path, f"类型错误：期望 {type_spec}，实际 {type(record[field]).__name__}"
+            )
+
+
+def _require(record: dict, field: str, index: int, code: str = "E-V3") -> Any:
+    """取字段；缺失即报错（用于「必填且不能为 null」的规则内部访问）。"""
+    if field not in record:
+        # V3′：assertion_eval 缺 assertion_index 一律按 E-V3 报，不让 V5 抢
+        raise TraceValidationError(
+            code, f"{_loc(record, index)}.{field}", "缺少必填字段"
+        )
+    return record[field]
+
+
+def check_v1(records: list[dict]) -> None:
+    if not records:
+        raise TraceValidationError("E-V1", "trace", "文件为空")
+    first, last = records[0], records[-1]
+    if first.get("record_kind") != "run_meta":
+        raise TraceValidationError("E-V1", _loc(first, 0), "首条记录必须是 run_meta")
+    if last.get("record_kind") != "run_end":
+        raise TraceValidationError("E-V1", _loc(last, len(records) - 1), "末条记录必须是 run_end")
+    for kind in ("run_meta", "run_end"):
+        hits = [i for i, r in enumerate(records) if r.get("record_kind") == kind]
+        if len(hits) != 1:
+            raise TraceValidationError(
+                "E-V1", kind, f"应恰好 1 条，实际 {len(hits)} 条（行号 {hits}）"
+            )
+
+
+def check_v2(records: list[dict], frozen: dict | None) -> None:
+    run_meta = records[0]
+    expected = run_meta.get("trace_sha256")
+    actual = compute_trace_sha256(records)
+    if expected != actual:
+        raise TraceValidationError(
+            "E-V2", "run_meta.trace_sha256", f"重算不符：记录 {actual}，记录声明 {expected}"
+        )
+    if frozen is not None:
+        finish = (frozen or {}).get("finish") or {}
+        frozen_trace = finish.get("trace_sha256")
+        if frozen_trace is not None and frozen_trace != actual:
+            raise TraceValidationError(
+                "E-V2", "frozen.finish.trace_sha256", f"重算不符：记录 {actual}，frozen {frozen_trace}"
+            )
+        frozen_block = (frozen or {}).get("frozen")
+        if frozen_block is not None:
+            declared = frozen.get("frozen_sha256")
+            recomputed = compute_frozen_sha256(frozen_block)
+            if declared != recomputed:
+                raise TraceValidationError(
+                    "E-V2", "frozen.frozen_sha256", f"重算不符：记录 {recomputed}，frozen 声明 {declared}"
+                )
+            if run_meta.get("frozen_sha256") != recomputed:
+                raise TraceValidationError(
+                    "E-V2",
+                    "run_meta.frozen_sha256",
+                    f"与 frozen 不一致：run_meta {run_meta.get('frozen_sha256')}，重算 {recomputed}",
+                )
+
+
+def check_v4(records: list[dict]) -> None:
+    turns: dict[tuple, list[int]] = defaultdict(list)
+    for record in records:
+        if record.get("record_kind") != "message":
+            continue
+        key = (record["task_id"], record["trial"])
+        idx = record["turn_idx"]
+        if idx in turns[key]:
+            raise TraceValidationError("E-V4", f"task_id={key[0]} trial={key[1]}", f"turn_idx={idx} 重复")
+        turns[key].append(idx)
+    for key, seen in turns.items():
+        expected = list(range(len(seen)))
+        if sorted(seen) != expected:
+            raise TraceValidationError(
+                "E-V4",
+                f"task_id={key[0]} trial={key[1]}",
+                f"turn_idx 不连续：得到 {sorted(seen)}，期望 {expected}",
+            )
+
+
+def _nl_expectation(records: list[dict], key: tuple) -> int | None:
+    """该 (task_id, trial) 期望的断言条数：优先 reward.nl_assertion_count（§5.5.6 派生字段）。"""
+    for record in records:
+        if record.get("record_kind") == "reward" and (record["task_id"], record["trial"]) == key:
+            return record.get("nl_assertion_count")
+    return None
+
+
+def check_v5(records: list[dict]) -> None:
+    seen: dict[tuple, set[int]] = defaultdict(set)
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "assertion_eval":
+            continue
+        if "assertion_index" not in record:  # V3′：交给 V3
+            raise TraceValidationError(
+                "E-V3", f"{_loc(record, index)}.assertion_index", "缺少必填字段"
+            )
+        key = (record["task_id"], record["trial"])
+        idx = record["assertion_index"]
+        if idx < 0:
+            raise TraceValidationError("E-V5", _loc(record, index), f"assertion_index={idx} 越界")
+        expected = _nl_expectation(records, key)
+        if expected is not None and idx >= expected:
+            raise TraceValidationError(
+                "E-V5", _loc(record, index), f"assertion_index={idx} ≥ nl_assertion_count={expected}"
+            )
+        if idx in seen[key]:
+            raise TraceValidationError("E-V5", _loc(record, index), f"assertion_index={idx} 重复")
+        seen[key].add(idx)
+
+
+def check_v6(records: list[dict]) -> None:
+    calls: dict[str, dict] = {}
+    for record in records:
+        if record.get("record_kind") != "judge_call":
+            continue
+        call_id = record["call_id"]
+        if call_id in calls:
+            raise TraceValidationError("E-V6", f"judge_call.call_id={call_id}", "call_id 重复")
+        calls[call_id] = record
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "assertion_eval":
+            continue
+        call = calls.get(record["call_id"])
+        if call is None:
+            raise TraceValidationError("E-V6", _loc(record, index), f"call_id={record['call_id']} 不存在")
+        judge = record["judge"]
+        expected_judge = {k: call[k] for k in ("provider", "model", "revision")}
+        if judge != expected_judge:
+            raise TraceValidationError(
+                "E-V6", _loc(record, index), f"judge 三元组与 call 不一致：记录 {judge}，call {expected_judge}"
+            )
+        if record["prompt_sha256"] != call["prompt_sha256"]:
+            raise TraceValidationError("E-V6", _loc(record, index), "prompt_sha256 与 call 不一致")
+
+
+def check_v7(records: list[dict]) -> None:
+    keys = (
+        "run_id",
+        "task_id",
+        "trial",
+        "assertion_index",
+        "assertion_text_sha256",
+        "judge",
+        "prompt_sha256",
+    )
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "assertion_eval":
+            continue
+        for key in keys:
+            if record.get(key) in (None, "", [], {}):
+                raise TraceValidationError("E-V7", f"{_loc(record, index)}.{key}", "缓存键字段缺失")
+
+
+def check_v8(records: list[dict]) -> None:
+    counts: dict[tuple, int] = defaultdict(int)
+    missing: dict[tuple, int] = defaultdict(int)
+    for record in records:
+        kind = record.get("record_kind")
+        if kind == "assertion_eval":
+            counts[(record["task_id"], record["trial"])] += 1
+        elif kind == "error" and record.get("kind") == "judge_missing_assertion":
+            key = (record.get("task_id"), record.get("trial"))
+            missing[key] += len(record.get("missing_assertion_indices") or [])
+    for record in records:
+        if record.get("record_kind") != "reward" or not record.get("evaluated"):
+            continue
+        key = (record["task_id"], record["trial"])
+        expected = record.get("nl_assertion_count") or 0
+        got = counts.get(key, 0) + missing.get(key, 0)
+        if got != expected:
+            raise TraceValidationError(
+                "E-V8",
+                f"task_id={key[0]} trial={key[1]}",
+                f"断言条数不符：assertion_eval={counts.get(key, 0)} + missing={missing.get(key, 0)} != nl_assertion_count={expected}",
+            )
+
+
+def check_v9(records: list[dict], frozen: dict | None) -> None:
+    expected_version = None
+    if frozen:
+        expected_version = ((frozen.get("frozen") or {}).get("pricing") or {}).get("version")
+    for index, record in enumerate(records):
+        if "cost_usd" not in record:
+            continue
+        if record.get("cost_usd") is None:
+            continue
+        version = record.get("price_table_version")
+        path = f"{_loc(record, index)}.price_table_version"
+        if version is None:
+            raise TraceValidationError("E-V9", path, "cost_usd 非 null 但 price_table_version 为 null")
+        if expected_version is not None and version != expected_version:
+            raise TraceValidationError(
+                "E-V9", path, f"与 frozen 不一致：记录 {version}，frozen {expected_version}"
+            )
+
+
+def check_v10(records: list[dict]) -> None:
+    run_meta = records[0]
+    if run_meta.get("mode") != "dry-run":
+        return
+    if run_meta.get("data_source") != "synthetic_fixture":
+        raise TraceValidationError(
+            "E-V10",
+            "run_meta.data_source",
+            f"dry-run 必须用 synthetic_fixture，实际 {run_meta.get('data_source')!r}",
+        )
+
+
+def check_v11(records: list[dict]) -> None:
+    rewards: dict[tuple, int] = defaultdict(int)
+    infra: dict[tuple, int] = defaultdict(int)
+    for record in records:
+        kind = record.get("record_kind")
+        if kind == "reward":
+            rewards[(record["task_id"], record["trial"])] += 1
+        elif kind == "error" and record.get("kind") == "infrastructure_error":
+            infra[(record.get("task_id"), record.get("trial"))] += 1
+    for key in set(rewards) | set(infra):
+        if rewards[key] and infra[key]:
+            raise TraceValidationError(
+                "E-V11", f"task_id={key[0]} trial={key[1]}", "同时有 reward 与 infrastructure_error"
+            )
+        if rewards[key] > 1:
+            raise TraceValidationError(
+                "E-V11", f"task_id={key[0]} trial={key[1]}", f"reward 重复 {rewards[key]} 条"
+            )
+        if infra[key] > 1:
+            raise TraceValidationError(
+                "E-V11", f"task_id={key[0]} trial={key[1]}", f"infrastructure_error 重复 {infra[key]} 条"
+            )
+
+    run_meta, run_end = records[0], records[-1]
+    expected = len(run_meta["task_ids"]) * run_meta["num_trials"]
+    n_reward = sum(rewards.values())
+    n_infra = sum(infra.values())
+    n_not_evaluated = sum(
+        1 for r in records if r.get("record_kind") == "reward" and not r.get("evaluated")
+    )
+    checks = {
+        "n_scored": (run_end.get("n_scored"), n_reward),
+        "n_not_evaluated": (run_end.get("n_not_evaluated"), n_not_evaluated),
+        "n_infra_error": (run_end.get("n_infra_error"), n_infra),
+        "n_simulations": (run_end.get("n_simulations"), expected),
+    }
+    for field, (declared, actual) in checks.items():
+        if declared != actual:
+            raise TraceValidationError(
+                "E-V11", f"run_end.{field}", f"声明 {declared}，实际 {actual}"
+            )
+    if n_reward + n_infra != expected:
+        raise TraceValidationError(
+            "E-V11",
+            "run_end",
+            f"n_scored + n_infra_error = {n_reward} + {n_infra} != task_ids × num_trials = {expected}",
+        )
+
+
+def check_v12(records: list[dict]) -> None:
+    declared: dict[tuple, set[str]] = defaultdict(set)
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "message":
+            continue
+        for call in record.get("tool_calls") or []:
+            if not isinstance(call, dict) or "id" not in call:
+                raise TraceValidationError("E-V12", f"{_loc(record, index)}.tool_calls", "缺少 id")
+            key = (record["task_id"], record["trial"])
+            if call["id"] in declared[key]:
+                raise TraceValidationError(
+                    "E-V12", _loc(record, index), f"tool_call_id={call['id']} 重复"
+                )
+            declared[key].add(call["id"])
+    answered: dict[tuple, set[str]] = defaultdict(set)
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "message" or record.get("tool_call_id") is None:
+            continue
+        key = (record["task_id"], record["trial"])
+        call_id = record["tool_call_id"]
+        if call_id in answered[key]:
+            raise TraceValidationError(
+                "E-V12", _loc(record, index), f"tool_call_id={call_id} 有重复 tool 消息"
+            )
+        answered[key].add(call_id)
+    for key, ids in answered.items():
+        dangling = ids - declared[key]
+        if dangling:
+            raise TraceValidationError(
+                "E-V12", f"task_id={key[0]} trial={key[1]}", f"tool 消息指向不存在的 tool_call：{sorted(dangling)}"
+            )
+
+
+def check_v13(records: list[dict]) -> None:
+    costs: dict[tuple, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    measurable: dict[tuple, set[str]] = defaultdict(set)
+    for record in records:
+        if record.get("record_kind") != "message":
+            continue
+        role = record.get("actor")
+        key = (record["task_id"], record["trial"])
+        if record.get("cost_usd") is not None:
+            costs[key][role] += record["cost_usd"]
+            measurable[key].add(role)
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "reward":
+            continue
+        key = (record["task_id"], record["trial"])
+        for field, role in (("agent_cost_usd", "agent"), ("user_cost_usd", "user_simulator")):
+            declared = record.get(field)
+            if declared is None:
+                continue
+            actual = costs[key][role]
+            if abs(declared - actual) > 1e-9:
+                raise TraceValidationError(
+                    "E-V13", f"{_loc(record, index)}.{field}", f"声明 {declared}，消息汇总 {actual}"
+                )
+    run_end = records[-1]
+    declared_total = run_end.get("cost_total_usd")
+    if declared_total is not None:
+        by_role = run_end.get("cost_by_role_usd") or {}
+        parts = [by_role.get(r) for r in ("agent", "user_simulator", "judge")]
+        if any(p is None for p in parts):
+            raise TraceValidationError(
+                "E-V13", "run_end.cost_total_usd", "cost_by_role_usd 有 null 却给了 total"
+            )
+        if abs(declared_total - sum(parts)) > 1e-9:
+            raise TraceValidationError(
+                "E-V13", "run_end.cost_total_usd", f"声明 {declared_total}，三项之和 {sum(parts)}"
+            )
+
+
+def validate_records(records: list[dict], frozen: dict | None = None) -> dict:
+    """跑 V1–V13；通过则返回摘要，违反则抛 `TraceValidationError`。"""
+    if not isinstance(records, list) or not records:
+        raise TraceValidationError("E-V1", "trace", "没有任何记录")
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            raise TraceValidationError("E-V3", f"[{index}]", f"记录必须是 object，实际 {type(record).__name__}")
+        check_fields(record, index)
+    check_v1(records)
+    check_v2(records, frozen)
+    check_v10(records)
+    check_v4(records)
+    check_v5(records)
+    check_v6(records)
+    check_v7(records)
+    check_v8(records)
+    check_v9(records, frozen)
+    check_v11(records)
+    check_v12(records)
+    check_v13(records)
+    run_meta = records[0]
+    return {
+        "n_records": len(records),
+        "run_id": run_meta["run_id"],
+        "trace_sha256": run_meta["trace_sha256"],
+        "n_simulations": len(run_meta["task_ids"]) * run_meta["num_trials"],
+    }
+
+
+def load_trace(path: Path) -> list[dict]:
+    records: list[dict] = []
+    with path.open("r", encoding="utf-8") as handle:
+        for lineno, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                records.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise TraceValidationError("E-V3", f"{path}:{lineno}", f"不是合法 JSON：{exc}") from exc
+    return records
+
+
+def validate_trace(path: Path, frozen_path: Path | None = None) -> dict:
+    frozen = None
+    if frozen_path is not None:
+        frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
+    return validate_records(load_trace(path), frozen)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="validate_trace", description="校验 trace.jsonl（DESIGN §5.9）")
+    parser.add_argument("trace", type=Path, help="trace.jsonl 路径")
+    parser.add_argument("--frozen", type=Path, default=None, help="同 run 的 frozen.json（可选，启用 V2/V9 对账）")
+    args = parser.parse_args(argv)
+    try:
+        summary = validate_trace(args.trace, args.frozen)
+    except TraceValidationError as exc:
+        print(exc.render(), file=sys.stderr)
+        return 1
+    print(
+        f"OK: 1 run, {summary['n_records']} records, run_id={summary['run_id']}, "
+        f"trace_sha256={summary['trace_sha256']}"
+    )
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
