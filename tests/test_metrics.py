@@ -12,16 +12,24 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from tau2.metrics.agent_metrics import pass_hat_k
 
+from retail_lab import metrics as metrics_mod
+from retail_lab import trace as trace_mod
 from retail_lab.metrics import (
     UNMEASURED_JUDGE_METRICS,
+    check_reward_task_scope,
     compute_metrics,
     format_report,
     percentile,
 )
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "dry_run"
 
 
 def _run_meta(task_ids: list[str], num_trials: int = 1) -> dict:
@@ -203,9 +211,32 @@ def test_all_infra_task_is_excluded_not_zero():
     assert metrics["excluded_tasks"] == ["b"]
     assert metrics["per_task"]["b"]["n_trials"] == 0
     assert metrics["per_task"]["b"]["pass_hat_1"] is None
-    # 只有 a 进 macro → 1.0；若把 b 记 0 则是 0.5
+    # 任务 a 的 2 个 trial 一成一败 → pass_hat_1 = 0.5，且它是 macro 里唯一的任务；
+    # 任务 b 全被 infra 剔除、不进 macro。若把 b 当失败补一个 0 进 macro，就会变成 0.25
     assert metrics["tsr"] == pytest.approx(0.5)
     assert metrics["n_infra_error_trials"] == 2
+
+
+def test_reward_outside_run_task_ids_is_rejected():
+    """M0-5b MINOR 4：reward 落在 run_meta.task_ids 之外必须显式报错，不能悄悄出数。"""
+    records = sample_mixed() + [_reward("z", 0, 1.0)]
+    with pytest.raises(metrics_mod.MetricInputError) as exc:
+        metrics_mod.check_reward_task_scope(records)
+    assert "z" in str(exc.value) and "拒绝出数" in str(exc.value)
+
+    # 本 run 内的 reward 一律通过（不误伤）
+    metrics_mod.check_reward_task_scope(sample_mixed())
+
+
+def test_metrics_entry_validates_trace_first(tmp_path, capsys):
+    """M0-5b MINOR 3：入口先 validate_trace，坏 trace 直接 rc=1、不出指标。"""
+    broken = tmp_path / "trace.jsonl"
+    broken.write_text('{"record_kind": "run_meta"}\n', encoding="utf-8")
+    rc = metrics_mod.main([str(broken)])
+    assert rc == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("E-")
+    assert "TSR" not in captured.out
 
 
 # --------------------------------------------------------------------------- #
@@ -328,3 +359,53 @@ def test_assertion_evals_without_judge_call_keeps_cost_null():
     metrics = compute_metrics(records, k_values=(1,))
     assert metrics["cost_by_role_usd"]["judge"] is None
     assert metrics["cost_total_usd"] is None
+
+
+# --------------------------------------------------------------------------- #
+# CLI 入口（M0-5b 复审 MINOR 3/4）：先 validate_trace 再出数；作用域外 task 拒算
+# --------------------------------------------------------------------------- #
+
+
+def test_cli_rejects_invalid_trace_before_computing(tmp_path, capsys):
+    """缺 run_end 的 trace 必须被 validate_trace 拦下，而不是算出一份看似正常的指标。"""
+    lines = (FIXTURES / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    broken = tmp_path / "trace.jsonl"
+    broken.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+
+    code = metrics_mod.main([str(broken)])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert captured.out == ""
+    assert "E-V" in captured.err
+
+
+def test_cli_rejects_reward_task_outside_run_scope(tmp_path, capsys):
+    """reward 的 task_id 不在 run_meta.task_ids 内 ⇒ 拒绝出数（结构校验先拦，V8/V11）。"""
+    records = trace_mod.load_trace(FIXTURES / "trace.jsonl")
+    for record in records:
+        if record.get("record_kind") == "reward":
+            record["task_id"] = "999"
+    records[0]["trace_sha256"] = trace_mod.compute_trace_sha256(records)
+    path = tmp_path / "trace.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(record, ensure_ascii=False) for record in records) + "\n",
+        encoding="utf-8",
+    )
+
+    assert metrics_mod.main([str(path)]) == 1
+    err = capsys.readouterr().err
+    assert "E-V" in err
+    assert "999" in err
+
+
+def test_check_reward_task_scope_rejects_unknown_task():
+    """直接调用 compute_metrics 的入口也要拦住作用域外的任务（V11 之外的二次防线）。"""
+    records = [_run_meta(["a"]), _reward("b", 0, 1.0)]
+    with pytest.raises(metrics_mod.MetricInputError, match="不在 run_meta.task_ids"):
+        check_reward_task_scope(records)
+
+
+def test_check_reward_task_scope_accepts_in_scope_task():
+    records = [_run_meta(["a"]), _reward("a", 0, 1.0)]
+    check_reward_task_scope(records)  # 不抛即通过

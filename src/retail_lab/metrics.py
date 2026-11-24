@@ -25,11 +25,14 @@ from __future__ import annotations
 import json
 import math
 import statistics
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 from tau2.metrics.agent_metrics import is_successful, pass_hat_k
+
+from retail_lab.trace import TraceValidationError, validate_trace
 
 # 过程指标里「需要 judge + 人工标注」的那批：显式标未测，不在本模块实现。
 UNMEASURED_JUDGE_METRICS: dict[str, str] = {
@@ -427,6 +430,34 @@ def load_records(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+class MetricInputError(ValueError):
+    """输入 trace 不足以出数（结构失败或记录越过 run 作用域）。"""
+
+
+def check_reward_task_scope(records: list[dict]) -> None:
+    """`reward` 的 `task_id` 必须落在 `run_meta.task_ids` 内（M0-5b MINOR 4）。
+
+    拼接过的 trace、或把别的 run 的记录混进来时，`by_task` 会多出不在本 run
+    作用域内的任务，TSR/pass^k 直接失真，且失败得很安静——这里显式抛错。
+    """
+    metas = [r for r in records if r.get("record_kind") == "run_meta"]
+    if not metas:
+        raise MetricInputError("缺少 run_meta，无法确定 run 作用域")
+    allowed = {str(task_id) for task_id in (metas[0].get("task_ids") or [])}
+    stray = sorted(
+        {
+            str(r.get("task_id"))
+            for r in records
+            if r.get("record_kind") == "reward" and str(r.get("task_id")) not in allowed
+        }
+    )
+    if stray:
+        raise MetricInputError(
+            "reward 记录的任务不在 run_meta.task_ids 内："
+            f"{stray}（run 作用域 {sorted(allowed)}）——拒绝出数"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -436,7 +467,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--k", type=int, nargs="+", default=[1, 3], help="pass^k 的 k 列表")
     args = parser.parse_args(argv)
 
+    # 先过结构校验再出数：半截 trace（缺 run_end、hash 不符、断言条数不等）
+    # 算出来的指标看起来完全正常，正是最危险的情形（M0-5b MINOR 3）。
+    try:
+        validate_trace(args.trace)
+    except TraceValidationError as exc:
+        print(exc.render(), file=sys.stderr)
+        return 1
+
     records = load_records(args.trace)
+    try:
+        check_reward_task_scope(records)
+    except MetricInputError as exc:
+        print(f"E-SCOPE: {exc}", file=sys.stderr)
+        return 1
     metrics = compute_metrics(records, k_values=args.k)
     if args.json:
         print(json.dumps(metrics, ensure_ascii=False, indent=2))

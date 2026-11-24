@@ -100,6 +100,7 @@ factory(tools=..., domain_policy=..., llm=..., llm_args=..., task=..., ...)
 
 - `--agent` 的 `choices` 在 argparse 构造时就求值（`src/tau2/cli.py:79-83`）⇒ 自定义 Agent **必须在** `tau2.cli.main()` 之前注册；本项目唯一入口 `scripts/run_tau2.py` 就是为此存在（`src/retail_lab/agents/__init__.py` 文档串）。
 - 本项目 B 组实现：`create_enhanced_agent(tools, domain_policy, **kwargs)`，注册名 `enhanced`（`src/retail_lab/agents/__init__.py`）。
+- **trace 入口的注册前置（B/C/D 前置）**：`scripts/run_trace.py` 用自建 argparse，不经 `tau2.cli` 的 `choices`；但 `build_text_orchestrator()` 最终走 `src/tau2/runner/build.py:136` 的 `registry.get_agent_factory(agent_name)`，未注册的名字在 `:137-141` 直接 `raise ValueError("Agent '…' has no factory registered")`，**没有**静默回退到 `llm_agent`。因此接 B/C/D 前必须在 `scripts/run_trace.py:1037` 调 `build_text_orchestrator(...)` **之前**执行一次幂等的 `retail_lab.agents.register_all()`；A 组用上游 `llm_agent` 不需要，当前实现也尚未调用。judge 覆盖同理，必须在 `tau2` 侧全局生效。
 
 ### 3.3 Adapter 不变量（写代码时必须守）
 
