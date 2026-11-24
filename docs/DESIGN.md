@@ -627,7 +627,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | 过程 | 成本 | `cost_by_role_usd`（agent/user_simulator/judge）＋ `cost_total_usd`；**judge 0 次调用且 0 条断言评估 ⇒ judge 成本记 `0.0`**（确实没花钱）、token 记 null；只有「本该有 judge 数据却缺失」才 null。其它角色缺数据 ⇒ 总价与单价 null，不补 0；`cost_per_success_usd` 在 successes=0 时写 `"N/A（successes=0）"` |
 | 过程 | Token | 按角色求和（逐消息 `usage`，judge 侧用 M0-4 记账）；cached 缺失记 null |
 | 过程 | 工具调用 | 总次数、按名分布、每轨迹 mean/p50/p90、每步均值 |
-| 过程 | 工具执行成功 | 只统计 `execution_status="executed"` 的消息；`rejected` **单列**不混进失败率；`tool_error` 非空记 `executed_error` |
+| 过程 | 工具执行成功 | **分母只算 `execution_status="executed"` 的调用**（成功调用数 / executed 数）；`rejected` 不计入分母、单列；`tool_error` 非空记 `executed_error` |
 | 过程 | 延迟 | wall = 同 trial 首末消息时间差（首末消息在 trace 里都有 `timestamp`；`SimulationRun.duration` 不入 trace，见 §5.5）；百分位线性插值；n<100 不报 P95 |
 | 未测 | judge 类 6 项 | `tool_semantic_accuracy` / `policy_violation_rate` / `false_promise_rate` / `over_refusal_rate` / `response_quality` / `judge_flip_rate`——`unmeasured` 字段逐条写原因，报告里显式打「未测」，不留空、不补 0 |
 
