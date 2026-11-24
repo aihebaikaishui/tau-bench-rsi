@@ -83,3 +83,15 @@
 - PM 独立核对（只做数字核对，不重跑生成）：`shasum -a 256` 六个集合文件，与 `data/splits/README.md` 与 manifest 记录**逐条一致**（test `f12fcb92…`、dev `9681a700…`、regression `def5df78…`、holdout `7d510ec2…`、smoke `6e323bac…`）；task_ids 复算：并集 114、除 dev∩smoke=5 外两两不交。
 - TASKS M0-6 状态：TODO → **REVIEW**（待 Reviewer 复核）。REVIEW 通过后 M0-6 可进 ACCEPTANCE，M1-1 依赖解除（还剩预算）。
 
+
+## 2026-11-24 V2 计划按 Evaluator 审核修订（PM）
+
+- 依据：`docs/reviews/V2-Evaluator.md`（3 BLOCKER + 5 MAJOR），已随本轮入库。
+- 修订提交 `1db1b80`，改动集中在：
+  - **B1 judge 溯源**：新增 §4.3.1——`frozen.json` 必须写 judge 三元组/temperature/prompt sha256/是否偏离上游默认；DB 与 NL_ASSERTION 分量分列；换 judge 不得声称与上游榜单可比；judge 与 agent 同为 GLM-5 的自我偏好风险必须标注，Dev 子集做敏感性检查；校准集只能用 Dev。
+  - **B2 Holdout 降级**：§7.7 改为「预注册 tripwire」，结论只许写「未发现退化」，阈值 X 在 M5 Release Gate 前写死。
+  - **B3 成本算式**：§8.5.2 写死 `cost_total = Σ(角色 token×单价) + judge`、`per_success = cost_total / successes`、Bootstrap 同时重算分子分母、`successes=0` 记 N/A；标明官方 `get_cost` 只含 agent+user（`llm_utils.py:599-627`）。
+  - **M1–M5**：§8.5.1 统计参数（Wilson ±13.4pp、配对单位 task_id、10k、seed=20261124、discordant b/c、6 比较需预注册主比较 A vs D、Holdout ±21.0pp/MDE≈29.5pp）；§8.5.3 M1 可算清单三档；§8.5.4 5 任务只报 min–max；§8.2 控制变量表补齐 11 项；§8.3 结果表加 CI/error_trials/Regression/Holdout/翻转率/平均轮次；§8.1 删除「含/不含 issue 的 TSR」（Test 无 issue，空转）。
+  - 顺手修了两个格式问题：成本段原先误插在 §4.3 指标表中间、§4.3 表被空行断成两截。
+- 附录 A 五问改成「结论表 + 原文保留」，结论逐条落点。
+- 状态：V2 待 Reviewer 出结论后与 M0 一起收口。
