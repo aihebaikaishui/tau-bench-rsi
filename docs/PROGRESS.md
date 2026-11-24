@@ -141,3 +141,9 @@
 - 顺带登记：M3 预置节把 C 组隔离写成硬约束（只挂 Retail MCP、禁 shell/file、负向测试「读 `data/` 必须失败」），V2 §6.4 的对应措辞与 §7.2 的 M4→M3 时点归 MINOR，按 M3 前清理。
 - 事实更正记录：commit `8138257` 给 `smoke.json` 补 `status` 导致其 sha256 变为 `ec1fc9aa…`，Test/Dev/Regression/Holdout 四个 payload 未变（test 仍 `f12fcb92…`），`verify_splits.py` 复跑 PASS（Reviewer 已在 REVIEW.md 记明）。
 - 状态：M0-6 DONE；M0-4 解除「B1 前不开工」冻结（依赖 M0-1/M0-3b）；M0 计划层收口，剩余 M0 任务按 TASKS 推进。
+
+## 2026-11-24 M1-3 缓存键前置登记（PM）
+
+- 来源：Evaluator 2026-11-24 转达 `docs/REVIEW.md:336`（Reviewer PLAN-003 复审 MINOR 5）。
+- TASKS M1-3 验收 ①–③ 补写：Tier② 缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`，cache miss 记 `cache_missing` 不得重调模型；Tier① 只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`）；Tier③ 翻转率分母按 assertion 数。
+- RISKS 新增 **R15**（缓存键粒度不足 → 假 0 差异，M1-3 前必修，owner Dev）；R14 因 EXPERIMENTS 划分节已改而关闭。
