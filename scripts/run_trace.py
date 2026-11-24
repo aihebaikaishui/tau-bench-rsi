@@ -596,7 +596,22 @@ def _check_subset(task_ids: list[str], subset: str, *, allow_partial: bool) -> N
     if not path.exists():
         print(f"subset 不存在：{path}", file=sys.stderr)
         raise SystemExit(2)
-    subset_ids = json.loads(path.read_text(encoding="utf-8"))["task_ids"]
+    payload = path.read_bytes()
+    import hashlib
+
+    digest = hashlib.sha256(payload).hexdigest()
+    manifest_path = UPSTREAM_DIR / "data" / "tau2" / "benchmarks" / "text.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected = subset.split("_")[0]
+    entry = (manifest.get("task_subsets") or {}).get(expected) or {}
+    if entry.get("sha256") and entry["sha256"] != digest:
+        print(
+            f"{subset} 内容已变（sha256 {digest} ≠ 冻结 {entry['sha256']}），"
+            "按上游约定需发布新的 subset 名",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    subset_ids = json.loads(payload)["task_ids"]
     ids = set(subset_ids)
     extra = [task_id for task_id in task_ids if task_id not in ids]
     if extra:
@@ -622,7 +637,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", default="experiment", choices=["experiment", "dry-run"])
     parser.add_argument("--task-ids", nargs="+", required=True)
     parser.add_argument("--num-trials", type=int, default=1)
-    parser.add_argument("--max-steps", type=int, default=100)
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=200,  # V2 §8.2 锁定 200（上游 config.py:4 默认），改动须单独记录
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--agent", default="llm_agent")
     parser.add_argument("--llm-agent", default="anthropic/zai.glm-5")
