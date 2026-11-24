@@ -1004,9 +1004,9 @@ M0-4 ④ 五任务标定证据 **通过**（0 BLOCKER / 0 MAJOR 影响 ④ 本�
 
 M1-0 **不通过**：`is_upstream_default` 语义、预算/状态指纹/改名/prompt 采集与汇率参数化主体均落实，但 `run.command` 在真实调用路径上不可重放（MAJOR），且 `budget.scope` 会在 M1 run 里写错阶段。修完 MAJOR 与 MINOR 1、2 后复审；其余 MINOR 可随 M1-1 一并处理。
 
-## M0-7 架构 / 边界 / Adapter / ADR 复核（`7e83ba9` @ HEAD `fc3b0de`，2026-11-24 21:16）— 通过（0 BLOCKER / 0 MAJOR / 4 MINOR）
+## M0-7 架构 / 边界 / Adapter / ADR 复核（`7e83ba9`，2026-11-24 21:16）— 通过（0 BLOCKER / 0 MAJOR / 4 MINOR）
 
-审核对象：`docs/DESIGN.md`（§1 架构、§2 边界、§3 Adapter、§4 约束/假设）与 `docs/DECISIONS.md`（ADR-0007/0011/0012/0013）@ `7e83ba9`（+152/−23）。复核时 HEAD `fc3b0de`；`git diff 7e83ba9..HEAD -- docs/DESIGN.md docs/DECISIONS.md` 只有 M1-0 的 §5.6 字段改动（DESIGN 14 行 / DECISIONS 2 行），未触碰本节对象，结论对 HEAD 有效。
+审核对象：`docs/DESIGN.md`（§1 架构、§2 边界、§3 Adapter、§4 约束/假设）与 `docs/DECISIONS.md`（ADR-0007/0011/0012/0013）@ `7e83ba9`（+152/−23）。复核期间 HEAD 由 `fc3b0de` 前移到 `ad599c1`（仅 `docs/PROGRESS.md`、`docs/TASKS.md` 提交）；`git diff fc3b0de..ad599c1 -- docs/DESIGN.md docs/DECISIONS.md` 为空，结论对当前 HEAD 有效。
 
 ### 验收项逐条
 
@@ -1032,9 +1032,9 @@ M1-0 **不通过**：`is_upstream_default` 语义、预算/状态指纹/改名/p
 
 M0-7 **通过**（0 BLOCKER / 0 MAJOR / 4 MINOR）。四项验收（架构图+边界、≥3 条 ADR、接口以锁定版本源码为准、DSH 标假设）均满足；`file:line` 无漂移。
 
-## M0-5b 评估器骨架复核（`c96bc48` @ HEAD `fc3b0de`，2026-11-24 21:16）— 通过（0 BLOCKER / 0 MAJOR / 6 MINOR）
+## M0-5b 评估器骨架复核（`c96bc48`，2026-11-24 21:16）— 通过（0 BLOCKER / 0 MAJOR / 6 MINOR）
 
-审核对象：`src/retail_lab/metrics.py`（445 行）、`tests/test_metrics.py`（15 条用例）、`scripts/metrics.py`（26 行入口）@ `c96bc48`（含 `904869a` 骨架）。干净 worktree `/tmp/wt_m10b`。
+审核对象：`src/retail_lab/metrics.py`（445 行）、`tests/test_metrics.py`（15 条用例）、`scripts/metrics.py`（26 行入口）@ `c96bc48`（含 `904869a` 骨架）。干净 worktree `/tmp/wt_m10b`。复核后 HEAD 前移到 `ad599c1`（仅 docs）；`git diff fc3b0de..ad599c1 -- src/retail_lab/metrics.py tests/test_metrics.py` 为空，结论对当前 HEAD 有效。
 
 ### 复现
 
@@ -1064,7 +1064,7 @@ M0-5b **通过**（0 BLOCKER / 0 MAJOR / 6 MINOR）。四项验收满足；MINOR
 
 ## M1-0 复审（`fc3b0de`，2026-11-24 21:17）— 通过（0 BLOCKER / 0 MAJOR / 2 MINOR）
 
-审核对象：`fc3b0de fix(M1-0): command 补 argv[0]、预算标签参数化、采样参数纳入 is_upstream_default、非上游实现 prompt 记 N/A、guidelines sha、测试去硬编码`，针对上一节 `af0974b` 的 1 MAJOR + 6 MINOR。干净 worktree `/tmp/wt_m10b`（`fc3b0de` + upstream 软链），结论只对 `fc3b0de`（复核期间 HEAD 未再前移）。
+审核对象：`fc3b0de fix(M1-0): command 补 argv[0]、预算标签参数化、采样参数纳入 is_upstream_default、非上游实现 prompt 记 N/A、guidelines sha、测试去硬编码`，针对上一节 `af0974b` 的 1 MAJOR + 6 MINOR。干净 worktree `/tmp/wt_m10b`（`fc3b0de` + upstream 软链），结论只对 `fc3b0de`；之后 HEAD 前移到 `ad599c1`（仅 docs），`git diff fc3b0de..ad599c1 -- scripts/run_trace.py tests/test_run_trace.py` 为空。
 
 ### 复现
 
