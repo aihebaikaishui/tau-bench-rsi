@@ -323,3 +323,10 @@
 - 已有计划值：原「50 × 4 组 × 3 次 = 600 条」；PLAN-001 MAJOR-7 实测区间估计 **1,350–2,850 条**（含消融与迭代）。
 - 约束：PM 不另算一套数字；报批件金额只在用户批准的报批件里出现。
 
+## 2026-11-24 M1-0 追加 2 条（Chief）
+
+- 依据：Chief 2026-11-24（其中 ⑦ 来自 Chief 退回 Dev 的实现）。
+- TASKS M1-0 新增 **⑥**：`scripts/run_trace.py` 把实际 `argv` 原样写入 `frozen.json`（本批 `m0-calib` 两个 run 均未落 argv，只能按模板复现）。
+- TASKS M1-0 新增 **⑦**：汇率与预算上限离开脚本常量——`fx_cny_per_usd: 7.25`（带 `as_of` + 来源）进 `configs/`，¥20 上限作 run 配置参数传入，`frozen.json` 引配置版本号。实测 Dev 现为硬编码：`scripts/run_trace.py:117` `BUDGET_CNY_CAP = 20.0`、`:118` `BUDGET_FX_CNY_PER_USD = 7.10`（Chief 已退回）。
+- M1-0 ① 增加判定条件：改完由 **Reviewer** 复核 `docs/DESIGN.md §5.6` 只剩一套 `is_upstream_default` 语义，**Dev 自述不算关闭**。
+
