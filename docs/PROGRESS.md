@@ -228,3 +228,9 @@
 - **PC-015 APPROVED**：写 trace 的唯一入口改为 `scripts/run_trace.py`（in-process `run_simulation`），**禁止 `tau2 run --benchmark text` 直接产 trace**；理由：released 模式下 `--workers 0` 被提升为 1 个 worker 进程，judge 调用落在子进程、`judge_call` 与 token/cost 丢失（M0-4 复审 MAJOR-2）。V2 §4.2 Test 命令模板已按此改写。
 - 成本标定口径写进 M1-1：**先报 5 任务预估、批准后再跑，硬上限 ¥20**（M0 Demo 额度），超过即停并报 Chief；标定结果作为 M1 预算申请依据（PC-004）。
 - `docs/REVIEW.md` 的 2 条 MINOR 归 Dev（`7fab2cb` 已修）；PM 只核对，不代写 REVIEW.md。
+
+## 2026-11-24 M0-4 复审通过（PM）
+
+- 依据：Reviewer 对 `e639f57` 复核：**0 BLOCKER / 0 MAJOR / 1 MINOR**，HEAD `e639f57`，79 tests 通过。
+- TASKS M0-4 状态：**REVIEW 通过**，但**不得提前置 DONE**——④ 的真 run 证据要等 5 条 smoke 标定（`--group m0-calib`）产出，⑥ 首冒烟仍等 M1-1。
+- M1 口径新增（写进 TASKS M1-4）：当前 `group="calibration"` 与 `mode="experiment"` 可同时成立且无校验，因此**汇总脚本必须按 `group` 过滤，`m0-calib` 的 run 一律不进指标与报告**；验收句式「给定含 calibration 与 experiment 混合的 run 列表，汇总输出里 calibration 计数为 0」。
