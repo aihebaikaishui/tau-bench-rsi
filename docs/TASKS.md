@@ -37,16 +37,16 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-6 | 数据划分：口径拍板 + Smoke / Dev / Regression / Test 冻结 | Evaluator | ← M0-1、Q4 拍板 | TODO | `data/splits/*.json`、`docs/EXPERIMENTS.md` 划分节 | ① 两套 PROVISIONAL 已生成（`official40` / `retail50`，并集 114、两两不相交），等 Q4 选定；② 选中套由 PROVISIONAL 改 FROZEN 并写选中依据，另一套删除并记录理由；③ 冻结口径写死：commit、tasks.json/split/subset 的 sha256、显式 task_ids；④ Test 冻结后改动只能走 PLAN_CHANGES；⑤ Smoke 必须用 `--task-ids` 显式指定，禁止 `--num-tasks 5`；⑥ 已知 issue 任务（4/5/7）保留不剔除，报告规则写入 |
+| M0-6 | 数据划分：Smoke / Dev / Regression / Test 冻结（Q4 已定 `retail50`） | Evaluator | ← M0-1（口径已定，解除阻塞） | TODO | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① 生效：`retail50/manifest.json` 的 status 由 PROVISIONAL 改 FROZEN，写用户的选中依据与日期；② `official40/` 标 `ARCHIVED-BACKUP` 备选保留（不删除、不用于正式评估），README 注明；③ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、显式 task_ids；④ Test 50 冻结后改动只能走 PLAN_CHANGES，且 Dev/Regression 不得使用这 50 条；⑤ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑥ 已知 issue 任务 4/5/7 保留不剔除 |
 | M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算）；⑥ Reviewer 复核能支撑 M1-3 离线复算 |
-| M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`；⑤ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
+| M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`，不自定义；⑤ 不给 DB Accuracy 单列（DB 是 reward 乘积因子），不报 COMMUNICATE；⑥ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
 | M0-5b | 评估器骨架实现 | Dev | ← M0-4、M0-5a | TODO | `src/**`、`tests/**` | ① 官方 Evaluator 逻辑零修改（用 diff 或调用关系说明）；② 机械可算指标实现并单测；③ 对 3 条构造样本判定正确并贴输出；④ judge 类指标如未实现，显式标未测，不留空 |
 
 ### 1.3 DSH 与架构
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-2 | DSH 能力核实 + 工具执行归属 spike | Dev | —（不阻塞 M1） | TODO | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 若需付费调用，先按 Q5 获准，否则只做静态核实并如实标「未跑 demo」 |
+| M0-2 | DSH 能力核实 + 工具执行归属 spike（可做，demo 付费上限 **¥20**，Q5 已批） | Dev | —（不阻塞 M1） | TODO | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 若需付费调用，先按 Q5 获准，否则只做静态核实并如实标「未跑 demo」 |
 | M0-7 | 架构文档与首批 ADR | Dev | ← M0-1、M0-4 | TODO | `docs/DESIGN.md`、`docs/DECISIONS.md` | ① 架构图 + 模块边界（负责/不负责）+ Adapter 接口签名；② 新增 ADR ≥3 条，含背景/备选/理由/影响；③ 所有接口以锁定版本源码为准；④ DSH 相关部分如 M0-2 未完成，标为「待验证假设」，不写成事实 |
 | M0-8 | M0 汇总审查 + 启动报告 | Chief（唯一负责人；PM 提供汇总输入） | ← M0-1…M0-7 | TODO | 启动报告、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② `docs/REVIEW.md` 只由 Reviewer 写结论，PM 与 Chief 只引用，不代写；③ 风险与待确认问题逐条有负责人；④ 启动报告提交用户；⑤ 用户确认后才进 M1 |
 

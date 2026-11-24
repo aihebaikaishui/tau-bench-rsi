@@ -49,3 +49,13 @@
 - 按 Reviewer 复核（`docs/REVIEW.md` MAJOR 8）改正 `docs/STARTUP_REPORT.md:28`：`--benchmark text` 冻结集前 5 条 id 6/8/11/13/14 属 retail_50 测试集、落在官方 **train**（official40 的 dev/regression），不在官方 test。已独立核对 `data/splits/` 两套划分确认。
 - `docs/REVIEW.md` 入库（PLAN-001 结论：计划阶段不通过）。
 - TASKS M0-8 改为 Chief 单一负责人，`docs/REVIEW.md` 只由 Reviewer 写（消除与 AGENTS §3 的所有权冲突）。
+
+## 2026-11-24 用户启动确认卡拍板（PM 落实）
+
+- **Q4 数据口径**：Test = `retail50`（n=50）；`official40` 作为备选保留，不删除、不用于正式评估。PC-003 获批，M0-6 解除阻塞。
+- **Q1 模型后端**：Bedrock GLM-5 网关 `127.0.0.1:8787` / `zai.glm-5` / `us-west-2`，Agent / User Simulator / Judge 统一使用。
+- **Q1 预算**：M1 正式实验预算暂不批（用户填 0）；5 任务标定单任务成本后另行报批。PC-004 口径获批、预算 PENDING。
+- **Q5 额度**：M0 demo 付费上限 ¥20，M0-2 可做。
+- **Q6 结论口径**：5pp 降为方向性期望，主结论 = 效应量 + 任务级配对 Bootstrap CI（10k、固定 seed）+ 下界是否 >0。PC-006 获批。
+- **定版指标口径**（写入 QA 与 TASKS M0-5a）：不单列 DB Accuracy（reward 乘积因子）、不报 COMMUNICATE、pass^k 用官方 `pass_hat_k`、基础设施错误不计入分母。
+- 待执行（Evaluator，M0-6）：`retail50/manifest.json` 改 FROZEN；`official40/` 标 `ARCHIVED-BACKUP`；`data/splits/README.md` 与 `docs/EXPERIMENTS.md` 同步。

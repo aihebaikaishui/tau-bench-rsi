@@ -52,13 +52,19 @@
 - **成本**：B 方案最终评估成本高 25%，且要额外声明 28 条原 train 任务未用于调参。
 - **可比性**：B 可与公开榜单对齐；A 只能内部横比。
 
-### 待办
+### 决定（2026-11-24 用户批准，启动确认卡）
 
-1. 等用户对 Q4 拍板（本文件不替用户选）。
-2. 拍板后：保留选中目录并将其 `manifest.json` 的 `status` 由 PROVISIONAL 改为 FROZEN；**删除另一套目录**，删除理由与选中依据写进本文件与该目录 `manifest.json`。
-3. 拍板后同步更新 `docs/QA.md` Q4、`docs/TASKS.md` M0-6、`data/splits/README.md`、`docs/EXPERIMENTS.md`（M0-5a）。
+- **选定 B：Test = `retail50`（`retail_50.json`，n=50）**，与公开榜单可比。
+- **A `official40` 作为备选保留**，不删除、不用于任何正式结果；仅当将来需要「与官方 train/test 严格不相交」的内部横比时启用，启用须另开 PLAN_CHANGES。
 
-- 状态：PROPOSED（等待用户 Q4）
+### 生效动作（待执行）
+
+1. `data/splits/retail50/manifest.json` 的 `status` 由 `PROVISIONAL` 改 `FROZEN`（M0-6，Evaluator）。
+2. `data/splits/official40/` 标为 `ARCHIVED-BACKUP`，README 注明「不得用于正式评估」；不删除目录。
+3. 同步 `docs/QA.md` Q4（已完成）、`docs/TASKS.md` M0-6、`data/splits/README.md`、`docs/EXPERIMENTS.md`。
+4. 任何 run 的 `frozen.json` 写死：commit `01e812d1…`、tasks.json sha256 `8e03ebce…`、split sha256 `ed0580ec…`、retail_50 sha256 `dc7490f0…`、显式 task_ids。
+
+- 状态：**APPROVED**（用户，2026-11-24）—— 口径已定，冻结动作随 M0-6 完成。
 
 ## PC-004 实验规模表与预算口径（研究口径，需用户批准）
 
@@ -67,7 +73,8 @@
 - 问题：计划 §8.2「50 × 4 组 × 3 次 = 600 条」未含消融（B0–B4、C0–C2、D0–D3）与 D 组迭代重跑，实际量级为 3–5 倍；且一条轨迹含 agent + user simulator + judge 三次计费。
 - 提议：M1 前出三张规模表（主实验 / 消融 / 迭代），每行给「配置数 × 任务数 × trials × 模型调用次数」；成本口径 = Σ(角色 token × 单价) + judge 调用，标定后乘 ≥1.3 安全系数，报 per scored task 与 per successful task 两栏。
 - 影响：决定预算总额与分批节奏；不改变实验设计。
-- 状态：PROPOSED（依赖 PC-003 口径与 Q7 消融范围）
+- 决定（2026-11-24 用户批准）：**口径批准**（三张规模表 + 成本口径 + 安全系数）；**M1 正式实验预算暂不批**——用户在预算项填 0，5 任务标定单任务成本后另行报批。
+- 状态：**APPROVED（口径）/ 预算 PENDING**（用户，2026-11-24）
 
 ## PC-005 M0-2 不阻塞 M0/M1 关键路径（排期）
 
@@ -84,4 +91,4 @@
 - 问题：n=50 时单比例 95% CI 半宽约 ±13.9pp，5pp 仅相当于 2.5 个任务；配对设计检测 5pp 需 300–800 任务级样本。
 - 提议：不把 5pp 当验收目标，改为「效应量 + 任务级配对 Bootstrap CI（10k 次、固定 seed）+ 是否与 A 组噪声下限分离」。
 - 影响：最终报告表述与 M6 结论方式；不影响实验执行。
-- 状态：PROPOSED
+- 状态：**APPROVED**（用户，2026-11-24）—— 主结论 = 效应量 + 任务级配对 Bootstrap CI（10k 次、固定 seed）+ 下界是否 >0；5pp 只作方向性期望。
