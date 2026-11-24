@@ -86,13 +86,13 @@ experiments/<exp-id>/
 | `record_kind` | 每条 trace 数量 | 用途 | 关键字段 |
 |---|---|---|---|
 | `run_meta` | 恰好 1（第 1 行） | run 身份与全局配置 | run_id、upstream_commit、task_ids、trace_sha256、frozen_sha256 |
-| `message` | 每条 simulation N 条（= 上游 trajectory 长度） | 对话与工具回执 | task_id、trial、turn_idx、role、actor、tool_calls、usage |
+| `message` | 每个 scored simulation N 条（= 上游 trajectory 长度） | 对话与工具回执 | task_id、trial、turn_idx、role、actor、tool_calls、usage |
 | `judge_call` | 每个 judge 调用 1 条 | judge 调用级记账 | purpose、provider/model/revision、prompt_sha256、tokens、cost |
 | `assertion_eval` | 每条 nl_assertion 1 条 | Tier② 缓存键载体 | task_id、trial、assertion_index、assertion_text_sha256、met、prompt_sha256、judge |
 | `db_snapshot` | 每条 simulation 1 条（收尾） | Tier① DB 重放 | task_id、trial、db_sha256、db、upstream_db_hash |
-| `reward` | 每条 simulation 1 条 | 官方评估结果原样落盘 | reward、reward_basis、db_check、action_checks、nl_assertions 计数 |
-| `error` | 0..N | 基础设施/任务/评估异常分开统计 | kind、task_id、message、retryable |
-| `run_end` | 恰好 1（最后一行） | run 汇总与收尾 | tokens_by_role、cost_by_role、n_simulations、n_errors |
+| `reward` | 每个 **scored** simulation 恰 1 条（infra-error trial 不出 reward，改出 `error(kind="infrastructure_error")`） | 官方评估结果原样落盘 | reward、reward_basis、db_check、action_checks、communicate_checks、nl_assertions 计数 |
+| `error` | 0..N | 基础设施/任务/评估异常分开统计 | kind（含 `infrastructure_error` / `judge_missing_assertion`）、task_id、trial、message、retryable |
+| `run_end` | 恰好 1（最后一行） | run 汇总与收尾 | tokens_by_role、cost_by_role、n_simulations、n_scored、n_infra_error、n_errors |
 
 所有记录公共字段：`record_kind`（string，必填）、`run_id`（string，必填）。任务级记录另带 `task_id`（string，必填；上游 `Task.id` 在 retail 为 str，统一 `str()`）与 `trial`（integer，必填，**0 基**，与上游 `batch.py:954` 的 `for trial in range(config.num_trials)` 及 `SimulationRun.trial` 对齐；展示层才 +1）。
 
@@ -123,7 +123,7 @@ experiments/<exp-id>/
 
 ### 5.5.2 `message`
 
-来源：上游 `SimulationRun.get_messages()`（`simulation.py:1083`；half-duplex 即 `orchestrator.get_trajectory()` `orchestrator.py:956`，**不含 system prompt**）。
+来源：上游 `SimulationRun.get_messages()`（`simulation.py:1192`；half-duplex 即 `orchestrator.get_trajectory()` `orchestrator.py:956`，**不含 system prompt**）。`simulation.py:1083` 是 `SimulationRun` 类本身，不是该方法。
 
 | 字段 | 类型 | 必填 | 缺失值 / 约束语义 |
 |---|---|---|---|
@@ -137,12 +137,13 @@ experiments/<exp-id>/
 | `tool_calls` | object[] \| null | 是 | 每项 `{id, name, arguments, requestor}`（`message.py:61`）；无则 null |
 | `tool_call_id` | string \| null | 是 | 仅 tool 消息：对应 `ToolCall.id`；其余 null |
 | `tool_error` | boolean \| null | 是 | 仅 tool 消息：上游 `ToolMessage.error`；其余 null（N/A） |
-| `execution_status` | string \| null | 是 | 仅 tool 消息：`"executed"` \| `"rejected"`（`message.py:554`）；其余 null |
-| `usage` | object \| null | 是 | `{input_tokens:int|null, output_tokens:int|null, cached_input_tokens:int|null}`；provider 未返回的键填 null，**不估算**；无 usage 的 role 填 null |
-| `usage_raw` | object \| null | 否 | 上游 provider 原始 usage dict，原样保留供审计 |
+| `execution_status` | string \| null | 是 | 仅 tool 消息：`"executed"` \| `"rejected"`（`message.py:567`）；其余 null |
+| `usage` | object \| null | 是 | `{input_tokens:int|null, output_tokens:int|null, cached_input_tokens:int|null}`；provider 未返回的键填 null，**不估算**；无 usage 的 role 填 null。`cached_input_tokens` 来自 `message.raw_data["usage"]["prompt_tokens_details"]["cached_tokens"]`（上游 `llm_utils.py:161-168` 只回 `prompt_tokens`/`completion_tokens`，不派生就恒 null） |
+| `usage_raw` | object \| null | 否 | `message.raw_data["usage"]` 原样保留供审计（`message.raw_data` 是 `response.to_dict()`，见 `llm_utils.py:758`） |
 | `generation_time_seconds` | number \| null | 是 | 上游同名字段；未采集 null |
 | `timestamp` | string \| null | 是 | 上游 message timestamp；缺失 null |
-| `cost_usd` | number \| null | 是 | 该消息 cost；有 agent/user cost 才有值；缺价目表记 null |
+| `cost_usd` | number \| null | 是 | **自算**：`tokens × frozen.json.pricing` 价目表，**不用**上游 `message.cost_usd`（来源不同源、失败静默 0.0，`llm_utils.py:154-155` `except: return 0.0`）；缺 tokens 或价目缺该模型 ⇒ null，**不填 0** |
+| `upstream_cost_usd` | number \| null | 是 | 上游 `message.cost` 原值，**只做对账**，不作为指标来源；0.0 与 null 都必须原样保留（区分「真 0」与「取不到」） |
 | `price_table_version` | string \| null | 是 | `cost_usd` 非 null 时**必须**非 null，且与 `frozen.json` 价格表版本一致 |
 
 ### 5.5.3 `judge_call`
@@ -164,8 +165,9 @@ experiments/<exp-id>/
 | `prompt_sha256` | string | 是 | 组装后发给 judge 的**完整 prompt**（system+user）规范化 sha256 |
 | `input_tokens` | integer \| null | 是 | provider 返回才有；否则 null（N/A） |
 | `output_tokens` | integer \| null | 是 | 同上 |
-| `cached_input_tokens` | integer \| null | 是 | 同上 |
-| `cost_usd` | number \| null | 是 | 由 tokens × 价格表算出；价格缺失 null |
+| `cached_input_tokens` | integer \| null | 是 | 同 `input_tokens`；上游 `llm_utils.py:161-168` 不派生，需从 `raw_data["usage"]` 取 `cached_tokens` |
+| `cost_usd` | number \| null | 是 | **自算**：`(input_tokens, output_tokens, cached_input_tokens) × frozen.json.pricing`；缺任一 token 或价目 ⇒ null（不估算、不填 0） |
+| `upstream_cost_usd` | number \| null | 是 | `judge_calls()[i].upstream_cost_usd`（上游 litellm `reply.cost`）原值，只做对账；litellm 失败时为 `0.0` 或 null，如实保留 |
 | `price_table_version` | string \| null | 是 | `cost_usd` 非 null 时必填 |
 | `latency_ms` | integer \| null | 是 | 未采集 null |
 | `provider_request_id` | string \| null | 否 | 有则记，便于对账 |
@@ -190,7 +192,12 @@ experiments/<exp-id>/
 | `call_id` | string | 是 | 对应 `judge_call.call_id`（Tier② 定位原始响应） |
 | `verdict_source` | string | 是 | `"judge"`（在线新判）\| `"cache"`（M1-3 Tier② 复用缓存 replay） |
 
-> 一题多条断言时：上游 `evaluate_nl_assertions` 只发一次 judge 调用，按 `expectedOutcome` 文本映射回结果；若 judge 返回数量/文本与输入不符，**不猜**——写 `error(kind="judge_missing_assertion")`，缺失的断言不出 `assertion_eval` 记录（校验 V8 检查条数不符即报错）。
+> 一题多条断言时：上游 `evaluate_nl_assertions` 只发**一次** judge 调用，且**不校验**回显条数与文本（`evaluator_nl_assertions.py:139-147` 原样打包 `result_data["results"]`）。因此：
+>
+> - **位置映射**：`results[i] ↔ task.evaluation_criteria.nl_assertions[i]`（条数相等时），不按 `expectedOutcome` 文本匹配、不去空白、不去重——上游没有这个行为，我们也不假装有。
+> - `assertion_text` 一律取**任务原文** `nl_assertions[i]`，不取 judge 回显（回显可能改写措辞）。
+> - 条数不等时：能按位置对齐的前 `min(n, m)` 条照常出 `assertion_eval`，缺失的下标写入 `error(kind="judge_missing_assertion", missing_assertion_indices=[...])`；**不得**猜测补位。
+> - 校验 V8 的例外口径：`n(assertion_eval) + n(missing_assertion_indices) == len(nl_assertions)`。
 
 ### 5.5.5 `db_snapshot`
 
@@ -200,7 +207,7 @@ experiments/<exp-id>/
 | `task_id` | string | 是 | |
 | `trial` | integer | 是 | 0 基 |
 | `phase` | string | 是 | `"final"`（首批只记终态） |
-| `db_sha256` | string | 是 | 规范化 DB 的 sha256，算法 `db-canon-v1`：dict 键排序、浮点四舍五入 6 位、对象列表按 canonical JSON 字符串排序；与上游 `get_dict_hash` 口径**不同**，故另记 `upstream_db_hash` |
+| `db_sha256` | string | 是 | 规范化 DB 的 sha256，算法 `db-canon-v1`（与 M1-3 同一套口径）：dict 键排序、浮点 `round(x, 6)`、对象列表按 canonical JSON 字符串排序后逐项输出；与上游 `get_dict_hash` 口径**不同**，故另记 `upstream_db_hash` |
 | `db` | object | 是 | 规范化后的终态 DB 全量（Tier① 重放依据） |
 | `db_normalization` | string | 是 | 固定 `"db-canon-v1"` |
 | `upstream_db_hash` | string \| null | 是 | 上游 `Environment.get_db_hash()` 原值（`environment.py:275` → `utils.py:36`）；取不到 null |
@@ -217,26 +224,35 @@ experiments/<exp-id>/
 | `reward_breakdown` | object \| null | 是 | `{reward_type: value}` 原样 |
 | `db_check` | object \| null | 是 | `{db_match: bool, db_reward: number}` |
 | `action_checks` | object[] \| null | 是 | `{action, action_match, action_reward, tool_type}` |
+| `communicate_checks` | object[] \| null | 是 | 上游 `RewardInfo.communicate_checks`，原样；无则 null（M0-5a 要数 null 条数） |
 | `env_assertions` | object[] \| null | 是 | `{env_assertion, met, reward}` |
-| `nl_assertion_count` | integer | 是 | 该题判定数；与 `assertion_eval` 条数交叉校验（V8） |
+| `nl_assertion_count` | integer | 是 | **派生字段**（上游 `RewardInfo` 无此名）：= `len(task.evaluation_criteria.nl_assertions or [])`，供 V8 交叉校验 |
 | `termination_reason` | string | 是 | 上游 `SimulationRun.termination_reason` |
 | `duration_seconds` | number | 是 | 上游 `SimulationRun.duration` |
-| `agent_cost_usd` | number \| null | 是 | 上游同名字段 |
-| `user_cost_usd` | number \| null | 是 | 上游同名字段 |
+| `agent_cost_usd` | number \| null | 是 | **自算**（agent 消息 tokens × frozen 价目）；缺 tokens/价目 null |
+| `user_cost_usd` | number \| null | 是 | **自算**（user 消息 tokens × frozen 价目）；同上 |
+| `upstream_agent_cost_usd` | number \| null | 是 | 上游 `SimulationRun.agent_cost` 原值，只做对账 |
+| `upstream_user_cost_usd` | number \| null | 是 | 上游 `SimulationRun.user_cost` 原值，只做对账 |
 | `agent_usage` | object \| null | 是 | 上游 `SessionUsage` 原样 |
 | `seed` | integer \| null | 是 | 该 simulation 的 seed |
+
+> `reward` **只对本 run 成功评分的 trial 出**（上游 `evaluator.py:89` 只对 `AGENT_STOP`/`USER_STOP` 评分）。基础设施失败的 trial（`controller.py:61-78` `make_infra_failure_sim`：`reward_info=None`、`messages=[]`）**不出 `reward`**，改出 `error(kind="infrastructure_error")`；规则 V11 保证每个 `(task_id, trial)` 恰有一条 `reward` 或一条 `infrastructure_error`。
 
 ### 5.5.7 `error`
 
 | 字段 | 类型 | 必填 | 缺失值 / 约束语义 |
 |---|---|---|---|
 | `record_kind` | string | 是 | `"error"` |
-| `kind` | string | 是 | `"infrastructure_error"` \| `"agent_error"` \| `"simulation_error"` \| `"judge_missing_assertion"` \| `"schema_error"`，分别统计 |
+| `kind` | string | 是 | `"infrastructure_error"` \| `"agent_error"` \| `"simulation_error"` \| `"judge_missing_assertion"` \| `"schema_error"`，分别统计。`infrastructure_error` 由 `termination_reason` 映射：`SimulationRun.termination_reason ∈ {"infrastructure_error", "INFRASTRUCTURE_ERROR"}` → 该 kind |
+| `termination_reason` | string \| null | 是 | `infrastructure_error` 时存上游原值（映射依据，便于复核）；其他 kind 可为 null |
+| `missing_assertion_indices` | integer[] \| null | 是 | 仅 `judge_missing_assertion`：judge 回显条数少于任务断言数时缺失的下标（0 基）；其他 kind null |
 | `task_id` | string \| null | 是 | run 级错误 null |
 | `trial` | integer \| null | 是 | |
 | `message` | string | 是 | 原始错误文本（**不得**含密钥） |
 | `retryable` | boolean \| null | 是 | 未知 null |
 | `at` | string | 是 | ISO-8601 UTC |
+
+> V11（每个 `(task_id, trial)` 恰一条 `reward` 或一条 `infrastructure_error`）是 M0-5a TSR 分母的唯一依据：`n_scored = #reward`、`n_infra_error = #infrastructure_error`，两者之和必须等于 `len(task_ids) × num_trials`。
 
 ### 5.5.8 `run_end`
 
@@ -245,7 +261,9 @@ experiments/<exp-id>/
 | `record_kind` | string | 是 | `"run_end"` |
 | `finished_at` | string | 是 | ISO-8601 UTC |
 | `n_simulations` | integer | 是 | 期望 = len(task_ids) × num_trials |
-| `n_errors` | integer | 是 | `error` 记录总数 |
+| `n_scored` | integer | 是 | = `#reward`（官方评分成功的 trial 数，TSR 分母） |
+| `n_infra_error` | integer | 是 | = `#error(kind="infrastructure_error")`；`n_scored + n_infra_error == n_simulations`（V11） |
+| `n_errors` | integer | 是 | `error` 记录总数（含非 infra 错误） |
 | `tokens_by_role` | object | 是 | `{agent: {input_tokens, output_tokens, cached_input_tokens} \| null, user_simulator: ... \| null, judge: ... \| null}`；**不可测的角色整体 null（N/A），不填 0** |
 | `cost_by_role_usd` | object | 是 | `{agent, user_simulator, judge}`；同上，不可测 null |
 | `cost_total_usd` | number \| null | 是 | 三项皆非 null 才求和，否则 null |
@@ -268,13 +286,14 @@ experiments/<exp-id>/
                   "prompt_sha256": "...", "is_upstream_default": true,
                   "patch_sha256": null },
     "user_simulator": { /* 同 agent 结构，implementation="user_simulator" */ },
-    "judges": { "nl_assertions": { "provider": "...", "model": "...", "revision": "...",
-                  "temperature": null, "reasoning_effort": "medium",
-                  "prompt_sha256": "...", "is_upstream_default": true,
+    "judges": { "nl_assertions": { "provider": "anthropic", "model": "anthropic/zai.glm-5",
+                  "revision": "zai.glm-5", "temperature": 0.0, "reasoning_effort": null,
+                  "prompt_sha256": "...", "is_upstream_default": false,
                   "source": "runtime_override",          // ADR-0008；非文件 patch
-                  "upstream_original": {"model": "...", "args": {}},
+                  "upstream_original": {"model": "gpt-5.4-mini-2026-03-17",
+                                        "args": {"reasoning_effort": "low"}},
                   "applied_at": ["tau2.config.DEFAULT_LLM_NL_ASSERTIONS", "..."],
-                  "api_key_source": "env:OPENAI_API_KEY", "api_key_present": true,
+                  "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true,
                   "file_patch": null,
                   "code_commit": "...", "patch_sha256": null } },
     "tasks":    { "split": "smoke", "task_ids": ["3","46"], "n": 2,
@@ -289,6 +308,8 @@ experiments/<exp-id>/
     "trace_sha256": "<与 trace 第 1 行一致>",
     "verdicts_sha256": "<缓存 verdict 文件 sha256>",   // M0-4 ⑧；无缓存 null
     "n_records": 0,
+    "n_scored": 0,
+    "n_infra_error": 0,
     "n_errors": 0
   }
 }
@@ -297,6 +318,8 @@ experiments/<exp-id>/
 - 阶段一：写 `frozen` + `frozen_sha256`，`finish=null`；`frozen_sha256` 即 PM 要的「不能事后改动」凭证，由 `run_meta.frozen_sha256` 交叉校验（V2）。
 - 阶段二：只填 `finish`；`frozen` 块与 `frozen_sha256` 不动。
 - `max_total_usd` 由用户批准额度决定，**不参与**自动扣费判断，仅记录。
+- `pricing` 是**唯一**成本来源：所有 `cost_usd` 由 tokens × 该表算出（§5.5.2/§5.5.3/§5.5.6），上游自报值另存 `upstream_cost_usd` 只做对账（评审 MAJOR-1）。`pricing.file_sha256` 必须指向 `configs/pricing.yaml` 的实际内容，V9 用它核对 `price_table_version`。
+- `judges` 的 `reasoning_effort` 写**实际入参**：GLM-5 覆盖用 `temperature=0.0`，故为 `null`；`upstream_original.args.reasoning_effort="low"` 才是上游默认值（评审 MINOR-9：不要两者混写）。
 
 ## 5.7 M1-3 Tier② 缓存键（可直接从 `assertion_eval` 记录构造）
 
@@ -317,6 +340,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - `run_id` 保证 run 作用域；`trace_sha256` 是更强的 run 身份，M1-3 比对时若两条 trace 的 `trace_sha256` 不同即视为不同 run，即使 `run_id` 相同也判不一致（防改 id）。
 - 缺任一项 → 校验失败（V7），**禁止**用空值拼键；无缓存 → `cache_missing`，不得算 0 差异。
 - 同一题 1–4 条断言共享一次 judge 调用，因此 `prompt_sha256` 相同而 `assertion_index` 不同，键仍唯一。
+- **run 身份**：Tier② replay 时以 `trace_sha256`（run 级）为准；`run_id` 可人为复用，`trace_sha256` 不同即判「不是同一 run」，缓存不得跨 run 复用（评审 MINOR）。
 
 ## 5.8 缺失值语义（统一口径，实现必须照此）
 
@@ -335,18 +359,25 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | V1 | 第 1 行是 `run_meta`，最后 1 行是 `run_end`，各恰好 1 条 | `schema_error` |
 | V2 | 重算 `trace_sha256`（剔除自身）== `run_meta.trace_sha256` == `frozen.finish.trace_sha256`；`run_meta.frozen_sha256` == 重算 `canonical(frozen)` | 报错 |
 | V3 | 必填字段缺失或类型错（按 §5.5 表） | 报错并列出字段路径 |
+| V3′ | **优先级**：`assertion_eval` 缺 `assertion_index` 一律报 `E-V3`；V5 只在字段存在但越界/重复时报（评审 MINOR 口径冲突） | 报 `E-V3` |
 | V4 | 每条 `message` 的 `(task_id, trial, turn_idx)` 唯一且连续 0..N-1 | 报错 |
 | V5 | 每条 `assertion_eval` 的 `assertion_index` ∈ `[0, nl_assertion_count)` 且同 `(task_id,trial)` 内不重复 | 报错 |
 | V6 | 每条 `assertion_eval` 的 `call_id` 在 `judge_call` 中存在，且 `judge`/`prompt_sha256` 与该 call 一致 | 报错 |
 | V7 | 缓存键 7 字段齐全（§5.7） | 报错，不允许拼半键 |
-| V8 | 同 `(task_id,trial)` 的 `assertion_eval` 条数 == `reward.nl_assertion_count` == 该题 `len(nl_assertions)` | 报错 |
+| V8 | 同 `(task_id,trial)`：`n(assertion_eval) + n(missing_assertion_indices) == len(nl_assertions)`；**无** `nl_assertions` 的题（74/114）允许 0 条且不要求 `missing` | 报错 |
 | V9 | `cost_usd != null` ⇒ `price_table_version != null` 且与 frozen 一致 | 报错 |
-| V10 | dry-run（`mode="dry-run"`）不得含 `data_source="upstream"` 的任务结果 | 报错 |
+| V10 | dry-run（`mode="dry-run"`）的 `run_meta.data_source` 必须是 `"synthetic_fixture"`（`data_source` 只在 `run_meta`，不逐条比对——原稿「不得含 upstream 任务结果」不可实现） | 报错 |
+| V11 | 每个 `(task_id, trial)` 恰有一条 `reward`（scored）或一条 `error(kind="infrastructure_error")`；`run_end.n_scored == #reward`、`n_infra_error == #infrastructure_error`、两者之和 == `len(task_ids) × num_trials` | 报错 |
+| V12 | 同一 `(task_id, trial)` 内 `tool_call_id` 唯一；同一 `tool_call_id` 的 tool 消息恰好 1 条；`message.tool_calls[].id` 与对应 tool 消息的 `tool_call_id` 一一配对（悬空/重复都报错） | 报错 |
+| V13 | 结算对账：`reward.agent_cost_usd`/`user_cost_usd` 若非 null，必须等于同题 `message` 记录按 role 汇总的 `cost_usd` 之和（±1e-9）；`run_end.cost_total_usd` 同理 | 报错 |
 
 ## 5.10 证据计划（M0-4 ⑪）
 
-- 正例：`tests/fixtures/dry_run/trace.jsonl`（由合成 `SimulationRun` 生成，2 条 message + 1 条 assertion_eval，含 `assertion_index` 与 `trace_sha256`），`validate_trace` 退出 0 并打印 `OK: 1 run, N records`。
-- 反例：同一 fixture 删掉 `assertion_index` 后 `validate_trace` 退出非 0，打印 `E-V5: assertion_eval[0] missing assertion_index`。
+- 正例 A：`tests/fixtures/dry_run/trace.jsonl`（合成 scored trial：2 条 message + 1 条 assertion_eval + 1 条 reward，含 `assertion_index` 与 `trace_sha256`），`validate_trace` 退出 0 并打印 `OK: 1 run, N records`。
+- 正例 B（评审 MAJOR-2）：合成 infra-error trial 的 fixture（1 条 `error(kind="infrastructure_error")`，**无** `reward`），`validate_trace` 退出 0，`run_end.n_scored=0 / n_infra_error=1`。
+- 反例 1（缺 index）：正例 A 删掉 `assertion_index` → 退出非 0，打印 `E-V3: assertion_eval[0] missing assertion_index`（按 V3′ 优先级，不是 E-V5）。
+- 反例 2（V8 例外）：`n(assertion_eval)=1`、`len(nl_assertions)=2` 且 `missing_assertion_indices=[1]` 时**通过**；若 `missing_assertion_indices` 为空则报 `E-V8`。
+- 反例 3（V11）：同一 `(task_id, trial)` 同时出现 `reward` 与 `infrastructure_error` → 报 `E-V11`。
 - 两条命令与输出贴进 `docs/TASKS.md`（PM 维护）与 REVIEW 回复。
 
 ## 5.11 入口选择（M0-4 ④，ADR-0007）
