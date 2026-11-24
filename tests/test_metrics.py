@@ -1,0 +1,290 @@
+"""M0-5b：`retail_lab.metrics` 的单测。
+
+三条构造样本对应验收项③（3 条构造样本判定正确）：
+- `sample_mixed`：3 任务 × 2 trials，含 1 条 infra error 与 1 条真失败 → 验 TSR macro、
+  pass^2、infra 剔除、pooled 与 macro 的差异（证明不是 pooled）。
+- `sample_all_infra`：某任务两条都被剔 → `excluded_tasks`，该任务不进 TSR 分母、不记 0。
+- `sample_no_k`：trial 数不足 k → pass^k 记 N/A 且不崩；成本/token 缺失一律 null，
+  未测 judge 指标必须出现在 `unmeasured` 里。
+
+另有一条与官方公式对拍（用官方 `pass_hat_k(n, s, 1)` 手算），确保判定逻辑没有二次实现。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from tau2.metrics.agent_metrics import pass_hat_k
+
+from retail_lab.metrics import (
+    UNMEASURED_JUDGE_METRICS,
+    compute_metrics,
+    format_report,
+    percentile,
+)
+
+
+def _run_meta(task_ids: list[str], num_trials: int = 1) -> dict:
+    return {
+        "record_kind": "run_meta",
+        "run_id": "20260101T000000Z-test-0000",
+        "exp_id": "test",
+        "group": "calibration",
+        "mode": "experiment",
+        "task_split": "smoke",
+        "data_source": "upstream",
+        "task_ids": task_ids,
+        "num_trials": num_trials,
+        "trace_sha256": "0" * 64,
+    }
+
+
+def _reward(task_id: str, trial: int, reward: float, **extra) -> dict:
+    record = {
+        "record_kind": "reward",
+        "task_id": task_id,
+        "trial": trial,
+        "evaluated": True,
+        "reward": reward,
+        "reward_basis": ["RewardType.DB"],
+        "reward_breakdown": {"DB": reward, "NL_ASSERTION": None, "COMMUNICATE": None},
+        "run_id": "20260101T000000Z-test-0000",
+    }
+    record.update(extra)
+    return record
+
+
+def _infra(task_id: str, trial: int) -> dict:
+    return {
+        "record_kind": "error",
+        "task_id": task_id,
+        "trial": trial,
+        "kind": "infrastructure_error",
+        "termination_reason": "infrastructure_error",
+        "detail": "gateway 502",
+        "run_id": "20260101T000000Z-test-0000",
+    }
+
+
+def _message(task_id: str, trial: int, idx: int, **extra) -> dict:
+    record = {
+        "record_kind": "message",
+        "task_id": task_id,
+        "trial": trial,
+        "turn_idx": idx,
+        "role": "assistant",
+        "actor": "agent",
+        "content": "hi",
+        "tool_calls": None,
+        "tool_call_id": None,
+        "tool_error": None,
+        "execution_status": None,
+        "usage": None,
+        "usage_raw": None,
+        "generation_time_seconds": None,
+        "timestamp": f"2026-01-01T00:00:{idx:02d}",
+        "cost_usd": None,
+        "upstream_cost_usd": None,
+        "price_table_version": None,
+        "run_id": "20260101T000000Z-test-0000",
+    }
+    record.update(extra)
+    return record
+
+
+# --------------------------------------------------------------------------- #
+
+
+def sample_mixed() -> list[dict]:
+    """任务 a：2/2 成功；b：1/2；c：1 真失败 + 1 infra（被剔）。"""
+    records: list[dict] = [_run_meta(["a", "b", "c"], num_trials=2)]
+    records += [_reward("a", 0, 1.0), _reward("a", 1, 1.0)]
+    records += [_reward("b", 0, 1.0), _reward("b", 1, 0.0)]
+    records += [_reward("c", 0, 0.0), _infra("c", 1)]
+    return records
+
+
+def sample_all_infra() -> list[dict]:
+    records: list[dict] = [_run_meta(["a", "b"], num_trials=2)]
+    records += [_reward("a", 0, 1.0), _reward("a", 1, 0.0)]
+    records += [_infra("b", 0), _infra("b", 1)]
+    return records
+
+
+def sample_no_k() -> list[dict]:
+    records: list[dict] = [_run_meta(["a"], num_trials=1)]
+    records += [_reward("a", 0, 1.0)]
+    records += [
+        _message("a", 0, 0, tool_calls=[{"name": "get_user_details"}], cost_usd=0.001),
+        _message(
+            "a",
+            0,
+            1,
+            role="tool",
+            actor="environment",
+            execution_status="rejected",
+            tool_error="user said no",
+        ),
+        _message(
+            "a",
+            0,
+            2,
+            role="tool",
+            actor="environment",
+            execution_status="executed",
+            tool_error="boom",
+        ),
+        _message(
+            "a",
+            0,
+            3,
+            role="tool",
+            actor="environment",
+            execution_status="executed",
+            tool_error=None,
+        ),
+    ]
+    return records
+
+
+# --------------------------------------------------------------------------- #
+# 样本 1：TSR 是任务 macro，不是 pooled
+# --------------------------------------------------------------------------- #
+
+
+def test_mixed_tsr_is_task_macro_not_pooled():
+    metrics = compute_metrics(sample_mixed(), k_values=(1,))
+    # a=1.0, b=0.5, c=0/1=0.0 → macro = 0.5
+    assert metrics["tsr"] == pytest.approx(0.5)
+    # pooled = (2+1+0)/5 = 0.6，刻意不同于 macro，用来证明口径没走错
+    assert metrics["pooled_success_rate"] == pytest.approx(0.6)
+    assert metrics["n_valid_trials"] == 5
+    assert metrics["n_infra_error_trials"] == 1
+
+
+def test_mixed_matches_official_pass_hat_formula():
+    """对拍官方公式：TSR == mean(pass_hat_k(n_trials, success, 1))。"""
+    metrics = compute_metrics(sample_mixed(), k_values=(1,))
+    official = [
+        pass_hat_k(2, 2, 1),  # a
+        pass_hat_k(2, 1, 1),  # b
+        pass_hat_k(1, 0, 1),  # c（1 条 infra 被剔后只剩 1 条真失败）
+    ]
+    assert metrics["tsr"] == pytest.approx(sum(official) / len(official))
+    assert metrics["per_task"]["c"]["n_trials"] == 1
+    assert metrics["per_task"]["c"]["pass_hat_1"] == pytest.approx(0.0)
+
+
+def test_mixed_pass_hat_2_is_na_when_any_task_has_fewer_trials():
+    metrics = compute_metrics(sample_mixed(), k_values=(1, 2))
+    # 官方 get_metrics_df 取 max_k = min(各任务 trials)=1，故 k=2 整体 N/A；
+    # 单看 a 的公式：C(2,2)/C(2,2)=1；c 只有 1 trial 不能算，也不许补 0。
+    assert isinstance(metrics["pass_hat_k"]["pass^2"], str)
+    assert metrics["pass_hat_k"]["pass^2"].startswith("N/A")
+    assert metrics["per_task"]["c"]["pass_hat_2"] is None
+    assert metrics["per_task"]["a"]["pass_hat_2"] == pytest.approx(1.0)
+
+
+def test_infra_error_is_excluded_from_denominator():
+    metrics = compute_metrics(sample_mixed(), k_values=(1,))
+    assert metrics["excluded_tasks"] == []
+    assert metrics["per_task"]["c"]["n_trials"] == 1
+    # 若把 infra 当真失败算进分母，c 会是 0/2=0，TSR 变成 0.4167
+    assert metrics["tsr"] > 0.4167
+
+
+# --------------------------------------------------------------------------- #
+# 样本 2：全被剔的任务记 excluded，不记 0
+# --------------------------------------------------------------------------- #
+
+
+def test_all_infra_task_is_excluded_not_zero():
+    metrics = compute_metrics(sample_all_infra(), k_values=(1,))
+    assert metrics["excluded_tasks"] == ["b"]
+    assert metrics["per_task"]["b"]["n_trials"] == 0
+    assert metrics["per_task"]["b"]["pass_hat_1"] is None
+    # 只有 a 进 macro → 1.0；若把 b 记 0 则是 0.5
+    assert metrics["tsr"] == pytest.approx(0.5)
+    assert metrics["n_infra_error_trials"] == 2
+
+
+# --------------------------------------------------------------------------- #
+# 样本 3：k 不足记 N/A、成本缺失记 null、工具执行单列、未测指标不留空
+# --------------------------------------------------------------------------- #
+
+
+def test_no_k_trials_reports_na_instead_of_raising():
+    metrics = compute_metrics(sample_no_k(), k_values=(1, 3))
+    assert metrics["pass_hat_k"]["pass^1"] == pytest.approx(1.0)
+    assert isinstance(metrics["pass_hat_k"]["pass^3"], str)
+    assert metrics["pass_hat_k"]["pass^3"].startswith("N/A")
+    assert metrics["pass_hat_k"]["pass^3"] != 0.0
+
+
+def test_cost_missing_is_null_not_zero():
+    records = sample_no_k() + [_reward("a", 0, 1.0)]
+    metrics = compute_metrics(records, k_values=(1,))
+    # message 只给了一条 agent 成本 0.001；user/judge 没有 → null
+    assert metrics["cost_by_role_usd"]["agent"] == pytest.approx(0.001)
+    assert metrics["cost_by_role_usd"]["user_simulator"] is None
+    assert metrics["cost_by_role_usd"]["judge"] is None
+    # 任一角色缺失 → 总价与单价一律 null，不补 0
+    assert metrics["cost_total_usd"] is None
+    assert metrics["cost_per_scored_trial_usd"] is None
+
+
+def test_tool_execution_separates_rejected_from_failure():
+    metrics = compute_metrics(sample_no_k(), k_values=(1,))
+    tool = metrics["tool_execution"]
+    assert tool["executed"] == 2
+    assert tool["executed_ok"] == 1
+    assert tool["executed_error"] == 1
+    assert tool["rejected"] == 1  # 拒绝单列，不混进失败率
+    assert tool["success_rate"] == pytest.approx(0.5)
+
+
+def test_unmeasured_judge_metrics_are_explicit():
+    metrics = compute_metrics(sample_no_k(), k_values=(1, 3))
+    assert metrics["unmeasured"] == UNMEASURED_JUDGE_METRICS
+    assert "tool_semantic_accuracy" in metrics["unmeasured"]
+    assert all(reason.startswith("需") for reason in metrics["unmeasured"].values())
+    report = format_report(metrics)
+    assert "未测" in report
+    assert "不得记 0" in report  # pass^k 的 N/A 说明出现在报告里
+
+
+def test_success_rate_zero_successes_is_na():
+    records = [_run_meta(["a"], num_trials=1), _reward("a", 0, 0.0)]
+    metrics = compute_metrics(records, k_values=(1,))
+    assert metrics["cost_per_success_usd"] == "N/A（successes=0）"
+    assert metrics["tsr"] == pytest.approx(0.0)
+
+
+# --------------------------------------------------------------------------- #
+# 百分位：线性插值
+# --------------------------------------------------------------------------- #
+
+
+def test_percentile_linear_interpolation():
+    values = [1, 2, 3, 4]
+    assert percentile(values, 50) == pytest.approx(2.5)
+    assert percentile(values, 90) == pytest.approx(3.7)
+    assert percentile([], 50) is None
+    assert percentile([7], 90) == pytest.approx(7.0)
+
+
+def test_latency_wall_uses_first_last_timestamps():
+    records = [_run_meta(["a"], num_trials=1), _reward("a", 0, 1.0)]
+    records += [
+        _message("a", 0, 0, timestamp="2026-01-01T00:00:00"),
+        _message("a", 0, 1, timestamp="2026-01-01T00:00:10"),
+        _message("a", 0, 2, timestamp="2026-01-01T00:00:30"),
+    ]
+    metrics = compute_metrics(records, k_values=(1,))
+    assert metrics["latency_s"]["wall_s"]["p50"] == pytest.approx(30.0)
+    assert metrics["latency_s"]["n"] == 1
+
+
+def test_missing_run_meta_raises():
+    with pytest.raises(ValueError, match="run_meta"):
+        compute_metrics([_reward("a", 0, 1.0)])

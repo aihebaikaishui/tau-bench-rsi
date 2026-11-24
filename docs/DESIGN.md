@@ -495,3 +495,42 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 `frozen.json` 的 judge 块直接嵌 `judge_record()`（字段见 §5.6），`file_patch` 恒为 `null`。`configs/patches/0001-judge-glm5.patch` 只留档，不 apply。
 
 **M0-3b ⑥（真实路径验证）的状态**：按 PC-014 / QA Q14 降级为「**机制通过，M1-1 首冒烟关闭**」。理由：⑥ 要求 `experiments/<run>/` 真实落盘，而仓库按纪律不提交 `experiments/` 产物，零付费阶段也没有评测预算；已有的机制证据是 ①入口注册顺序单测 ②`_run_save_paths` → `data/simulations/<name>/results.json` 静态解析＋`collect_new_runs` 回拷单测 ③worker 覆盖回归（父/子进程常量一致）。M1-1 首次 benchmark 冒烟后必须补一条真实 `experiments/<run>/trace.jsonl` 证据再关 ⑥，不得提前记 DONE。
+
+## 7. 指标计算（M0-5b）
+
+代码：`src/retail_lab/metrics.py`（计算）＋ `scripts/metrics.py`（入口），单测 `tests/test_metrics.py`。
+
+**与官方 Evaluator 的关系（验收项①：逻辑零修改）**
+
+- 判定与公式**直接调用**上游 `tau2.metrics.agent_metrics`：`is_successful(reward)`（`:12`，容差 `1-1e-6 ≤ r ≤ 1+1e-6`）与 `pass_hat_k(num_trials, success_count, k)`（`:113`）。本项目不复制、不改写、不加自己的容差；gate reward 的仍然是 τ²-bench 官方 Evaluator，本模块只**读 trace 复算**。
+- 不调用 `AgentMetrics.compute_metrics` 整条管线：它的入参是上游 `Results`（`SimulationRun` 列表），而我们的数据是 M0-4 的 trace 记录（官方 `reward` 记录里已带 `reward`/`reward_basis`/`reward_breakdown`）。等价性由单测 `test_mixed_matches_official_pass_hat_formula` 对拍：TSR == `mean(pass_hat_k(n_trials, success_count, 1))`。
+- 与官方一致的两条口径来自 `agent_metrics.py:129-145`：只剔 `INFRASTRUCTURE_ERROR`；`max_k = min(各任务 trials)`，`num_trials < k` 时官方 raise，本模块记 **N/A 不记 0**。
+
+| 层 | 指标 | 口径 |
+|---|---|---|
+| 结果（gate） | TSR | ≡ 官方 `pass_hat_1` 的**任务 macro**（逐任务 `success_count/num_trials`，再对在场任务取均值）；不是 pooled |
+| 结果（gate） | `pass^k` | 只用官方 `pass_hat_k`；任一在场任务 `num_trials < k` ⇒ 记 `"N/A（trial 数不足 k=…）"` |
+| 结果（诊断） | `avg_reward` / `pooled_success_rate` | 有效轨迹均值 / 成功率；**附注字段，不得当 TSR 报** |
+| 结果（诊断） | DB / NL 分量、`communicate_checks_null` | 通过条数；COMMUNICATE 不单列成指标，只报 null 条数 |
+| 过程 | 成本 | `cost_by_role_usd`（agent/user_simulator/judge）＋ `cost_total_usd`；**任一角色缺失 ⇒ 总价与单价一律 null**，不补 0；`cost_per_success_usd` 在 successes=0 时写 `"N/A（successes=0）"` |
+| 过程 | Token | 按角色求和（逐消息 `usage`，judge 侧用 M0-4 记账）；cached 缺失记 null |
+| 过程 | 工具调用 | 总次数、按名分布、每轨迹 mean/p50/p90、每步均值 |
+| 过程 | 工具执行成功 | 只统计 `execution_status="executed"` 的消息；`rejected` **单列**不混进失败率；`tool_error` 非空记 `executed_error` |
+| 过程 | 延迟 | wall = 同 trial 首末消息时间差（首末消息在 trace 里都有 `timestamp`；`SimulationRun.duration` 不入 trace，见 §5.5）；百分位线性插值；n<100 不报 P95 |
+| 未测 | judge 类 6 项 | `tool_semantic_accuracy` / `policy_violation_rate` / `false_promise_rate` / `over_refusal_rate` / `response_quality` / `judge_flip_rate`——`unmeasured` 字段逐条写原因，报告里显式打「未测」，不留空、不补 0 |
+
+**构造样本（验收项③）**：`tests/test_metrics.py` 里三条样本 + 边界，`pytest tests/test_metrics.py -q` 13 passed：
+
+| 样本 | 构造 | 断言 |
+|---|---|---|
+| `sample_mixed` | 3 任务 × 2 trials：a 2/2、b 1/2、c 1 真失败 + 1 infra | TSR=0.5（macro）、pooled=0.6（刻意不同，证明非 pooled）、infra 不进分母、`pass^2` 因 c 只有 1 trial 记 N/A |
+| `sample_all_infra` | b 的 2 条全是 infra | `excluded_tasks=["b"]`、b 的 `pass_hat_1=null`、TSR=0.5（若记 0 会是 0.25） |
+| `sample_no_k` | 1 任务 1 trial，含 rejected/error/ok 三种 tool 消息 | `pass^3` 为 `"N/A（…）"` 不是 0；缺角色成本 ⇒ 总价为 null；`rejected` 单列；未测 6 项齐全 |
+
+**真实 trace 复算（验收项②，数字可对账）**
+
+- `experiments/m0-calib/task3/trace.jsonl` → `TSR=1.0000`、`cost_total=0.1057`（agent 0.0927 / user 0.0077 / judge 0.0053）、`tool_calls=11`（executed_ok 11、rejected 0）、wall 43.31s。
+- `experiments/m0-calib/rest/trace.jsonl` → `TSR=0.7500`（46/67/99 成功、76 失败）、`cost_total=0.3646`（0.3039 / 0.0481 / 0.0127）、`tool_calls=31`（executed_ok 28、executed_error 3、rejected 0）、wall p50 50.32s / p90 55.85s。
+- 成本与 §5.12.2 的标定逐任务数字相加一致（0.105732+0.106837+0.062958+0.102888+0.091939 = 0.470354），说明指标层与记账层同源。
+
+**已知限制**：trace 里没有 `SimulationRun.duration`，wall 用消息时间差近似（不含 judge 时间，故比标定脚本报的 43.3s/56.9s 略小的差异属于口径差异）；`agent` 的写操作工具在 `rejected` 时同样计入 `tool_calls`（拒绝是模型行为的一部分，不是执行失败）。
