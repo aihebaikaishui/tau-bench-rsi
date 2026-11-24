@@ -33,11 +33,13 @@
 
 > 说明：原 M0-3 拆 a/b 以消掉「锁版本需要先能 clone+sync、而环境又依赖锁定版本」的依赖环（见 PLAN_CHANGES PC-001）。
 
+> **数据划分计数口径（2026-11-24，PM 复算）**：`retail50` 为 **Test 50 / Dev 30 / Regression 16 / Holdout 18 / Smoke 5**，其中 **Smoke ⊆ Dev**（不是独立分区）。互斥性：除 `dev∩smoke=5` 外两两不交；并集 114 = 50+30+16+18。写「五个集合」必须同时说明 smoke 在 dev 内，否则 5+30+16+18+50=119 与 114 对不上。`official40` 备选：Test 40 / Dev 30 / Regression 39 / Smoke 5，两两不交，并集 114。
+
 ### 1.2 数据与评测骨架
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-6 | 数据划分：Smoke / Dev / Regression / Test 冻结（Q4 已定 `retail50`） | Evaluator | ← M0-1（口径已定，解除阻塞） | TODO | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① 生效：`retail50/manifest.json` 的 status 由 PROVISIONAL 改 FROZEN，写用户的选中依据与日期；② `official40/` 标 `ARCHIVED-BACKUP` 备选保留（不删除、不用于正式评估），README 注明；③ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、显式 task_ids；④ Test 50 冻结后改动只能走 PLAN_CHANGES，且 Dev/Regression 不得使用这 50 条；⑤ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑥ 已知 issue 任务 4/5/7 保留不剔除；⑦ 按 Q9 结论决定是否声明 Holdout（当前无 holdout 划分，AGENTS §7 该条待定）；⑧ 修改 EXPERIMENTS.md 划分节中「Q4 未拍板，两套都 PROVISIONAL」的过期措辞 |
+| M0-6 | 数据划分：Smoke / Dev / Regression / Holdout / Test 冻结（Q4 已定 `retail50`） | Evaluator | ← M0-1（口径已定，解除阻塞） | TODO（①②已就位，仅剩 ⑧ 措辞） | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① ✅ `retail50/manifest.json` 已 `status=FROZEN`、`frozen=true`、note 写明「Q4 decided… Frozen 2026-11-24」；② ⚠️ 实际标为 `BACKUP-ALTERNATIVE`（非 `ARCHIVED-BACKUP`，语义一致：备选保留、不用于实验、不删除）；③ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、显式 task_ids；④ Test 50 冻结后改动只能走 PLAN_CHANGES，且 Dev/Regression/Holdout 不得使用这 50 条；⑤ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑥ 已知 issue 任务 4/5/7 保留不剔除；⑦ Holdout 18 已就位（Q9 RESOLVED，见 QA）；⑧ `docs/EXPERIMENTS.md` 划分节已改写为「FROZEN 2026-11-24」并列入 Test/Dev/Smoke/Regression/Holdout 五表（工作区已改，待 Evaluator 入库） |
 | M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算）；⑥ Reviewer 复核能支撑 M1-3 离线复算 |
 | M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`，不自定义；⑤ 不给 DB Accuracy 单列（DB 是 reward 乘积因子），不报 COMMUNICATE；⑥ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
 | M0-5b | 评估器骨架实现 | Dev | ← M0-4、M0-5a | TODO | `src/**`、`tests/**` | ① 官方 Evaluator 逻辑零修改（用 diff 或调用关系说明）；② 机械可算指标实现并单测；③ 对 3 条构造样本判定正确并贴输出；④ judge 类指标如未实现，显式标未测，不留空 |

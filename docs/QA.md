@@ -62,12 +62,18 @@
 - 用户 2026-11-24 决定未涉及；按 Chief 现有处理执行（一次性产物，启动报告已汇总），待 Chief 正式确认。
 - 状态：OPEN（PM 建议；不阻塞 M0）
 
-## Q9 Holdout 集的来源与定义
+## Q9 Holdout 集的来源与定义（RESOLVED）
 
-- Q：`AGENTS.md` §7（2026-11-24 修订，commit 01bd00b）新增「Test 固定为 retail_50（FROZEN）；Holdout 集在任何阶段都不得用于开发、调参或优化，只在最终报告启用」。但当前**不存在任何 Holdout 划分**：114 条已被 `retail50` 的 Smoke 5 / Dev 29 / Regression 30 / Test 50 全部用尽，`data/splits/` 下无 holdout 目录，`docs/EXPERIMENTS.md` 也未定义。
-- 需要用户/Chief 明确：① Holdout 从何而来（外部新数据？官方 train 剩余？第三方零售数据？）；② 是否与 Test 50 重叠；③ 若无法构造，AGENTS §7 该条应删除或改为「暂不设 Holdout」。
-- 建议：M0 阶段不新造 Holdout，先明确「无 Holdout」；若要，须走 PLAN_CHANGES 并在 M1 前冻结。
-- 状态：OPEN（提出人 PM，2026-11-24；不阻塞 M0-6 冻结动作，但阻塞 M6 结论口径）
+- Q（2026-11-24 PM 提出）：`AGENTS.md` §7 新增「Test 固定 retail_50（FROZEN）；Holdout 不得用于开发/调参/优化，只在最终报告启用」，当时在工作区快照里没找到 holdout 划分。
+- **A（2026-11-24，Chief 复核当前工作区；PM 逐项复算确认）**：holdout 已存在，出自 `retail50` 口径内部划分。
+  - `data/splits/retail50/manifest.json`：`status=FROZEN`、`frozen=true`、`status_note`「Q4 decided: Test = retail_50 (n=50). Frozen 2026-11-24; any change requires docs/PLAN_CHANGES.md.」，`generated_at=2026-11-24T10:56:54Z`。
+  - 五集合计数：**test 50 / dev 30 / regression 16 / holdout 18 / smoke 5**；`smoke` 是 **dev 的子集**（`rules.smoke_from_dev=true`、`tile_check.smoke_subset_of_dev=true`），不是独立分区。
+  - 互斥性（PM 用 `task_ids` 实际复算）：除 `dev∩smoke=5` 外两两不交；并集 114 = 50+30+16+18。
+  - holdout 18 来自 test 之外那 64 条池子（`rules.holdout`：dev、regression 之后的剩余，never used for dev/tuning）。
+  - `data/splits/official40/manifest.json`：`status=BACKUP-ALTERNATIVE`、`frozen=false`、note「Kept as alternative caliber only; not used in experiments. Do not delete.」；其四集合 test 40 / dev 30 / regression 39 / smoke 5，两两不交、并集 114（smoke 不在 dev 内）。
+- 结论：**「holdout 缺口」不成立，R13 撤销**；AGENTS §7 的 Holdout 条款有对应制品，可执行。
+- 入库状态（诚实记录）：`data/` 整个目录**尚未被 git 跟踪**（`git ls-files data/` 为空，无 Evaluator 冻结提交可引用）。因此上述证据是**工作区文件 + sha256**，不是 commit。是否需要把 `data/splits/**` 入库由 Chief 定（大文件/数据入库规则）。
+- 状态：**RESOLVED**（2026-11-24）
 
 ## 定版指标口径（2026-11-24，随 Q4/Q6 一并生效）
 

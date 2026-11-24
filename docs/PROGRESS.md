@@ -66,3 +66,14 @@
 - PM 核对出三处不一致，已登记：① 无任何 Holdout 划分与来源，114 条已被四集合用尽（QA Q9 / R13）；② 文档称 FROZEN 但 `retail50/manifest.json` 仍是 PROVISIONAL（R14）；③ EXPERIMENTS 划分节仍写「Q4 未拍板，两套都 PROVISIONAL」，与已拍板事实相反（记入 M0-6 验收 ⑧）。
 - 未改 `docs/EXPERIMENTS.md` 与 `data/splits/**`（Evaluator 所有），只在本文件与 TASKS/QA/RISKS 记录。
 
+## 2026-11-24 更正：Holdout 与 status 两条判断作废（pm）
+
+- Chief 按当前工作区复核后指出我 70f0dfb 里的三条判断不成立；我逐项复算，**Chief 对，我错**。
+- 错因：我用的是 `git status` 与 `ls data/splits/` 的旧印象 + 未读 `manifest.json` 就下了结论（`data/` 未跟踪，`git diff`/`git show` 看不到其内容，我只看到 `M docs/EXPERIMENTS.md` 就以为划分未落）。教训：**未跟踪目录下的制品必须直接读文件，不能凭 git 状态推断**。
+- 复算证据（2026-11-24 18:5x，工作区）：
+  - `retail50`：Test 50 / Dev 30 / Regression 16 / Holdout 18 / Smoke 5（⊆ Dev）；只 `dev∩smoke=5`，其余两两不交；并集 114。
+  - `retail50/manifest.json`：`status=FROZEN`、`frozen=true`、`generated_at=2026-11-24T10:56:54Z`。
+  - `official40/manifest.json`：`status=BACKUP-ALTERNATIVE`、`frozen=false`；Test 40 / Dev 30 / Regression 39 / Smoke 5，两两不交，并集 114。
+- 处置：QA Q9 → RESOLVED；RISKS R13 → RESOLVED、R14 → 仅剩文案（且 EXPERIMENTS 工作区已改）；TASKS M0-6 ⑦⑧ 改写。
+- **仍未入库**：`data/splits/**` 全部 untracked（`git ls-files data/` 为空），所以证据只能给文件 + sha256，没有 commit 可引。是否入库需 Chief 定。
+
