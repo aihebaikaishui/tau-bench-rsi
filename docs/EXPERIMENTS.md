@@ -103,3 +103,66 @@ ALL CHECKS PASSED
 - 指标必须可从 `trace.jsonl` 离线复算（M1-3 验证）。
 - 失败实验也保留，不删目录；结论写进 `reports/`。
 - 命名：`<milestone>-<group>-<seq>`，例如 `m1-A-001`。
+
+## V2 计划审核（Evaluator，2026-11-24）
+
+审核对象：`docs/DEVELOPMENT_PLAN_V2.md`（commit `2402150`）。结论：**有条件通过（PASS-WITH-CONDITIONS）**——实验设计无需改，下列 5 项为必改措辞/口径，2 项为需决策项。
+
+### 一、§8.1 划分与 manifest 一致性：核对通过（逐项实测）
+
+实测方式：直接读 `data/splits/retail50/{test,dev,regression,holdout,smoke}.json` 与 `manifest.json` 复算（2026-11-24）。
+
+| 计划 §8.1 声明 | 实测 | 结论 |
+|---|---|---|
+| Test 50 = `retail_50.json`，FROZEN | `sets.test.n=50`，`status=FROZEN`、`frozen=true`、`decision={Q4, approver: user, 2026-11-24}` | ✅ |
+| Dev 30 / Regression 16 / Holdout 18 | 30 / 16 / 18 | ✅ |
+| Smoke 5 ⊂ Dev，不独立占额 | `smoke⊆dev=True`，n=5 | ✅ |
+| 合计 50+64=114，除 dev∩smoke 外两两不交 | 并集 114；`test/dev/regression/holdout` 两两交空 | ✅ |
+| 各集合 sha256 见 manifest | test `f12fcb92…`、dev `9681a700…`、regression `def5df78…`、holdout `7d510ec2…`、smoke `6e323bac…` 与 manifest `sets[*].sha256` 一致 | ✅ |
+| 上游紧接 commit `bc3134d` | `git log -- data/splits` 唯一提交即 `bc3134d` | ✅ |
+| issue 任务 4/5/7 保留 | 三条全部在 Dev，Test/Regression/Holdout 均无 | ✅ 但措辞需改（见 M-2） |
+| `official40` 状态名 | 计划写 **ARCHIVED-BACKUP**，manifest/`data/splits/README.md` 写 **BACKUP-ALTERNATIVE** | ⚠️ 命名需统一（M-1） |
+
+另：`retail_50.json` 与官方 train 重叠 **28**、与官方 test 重叠 **22** 已复算确认；计划 §8.1 只提 28，建议补一句 22（避免被误读为「与官方 test 无关」）。
+
+### 二、必改项（M）
+
+- **M-1 命名统一**：`official40` 在计划里叫 ARCHIVED-BACKUP、在 manifest 里叫 BACKUP-ALTERNATIVE。二选一，正文 + manifest + `data/README.md` + `data/splits/README.md` 一次改齐；不改 manifest 状态也能做，但需在计划里注明「即 manifest 的 BACKUP-ALTERNATIVE」。
+- **M-2 §8.1 issue 表述**：原文「报告单列含/不含其影响的 TSR」在 retail50 口径下无法执行——4/5/7 全在 Dev，Test 一条都不含。应改为：「Dev 分析时标注这三条、单列含/不含它们的 Dev 指标；Test 的 TSR 不受影响」。
+- **M-3 §8.1 Dev 行残留**：「Smoke 5 若与 Dev 冲突，须落在 Dev 内或作其子集，M0-6 核实」已核实为 `smoke_from_dev=true`，应改成定稿句，并补「Dev 有效分析基数 = 25（30 扣 Smoke）」。
+- **M-4 §4.3 Latency 与已定稿口径冲突**：计划写 P50/P90，`docs/EXPERIMENTS.md` 定稿写 P50/P95（此前首席口径也是 P95）。建议统一为 **avg + P50 + P90**，P95 只在 n≥100 时报（n=50 的 P95 落在第 48/49 位，接近最大值、无分辨力）。两处改一处即可，我按最终决定同步 EXPERIMENTS。
+- **M-5 `pass_hat_k` 与 trials 绑定**：k=3 的前提是每任务 ≥3 次 trial（§8.2 原文保留）。开发期每任务 1 次时官方 `pass_hat_k` 会直接 `raise ValueError`，不是返回 0——必须在报告模板写明「trial<3 记 N/A，不记 0」。若某任务 infra error 被剔除后剩 2 次，同样记 N/A。
+
+### 三、需决策项（D）
+
+- **D-1 成本分账可执行性（PC-010）**：实验侧按角色记账可执行，但 **judge 的 token/cost 官方 `SimulationRun` 不落字段**（`reward_info` 只有 reward/db_check/env_assertions/action_checks/nl_assertions）。要满足 PC-010，M0-4 trace schema 必须补 judge 调用级记账（模型、prompt hash、prompt/completion tokens、单价版本），否则「Σ(角色 token × 单价) + judge 调用」只有前两项，成本表不完整。这是 M0-4 的硬依赖，不是 M4 的事。
+- **D-2 §8.2 规模表两处定义缺口**：①「模型调用次数」需明确含 agent + user simulator + judge 三类（否则规模表低估 3 倍）；②「per successful task」分母是成功轨迹数，当 TSR 低时该值放大，报告需同时给 TSR 与 per-scored 值，避免读者误读。口径可执行，加两句话即可。
+
+### 四、§4.3 / §4.4 分层与三档复算：可机械判定性判定
+
+| 项 | 判定 | 依据 |
+|---|---|---|
+| 确定性档：DB 终态、`action_checks`、env assertions | ✅ M1 可机械判定（逐任务全等，差异必须 0） | 官方 `reward_info.db_check/action_checks/env_assertions` 直接落 trace；需固定 commit + 冻结 DB 快照 |
+| 缓存评分档：复用首轮 judge verdict 重放 | ✅ 可机械判定（差异 0），但**只证明管线确定性，不证明 judge 稳定** | 重放必须禁网或 stub LLM；缓存缺失记 `cache_missing`，不算 0 |
+| Judge 重评档：翻转率 | ✅ 可算，但需付费调用；只能作一致性诊断 | 翻转率 = 翻转条数/重评条数，分对→错、错→对；judge 三元组（模型/temperature/prompt sha256）必须冻结 |
+| 结果层 TSR / Reward 分量 | ✅ M1 可算（n=50，官方字段齐全） | 分母剔除 `INFRASTRUCTURE_ERROR`，单列 `error_trials` |
+| 过程层 Tool Calls / Token / Latency / Cost | ✅ M1 可算（agent 侧） | judge 侧 token/cost 见 D-1 |
+| 过程层 Tool Execution Success | ⚠️ 部分可算：「工具是否报错」可机械判定（trace 里的 error/回执），但**工具内业务错误语义**需 judge | M1 只报「调用是否抛错/是否返回错误码」子集，标口径 |
+| 过程层 Tool Semantic Accuracy、Policy Violation、False Promise、Over-refusal | ❌ 必须等 M4 judge | 无官方定义、无金标；M1–M3 一律写「未测」，不得用 LLM 临时判分冒充 |
+| 质量层 Response Quality | ❌ M4 judge + rubric + 人工校准 | 同上 |
+
+结论：M1 可报的结果层 + 机械过程层已足够支撑 Baseline 报告；凡 judge 类指标在 M1/M2 报告里写「未测」，不得估算。
+
+### 五、附录 A 问题回答（Evaluator 视角）
+
+1. **Q1（64=30+16+18，Smoke 是否必须 ⊂ Dev）**：可行，已落地并核实——Test 50 + Dev 30（含 Smoke 5）+ Regression 16 + Holdout 18 = 114，除 dev∩smoke=5 外两两不交，sha256 与 task_ids 见 `data/splits/retail50/manifest.json` 与 `data/splits/README.md`。Smoke ⊂ Dev 的代价是 Dev 有效分析基数 25，需在报告分母里声明；若用户更想要「Dev 净 30」，则需把 Smoke 移到别处或缩小 Holdout，属划分变更，须走 PLAN_CHANGES。
+2. **Q2（Holdout 18 功效）**：n=18 只能作**方向一致性**判断：TSR 的 95% CI 半宽约 ±23pp（Wilson，p≈0.5），检出 10pp 差异的把握度极低。规则（只在最终报告启用一次、不参与门禁）已写清；缺一句「Holdout 结果不做显著性检验，只报点估计 + CI + 是否与 Test 方向一致」。建议补进 §7.7/§8.4。
+3. **Q3（过程层哪些机械可算）**：见上表——机械可算：tool call 次数、调用是否报错、token、duration、cost、DB/action/env 断言；必须等 M4 judge：工具语义正确性、违规、虚假承诺、过度拒绝、响应质量。M1 报告只出前者，后者写「未测」。
+4. **Q4（Bedrock 网关工具调用等价性）**：不是我职责范围，交 Reviewer / Dev，证据应是 M0-2 spike 的两套 Runtime 参数对照表 + 至少 1 条工具调用往返的真实 trace；我只看评测侧：C 组若工具执行归属不同，过程指标口径必须提前在 `frozen.json` 标注，否则 C 组过程数字不可比。
+5. **Q5（缓存 verdict 的 0 差异如何证明）**：三步可证：① `frozen.json` 记录首轮 verdict 缓存文件的 sha256；② 重放脚本进入「禁网/stub LLM」模式，任何模型调用即 fail；③ 逐任务 diff 重放结果与首轮，差异必须 0，cache miss 记 `cache_missing` 单列。另：确定性档要证明 0 差异，还需冻结 τ²-bench commit + DB 初始快照 + 随机种子，三者缺一都只能算「未验证」。
+
+### 六、审核结论
+
+- **通过**（实验设计、划分、指标分层、三档复算方向均正确，§8.1 与 manifest 完全一致）。
+- 放行条件：M-1…M-5 为文档必改（不改代码、不改划分）；D-1 必须在 M0-4 落地（judge 记账入 trace schema），D-2 补两句话。M-4 需 PM/Chief 给出 P90 或 P95 的最终选择，我同步 EXPERIMENTS。
+- 审核位置：本文件本节；未改动 `docs/DEVELOPMENT_PLAN_V2.md`。
