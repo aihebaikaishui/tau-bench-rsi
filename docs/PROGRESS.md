@@ -186,3 +186,12 @@
 - 改正 §4.2 的规模数字：原写「9 语言 × 3 domain = 450 槽位」**翻倍错误**，现为「**6 语言 × 3 domain = 18 cell、900 槽位**」（依据 `src/tau2/runner/presets.py:62-64`）。该数字进 M1-2 规模与成本估算。
 - §4.3.1 行号 `config.py:28-29` → `:30-31`（28/29 是 `AGENT_IMPLEMENTATION`/`USER_IMPLEMENTATION`）。
 - §8.1 改「划分创建于 `bc3134d`，`smoke.json` 的 `status` 由 `8138257` 补」。
+
+## 2026-11-24 Dev 交付：状态推进（PM）
+
+- 依据：Chief 2026-11-24（Dev 提交 `e5483da`；Chief 已验证 import 与 `scripts/check_upstream.py` → OK）。
+- TASKS 状态：**M0-3a → DONE**（`c55b4ef` 环境证据 + `3d29547` 上游锁定）；**M0-1 → REVIEW**（`3d29547`，等 Reviewer 复核 `file:line`）；**M0-3b → REVIEW**（`e5483da`）；**M0-5a → REVIEW**（`f687764`，已按 4 MAJOR 改完）；**M0-4 已解冻 → TODO**，Dev 在 `feat/M0-4` 开工。
+- RISKS 新增 **R16**：`uv.lock` 的 registry 解析自 `mirrors.aliyun.com`（锁定时 pypi.org 不可达），哈希与版本未变；README 已写 `UV_DEFAULT_INDEX` 覆盖办法；若评审要求从 pypi.org 重 lock 需换网络环境，标「待办、不阻塞」。
+- PLAN_CHANGES 新增 **PC-013**：README 冒烟口径措辞属「文档修正，非计划变更」，写明 `--num-tasks` 是前缀切片、随加载路径漂移，故必须 `--task-ids`。Chief 已认可保留。
+- 流程教训保留：Dev 被停过两次（见 2026-11-24 前文），只发消息不可靠，关键约束必须写进 TASKS 验收，不依赖 Bot 间消息到达。
+
