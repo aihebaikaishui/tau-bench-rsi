@@ -272,7 +272,7 @@
 | M0-5b 评估器骨架实现 | **TODO**（Dev 手上，M0 收尾关键路径） | 验收见 `docs/TASKS.md` M0-5b ①–④ |
 | M0-7 架构文档 + ADR | **TODO**（依赖 M0-1、M0-4 已满足） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
-| M1-0 M1 前置项（frozen 字段语义） | **TODO**（新建，Dev，依赖 M0-5b） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR；验收见 TASKS M1-0 ①–⑤ |
+| M1-0 M1 前置项（frozen 字段语义与可审计性） | **TODO**（Dev，依赖 M0-5b） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
 | M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录 |
 
 ### A.2 计划审查的结论与闭合情况
