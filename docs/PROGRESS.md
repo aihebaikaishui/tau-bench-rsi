@@ -322,14 +322,13 @@
 |---|---|---|---|
 | QA Q7 | 消融（B0–B4/C0–C2/D0–D3）是否必进最终报告 | 用户/Chief | 不阻塞 M0；决定 M1 之后选哪一档预算（中/大） |
 | QA Q8 | `docs/reviews/` 归属与生命周期（建议一次性产物，Chief 汇总后归档） | Chief | 不阻塞 M0 |
-| PC-004 金额 | M1 预算报批件：三档数字已在 `docs/EXPERIMENTS.md:303-308`，**待用户选定档位并批准**；未批不得跑 M1-2 | 用户 | **阻塞 M1-2** |
-| M0-5b / M0-7 / M1-0 | 未完工 | Dev | 阻塞 M0 收口与 M1 开工 |
+| PC-004 金额 | M1 预算报批件：三档数字已在 `docs/EXPERIMENTS.md:305-311`（单阶段 M1 = A 组 150 条 $18.4 ≈ ¥133；四组全量 600 条 $73.5 ≈ ¥533；跨阶段三档见 A.4），**待用户选定档位并批准**；未批不得跑 M1-2 | 用户 | **阻塞 M1-2** |
 | M0-2 | 可选（DSH spike） | Dev | 不阻塞 M1 |
 | R15 | 缓存键粒度（Tier②） | Dev（实现）/ Evaluator（口径） | M1-3 前必修 |
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | 无——`docs/REVIEW.md` 已由 Chief 提交（`0495b8b`），工作树干净（本次核对时） | — | — |
+| 未提交改动 | PM 文件全部已入库（HEAD `205a7f4`）；`docs/REVIEW.md` 有未提交改动（Reviewer 正在按 M1-0 `fc3b0de` 后状态改写 M0-5b/M0-7 复核结论，Chief 提交）。M1-0 已 DONE，A.3 原「M0-5b / M0-7 / M1-0 未完工」行已删除 | Reviewer / Chief | 随 Reviewer 收尾 |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -388,3 +387,10 @@
 - **M0 关键路径已收口，剩余 M0-2 可选**（DSH spike，不阻塞 M1）。M0-8 置 **DEVELOPING**（Chief）。
 - 8 条 MINOR 已登记 `docs/TASKS.md §4.1`：M0-5b 的 5 条（其中 MINOR 1 由 **Evaluator** 在 M1 报告前钉死工具成功率分母）、M0-7 的 3 条（**MINOR 2 = B/C/D 组前置**：`scripts/run_trace.py` 需接入 `retail_lab.agents.register_all()`，否则 `enhanced` factory 找不到）。
 - 附录 A 的「未提交改动」行改为「无」：`docs/REVIEW.md` 已提交，工作树干净。
+
+## 2026-11-24 21:20 附录 A 再对齐：删去已完工行、按实状态记未提交改动（PM）
+
+- A.3 删除「M0-5b / M0-7 / M1-0 未完工」行：三者已 DONE（`docs/REVIEW.md` `0495b8b`），留着会与 A.1 / TASKS 自相矛盾。
+- A.3「未提交改动」改为：PM 文件全部入库（HEAD `205a7f4`）；`git status --porcelain` 现有 `docs/REVIEW.md` 未提交改动——Reviewer 正在按 M1-0 `fc3b0de` 后的状态改写 M0-5b/M0-7 复核结论（0/0/5→0/0/6、0/0/3→0/0/4），提交后 TASKS §4.1 的 MINOR 条数与证据行号需再同步一次。
+- A.3 PC-004 金额行的 EXPERIMENTS 指针由 `:303-308` 改为 `:305-311`（Evaluator `4309ecc` 后表移到 7 列、起点 305），并补 M1 单阶段 $18.4 ≈ ¥133 的口径。
+- 依据：`git log --oneline -3` = `205a7f4` / `2d8c115` / `0495b8b`；`git status --porcelain` = `M docs/REVIEW.md`；`grep -n "所属里程碑\|四组全量" docs/EXPERIMENTS.md` = 305/307–311。
