@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -40,6 +41,30 @@ from retail_lab.upstream import (  # noqa: E402
 )
 
 SAVE_FLAGS = ("--save-to", "--output")
+JUDGE_BOOT_DIR = REPO_ROOT / "scripts" / "judge_boot"
+
+
+def _export_worker_env(record: dict) -> None:
+    """让每个 Python 子进程（benchmark worker）也吃到同一份 judge 覆盖。
+
+    `src/tau2/runner/cli.py:284-296` 在 benchmark 模式强制 workers>=1，
+    `controller.py:375-389` 用 `subprocess.Popen([sys.executable, "-m",
+    "tau2.runner.worker"], env=os.environ.copy())` 起独立进程；父进程的模块常量
+    传不过去，只能靠 PYTHONPATH 里的 `sitecustomize.py` + 配置 env。
+    """
+    config = {
+        "model": record["model"],
+        "args": record["args"],
+        "base_url": record["args"].get("api_base"),
+        "revision": record.get("revision"),
+        "api_key_source": record.get("api_key_source"),
+    }
+    os.environ["KARE_JUDGE_CONFIG"] = json.dumps(config, ensure_ascii=False)
+    parts = [str(JUDGE_BOOT_DIR), str(REPO_ROOT / "src")]
+    existing = os.environ.get("PYTHONPATH")
+    if existing:
+        parts.append(existing)
+    os.environ["PYTHONPATH"] = os.pathsep.join(parts)
 
 
 def _save_to_from_argv(argv: list[str]) -> str | None:
@@ -66,12 +91,23 @@ def main(argv: list[str] | None = None) -> int:
     # judge 必须在 CLI 之前覆盖：上游 `evaluator_nl_assertions.py:118/121` 调用时查模块全局。
     judge = apply_judge_override()
     require_judge_override()
+    _export_worker_env(judge)
     print(
         f"[run_tau2] judge={judge['model']} source={judge['source']} "
         f"api_base={judge['args'].get('api_base')} "
         f"api_key_present={judge['api_key_present']}",
         file=sys.stderr,
     )
+
+    dry_run = "--dry-run" in argv
+    help_only = "--help" in argv or "-h" in argv
+    if not judge["api_key_present"] and not (dry_run or help_only):
+        print(
+            "[run_tau2] judge key 缺失：设 KARE_GATEWAY_KEY / "
+            "RETAIL_LAB_JUDGE_API_KEY 后再跑（--dry-run 可免）",
+            file=sys.stderr,
+        )
+        return 3
 
     from retail_lab.agents import register_all
 

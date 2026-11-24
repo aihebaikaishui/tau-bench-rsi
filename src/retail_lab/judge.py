@@ -40,10 +40,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # `x-api-key` 或 `Bearer`），**不是** 服务端用的 Bedrock token。
 JUDGE_MODEL_DEFAULT = "anthropic/zai.glm-5"
 JUDGE_BASE_URL_DEFAULT = "http://127.0.0.1:8787"
-JUDGE_ARGS_DEFAULT: dict = {"temperature": 0.0}
+# 判分参数**沿用上游默认** `{"reasoning_effort": "low"}`（V2 §4.3.1 / TASKS M0-4 ⑤）：
+# 换 judge 模型可以，改判分参数不行——那会让结果与原论文口径不可比。
+# 8787 网关只把已知字段转成 Bedrock Converse，未知的 reasoning_effort 会被忽略，
+# 因此实际入参整份记进 `judge_record()["args"]`，不做隐式改写。
+JUDGE_ARGS_DEFAULT: dict = {"reasoning_effort": "low"}
 
 MODEL_ENV = "RETAIL_LAB_JUDGE_MODEL"
 BASE_URL_ENV = "RETAIL_LAB_JUDGE_BASE_URL"
+REVISION_ENV = "RETAIL_LAB_JUDGE_REVISION"
 # 客户端 key：先看专用变量，再看 kare-harness 网关约定变量，最后看文件变量。
 API_KEY_ENV = "RETAIL_LAB_JUDGE_API_KEY"
 GATEWAY_KEY_ENV = "KARE_GATEWAY_KEY"
@@ -138,13 +143,36 @@ def strip_json_fence(text: str | None) -> str | None:
     return text.strip()
 
 
+def _prompt_digest(messages, *, system_only: bool = False) -> str | None:
+    """按 §5.3 的 canonical 口径对 prompt 做 sha256（system_only 只取 system 段）。"""
+    import hashlib
+    import json
+
+    if not messages:
+        return None
+    parts = []
+    for message in messages:
+        role = getattr(message, "role", None)
+        content = getattr(message, "content", None)
+        if system_only and role != "system":
+            continue
+        parts.append({"role": role, "content": content})
+    if not parts:
+        return None
+    canonical = json.dumps(parts, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _record_call(kwargs: dict, reply) -> None:
     """记下一次 judge 调用的实际路由与用量（不含密钥）。"""
     raw = getattr(reply, "raw_data", None) or {}
     usage = getattr(reply, "usage", None) or {}
+    messages = kwargs.get("messages") or []
     _calls.append(
         {
             "call_name": kwargs.get("call_name"),
+            "prompt_sha256": _prompt_digest(messages),
+            "system_prompt_sha256": _prompt_digest(messages, system_only=True),
             "requested_model": kwargs.get("model"),
             "api_base": kwargs.get("api_base"),
             "response_model": raw.get("model"),
@@ -189,6 +217,7 @@ def apply_judge_override(
     model: str | None = None,
     args: dict | None = None,
     base_url: str | None = None,
+    revision: str | None = None,
 ) -> dict:
     """把 judge 常量换成 GLM-5 网关值，返回需写进 `frozen.json` 的记录。
 
@@ -200,6 +229,7 @@ def apply_judge_override(
 
     model = model or os.environ.get(MODEL_ENV) or JUDGE_MODEL_DEFAULT
     base_url = base_url or os.environ.get(BASE_URL_ENV) or JUDGE_BASE_URL_DEFAULT
+    revision = revision or os.environ.get(REVISION_ENV) or "unknown"
     if args is None:
         effective_args = dict(JUDGE_ARGS_DEFAULT)
     else:
@@ -228,6 +258,7 @@ def apply_judge_override(
         "is_upstream_default": False,
         "provider": provider,
         "model": model,
+        "revision": revision,
         "args": copy.deepcopy(effective_args),
         "upstream_original": copy.deepcopy(upstream_original),
         "applied_at": list(APPLIED_AT),
@@ -256,8 +287,19 @@ def require_judge_override() -> dict:
 
 
 def judge_record() -> dict | None:
-    """已生效的 judge 记录（未覆盖时 None），供 M0-4 `frozen.json` 使用。"""
-    return copy.deepcopy(_state) if _state is not None else None
+    """已生效的 judge 记录（未覆盖时 None），供 M0-4 `frozen.json` 使用。
+
+    `prompt_sha256` 取**第一次 judge 调用**时的 system prompt 摘要（每次调用都
+    一样）；还没有任何调用时为 None——不猜、不预先编 hash。
+    """
+    if _state is None:
+        return None
+    record = copy.deepcopy(_state)
+    if _calls:
+        record["prompt_sha256"] = _calls[0].get("system_prompt_sha256")
+    else:
+        record["prompt_sha256"] = None
+    return record
 
 
 def uninstall_generate_hook() -> None:

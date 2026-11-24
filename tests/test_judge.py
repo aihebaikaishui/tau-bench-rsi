@@ -76,6 +76,10 @@ def test_override_sets_both_modules_and_is_recorded(restore_judge):
     assert config.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
     assert evaluator.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
     assert record["args"]["api_base"] == "http://127.0.0.1:8787"
+    # 判分参数沿用上游默认（V2 §4.3.1）：不许改成 temperature
+    assert record["args"]["reasoning_effort"] == "low"
+    assert "temperature" not in record["args"]
+    assert record["revision"] == "unknown"
 
     # frozen.json 需要的记账字段（TASKS M0-4 ⑤）
     assert record["source"] == "runtime_override"
@@ -236,3 +240,69 @@ def test_generate_hook_is_idempotent_and_uninstalled(restore_judge):
 
     judge.uninstall_generate_hook()
     assert evaluator.generate is original
+
+
+# ------------------------------------------------- ⑧c worker 进程（B1 回归）
+
+JUDGE_BOOT_DIR = REPO_ROOT / "scripts" / "judge_boot"
+SRC_DIR = REPO_ROOT / "src"
+CHILD_CODE = (
+    "import tau2.evaluator.evaluator_nl_assertions as e; "
+    "print(e.DEFAULT_LLM_NL_ASSERTIONS, e.DEFAULT_LLM_NL_ASSERTIONS_ARGS)"
+)
+
+
+def _child_env(**extra):
+    import os
+
+    env = dict(os.environ)
+    env.pop("KARE_JUDGE_CONFIG", None)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(JUDGE_BOOT_DIR), str(SRC_DIR), env.get("PYTHONPATH", "")]
+    ).rstrip(os.pathsep)
+    env.update(extra)
+    return env
+
+
+def _run_child(code, env):
+    return subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True
+    )
+
+
+def _judge_config() -> str:
+    import json
+
+    return json.dumps(
+        {
+            "model": "anthropic/zai.glm-5",
+            "args": {"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"},
+            "base_url": "http://127.0.0.1:8787",
+            "revision": "zai.glm-5",
+        }
+    )
+
+
+def test_child_process_gets_override_via_sitecustomize():
+    """B1：worker 是独立解释器，靠 PYTHONPATH 的 sitecustomize 才能吃到覆盖。"""
+    result = _run_child(CHILD_CODE, _child_env(KARE_JUDGE_CONFIG=_judge_config()))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("anthropic/zai.glm-5 ")
+    assert "reasoning_effort" in result.stdout
+    assert "[judge_boot]" in result.stderr
+
+
+def test_child_process_without_config_keeps_upstream_default():
+    result = _run_child(CHILD_CODE, _child_env())
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("gpt-5.4-mini-2026-03-17 ")
+    assert "[judge_boot]" not in result.stderr
+
+
+def test_worker_module_import_gets_override():
+    """`python -m tau2.runner.worker` 的导入路径也必须有覆盖（只导入即退出）。"""
+    code = "import tau2.runner.worker; " + CHILD_CODE
+    result = _run_child(code, _child_env(KARE_JUDGE_CONFIG=_judge_config()))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("anthropic/zai.glm-5 ")
+    assert "[judge_boot]" in result.stderr

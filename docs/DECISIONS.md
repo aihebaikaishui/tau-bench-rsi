@@ -72,7 +72,9 @@
 - 日期：2026-11-24（M0-3b 返工）
 - 背景：Reviewer 的 BLOCKER——`ensure_locked()` 要求上游工作树干净，而换 judge 的唯一办法曾被写成「apply `configs/patches/0001-judge-glm5.patch`」，patch 一 apply 工作树就脏，门禁要么失效要么永远拒跑。
 - 决策：**不打文件 patch，改运行时覆盖**。`src/tau2/evaluator/evaluator_nl_assertions.py:3` 按值导入常量，但 `:118`/`:121` 是调用时查模块全局，所以覆盖 `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)` 即生效，`tau2.config` 同名常量同步改。实现集中在 `src/retail_lab/judge.py`，`scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用 `apply_judge_override()` 并 `require_judge_override()` 兜底。
-- 默认值：model `openai/zai.glm-5`、`api_base=http://127.0.0.1:8787/v1`、`temperature=0.0`（上游默认 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`，`config.py:49-50`）⇒ `is_upstream_default=false`；密钥只读 `OPENAI_API_KEY`。
+- 默认值：model `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、args 沿用上游 `{"reasoning_effort": "low"}`（上游默认 `gpt-5.4-mini-2026-03-17` + 同 args，`config.py:49-50`）⇒ `is_upstream_default=false`；密钥依次读 `RETAIL_LAB_JUDGE_API_KEY` / `KARE_GATEWAY_KEY` / `RETAIL_LAB_JUDGE_API_KEY_FILE`。
+- 2026-11-24 修订（Reviewer B1）：benchmark 模式强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`），`controller.py:375-389` 用 `subprocess.Popen([sys.executable, "-m", "tau2.runner.worker"], env=os.environ.copy())` 起独立解释器，父进程覆盖传不过去。补 `scripts/judge_boot/sitecustomize.py`：`run_tau2.py` 把该目录前插 `PYTHONPATH` 并设 `KARE_JUDGE_CONFIG`，子进程启动时自动 `apply_judge_override()`；配置非法/`retail_lab` 不可导入直接抛错。备选「改上游 controller 加启动器」被否（要动上游代码，违背门禁纪律）。
+- 2026-11-24 实测修正：8787 网关是 **Anthropic Messages 协议**（`/v1/messages` 200、`/v1/chat/completions` 404），故前缀用 `anthropic/`；GLM-5 输出带 ```json 围栏，需在 `generate` 包装里剥离，否则上游 `json.loads` 崩。
 - 备选：① 继续用文件 patch + 给门禁加「已登记 patch」豁免（被否：豁免条件靠人维护，等于自己削门禁）；② 用 `TAU2_*` 环境变量（被否：该版本没有 judge 相关环境变量，全仓 grep 为空）；③ fork 上游仓库并改常量（被否：违背「不修改上游」纪律，两份源码无法用 commit sha 对齐）。
 - 影响：`frozen.json` 的 judge 块必须来自 `judge_record()`（`model`/`args`/`source`/`is_upstream_default`/`upstream_original`/`applied_at`/`code_commit`/`api_key_source`）；`configs/patches/0001-judge-glm5.patch` 标记「不采用」只留档；Judge 行为与上游默认不同，M1 报告不得与官方榜单分数直接横比。
 - 状态：ACCEPTED

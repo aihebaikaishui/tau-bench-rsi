@@ -464,7 +464,7 @@ Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/e
 
 - 实现：`src/retail_lab/judge.py` — `apply_judge_override(model=None, args=None, base_url=None)`、`require_judge_override()`（未覆盖即报错，禁止静默落回上游默认）、`judge_record()`（给 M0-4 `frozen.json`）、`judge_calls()`（逐次调用记账）。
 - 入口：`scripts/run_tau2.py` 在 `tau2.cli.main()` **之前**调用，并打印生效模型。
-- 生效值：model `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、`temperature=0.0`；可用 `RETAIL_LAB_JUDGE_MODEL` / `RETAIL_LAB_JUDGE_BASE_URL` 覆盖。
+- 生效值：model `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、args `{"reasoning_effort": "low"}`（沿用上游默认）；可用 `RETAIL_LAB_JUDGE_MODEL` / `RETAIL_LAB_JUDGE_BASE_URL` / `RETAIL_LAB_JUDGE_REVISION` 覆盖。
 - 协议修正（2026-11-24 实测）：8787 网关暴露的是 **Anthropic Messages 协议**，`POST /v1/messages` → 200，`POST /v1/chat/completions` → **404**；无 key 时两者都 401。因此 LiteLLM 必须用 `anthropic/` 前缀，不能写 `openai/`。
 - 凭据：客户端 key 依次读 `RETAIL_LAB_JUDGE_API_KEY` → `KARE_GATEWAY_KEY` → `RETAIL_LAB_JUDGE_API_KEY_FILE`（文件内容），再导出到 provider 变量（`anthropic/` → `ANTHROPIC_API_KEY`）。代码/文档/日志不出现明文；记录只写 `api_key_source`（如 `env:KARE_GATEWAY_KEY`）与 `api_key_present`。注意 `/tmp/bedrock_token` 是**服务端** Bedrock token，不是网关客户端 key，拿它调 `/v1/messages` 一律 401。
 - `generate` 拦截（Chief m01010）：`apply_judge_override()` 会包装 `tau2.evaluator.evaluator_nl_assertions.generate`，同时解决两件事——① GLM-5 会把 JSON 包在 ```json 围栏里，上游 `evaluator_nl_assertions.py:123` 直接 `json.loads(content)` 必崩，所以先剥围栏；② 记下每次调用的 `requested_model`/`response_model`/`prompt_tokens`/`completion_tokens`/`upstream_cost_usd`/`fence_stripped`，供 `frozen.json` 对账。只改常量不改 `generate` 是不够的（常量只换模型名）。
@@ -474,6 +474,18 @@ Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/e
 **不采用：文件 patch**
 
 `configs/patches/0001-judge-glm5.patch`（sha256 `9838658deaa4670307a9f714b35c72a315021712e15497dadd088b8b9219e48f`，目标 `upstream/tau2-bench/src/tau2/config.py:49-50`，`git apply --check` 曾 exit 0）**只作留档与回退方案，不再 apply**。原因：`ensure_locked()` 要求上游工作树干净（ADR-0006），「patch 已登记就豁免脏树」会削掉门禁本身；patch 与本文件的 sha256 记录保留，供回退或审计。
+
+**worker 进程传播（Reviewer BLOCKER B1）**
+
+benchmark 模式强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`，`DEFAULT_BENCHMARK_WORKERS=1`），父进程经 `src/tau2/runner/controller.py:375-389 _spawn_worker` 用 `subprocess.Popen([sys.executable, "-m", "tau2.runner.worker", ...], env=os.environ.copy())` 起**独立解释器**——父进程的 `setattr` 覆盖传不过去，worker 会静默用上游默认 `gpt-5.4-mini-2026-03-17`，而 `frozen.json` 记的是 GLM-5。修法（不碰上游代码）：
+
+- `scripts/judge_boot/sitecustomize.py`：被 PYTHONPATH 前插后由 Python 启动时自动 import；只在 `KARE_JUDGE_CONFIG` 存在时调用 `apply_judge_override()`，配置非法或 `retail_lab` 不可导入就抛错（不允许静默落回默认）。
+- `scripts/run_tau2.py`：`_export_worker_env()` 把 `scripts/judge_boot` + `src` 前插进 `PYTHONPATH`，并把 `{"model","args","base_url","revision","api_key_source"}` 序列化进 `KARE_JUDGE_CONFIG`；`env=os.environ.copy()` 会继承。
+- 实测（2026-11-24）：带 `KARE_JUDGE_CONFIG` 的子解释器输出 `JUDGE= anthropic/zai.glm-5 {'reasoning_effort': 'low', 'api_base': 'http://127.0.0.1:8787'}` 且 stderr 有 `[judge_boot] pid=...`；不带 env 输出 `JUDGE= gpt-5.4-mini-2026-03-17`；`python -c "import tau2.runner.worker"` 同样打印 `[judge_boot]` 后正常退出。回归见 `tests/test_judge.py` 三条用例。
+
+**判分参数**：`args` 保留上游默认 `{"reasoning_effort": "low"}`（V2 §4.3.1 / TASKS M0-4 ⑤），不改成 `temperature=0.0`——只换模型、不改判分参数。8787 网关只转换已知字段，未知的 `reasoning_effort` 被忽略，整份入参照记进 `judge_record()["args"]`。
+
+**⑥ 真实路径验证的状态**：按 PC-014 / QA Q14 降级为「机制通过，M1-1 首冒烟关闭」，不算 M0-3b 阻塞项；M1-1 首冒烟后补一条 `experiments/<run>/trace.jsonl` 证据再关 ⑥。
 
 **关键取舍**
 

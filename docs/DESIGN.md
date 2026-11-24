@@ -395,14 +395,19 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 
 | 关注点 | 取值 |
 |---|---|
-| 实现 | `src/retail_lab/judge.py`：`apply_judge_override()` / `require_judge_override()` / `judge_record()` / `judge_calls()` / `install_generate_hook()` / `reset_for_tests()` |
+| 实现 | `src/retail_lab/judge.py`：`apply_judge_override()` / `require_judge_override()` / `judge_record()` / `judge_calls()` / `install_generate_hook()` / `reset_for_tests()`；`scripts/judge_boot/sitecustomize.py`（子进程引导） |
 | 生效位置（5 处） | `tau2.config.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`、`tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`、`tau2.evaluator.evaluator_nl_assertions.generate`（包装） |
-| 生效值 | `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、`temperature=0.0`；env `RETAIL_LAB_JUDGE_MODEL`/`_BASE_URL` 可覆盖 |
+| 生效值 | `anthropic/zai.glm-5`、`api_base=http://127.0.0.1:8787`、**args 沿用上游** `{"reasoning_effort": "low"}`；env `RETAIL_LAB_JUDGE_MODEL`/`_BASE_URL`/`_REVISION` 可覆盖 |
 | 网关协议 | 8787 是 **Anthropic Messages** 协议：`POST /v1/messages` 200、`/v1/chat/completions` 404 ⇒ 必须 `anthropic/` 前缀（2026-11-24 实测） |
-| 上游默认 | `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort": "low"}`（`config.py:49-50`）⇒ `is_upstream_default=false` |
+| 上游默认 | `gpt-5.4-mini-2026-03-17` + `{"reasoning_effort": "low"}`（`config.py:49-50`）⇒ `is_upstream_default=false`（只换模型、不改判分参数） |
 | 密钥 | 依次读 `RETAIL_LAB_JUDGE_API_KEY` / `KARE_GATEWAY_KEY` / `RETAIL_LAB_JUDGE_API_KEY_FILE`，导出到 `ANTHROPIC_API_KEY`；记录只写 `api_key_source` 与布尔 |
-| generate 包装 | 剥 ```json 围栏（上游 `evaluator_nl_assertions.py:123` 直接 `json.loads`）＋逐次记账（`response_model`/tokens/`upstream_cost_usd`/`fence_stripped`）；幂等且可卸载 |
+| generate 包装 | 剥 ```json 围栏（上游 `evaluator_nl_assertions.py:123` 直接 `json.loads`）＋逐次记账（`response_model`/tokens/`upstream_cost_usd`/`fence_stripped`/`prompt_sha256`）；幂等且可卸载 |
+| 记录补全 | `judge_record()` 带 `revision`（网关回传或 `unknown`，**不编造**）与 `prompt_sha256`（首次调用的 system prompt canonical sha256；未调用为 null） |
+| worker 传播 | benchmark 模式强制 `workers>=1`（`cli.py:284-296`）→ `controller.py:375-389` 起独立解释器；`run_tau2.py` 把 `scripts/judge_boot` 前插 `PYTHONPATH` 并设 `KARE_JUDGE_CONFIG`，`sitecustomize.py` 在子进程里 `apply_judge_override()`；无该 env 时什么都不做 |
+| 子进程失败策略 | `KARE_JUDGE_CONFIG` 非法或 `retail_lab` 不可导入 → 直接抛错（`RuntimeError`），不允许 worker 静默用上游默认 judge |
 | 入口 | `scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用，并 `require_judge_override()` 兜底（未覆盖即失败） |
 | 门禁失败退出码 | `run_tau2.py` 返回 2（与 `check_upstream.py` 一致） |
 
 `frozen.json` 的 judge 块直接嵌 `judge_record()`（字段见 §5.6），`file_patch` 恒为 `null`。`configs/patches/0001-judge-glm5.patch` 只留档，不 apply。
+
+**M0-3b ⑥（真实路径验证）的状态**：按 PC-014 / QA Q14 降级为「**机制通过，M1-1 首冒烟关闭**」。理由：⑥ 要求 `experiments/<run>/` 真实落盘，而仓库按纪律不提交 `experiments/` 产物，零付费阶段也没有评测预算；已有的机制证据是 ①入口注册顺序单测 ②`_run_save_paths` → `data/simulations/<name>/results.json` 静态解析＋`collect_new_runs` 回拷单测 ③worker 覆盖回归（父/子进程常量一致）。M1-1 首次 benchmark 冒烟后必须补一条真实 `experiments/<run>/trace.jsonl` 证据再关 ⑥，不得提前记 DONE。
