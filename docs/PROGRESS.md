@@ -269,10 +269,10 @@
 | M0-6 数据划分冻结 | **DONE** | `bc3134d`（冻结，15 文件 + build/verify 脚本 v2.0.0）、`8138257`（smoke 补 status 等 5 项）；`docs/REVIEW.md` :112、复看 :356；`data/splits/retail50/manifest.json` `status=FROZEN`/`frozen=true`；六份 sha256 见 TASKS M0-6 与 PC-003 |
 | M0-4 Trace 结构与单入口 | **ACCEPTANCE** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
 | M0-5a 指标口径定义 | **DONE** | `f687764`（`053183f` 后复审）；`docs/REVIEW.md` :366、:449、:476；文件 `docs/EXPERIMENTS.md` |
-| M0-5b 评估器骨架实现 | **DONE** | `c96bc48`；`docs/REVIEW.md:1079`（0/0/5，5 条 MINOR 转 TASKS §4.1） |
-| M0-7 架构文档 + ADR | **DONE** | `7e83ba9`；`docs/REVIEW.md:1036`（0/0/3，MINOR 2 = B/C/D 组前置：trace 入口要接 `register_all()`）；产出 `docs/DESIGN.md`、`docs/DECISIONS.md` | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
+| M0-5b 评估器骨架实现 | **DONE** | `c96bc48`；`docs/REVIEW.md:1035`（0/0/**6**，MINOR 转 TASKS §4.1） |
+| M0-7 架构文档 + ADR | **DONE** | `7e83ba9`；`docs/REVIEW.md:1007`（0/0/**4**，其中 ② = B/C/D 组前置：trace 入口要接 `register_all()`）；产出 `docs/DESIGN.md`、`docs/DECISIONS.md` | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
-| M1-0 M1 前置项（frozen 字段语义与可审计性） | **DONE**（`fc3b0de` 复审 0/0/0） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
+| M1-0 M1 前置项（frozen 字段语义与可审计性） | **DONE**（`fc3b0de` 复审 0/0/**2**，`docs/REVIEW.md:1065`） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
 | M0-8 M0 收口报告 | **DEVELOPING（Chief 唯一负责人）** | 输入即本附录。**`docs/STARTUP_REPORT.md` 的处置（Chief 2026-11-24）**：在 M0-8 定稿时并入正式报告、原文件标 `SUPERSEDED`，不留两份事实（PM 不自行改动该文件） |
 
 ### A.2 计划审查的结论与闭合情况
@@ -381,11 +381,11 @@
 ## 2026-11-24 M0 关键路径收口：M0-5b / M0-7 / M1-0 全部 DONE（PM）
 
 - 依据：Chief 转达 Reviewer 结论，`docs/REVIEW.md` 提交于 `0495b8b`。
-- **M0-5b DONE**（`docs/REVIEW.md:1079`，`c96bc48`）：0 BLOCKER / 0 MAJOR / 5 MINOR；官方评分函数复用、TSR/pass^k 剔除、成本与 trace 对账、未测指标显式化均达标。
-- **M0-7 DONE**（`:1036`，`7e83ba9`）：0/0/3 MINOR；架构图、边界表、Adapter 签名、注册时机、五条不变量与四份 ADR 可核，`file:line` 抽查 23 处全命中，DSH 部分保持假设口吻。
-- **M1-0 DONE**（`:1081`，`fc3b0de`）：首审 1 MAJOR → 复审 0/0/0，**无残留**（frozen 语义、argv、汇率读 `configs/fx.yaml`、`prompt_sha256` 均已落地）。
+- **M0-5b DONE**（`docs/REVIEW.md:1035`，`c96bc48`）：0 BLOCKER / 0 MAJOR / 6 MINOR；官方评分函数复用、TSR/pass^k 剔除、成本与 trace 对账、未测指标显式化均达标。
+- **M0-7 DONE**（`:1007`，`7e83ba9`）：0/0/4 MINOR；架构图、边界表、Adapter 签名、注册时机、五条不变量与四份 ADR 可核，`file:line` 抽查 23 处全命中，DSH 部分保持假设口吻。
+- **M1-0 DONE**（`:1065`，`fc3b0de`）：首审 1 MAJOR → 复审 0/0/2 MINOR（frozen 语义、argv、汇率读 `configs/fx.yaml`、`prompt_sha256` 均已落地；残留 2 条为 user 侧参数契约与 agent 采样参数未进 CLI）。
 - **M0 关键路径已收口，剩余 M0-2 可选**（DSH spike，不阻塞 M1）。M0-8 置 **DEVELOPING**（Chief）。
-- 8 条 MINOR 已登记 `docs/TASKS.md §4.1`：M0-5b 的 5 条（其中 MINOR 1 由 **Evaluator** 在 M1 报告前钉死工具成功率分母）、M0-7 的 3 条（**MINOR 2 = B/C/D 组前置**：`scripts/run_trace.py` 需接入 `retail_lab.agents.register_all()`，否则 `enhanced` factory 找不到）。
+- **12 条 MINOR** 已登记 `docs/TASKS.md §4.1`（终稿 `d8d4783`）：M0-5b 6 条（① 由 **Evaluator** 在 M1 报告前钉死工具成功率分母）、M0-7 4 条（**② = B/C/D 组前置**：`scripts/run_trace.py` 需接入 `retail_lab.agents.register_all()`，否则 `enhanced` factory 找不到）、M1-0 2 条（user 侧 `is_upstream_default` 只比模型；agent 采样参数未进 CLI，M1-2 前决定）。
 - 附录 A 的「未提交改动」行改为「无」：`docs/REVIEW.md` 已提交，工作树干净。
 
 ## 2026-11-24 21:20 附录 A 再对齐：删去已完工行、按实状态记未提交改动（PM）
@@ -394,3 +394,9 @@
 - A.3「未提交改动」改为：PM 文件全部入库（HEAD `205a7f4`）；`git status --porcelain` 现有 `docs/REVIEW.md` 未提交改动——Reviewer 正在按 M1-0 `fc3b0de` 后的状态改写 M0-5b/M0-7 复核结论（0/0/5→0/0/6、0/0/3→0/0/4），提交后 TASKS §4.1 的 MINOR 条数与证据行号需再同步一次。
 - A.3 PC-004 金额行的 EXPERIMENTS 指针由 `:303-308` 改为 `:305-311`（Evaluator `4309ecc` 后表移到 7 列、起点 305），并补 M1 单阶段 $18.4 ≈ ¥133 的口径。
 - 依据：`git log --oneline -3` = `205a7f4` / `2d8c115` / `0495b8b`；`git status --porcelain` = `M docs/REVIEW.md`；`grep -n "所属里程碑\|四组全量" docs/EXPERIMENTS.md` = 305/307–311。
+
+## 2026-11-24 Reviewer 三段复核终稿（`d8d4783`）：MINOR 数改为 12 条（PM）
+
+- Reviewer 重写终稿，MINOR 数变化：**M0-5b 6 条**（原 5）、**M0-7 4 条**（原 3）、**M1-0 2 条**（原 0，新增 user 侧 `is_upstream_default` 只比模型不比参数、agent 采样参数未进 CLI），合计 **12 条**，全部不阻塞 M0-8。
+- TASKS §4.1 整表重写为 12 条，带负责人与时点：M0-5b ① 归 Evaluator（M1 报告前钉死工具成功率分母）、M0-7 ② = B/C/D 组前置（trace 入口接 `register_all()`，最迟 M2-1）、M1-0 ② 归 Dev（M1-2 前决定是否补 CLI）。
+- 三个 DONE 行的证据行号改为终稿位置：M0-5b `docs/REVIEW.md:1035`、M0-7 `:1007`、M1-0 `:1065`；MINOR 数同步（6 / 4 / 2）。附录 A.1 一并更新。
