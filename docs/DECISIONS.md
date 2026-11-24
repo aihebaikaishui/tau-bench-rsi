@@ -67,6 +67,15 @@
 - 锁定时的实际索引（`uv sync` 环境变量，2026-11-24）：`UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple`、`UV_CACHE_DIR=$PWD/upstream/tau2-bench/.uv-cache`；生成的 `uv.lock` 中 `registry = "https://mirrors.aliyun.com/pypi/simple"` 共 82 处、包文件 URL 前缀 `https://mirrors.aliyun.com/pypi/packages` 共 1703 处，`pypi.org` 出现 0 次。复原到官方源需在可访问 pypi.org 的机器上 `uv lock --default-index https://pypi.org/simple` 重生成并复核 sha。
 - 状态：ACCEPTED
 
+## ADR-0007 写 trace 的唯一入口是 `scripts/run_trace.py`（in-process 直调 `run_simulation`）
+
+- 日期：2026-11-24（M0-4 ④，与 DESIGN §5.11 同步）
+- 背景：`tau2 run --benchmark text` 在 benchmark 模式下强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`，`DEFAULT_BENCHMARK_WORKERS=1`、`src/tau2/config.py:319`），`batch.py:1074-1078` 走 `drive_batches()` → `controller.py:375-389 _spawn_worker` 起独立子进程。我们的 `judge_calls()`、成本记账、`Environment` 引用都是**父进程内存状态**，子进程里产出的消息回不来，`judge_call` 记录与 `cost_by_role.judge` 会静默为空；`--save-to` 也只落上游 `data/simulations/<run>/results.json`（`batch.py:1226-1227`），不是可校验的 trace。
+- 决策：产出 trace 只允许 `scripts/run_trace.py`——进程内直接构造 `build_text_orchestrator()`（`src/tau2/runner/build.py:570`）并调 `run_simulation()`（`src/tau2/runner/simulation.py:20`），一进程一 run；`--benchmark` 路径明确**不产 trace**，只用于人工探索。脚本启动即校验 `task_ids ⊆ 冻结划分`（`data/splits/retail50/`）且 Test 必须是整份 50 条，不符 exit 2。
+- 备选：① 继续用 `--benchmark` + 事后从 `results.json` 反推 trace（被否：无 judge 记账、无逐消息成本、无 DB 快照）；② 改成 `--workers 0` 让上游跑单进程（被否：`cli.py:284-296` 强制 ≥1，要改上游）；③ 在 worker 内部自己写 trace（被否：多进程并发追加同一 JSONL，行序与 `trace_sha256` 不可复现）。
+- 影响：`docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令需由 PM 走 PC 改成 `scripts/run_trace.py`（跨文件，Dev 不改）；`tau2 run` 仍保留给人工探索，但其输出不得进报告当证据。
+- 状态：ACCEPTED（M0-4 ④ 已按此实现）
+
 ## ADR-0008：judge 换 GLM-5 用运行时覆盖，不改上游文件
 
 - 日期：2026-11-24（M0-3b 返工）
@@ -103,4 +112,31 @@
   5. `code` 块补 `project_status_sha256` / `project_status_excluded=["experiments/**"]` / `project_status_n`，让「只动了未跟踪文档」与「跑了未提交代码」可区分；`upstream.clone_date` 改名 `commit_committed_at`（它存的是上游 HEAD 的提交时间）。
 - 备选：① 把 `is_upstream_default` 拆成两个键（如 `model_is_default` + `impl_is_default`）（被否：M0 已入库的证据 schema 与 Reviewer 已复核的字段表要重构，收益不足以抵消改动面）；② 汇率留在 `pricing.yaml`（被否：价目表管 token 单价，汇率是另一类外部事实，混在一起会让 `price_table_version` 语义变宽）；③ 预算上限写默认 `20`（被否：默认值会让未来别的 run 继承一个用户没批过的上限）。
 - 影响：`docs/DESIGN.md §5.6` 已同步字段与语义；两份已入库的标定 `frozen.json` 是不可变证据，**不按新语义改写**，差异由 Evaluator 在 `docs/EXPERIMENTS.md` 加更正注记；`configs/fx.yaml` 成为汇率唯一来源。
+- 状态：ACCEPTED
+
+## ADR-0011：业务工具由 Orchestrator 独占执行，Adapter 只产消息
+
+- 日期：2026-11-24（M0-7）
+- 背景：M0 的 B2 BLOCKER——τ²-bench 的 Agent 只接收/产出消息，工具统一由 Orchestrator 执行（`src/tau2/orchestrator/orchestrator.py:931` 调 `_execute_tool_calls`，实现在 `:327`，最终落到 `Environment.make_tool_call`，`src/tau2/environment/environment.py:158`）。而带内建 loop 的 Runtime（DSH、Cursor 类 agent）默认自己执行工具，两者叠加会让同一业务工具跑两次：DB 双写、`env_assertions` 与 `reward_breakdown` 全错，成本也翻倍。
+- 决策：**Orchestrator 是唯一业务工具执行点**。任何 Adapter（A/B/C/D 组）只允许：读 `tools` + `domain_policy` 构造自己的上下文、返回 `AssistantMessage`（可带 `tool_calls`）、维护自己的状态。Adapter 内不得调用 `Environment.make_tool_call`、不得直接改任务 DB；需要「看到工具回执」时，只能等 Orchestrator 把 `ToolMessage` 作为下一条输入喂回来（`base_agent.py:52` 的 `HalfDuplexAgent` 就是这么定义的）。
+- 备选：① 让 DSH 接管执行、把 MCP 工具绑到同一个 task `Environment`（被否：DSH 的 `generate_next_message` 是同步单轮调用，执行循环在 Runtime 内不可中断，回执无法回到 Orchestrator；且双执行风险不可控）；② 双轨（DSH 执行后把结果回灌成 `ToolMessage` 再让 Orchestrator 跳过执行）（被否：要改上游 `_execute_tool_calls`，违背零改动纪律）；③ 给 Adapter 一份只读 DB 直连做「事实核对」（被否：等于绕过工具与政策层，判分与轨迹不一致）。
+- 影响：C 组 DSH Adapter 必须以「纯决策器」模式接入（DESIGN §4.2 的待验证假设第 1 条）；Retail MCP Server 即使引入，也只用于让 Runtime 发现工具清单，工具实现应为只读或空实现，不得写 DB；`tests/` 与单测里任何 Adapter 都不允许引用 `Environment`。
+- 状态：ACCEPTED
+
+## ADR-0012：M0 不实现 DSH Adapter，M1 只用原生 Runtime；DSH 相关一律标「待验证假设」
+
+- 日期：2026-11-24（M0-7）
+- 背景：M0-2（DSH 接入调研）仍是 TODO，而 M0 关键路径是 M0-3a → M0-1 → M0-3b → M0-4 → M0-5b → M0-8（`docs/TASKS.md:64`）。若为了「架构图完整」先写一个未经运行验证的 DSH Adapter，会把平台假设当成事实写进 DESIGN，M1/M2 返工成本更高。
+- 决策：M0 的交付范围只含 A 组（原生 `llm_agent`）与 B 组（`enhanced`）骨架；C/D 组在 DESIGN 里保留**接口位置**与**待验证假设表**（§4.2），每条假设标注验证方式与目标时点（M1-1 前），不写实现细节、不写「已支持」。
+- 备选：① M0 内做完 DSH 最小可用 Adapter（被否：M0-2 未启动，DSH 会话/hook/工具接口均未核实，写出来的代码只能靠 mock 测，等于自欺）；② 干脆从架构图里删掉 C/D 分支（被否：D 组是本项目「自进化」主张的核心，删掉会让架构图与项目目标脱节）；③ 用「DSH 官方文档」当依据写死接口（被否：文档版本与运行版本可能不一致，违反「接口以锁定版本源码 file:line 为证」）。
+- 影响：`docs/DESIGN.md §4.2` 的四个假设在 M1-1 前必须关闭（或降级为不采用）；M1 的实验规模与预算按 A/B 两组算，C/D 组不占 M1 预算；M0-8 启动报告需写明「C/D 组方案待 M1 验证」。
+- 状态：ACCEPTED
+
+## ADR-0013：指标层只读 trace、复用官方判定函数，不复制也不整管线调用
+
+- 日期：2026-11-24（M0-7，与 M0-5b 实现一致）
+- 背景：M0-5a 定版口径要求 TSR ≡ 官方 `pass_hat_1` 任务 macro；上游有两条现成路径：直接 `from tau2.metrics.agent_metrics import is_successful, pass_hat_k`，或调 `AgentMetrics.compute_metrics` 整管线。后者入参是上游 `Results`（`data/simulations/<run>/results.json` 的模型），而本项目的 trace 记录结构自建，且我们需要单列 infra-error、成本自算、显式未测项。
+- 决策：指标层**只读 trace**，直接复用官方两个纯函数——`is_successful(reward)`（`src/tau2/metrics/agent_metrics.py:12`）与 `pass_hat_k(num_trials, success_count, k)`（`:113`）——不复制公式、不改容差；不调 `AgentMetrics.compute_metrics` 整管线。等价性用单测对拍（`TSR == mean(pass_hat_k(n_trials, success_count, 1))`）。
+- 备选：① 自己重写 `is_successful`/`pass_hat_k`（被否：两份公式必然漂移，且官方口径改动时我们不会知道）；② 直接调 `compute_metrics` 并把 trace 转成上游 `Results`（被否：要为 trace→Results 写一层易错的适配，且官方管线会替我们决定缺失值与 infra 处理方式，违背「不可测记 null 不记 0」）；③ 只报过程指标、不报 TSR（被否：TSR 是官方 gate）。
+- 影响：`src/retail_lab/metrics.py` 的入参固定为已校验的 trace 记录；官方 `pass_hat_k` 升级导致签名变化时，`tests/test_metrics.py` 的对拍用例立即失败（这是有意设计）；报告里引用官方榜单数字时必须声明「我们用 trace 复算，口径见 M0-5a」。
 - 状态：ACCEPTED

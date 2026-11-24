@@ -4,39 +4,132 @@
 
 ## 1. 总体分层
 
+> 状态：M0-7 定稿（2026-11-24）。上游依据：`upstream/tau2-bench` @ `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`，下文 `file:line` 均指该版本；仓库内路径指本项目。
+
 ```
-τ²-bench Orchestrator（任务调度 + User Simulator + 官方 Evaluator）
-        │  统一 Agent 接口
-        ├── agents/baseline   → τ²-bench 原生 LLMAgent
-        ├── agents/enhanced   → 原生 Agent + 算法增强（B）
-        └── agents/dsh        → DSH Runtime 适配层（C/D）
-                    │
-                    ├── MCP Client ── Retail MCP Server ── Retail Tools / DB
-                    ├── Context / Skills / Policy Guard
-                    └── Trace 事件
+┌──────────────────────── 上游运行层（不改一行） ────────────────────────┐
+│ tau2.runner.build.build_text_orchestrator    src/tau2/runner/build.py:570
+│   ├── build_environment   build.py:55   →  Environment + 任务 DB/政策
+│   ├── build_agent         build.py:100  →  按 registry 名字造 Adapter
+│   └── build_user          build.py:180  →  官方 User Simulator
+│ Orchestrator.step()                src/tau2/orchestrator/orchestrator.py:840
+│   └── _execute_tool_calls()        orchestrator.py:327（唯一执行点，调用点 :931）
+│ Environment.make_tool_call()       src/tau2/environment/environment.py:158
+│ tau2.evaluator.evaluate_simulation src/tau2/evaluator/evaluator.py:89（官方 Reward）
+└────────────────────────────────────────────────────────────────────────┘
+                              │ 统一 Agent 接口（HalfDuplexAgent）
+                              │ src/tau2/agent/base_agent.py:52
+        ┌─────────────────────┼──────────────────────┐
+        ▼                     ▼                      ▼
+┌───────────────┐   ┌──────────────────┐   ┌──────────────────────────┐
+│ A 组 baseline │   │ B 组 enhanced    │   │ C/D 组 DSH Adapter       │
+│ 原生 LLMAgent │   │ EnhancedLLMAgent │   │ 【待验证假设：M0-2 未做】│
+│ llm_agent.py:54│  │ src/retail_lab/  │   │ 见 §4.2                  │
+│               │   │ agents/__init__.py│  │                          │
+└───────────────┘   └──────────────────┘   └──────────────────────────┘
+                              │ 只产出 AssistantMessage，不执行工具（ADR-0011）
+                              ▼
+┌──────────────── 本项目记录与复算层（只读上游产物） ────────────────────┐
+│ scripts/run_trace.py   in-process 驱动 + 两阶段写 frozen/trace
+│   ├── retail_lab.upstream.ensure_locked   scripts/check_upstream.py 门禁
+│   ├── retail_lab.judge.apply_judge_override  judge 换模型（运行时覆盖）
+│   ├── retail_lab.trace  schema + V1–V14 校验 + run 级 trace_sha256
+│   └── retail_lab.artifacts  产物回拷 experiments/
+│ scripts/metrics.py → retail_lab.metrics  TSR / pass^k / 过程指标（只读 trace）
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 2. 模块边界（待 M0 确认）
+三层之间的两条铁律：
 
-| 模块 | 职责 | 不负责 |
+1. **上游运行层与记录层之间是单向的**：记录层只读上游对象（`SimulationRun`/`Environment`），从不改写上游状态；唯一允许的「写」是 `retail_lab.judge` 对上游模块全局量的运行时覆盖，且必须在 `frozen.judges` 里留痕（ADR-0008）。
+2. **Adapter 与工具之间是单向的**：Adapter 只返回 `AssistantMessage`（可带 `tool_calls`），工具由 Orchestrator 执行（ADR-0011）。
+
+## 2. 模块边界（负责 / 不负责）
+
+| 模块 | 负责 | 不负责（明确排除） | 代码位置 |
+|---|---|---|---|
+| 上游运行层 Orchestrator | 用户交互、轮次推进、**唯一**的业务工具执行、结束判定 | 不做客服策略推理；不写 trace；不判分 | `src/tau2/orchestrator/orchestrator.py:840` |
+| 上游 User Simulator | 扮演用户、按任务脚本施压/退让 | 不代表被测 Agent 决策 | `src/tau2/runner/build.py:180` |
+| 上游 Evaluator | 官方 `RewardInfo`（DB / NL / Communicate / Action） | 不做过程指标；不做统计口径 | `src/tau2/evaluator/evaluator.py:89` |
+| Agent Adapter（A/B 组） | 把「一条输入消息 + 状态」变成 `AssistantMessage`；持有自己的记忆/检索/技能 | **不执行工具**；不写 DB；不改上游文件；不直接写 trace | `src/retail_lab/agents/__init__.py`、上游 `src/tau2/agent/llm_agent.py:54` |
+| DSH Adapter（C/D 组） | 把同一个 `generate_next_message` 转成 DSH Runtime 的会话轮次 | 同上；且**不接管**工具执行循环 | 未实现，见 §4.2 |
+| Retail MCP Server | 仅当 C/D 组需要「工具可发现」时，把业务工具以只读/空实现暴露给 Runtime | 不持有任务 DB 真值（真值在 Environment）；不替代 Orchestrator 执行 | 未实现，见 §4.2 |
+| trace 记录层 | schema 定义、记录落盘、`validate_trace` 自检、run 级 `trace_sha256` | 不判分、不解释指标、不修改上游消息对象 | `src/retail_lab/trace.py`、`scripts/run_trace.py` |
+| 指标层 | 按 M0-5a 口径从 trace 复算 TSR / `pass^k` / 过程指标 | 不改官方 Reward；不重新评判轨迹内容；不读数据集以外的真值 | `src/retail_lab/metrics.py`、`scripts/metrics.py` |
+| judge 覆盖层 | 运行时把 NL 断言判分模型/参数换成本项目批准值，并记账 | 不改上游文件、不改判分逻辑、不改 prompt 结构 | `src/retail_lab/judge.py`、`scripts/judge_boot/sitecustomize.py` |
+| 上游锁定门禁 | 断言 HEAD == 锁定 commit、工作树干净 | 不做版本升级、不自动 stash/重置 | `src/retail_lab/upstream.py` |
+| 产物归档 | 把上游 `data/simulations/<run>` 回拷到 `experiments/` | 不筛结果、不改 results.json | `src/retail_lab/artifacts.py` |
+| 数据划分 | 维护本仓库冻结划分 `data/splits/retail50/*.json` 与 sha 校验 | 不改上游 `data/tau2/**` 数据集 | `data/splits/retail50/` |
+
+## 3. Adapter 接口签名（以锁定版本源码为准）
+
+### 3.1 必须实现的接口
+
+上游基类 `HalfDuplexAgent`（`src/tau2/agent/base_agent.py:52`）要求两个方法：
+
+```python
+# 构造：tools / domain_policy 由上游注入
+def __init__(self, tools: list[Tool], domain_policy: str): ...   # base_agent.py:70
+
+# 初始化状态
+def get_init_state(
+    self, message_history: Optional[list[Message]] = None
+) -> AgentStateType: ...                                        # llm_agent.py:94
+
+# 单步：输入一条 UserMessage/ToolMessage，返回一条 AssistantMessage + 新状态
+def generate_next_message(
+    self, message: ValidAgentInputMessage, state: AgentStateType
+) -> tuple[AssistantMessage, AgentStateType]: ...                # llm_agent.py:115
+```
+
+- `stop()` 是可选钩子，默认空实现（`base_agent.py:75`），本项目不依赖它。
+- 返回的 `AssistantMessage` 必须通过上游 `message.validate()`（`src/tau2/data_model/message.py:284`）：至少有 `content` 或 `tool_calls` 之一；上游约定两者不同时出现（`src/tau2/agent/AGENTS.md:37`，代码层面无硬校验）。
+
+### 3.2 注册签名
+
+```python
+# 上游注册表：同名重复注册会 raise ValueError
+registry.register_agent_factory(
+    factory: Callable, name: str, task_filter=None, metadata=None
+)                                                              # src/tau2/registry.py:112
+
+# 工厂调用形式（build_agent 以关键字传参）
+factory(tools=..., domain_policy=..., llm=..., llm_args=..., task=..., ...)
+                                                               # src/tau2/runner/build.py:100,166
+```
+
+- `--agent` 的 `choices` 在 argparse 构造时就求值（`src/tau2/cli.py:79-83`）⇒ 自定义 Agent **必须在** `tau2.cli.main()` 之前注册；本项目唯一入口 `scripts/run_tau2.py` 就是为此存在（`src/retail_lab/agents/__init__.py` 文档串）。
+- 本项目 B 组实现：`create_enhanced_agent(tools, domain_policy, **kwargs)`，注册名 `enhanced`（`src/retail_lab/agents/__init__.py`）。
+
+### 3.3 Adapter 不变量（写代码时必须守）
+
+| 不变量 | 依据 | 违反后果 |
 |---|---|---|
-| Orchestrator | 用户交互、任务级调度、结束判定 | 不做客服轮次内的推理 |
-| Agent Adapter | 把 Orchestrator 的轮次请求转成对应 Runtime 调用 | 不重复执行业务工具 |
-| Retail MCP Server | 暴露零售业务工具，绑定当前任务的唯一 DB 状态 | 不做权限与政策判定 |
-| Verifier | 结果/过程/质量三层独立评估 | 不改官方 Reward |
+| Agent **不执行**工具，只返回 `tool_calls` | `orchestrator.py:931` 统一调 `_execute_tool_calls`；`environment.py:158` 只管单次调用 | 同一业务工具被跑两次，DB 双写、断言与成本全错 |
+| 一条消息内 `content` 与 `tool_calls` 不同时出现 | `src/tau2/agent/AGENTS.md:37` | 上游部分路径只读 `content`，工具被静默丢弃 |
+| 每个任务独立 `Environment`（独立 DB 状态） | `build_environment` 逐任务构造 `build.py:55` | 跨任务串数据，Reward 失效（AGENTS.md §7 禁止） |
+| Adapter 不直接写 trace | 记录层在 `run_trace.py` 统一落盘 | 并发写导致 `trace_sha256` 对不上（曾发生 E-V2） |
+| 多进程 worker 内的 judge 也必须被覆盖 | `src/tau2/runner/controller.py:375-389` `_spawn_worker` 起独立进程 | 父进程 glm-5、子进程上游默认模型（M0-3b B1） |
 
-## 3. 关键约束
+## 4. 关键约束与待验证假设
+
+### 4.1 关键约束（已由代码与运行验证）
 
 - 每个评测任务独立 Session 与业务数据库状态，禁止跨任务读写。
-- 工具调用必须只执行一次：Orchestrator 与 DSH 不得重复执行同一业务工具。
-- 过程轨迹必须完整记录（工具名、参数、回执、耗时），不能只留最终回复。
+- 工具调用只执行一次，Orchestrator 是唯一执行点（§3.3 第一条）。
+- 过程轨迹必须完整落盘并可离线复算：trace 只由 `scripts/run_trace.py` 产出（DESIGN §5.11）；`--benchmark` 多 worker 路径不产 trace。
+- 上游零改动：`ensure_locked()` 在有未提交改动时直接拒绝运行（`src/retail_lab/upstream.py`，退出码 2）；judge 换模型走运行时覆盖（ADR-0008），子进程靠 `scripts/judge_boot/sitecustomize.py` 继承，失败即 `os._exit(78)`。
 
-## 4. 待 M0 填充
+### 4.2 DSH 部分：**待验证假设**（M0-2 未完成，不得当作事实）
 
-- τ²-bench 版本与 CLI 真实参数（M0-1 已产 `docs/M0-UPSTREAM.md`）
-- 自定义 Agent 注册机制（`src/tau2/agent`）的确切接口
-- DSH Python SDK 的会话/工具/hook 接口
-- ~~Trace schema 字段表~~ → 见 §5（M0-4 设计稿 v1，2026-11-24）
+以下为设计意图，尚无任何代码或运行证据；写 M1/M2 方案时必须重新核实 DSH 的会话、工具与 hook 接口：
+
+| 假设 | 当前状态 | 验证方式（M1-1 前） |
+|---|---|---|
+| DSH Runtime 能作为「纯决策器」接入 `generate_next_message`，不自行执行工具 | 待验证 | 读 DSH 会话 API，跑一条只含 `tool_calls` 的轮次看是否越权执行 |
+| 需要 Retail MCP Server 才能让 Runtime 看到工具清单 | 待验证 | 若 Runtime 支持在 prompt 内声明工具则不引入 MCP |
+| DSH 的 hook 能覆盖 judge 调用与成本记账 | 待验证 | 与 `retail_lab.judge.install_generate_hook()` 对拍 |
+| `--workers>0` 时 DSH 的进程内状态（MCP 连接、hook）可跨进程继承 | 已知风险 | 目前只用 in-process `run_trace.py`；多 worker 需另行设计 |
 
 ---
 
