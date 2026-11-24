@@ -337,3 +337,31 @@ ALL CHECKS PASSED
 | M0-4 入口唯一性 | `7f8b32d`、`d3c9b74` | `docs/DESIGN.md §5.11`、`scripts/run_trace.py` | 禁止 `tau2 run --benchmark text` 产 trace（worker 丢 judge 记账） | Reviewer |
 | V2 计划审核 | `89384e2` | 本文件「V2 计划审核」节 | 与 manifest 逐项实测一致；M-1…M-5、D-1/D-2 | Reviewer / PM |
 | 三层可复算 | `bc3134d`、`67b5820`、`c0764d6` | 本文件「评估口径：三层可复算性」 | ①确定性 0 差异、②缓存复算 0 差异（键含 assertion_index/run 作用域）、③judge 只报翻转率 | Reviewer / Dev（M1-3 后） |
+
+## M0-5b `metrics.py` 独立一致性核验（Evaluator，2026-11-24）
+
+对象 `src/retail_lab/metrics.py`（commit `904869a`，419 行）；官方对照 `upstream/tau2-bench/src/tau2/metrics/agent_metrics.py`。只读核验、未改代码；构造边界 trace 实跑 `compute_metrics`（venv：`.venv/bin/python`，环境变量 `PYTHONPATH=src:upstream/tau2-bench/src`）。结论：**口径一致，无条件通过项，3 条 MINOR**。
+
+### 一致的部分（实测）
+
+| 边界 | 实测结果 | 与官方对照 |
+|---|---|---|
+| 成功判定 | `is_successful(0.9999995)=True`、`(0.999998)=False`、`(1.000002)=False` | 直接 import 官方 `is_successful`（`agent_metrics.py:12-16`），无二次实现 |
+| pass^k 公式 | `pass_hat_k(3,2,3)=0.0`；手工核对混合 trial 例 | 直接 import 官方 `pass_hat_k`（`:118-132`） |
+| TSR | 混合例：任务 a 3 trials 2 成功、b 2 trials 2 成功 → TSR `0.8333`、pass^2 `0.6667` | 与官方 `pass_hat_1` 任务 macro 手算一致；`avg_reward` 另给 pooled `0.8`（官方 `df.reward.mean()`），文档明写 pooled 不当 TSR |
+| infra 剔除 | 仅按 `error.kind=="infrastructure_error"` 剔除；trace V11 禁止 reward 与 infra 同 key（`trace.py:543-562`） | 等价于官方 `termination_reason != INFRASTRUCTURE_ERROR` 过滤 |
+| 全 infra | `excluded_tasks` 全列、不进 TSR 分母、`pass^k` 记 N/A、不记 0 | 官方全 infra 返回 `pass_hat_ks={}`、`avg_reward=0.0`；**偏差见 M-2** |
+| `max_steps=0.0` | `evaluated=False, reward=0.0` 仍计入 `n_valid_trials=2`、TSR `0.5` | 与官方一致（只剔 infra，max_steps 的 0 留在分母） |
+| `evaluated=False` | 不影响判定（只用 reward 值）；只在 trace 侧计 `n_not_evaluated` | 与官方一致（官方不读该字段） |
+| 单任务多 trial | 1 任务 3 trials、2 成功 → `pass_hat_3=0.0` | 官方 `C(2,3)/C(3,3)=0` |
+| 空 record 集 | `compute_metrics([])` 抛 `ValueError: trace 缺少 run_meta 记录` | 官方空 results 返回 `avg_reward=0.0`；**偏差见 M-2** |
+
+### MINOR / 建议（不阻塞 M0）
+
+- **M-1 提示文案不准确**：`pass^3` 的 N/A 文案写「官方 `pass_hat_k` 会 raise，不得记 0」。实测官方**管线**在 `get_metrics_df` 已把 `max_k` 收紧到 min trials（`:150-168`），不会抛错，只有直接调 `pass_hat_k(num_trials<k)` 才 raise。建议文案改为「官方管线把 max_k 收紧到 min trials（k=3 不报），本文同样记 N/A」。行为本身正确（都是「不报 k>min trials」），仅归因措辞需准。
+- **M-2 空集/全 infra 与官方的偏差要写进口径**：官方在这两种情况下给 `avg_reward=0.0`、`pass_hat_ks={}`；本实现对「无法测量」给 `tsr/avg_reward=null`、`pass^k=N/A`，不写 0。这是有意的（不把不可测伪装成 0），但已与官方数值不一致，**报告引官方数字时必须声明**，否则和公开榜单并排会出现 `null` vs `0.0`。
+- **M-3 无 judge 调用的 run 会丢总成本**：`judge_calls==0` 时 `cost_by_role["judge"]=None` ⇒ `cost_total_usd=null`（实测 agent 0.02 + user 0.01、总价 null；`assertion_evals=0`）。对无 NL 断言的任务（如单跑 task 99）或 DB-only 子集，agent+user 成本明明可算却被整体判 null。建议区分：`judge_calls==0 且 assertion_evals==0` ⇒ judge 成本 `0.0` 并加「无 judge 调用」注记；有调用但单价缺失才记 null。
+- **建议（防御性，非验收项）**：`compute_metrics` 假定输入已过 `validate_trace`。若绕过校验直接喂，未声明 task 的 reward 会计入 `valid_n/pooled` 而不进 TSR（实测 TSR 0.0、pooled 0.5），重复 `(task,trial)` 会重复计数。V11 已拦这两类（`trace.py:543-562、570-590`），建议在函数 docstring 写明前提，或加 3 行断言。
+- **建议（P95 路径）**：实现只有 `latency_percentiles=(50,90)`，CLI 无 `--percentiles`，文档「n≥100 补报 P95」目前无代码路径。n=50 的 M1 不受影响，M2 前补。
+
+实测命令：`.venv/bin/python /tmp/metrics_edge_probe.py`、`/tmp/metrics_probe2.py`（构造记录见脚本；未入仓库）；`pytest tests/test_metrics.py -q` → 13 passed。
