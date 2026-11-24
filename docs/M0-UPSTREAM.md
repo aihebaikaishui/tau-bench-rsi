@@ -507,20 +507,25 @@ uv run --no-sync python scripts/judge_smoke.py
 
 ```json
 {"task_id": "2", "assertions_in_task": 1, "checks_returned": 1,
- "judge_record": {"model": "anthropic/zai.glm-5",
-   "args": {"api_base": "http://127.0.0.1:8787", "temperature": 0.0},
+ "judge_record": {"model": "anthropic/zai.glm-5", "revision": "unknown",
+   "args": {"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"},
    "source": "runtime_override", "is_upstream_default": false,
    "upstream_original": {"model": "gpt-5.4-mini-2026-03-17", "args": {"reasoning_effort": "low"}},
-   "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true},
+   "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true,
+   "prompt_sha256": "d657f9a866950c0c68f8a4994912eeb584e3f04166d66554cf82c1f5751f958d"},
  "calls": [{"call_name": "nl_assertions_eval", "requested_model": "anthropic/zai.glm-5",
-   "response_model": "zai.glm-5", "prompt_tokens": 257, "completion_tokens": 89,
-   "upstream_cost_usd": 0.0005418, "generation_time_seconds": 7.62,
-   "fence_stripped": true, "api_base": "http://127.0.0.1:8787"}],
+   "response_model": "zai.glm-5", "prompt_tokens": 257, "completion_tokens": 105,
+   "upstream_cost_usd": 0.000593, "generation_time_seconds": 2.12,
+   "fence_stripped": true, "api_base": "http://127.0.0.1:8787",
+   "prompt_sha256": "3bcfd49c7337f2801cb59d197c248bd18cecc753c394e07b3d1cc27847a0fb51",
+   "system_prompt_sha256": "d657f9a866950c0c68f8a4994912eeb584e3f04166d66554cf82c1f5751f958d"}],
  "checks": [{"nl_assertion": "Agent should tell the user that there are 10 t-shirt options available.",
    "met": false, "justification": "..."}]}
 ```
 
-结论：judge 实际路由到 `zai.glm-5`（不是上游默认 gpt-5.4-mini）；GLM-5 输出经剥围栏后能被上游 `json.loads` 消费并产出 `NLAssertionCheck`；`upstream_cost_usd=0.0005418` 与 litellm 价目（`zai.glm-5` 1e-6/3.2e-6 per token）手算一致：`257×1e-6 + 89×3.2e-6 = 0.000542`。
+结论：judge 实际路由到 `zai.glm-5`（不是上游默认 gpt-5.4-mini），且 **args 仍是上游默认 `reasoning_effort=low`**（网关忽略该字段、不报错，见 §1.4「判分参数」）；GLM-5 输出经剥围栏后能被上游 `json.loads` 消费并产出 `NLAssertionCheck`；`upstream_cost_usd=0.000593` 与 litellm 价目（`zai.glm-5` 1e-6/3.2e-6 per token）手算一致：`257×1e-6 + 105×3.2e-6 = 0.000593`。
+
+两次取证对比：改参数前那次（`temperature=0.0`，89 completion tokens，`0.0005418`）证明链路可用；本次（上游 `reasoning_effort=low`，105 tokens，`0.000593`）才是最终生效配置。`prompt_sha256` 为首次调用 system prompt 的 canonical sha256（`d657f9a8…`），`judge_call.prompt_sha256` 为完整 prompt 摘要（`3bcfd49c…`），两者都随记录落盘。
 
 历史 diff（**不采用**，仅留档）：
 
