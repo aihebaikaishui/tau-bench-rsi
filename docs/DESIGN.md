@@ -219,7 +219,7 @@ experiments/<exp-id>/
 | `record_kind` | string | 是 | `"reward"` |
 | `task_id` | string | 是 | |
 | `trial` | integer | 是 | 0 基 |
-| `evaluated` | boolean | 是 | **派生**：`termination_reason ∈ {"agent_stop","user_stop"}`（上游 `evaluator.py:123-125` 只对这两种终止真正评分；其余返回 `reward=0.0, reward_basis=null`）。只有 `evaluated=true` 的 trial 进 TSR 分母与 V8 校验 |
+| `evaluated` | boolean | 是 | **派生**：`termination_reason ∈ {"agent_stop","user_stop"}`（上游 `evaluator.py:123-125` 只对这两种终止真正评分；其余返回 `reward=0.0, reward_basis=null`）。`evaluated` 只决定 **V8 是否校验**，**不**决定 TSR 分母（TSR ≡ `pass_hat_1`，只剔 infra，见 §5.5.8） |
 | `reward` | number | 是 | 官方 `RewardInfo.reward`，原样（未评估的 trial 上游就是 `0.0`，照记不丢） |
 | `reward_basis` | string[] \| null | 是 | 如 `["DB", "NL_ASSERTION"]`；未评估的 trial 上游为 null，原样 |
 | `reward_breakdown` | object \| null | 是 | `{reward_type: value}` 原样 |
@@ -238,9 +238,11 @@ experiments/<exp-id>/
 | `seed` | integer \| null | 是 | 该 simulation 的 seed |
 
 > 三种终止要分清（上游 `TerminationReason` 枚举，`simulation.py:1070-1080`）：
-> 1. **真正评估**：`agent_stop` / `user_stop` → `evaluated=true`，有 db/action/nl 断言结果，进 TSR 分母与 V8；
-> 2. **有 reward 但未评估**：`max_steps` / `timeout` / `too_many_errors` / `agent_error` / `user_error` / `context_window_exceeded` / `unexpected_error` → 上游 `evaluator.py:123-131` 返回 `reward=0.0`、`reward_basis=null`、`messages` 仍在；**照出 `reward` 记录**（`evaluated=false`），但不进 V8、不进 TSR 分母；
-> 3. **infra-error**：`controller.py:61-78 make_infra_failure_sim` 造 `reward_info=None`、`messages=[]` → **不出 `reward`**，只出 `error(kind="infrastructure_error")`。
+> 1. **真正评估**：`agent_stop` / `user_stop` → `evaluated=true`，有 db/action/nl 断言结果，进 V8；
+> 2. **有 reward 但未评估**：`max_steps` / `timeout` / `too_many_errors` / `agent_error` / `user_error` / `context_window_exceeded` / `unexpected_error` → 上游 `evaluator.py:123-131` 返回 `reward=0.0`、`reward_basis=null`、`messages` 仍在；**照出 `reward` 记录**（`evaluated=false`），不进 V8，但**仍计入 TSR 分母**（模型放弃 = 任务失败，`docs/EXPERIMENTS.md:53`；上游 `agent_metrics.py:136-145` 只过滤 `INFRASTRUCTURE_ERROR`）；
+> 3. **infra-error**：`controller.py:61-78 make_infra_failure_sim` 造 `reward_info=None`、`messages=[]` → **不出 `reward`**，只出 `error(kind="infrastructure_error")`，**唯一**被 TSR 分母剔除的一类。
+>
+> 例：50 题各 1 trial，5 题 `max_steps`(reward=0.0)、其余成功 → TSR = 45/50 = 90%，不是 45/45。
 >
 > V11 保证每个 `(task_id, trial)` 恰有一条 `reward` 或一条 `infrastructure_error`。
 
@@ -258,7 +260,7 @@ experiments/<exp-id>/
 | `retryable` | boolean \| null | 是 | 未知 null |
 | `at` | string | 是 | ISO-8601 UTC |
 
-> V11（每个 `(task_id, trial)` 恰一条 `reward` 或一条 `infrastructure_error`）是 M0-5a TSR 分母的唯一依据：`n_scored = #reward(evaluated=true)`、`n_not_evaluated = #reward(evaluated=false)`、`n_infra_error = #infrastructure_error`，三者之和必须等于 `len(task_ids) × num_trials`；TSR 分母只用 `n_scored`。
+> V11（每个 `(task_id, trial)` 恰一条 `reward` 或一条 `infrastructure_error`）是 M0-5a TSR 分母的唯一依据：`n_scored = #reward`（**含** `evaluated=false` 的 0.0）、`n_not_evaluated = #reward(evaluated=false)`（诊断用）、`n_infra_error = #infrastructure_error`，三者关系为 `n_scored + n_infra_error == n_simulations` 且 `n_not_evaluated ⊆ n_scored`。**TSR 分母 = `n_scored`（只剔 infra）**，与 `docs/EXPERIMENTS.md:53` 的 `pass_hat_1` 口径一致。
 
 ### 5.5.8 `run_end`
 
@@ -267,9 +269,9 @@ experiments/<exp-id>/
 | `record_kind` | string | 是 | `"run_end"` |
 | `finished_at` | string | 是 | ISO-8601 UTC |
 | `n_simulations` | integer | 是 | 期望 = len(task_ids) × num_trials |
-| `n_scored` | integer | 是 | = `#reward(evaluated=true)`（真正进入评估的 trial 数，TSR 分母）；不含 max_steps 等 `evaluated=false` 的 0.0 |
-| `n_not_evaluated` | integer | 是 | = `#reward(evaluated=false)`（提前终止/异常但仍有 RewardInfo） |
-| `n_infra_error` | integer | 是 | = `#error(kind="infrastructure_error")`；`n_scored + n_not_evaluated + n_infra_error == n_simulations`（V11） |
+| `n_scored` | integer | 是 | = `#reward`（**含** max_steps 等 `evaluated=false` 的 0.0）；**TSR 分母 = `n_scored`**，只剔 infra |
+| `n_not_evaluated` | integer | 是 | = `#reward(evaluated=false)`，**仅诊断**，不参与 TSR 分母 |
+| `n_infra_error` | integer | 是 | = `#error(kind="infrastructure_error")`；`n_scored + n_infra_error == n_simulations`（V11） |
 | `n_errors` | integer | 是 | `error` 记录总数（含非 infra 错误，含 `judge_missing_assertion`） |
 | `tokens_by_role` | object | 是 | `{agent: {input_tokens, output_tokens, cached_input_tokens} \| null, user_simulator: ... \| null, judge: ... \| null}`；**不可测的角色整体 null（N/A），不填 0** |
 | `cost_by_role_usd` | object | 是 | `{agent, user_simulator, judge}`；同上，不可测 null |
@@ -294,7 +296,7 @@ experiments/<exp-id>/
                   "patch_sha256": null },
     "user_simulator": { /* 同 agent 结构，implementation="user_simulator" */ },
     "judges": { "nl_assertions": { "provider": "anthropic", "model": "anthropic/zai.glm-5",
-                  "revision": "zai.glm-5", "temperature": 0.0, "reasoning_effort": null,
+                  "revision": "unknown", "temperature": null, "reasoning_effort": "low",
                   "prompt_sha256": "...", "is_upstream_default": false,
                   "source": "runtime_override",          // ADR-0008；非文件 patch
                   "upstream_original": {"model": "gpt-5.4-mini-2026-03-17",
@@ -375,7 +377,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | V8 | **只对「实际进入评估」的 trial**（有 `reward` 且 `evaluated=true`，即 `termination_reason ∈ {"agent_stop","user_stop"}`）：`n(assertion_eval) + n(missing_assertion_indices) == len(nl_assertions)`；**无** `nl_assertions` 的题（74/114）允许 0 条且不要求 `missing`。`evaluated=false` 的 trial（max_steps/timeout/too_many_errors/…）不跑 V8——它们由 V11 管，否则只要有断言就必报错（评审 MAJOR-2 会从后门回来） | 报错 |
 | V9 | `cost_usd != null` ⇒ `price_table_version != null` 且与 frozen 一致 | 报错 |
 | V10 | dry-run（`mode="dry-run"`）的 `run_meta.data_source` 必须是 `"synthetic_fixture"`（`data_source` 只在 `run_meta`，不逐条比对——原稿「不得含 upstream 任务结果」不可实现） | 报错 |
-| V11 | 每个 `(task_id, trial)` 恰有一条 `reward`（无论 `evaluated` 真假）或一条 `error(kind="infrastructure_error")`（互斥，不得两者都有/都无）；`run_end.n_scored == #reward(evaluated=true)`、`n_not_evaluated == #reward(evaluated=false)`、`n_infra_error == #infrastructure_error`，三者之和 == `len(task_ids) × num_trials` | 报错 |
+| V11 | 每个 `(task_id, trial)` 恰有一条 `reward`（无论 `evaluated` 真假）或一条 `error(kind="infrastructure_error")`（互斥，不得两者都有/都无）；`run_end.n_scored == #reward`、`n_not_evaluated == #reward(evaluated=false)`、`n_infra_error == #infrastructure_error`，且 `n_scored + n_infra_error == len(task_ids) × num_trials` | 报错 |
 | V12 | 同一 `(task_id, trial)` 内 `tool_call_id` 唯一；同一 `tool_call_id` 的 tool 消息恰好 1 条；`message.tool_calls[].id` 与对应 tool 消息的 `tool_call_id` 一一配对（悬空/重复都报错） | 报错 |
 | V13 | 结算对账：`reward.agent_cost_usd`/`user_cost_usd` 若非 null，必须等于同题 `message` 记录按 role 汇总的 `cost_usd` 之和（±1e-9）；`run_end.cost_total_usd` 同理 | 报错 |
 
@@ -397,6 +399,15 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 2. 入口为 `src/tau2/runner/simulation.py:20` `run_simulation(orchestrator, ...)`，无 registry/config 依赖，直接调用可拿到 `SimulationRun` 与 trace 事件；
 3. 自定义 agent 注册另走包装脚本（`scripts/run_tau2.py`：import agents→`registry.register_agent_factory`→`tau2.cli.main()`），不改上游；`--workers>0` 会起独立 worker 进程（`cli.py:174`、`batch.py:1072`），M3 前锁单进程；
 4. 替代方案「解析 results.json + 另开 judge 调用」被否：会二次调用 judge，成本翻倍且与官方判定不一致，违反「不重复执行/不替换官方评分」。
+
+**入口唯一性（评审 MAJOR，2026-11-24 定稿）**
+
+写 trace 的运行**只有一条入口**：`scripts/run_trace.py`（in-process 包装，内部 `run_simulation`），**禁止**用 `tau2 run --benchmark text` 产出 trace。原因：`--benchmark` 强制 `workers>=1`（`cli.py:284-296` → `batch.py:1074-1078` → `controller.py:375-389`），`judge_calls()` 是**进程内**状态（`judge.py:80`），worker 里发生的 judge 调用不会回到父进程 → `judge_call`/`assertion_eval` 整类记录静默为空、`cost_by_role.judge` 只能 null，M0-4 ⑦ 与 M1-3 全坏。sitecustomize 只保证 worker 用对 judge 模型，**不能**把记账传回来。
+
+- `run_trace.py` 启动即自校验：`task_ids ⊆ retail_50`（读 `data/tau2/task_subsets/retail_50.json`，sha 由 `store.py:21-25` 冻结）且 `len(task_ids) == 50`（Test）或显式声明的子集（dev/smoke），不符即退出码 2。
+- `tau2 run --benchmark text` 只保留两种用途：`--dry-run` 编排冒烟、或不需要 trace 的临时手查；其结果**不得**写入 `experiments/`，`validate_trace` 也不会看到。
+- 与 `docs/DEVELOPMENT_PLAN_V2.md` §4.2 的 Test 命令冲突：V2 写的是 `tau2 run --benchmark text`，按本节必须改成 `scripts/run_trace.py`（属 PM/Chief 文件，提请更新）。
+- 验收（M1-1 首个 text 冒烟后）：`#judge_call` == judge 实际调用次数（与 `judge_calls()` 长度一致）、`cost_by_role.judge` 非 null、`assertion_eval` 条数 == 有断言任务的断言总数。
 
 ## 6. judge 运行时覆盖（M0-3b ⑧，ADR-0008）
 
