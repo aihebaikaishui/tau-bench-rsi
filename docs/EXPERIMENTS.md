@@ -28,7 +28,7 @@
 - **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 用 `--num-tasks` 会静默落到 Test。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。
 - 已知 issue 任务 `4/5/7` 全部落在 Dev，失败分析时人工标注、不剔除、不改金标。
 - `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，不参与任何实验、不得删除。
-- `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。重跑必须逐字节复现（`generated_at` 除外）。
+- `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。五个集合文件重跑必须逐字节一致；`manifest.json` 含 `generated_at` 与输入绝对路径，跨路径重建会不同，比较只看集合 sha256。
 
 冻结依据（`data/splits/retail50/manifest.json`）：`status=FROZEN`、`frozen=true`、`decision={decision: Q4, approver: user, decided_at: 2026-11-24}`、五份 `<set>.json` 的 sha256 记在 `sets[*].sha256`；`generator.script_version=2.0.0` + 脚本 sha256。校验实际输出（2026-11-24）：
 
