@@ -77,3 +77,9 @@
 - 处置：QA Q9 → RESOLVED；RISKS R13 → RESOLVED、R14 → 仅剩文案（且 EXPERIMENTS 工作区已改）；TASKS M0-6 ⑦⑧ 改写。
 - 入库：`data/splits/**` 已由 commit **`bc3134d`** 冻结入库（15 文件），`.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`；证据链现在是 commit + sha256，不再有「未入库」问题。M0-6 ①②③⑦ 完成，仅剩 EXPERIMENTS 措辞（bc3134d 已改，待 PM 核对）。
 
+## 2026-11-24 M0-6 冻结入库（PM 验收核对）
+
+- Evaluator 提交 `bc3134d`：`data/splits/**` 15 个文件入库（含两套 manifest、`build_splits.py` v2.0.0、`verify_splits.py`）、`docs/EXPERIMENTS.md` 划分节改写；同时新增 `.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`。
+- PM 独立核对（只做数字核对，不重跑生成）：`shasum -a 256` 六个集合文件，与 `data/splits/README.md` 与 manifest 记录**逐条一致**（test `f12fcb92…`、dev `9681a700…`、regression `def5df78…`、holdout `7d510ec2…`、smoke `6e323bac…`）；task_ids 复算：并集 114、除 dev∩smoke=5 外两两不交。
+- TASKS M0-6 状态：TODO → **REVIEW**（待 Reviewer 复核）。REVIEW 通过后 M0-6 可进 ACCEPTANCE，M1-1 依赖解除（还剩预算）。
+
