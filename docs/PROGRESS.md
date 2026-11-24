@@ -328,7 +328,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | PM 文件全部已入库（`docs/TASKS.md` `2d8c115`、本附录 `205a7f4` 及本行提交）；`git status --porcelain` 仅剩 `docs/REVIEW.md` 未提交——Reviewer 正在按 M1-0 `fc3b0de` 后状态改写 M0-5b/M0-7 复核结论，Chief 提交。M1-0 已 DONE，A.3 原「M0-5b / M0-7 / M1-0 未完工」行已删除 | Reviewer / Chief | 随 Reviewer 收尾 |
+| 未提交改动 | 无待提交的文档；`git status --porcelain` 现有 4 个文件是 Dev 的 M0 收尾在写（`docs/DECISIONS.md`、`docs/DESIGN.md`、`src/retail_lab/metrics.py`、`tests/test_metrics.py`），由 Dev 自己提交 | Dev | 不阻塞 |
 
 ### A.4 阶段预算与三档数字的出处
 
