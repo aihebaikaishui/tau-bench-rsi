@@ -699,28 +699,75 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 
 ---
 
-## M0-3b 复核（`b4cc43a`，2026-11-24 19:36）— 通过
+## M0-3b 复核（`54ef28c`，2026-11-24 19:38）— 不通过（1 BLOCKER / 5 MINOR）
 
-- 按 Chief m00950 裁决，只复核两件：worker 覆盖链、`judge_record` 的 `revision`/`prompt_sha256`/`args`；⑥ 真实路径按 PC-014 / QA Q14 不计入本次结论。
-- 结论：**通过（0 BLOCKER / 0 MAJOR / 4 MINOR）**。上一节针对 `15522ec` 的 B1（worker 覆盖丢失）与两条 MAJOR 已关闭。
+- 按 Chief m00950 裁决，只复核两件：worker 覆盖链、`judge_record` 的 `revision`/`prompt_sha256`/`args`；⑥ 真实路径按 PC-014 / QA Q14 不计入本次结论。审 `54ef28c`（`b4cc43a` 之后只改了文档，代码相同）。
+- 结论：**正常路径已修好，但「失败即拒绝启动」不成立**，B1 要堵的「worker 静默用上游默认 judge」仍可发生，故不通过。
 
 ### 证据（全部实跑/实读）
 
-1. **worker 覆盖链成立。** `scripts/judge_boot/sitecustomize.py:31-58` 仅在 `KARE_JUDGE_CONFIG` 存在时 `apply_judge_override()`，JSON 非法或 `retail_lab` 不可导入直接抛错（不静默回落）；`scripts/run_tau2.py:47-66 _export_worker_env()` 把 `scripts/judge_boot` + `src` 前插进 `PYTHONPATH` 并写 `KARE_JUDGE_CONFIG`（只含 model/args/base_url/revision/api_key_source，**不含 key**），发生在导入 tau2 CLI 之前；`controller.py:375-389` 的 `env=os.environ.copy()` 使 worker 继承。我实跑干净 worktree `b4cc43a`（`/tmp/wtb4` + upstream 软链）：`pytest -q` → **21 passed**（全仓 6+15），其中三条新回归：
-   - `test_child_process_gets_override_via_sitecustomize`：子进程 stdout 首词 `anthropic/zai.glm-5`、stderr 有 `[judge_boot]`；
-   - `test_child_process_without_config_keeps_upstream_default`：无配置时首词 `gpt-5.4-mini-2026-03-17`、无 `[judge_boot]`（证明不会误伤普通子进程）；
-   - `test_worker_module_import_gets_override`：`import tau2.runner.worker` 后读到 glm-5（覆盖的是真实 worker 导入路径）。
+1. **worker 覆盖链的正常路径成立。** `scripts/judge_boot/sitecustomize.py:31-58` 仅在 `KARE_JUDGE_CONFIG` 存在时 `apply_judge_override()`；`scripts/run_tau2.py:47-66 _export_worker_env()` 把 `scripts/judge_boot` + `src` 前插进 `PYTHONPATH` 并写 `KARE_JUDGE_CONFIG`（只含 model/args/base_url/revision/api_key_source，**不含 key**），发生在导入 tau2 CLI 之前；`controller.py:375-389` 的 `env=os.environ.copy()` 使 worker 继承。干净 worktree `b4cc43a`（`/tmp/wtb4` + upstream 软链）实跑 `pytest -q` → **21 passed**；其中三条新回归覆盖：子进程 stdout 首词 `anthropic/zai.glm-5` 且有 `[judge_boot]`、无配置时首词 `gpt-5.4-mini-2026-03-17` 且无 `[judge_boot]`、`import tau2.runner.worker` 后读到 glm-5。
 2. **`judge_record()` 字段补齐。** `judge.py:232` 增加 `revision`（入参 > `RETAIL_LAB_JUDGE_REVISION` > `"unknown"`，不编造）；`:289-305` 的 `prompt_sha256` 取首次调用 `system_prompt_sha256`（无调用为 null）；`:47` `JUDGE_ARGS_DEFAULT={"reasoning_effort": "low"}`，不再注入 `temperature`，单测断言 `"temperature" not in record["args"]`。
 3. **缺 key 快速失败。** `scripts/run_tau2.py:104-110`：非 dry-run/help 且 `api_key_present=false` → exit 3。
+4. **BLOCKER 复现（sitecustomize 抛错被 CPython 吞掉）。** 解释器 `.venv/bin/python` = 3.12（`site.__file__=/opt/miniconda3/lib/python3.12/site.py`）。实测：
+
+   ```
+   PYTHONPATH=scripts/judge_boot:src KARE_JUDGE_CONFIG='{not json' \
+     .venv/bin/python -c "print('CHILD RAN')"
+   → rc=0
+   → stdout: CHILD RAN
+   → stderr: Error in sitecustomize; set PYTHONVERBOSE for traceback:
+             RuntimeError: KARE_JUDGE_CONFIG 不是合法 JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+   ```
+
+   原因：CPython `site.execsitecustomize()` 捕获 `Exception` 后只往 stderr 打「Error in sitecustomize」并**继续启动**，`RuntimeError`/`ImportError` 都不会让解释器退出。所以 sitecustomize 里的 `raise` 实际只是一行 stderr，不是 fail-fast。
+   后果：配置写坏（或 `retail_lab` 真不可导入，异常同样被吞）时，worker 照常跑、`apply_judge_override()` 未执行，静默用上游 `gpt-5.4-mini`；父进程的 `require_judge_override()` 看不见 worker，`frozen.json` 仍记 `is_upstream_default=false`。这正是 B1 的失效模式，`DESIGN §6` 与 Dev 报告里「直接抛错、不允许静默回落」不成立。
+
+- 修法（最小）：sitecustomize 的异常分支不要靠 `raise` —— 先 `sys.stderr.write(...)`/flush，再 `os._exit(78)`（`sys.exit` 会抛 `SystemExit`，未必能被 site 吞，但 `os._exit` 语义最确定）；同时把 `apply_judge_override` 之后的判据也纳入（若 override 未生效，同样 exit）。
+- 验收：回归测试必须覆盖「非法 JSON → 子进程 rc≠0 且 stdout 无业务输出」，以及「`retail_lab` 不可导入（PYTHONPATH 只留 judge_boot）→ rc≠0」；现有 3 条只覆盖正常与无配置两支。
 
 ### MINOR
 
-1. **`prompt_sha256` 在写 frozen 的进程里会是 null。** judge 调用发生在 benchmark worker 进程，父进程 `_calls` 为空；M0-4 若在父进程写 `frozen.finish`，只能拿到 null。M0-5a 若走 `run_simulation` 直调（单进程）则无此问题；text 模式一定要从 worker 回传 judge_call 或接受 null 并在验收里写明。建议 M0-4 实现时明确这一点。
-2. **`revision` 默认 `"unknown"`，没有从网关响应取。** 首调 `raw_data["model"]` 已记在 `judge_calls`，但没有回填到 `judge_record()`；frozen 里的 revision 建议优先用响应值，取不到才写 unknown。
+1. **`prompt_sha256` 在写 frozen 的进程里会是 null。** judge 调用发生在 benchmark worker 进程，父进程 `_calls` 为空；M0-4 若在父进程写 `frozen.finish`，只能拿到 null。M0-5a 若走 `run_simulation` 直调（单进程）则无此问题；text 模式一定要从 worker 回传 judge_call 或接受 null 并在验收里写明。此条已在 M0-4 复核中升级为 MAJOR（V6/frozen 必填字段会踩空）。
+2. **`revision` 默认 `"unknown"`，没有从网关响应取。** 首调 `raw_data["model"]` 已记在 `judge_calls`，但没有回填到 `judge_record()`；frozen 里的 revision 建议优先用响应值，取不到才写 unknown（frozen 示例写 `"zai.glm-5"`，实际输出是 `"unknown"`）。
 3. **exit 3 缺 key 分支无回归测试**（只有代码路径）。
-4. **`docs/DESIGN.md` frozen 示例的 judge 仍写 `temperature: 0.0` / `reasoning_effort: null`**（约 :291），与本次实现（只有 `reasoning_effort: low`）不一致；M0-4 落字段表时一并改，另把 frozen 的 `prompt_sha256`（system prompt）与 `judge_call.prompt_sha256`（完整 prompt）在命名或说明上区分，避免同一个名字两种口径。
+4. **失败路径（非法 JSON / `retail_lab` 不可导入）无回归测试**，而这正是 BLOCKER 所在；修完务必补。
+5. **`docs/DESIGN.md` frozen 示例的 judge 仍写 `temperature: 0.0` / `reasoning_effort: null`**（约 :291），与实现（只有嵌套 `args.reasoning_effort: low`）不一致；另把 frozen 的 `prompt_sha256`（system prompt）与 `judge_call.prompt_sha256`（完整 prompt）在命名或说明上区分。
 
-- 复核方式：干净 worktree 实跑 pytest；实读 `sitecustomize.py`/`run_tau2.py`/`judge.py`/`tests`；未发任何真实 judge 请求（零付费）。
+- 复核方式：干净 worktree 实跑 pytest；实读 `sitecustomize.py`/`run_tau2.py`/`judge.py`/`tests`；实测 sitecustomize 失败路径两支；未发任何真实 judge 请求（零付费）。`docs/M0-UPSTREAM.md §1.4` 的两次真实 judge 调用证据（prompt hash、`0.000593`、`response_model=zai.glm-5`）无法零付费复现，按「文档自述、未复跑」记录。
+
+---
+
+## M0-4 DESIGN 复核补充（`0cdc76c`，2026-11-24 19:39）— 1 BLOCKER / 1 MAJOR
+
+- 只补核两条：V8 范围（上节仍开放的 MAJOR）与 frozen/worker 契约。**结论：V8 关闭；但 n_scored 口径与 frozen 形状各有一条未闭合，M0-4 暂不放行写代码。**
+
+### V8 范围 — 关闭
+
+`docs/DESIGN.md:222`/`:241-242` 已改成「`evaluated` 派生：`termination_reason ∈ {"agent_stop","user_stop"}`」，V8 只校验 `evaluated=true` 的 trial，`termination_reason` 别名、`evaluated=false` 不跑 V8、由 V11 管，`:220-221` 有反例；上游 `evaluator.py:123-131` 实读确认非这两种终止直接返回 `RewardInfo(reward=0.0, reward_basis=None)`。上节 MAJOR 关闭。
+
+### BLOCKER｜`n_scored` 被当成 TSR 分母，与定稿口径冲突
+
+- `docs/DESIGN.md:270` 定 `n_scored = #reward(evaluated=true)`，`:241-242` 明说 `max_steps`/`timeout`/`too_many_errors` 等「不进 TSR 分母」。
+- 但 V2 §8.1（`docs/DEVELOPMENT_PLAN_V2.md:121`、`:293`）与 `docs/EXPERIMENTS.md:53` 的定稿口径是：**只剔除 `INFRASTRUCTURE_ERROR`；模型自身放弃/拒答算失败**，且官方 `is_successful` 对 `reward=0` 的 `max_steps` 计失败。把 `evaluated=false` 从分母剔除等于「跑飞了不扣分」，会系统性抬高 TSR（极端情况：全部 `max_steps` → `n_scored=0`，TSR 无定义而不是 0%）。
+- 修法：拆成两个量，别复用 `n_scored`——
+  - `n_evaluated`（仅用于 V8 校验范围）= `#evaluated=true`；
+  - `n_tsr_denominator` = `n_simulations − n_infra_error`（含 `max_steps`/`timeout`/`too_many_errors`，其 reward=0 计失败）；
+  - `run_end` 至少同时有 `n_simulations`、`n_infra_error`、`n_tsr_denominator`、`n_evaluated`；TSR 用 `n_tsr_denominator`，`excluded_tasks` 只由「全部 trial 都是 infra」的任务产生。
+- 验收：DESIGN 里 TSR 的乘法/除法示例按「非 infra 轨迹」重算一次；V11 的「reward 或 error 恰一条」保持不变。
+
+### MAJOR｜frozen.judges 的形状与 `judge_record()` 实际输出不一致
+
+- `docs/DESIGN.md:290-300` 的 frozen 示例用扁平 `temperature: 0.0`、`reasoning_effort: null`、`patch_sha256`；`:320` 还注「GLM-5 覆盖用 temperature=0.0」。而 `judge_record()` 实际返回的是嵌套 `args`（`{"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"}`）、`file_patch: null`、**没有** `temperature` 键；`revision` 默认 `"unknown"`，示例却写 `"zai.glm-5"`。§6 又说 frozen 直接嵌 `judge_record()` 结果，三处互相矛盾；M0-4 按示例写 schema 会导致 frozen 与运行记录不可比。
+- 修法：frozen.judges 直接采用 `judge_record()` 的原样结构（`args` 原样嵌套、`file_patch`、`revision`），不另行拍平/重命名；示例改成实际输出；若要用网关 `response_model` 回填 revision，写明来源与回退规则。`is_upstream_default` 与 `upstream_original` 保持现值。
+
+### MINOR
+
+1. `docs/DESIGN.md:89`/`:127` 写「`message` 每个 scored simulation N 条」，但 `evaluated=false` 的 trial 也有 messages，Dev 失败分析基数 22 要依赖这些轨迹；建议改成「每条非 infra-error simulation」。
+2. `db_snapshot` 写「每条 simulation 1 条」，未排除 infra-error（无 DB）；建议写「每条非 infra-error simulation」或允许 null。
+3. 旧 MINOR 仍有效：V9 未逐条校验 `cost_usd` 算式、`db-canon-v1` 措辞与 M1-3 未逐字对齐。
+
+- 复核方式：`git show 0cdc76c -- docs/DESIGN.md` 与当前 HEAD 文件逐行对照；上游 `evaluator.py:123-131`、`simulation.py:1070-1080` 实读；未跑仿真、零付费。
 
 ---
 
