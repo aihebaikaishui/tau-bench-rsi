@@ -35,3 +35,11 @@
 - 依据 Evaluator 实测补全 `docs/PLAN_CHANGES.md` PC-003：114 条 / train 74 / test 40；retail_50 与 train 重叠 28、与 test 重叠 22；task 5 为上游 open issue；frame.digest 不可复现，冻结只认文件 sha256；记录 tasks.json commit `01e812d1…` 与三份 sha256。
 - 两套划分均已生成 PROVISIONAL 并入 `data/splits/`：`official40`（Test 40 / Smoke 5 / Dev 30 / Regression 39）与 `retail50`（Test 50 / Smoke 5 / Dev 29 / Regression 30），两两不相交、并集 114，`verify_splits.py` → ALL CHECKS PASSED。
 - PC-003 保持 PROPOSED，不替用户选；Q4 已改为 A/B 并列，拍板后删另一套目录。
+
+## 2026-11-24 启动报告提交 + 流程类 PC 获批（PM）
+
+- Chief 提交 `docs/STARTUP_REPORT.md`（commit `2c363ed`），四份审查结论一致：方向通过、计划阶段不通过；四个 blocker 为数据口径与划分、工具执行归属、指标口径、可复现性。
+- 按 Chief 决定，`docs/PLAN_CHANGES.md` 中 **PC-001 / PC-002 / PC-005 状态改为 APPROVED（Chief，2026-11-24）**；PC-003（数据口径）、PC-004（规模与预算）、PC-006（5pp 降级）保持 PROPOSED，等用户拍板，PM 不代选。
+- 关键路径以 `docs/TASKS.md` §2 为准：M0-3a → M0-1 → M0-3b → M0-4 → M0-5b → M0-8（本文件 11-24 旧条目里的「M0-1 → M0-3」已被 PC-001 取代）。
+- 待用户拍板 5 项：Q1 模型与预算、Q4 Test 口径（A official40 / B retail50）、Q5 M0-2 付费额度、Q6 5pp 是否降级、Q7 消融范围（决定 600 / 1,080–2,850 条成本）。
+- 用户拍板前不派 M0 执行任务；当前里程碑仍为 **M0 启动（未验收）**。

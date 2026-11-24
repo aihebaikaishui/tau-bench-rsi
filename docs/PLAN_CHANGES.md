@@ -11,7 +11,7 @@
 - 问题：原 M0-3「锁定上游版本」需要先 clone + `uv sync`（本身是环境工作），而环境又依赖锁定版本，形成依赖环。
 - 改动：拆 M0-3a（最小可跑环境：clone + uv sync + 跑通 `--help`，无前置，阻塞全员）与 M0-3b（工程化：pyproject/uv.lock/.env.example/骨架/注册入口，依赖 M0-1）。
 - 影响：只调整任务顺序，不改研究设计；关键路径变为 M0-3a → M0-1 → M0-3b。
-- 状态：PROPOSED（已在 TASKS.md 落地，待 Chief 追认）
+- 状态：**APPROVED**（Chief，2026-11-24）—— 已在 `docs/TASKS.md` 落地（M0-3a / M0-3b）。
 
 ## PC-002 M0-5 拆为 M0-5a / M0-5b（流程）
 
@@ -20,7 +20,7 @@
 - 问题：原 M0-5 写「Evaluator（设计）+ Dev（实现）」、M1-2 写「Dev + Evaluator」，违反单一负责人。
 - 改动：M0-5a 指标口径定义（Evaluator，产出 `docs/EXPERIMENTS.md`）→ M0-5b 实现（Dev，依赖 M0-4 + M0-5a）；M1-2 负责人只写 Dev，Evaluator 作为审核方。
 - 影响：出问题责任明确；指标口径未定前 Dev 不写评测代码（按 `docs/reviews/Evaluator.md` 建议 1）。
-- 状态：PROPOSED（已在 TASKS.md 落地，待 Chief 追认）
+- 状态：**APPROVED**（Chief，2026-11-24）—— 已在 `docs/TASKS.md` 落地（M0-5a / M0-5b；M1-2 负责人只写 Dev）。
 
 ## PC-003 数据划分口径冲突（研究口径，需用户批准）
 
@@ -75,7 +75,7 @@
 - 提出人：PM（依据 `docs/reviews/PM.md` M4）
 - 改动：M0-2 保留在 M0 范围，但标注「不阻塞 M1」，允许后置到 M1 期间；若后置，M0 验收以书面 go/no-go + 用户批准为条件。
 - 影响：M0 不再为一个非关键路径的付费 spike 卡住；DESIGN 的 DSH 部分先标「待验证假设」。
-- 状态：PROPOSED（已在 TASKS.md 标注，待 Chief 追认）
+- 状态：**APPROVED**（Chief，2026-11-24）—— 已在 `docs/TASKS.md` 标注（M0-2 依赖列「—（不阻塞 M1）」）。
 
 ## PC-006 「提升 5pp」降级为方向性期望（结论口径，需用户批准）
 
