@@ -135,11 +135,11 @@ tau2 run --benchmark text --domain retail --language en \
 
 ### 4.3.1 judge 溯源与自我偏好（**BLOCKER B1**）
 
-**事实（V2-Reviewer 2026-11-24 校正，已对照 `main@768f3d8` 源码）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`）。上游默认 **NL-assertion judge 是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`**（`src/tau2/config.py:49-50`）；`gpt-4.1-2025-04-14` 是 **agent/user 默认**（`config.py:30-31`；:28-29 是 `AGENT_IMPLEMENTATION`/`USER_IMPLEMENTATION`），别混。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 之类的环境变量（全仓 grep 为空），**换判分模型只能 patch 上游 `config.py`** 或在进程内注入常量。**所以「TSR」不是纯确定性量**。
+**事实（V2-Reviewer 2026-11-24 校正，已对照 `main@768f3d8` 源码）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`）。上游默认 **NL-assertion judge 是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`**（`src/tau2/config.py:49-50`）；`gpt-4.1-2025-04-14` 是 **agent/user 默认**（`config.py:30-31`；:28-29 是 `AGENT_IMPLEMENTATION`/`USER_IMPLEMENTATION`），别混。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 之类的环境变量（全仓 grep 为空），**换判分模型只能 patch 上游 `config.py` 或运行时覆盖模块全局**；本项目采用后者（PC-014：patch 会让上游工作树变脏，`ensure_locked` 门禁直接拒跑）。**所以「TSR」不是纯确定性量**。
 
 **写死规则**：
 
-1. `frozen.json` 必须有 `judge` 块：`provider` / `model` / `version`（或可 pin 的 revision）/ `temperature` / `reasoning_effort` / `prompt_sha256` / `is_upstream_default`。用 GLM-5 当 judge 属**patched upstream**：M0-1 必须记录补丁 diff 与 sha256，`frozen.json` 记 `is_upstream_default=false`。缺任一项该 run 不可复核，不进主表。
+1. `frozen.json` 必须有 `judge` 块：`provider` / `model` / `version`（或可 pin 的 revision）/ `temperature` / `reasoning_effort` / `prompt_sha256` / `is_upstream_default`。用 GLM-5 当 judge 属**非上游默认**：按 PC-014 用**运行时覆盖** `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`，**不打文件 patch**（保持工作树干净，门禁不放宽）；`frozen.json` 记**实际生效值** + `is_upstream_default=false` + 覆盖代码位置（模块/行/注入点）；无 patch 故不需要 patch sha256。缺任一项该 run 不可复核，不进主表。
 2. 结果表把 **DB 分量（确定性）与 NL_ASSERTION 分量（judge）分列**；TSR 的离线复算必须依赖**缓存 verdict**（见 §4.4 档②），不允许重跑 judge 后声称「复算一致」。
 3. **换 judge 即换口径**：judge 不是上游默认值时，不得声称与上游公开榜单（或任何引用上游数字的对比）可比；只能与本项目内同 judge 的 run 横比。
 4. **自我偏好风险**：本计划让 judge 与 agent 同为 Bedrock GLM-5（§3.2），LLM-as-judge 存在对同族模型的自我偏好。报告必须显式标注该风险，并至少做一次**敏感性检查**：在 Dev 上抽子集换用另一后端判分，报翻转率与 TSR 差值，作为附录，不替换主口径。**边界（评审补）**：该检查属**独立诊断**，只做一次、单独报批、不进主结果、不参与任何组间比较，也不得据此改判分口径；与 PC-008「两套 Runtime 不得混用后端」不冲突（后者约束正式 run，前者只约束诊断）。
@@ -272,7 +272,7 @@ tau2 run --benchmark text --domain retail --language en \
 | `user-llm` | `gpt-4.1-2025-04-14` | GLM-5 网关（**必须显式传**） | 两 benchmark 模式默认值不同 |
 | communicate judge | `gpt-5.5` + `reasoning_effort: low` | **一次都不会调用**（Retail 114 条 `reward_basis` 均不含 COMMUNICATE） | `src/tau2/evaluator/evaluator.py:216-222` 仅当 `COMMUNICATE ∈ reward_basis` 才调 `CommEvaluator`；因此 **cost = 0、`communicate_checks = null`**，不得计入成本 |
 | `review_model` | `claude-opus-4-5` | 不启用 | 仅上游人工复核用 |
-| NL-assertion judge | `gpt-5.4-mini-2026-03-17` + `reasoning_effort: low` | GLM-5（patch `config.py`，记 diff + sha256） | §4.3.1 |
+| NL-assertion judge | `gpt-5.4-mini-2026-03-17` + `reasoning_effort: low` | GLM-5（**运行时覆盖**，记生效值 + 注入点，PC-014） | §4.3.1 |
 | `num_trials` | 1 | 开发 1 / 最终 ≥3 | §8.2 正文 |
 
 **逐项写死（缺一项即不可复核，V2-Evaluator M4）**：
