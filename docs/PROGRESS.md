@@ -242,3 +242,12 @@
 - PC-004 追加「估算 vs 实测」对照表，明确**报批一律用 $0.0941**，并保留「×≥1.3 安全系数」；总量数字仍以 Evaluator 的 `docs/EXPERIMENTS.md` 三档规模表为准，PM 不另算。
 - QA 新增 **Q15**（估算 vs 实测 2.1×），状态 ANSWERED。
 - M0 剩余：M0-5b、M0-7、M0-2（可选）、M0-8；M0 收口报告等 ④ 复核完再动。
+
+## 2026-11-24 M0-4 ④ 通过（Reviewer），M1-0 前置项立项（PM）
+
+- 依据：`docs/REVIEW.md`「M0-4 ④ 五任务标定证据复核」（2026-11-24 20:13，复核时 HEAD `c3168af`；Reviewer 独立重算，未采信转述数字）。
+- ④ 结论**通过**：`validate_trace` rc=0、V1–V14 全过；`trace_sha256` 与 `frozen.finish` 三者相等（task3 `b0bbeb99…`、rest `45e7d05d…`）；`judge_call` 4 次（task3 1、rest 3）对应 `assertion_eval` 5 条，无孤立评估（task 99 `nl_assertions: null` 无调用）；`cost_by_role` 三项非 null、独立复算总额 **0.470355**，单价表 `configs/pricing.yaml` v2026-11-24.1（$1.00 in / $3.20 out per 1M，`file_sha256=6b0cdb5c…`）；task 76=0 系 `db_match=false` + `cancel_pending_order` action mismatch（`user_stop`），非 infra。
+- TASKS M0-4：**REVIEW 通过 → EVALUATION 完成**，待 PM 收口验收；**⑥ 首冒烟仍挂 M1-1，不计入 DONE**；④ 验收行按 **PC-015 单入口**口径写明（trace 由 `scripts/run_trace.py` 产出）。
+- 新增 **M1-0**（Dev，依赖 M0-5b，M1 前置项）：① `is_upstream_default` 语义统一（MAJOR，现有两套语义与 `model` 字段矛盾；已有标定 frozen 不改，更正注记归 **Evaluator** 写 `docs/EXPERIMENTS.md`）；② `budget.approved_by` + `cap_currency`；③ `project_dirty` 记 `git status --porcelain` 的 sha256；④ `upstream.clone_date` → `commit_committed_at`；⑤ 补采 agent/user 的 `prompt_sha256`。
+- trace 按 ADR-0009 不入库（本标定约 7.4MB）：frozen 提供 `trace_sha256` 可复算，但 clone 后只能验证 frozen 自洽、不能重算 trace——M1 报告引用该证据时必须写明这一限。
+- M0 收口报告（M0-8）**暂不起草**：等 M0-5b 与 M1-0 落定、Chief 给提纲后再写。
