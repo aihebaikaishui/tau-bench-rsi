@@ -1,0 +1,187 @@
+"""M0-3b ⑧（运行时 judge 覆盖）与 ⑦（门禁回归）的自检单测，不联网、不调模型。
+
+对应 `docs/TASKS.md` M0-3b：
+⑦ 门禁（`ensure_locked`：commit 一致 + 工作树干净）必须有回归测试，且不满足时确实拒跑；
+⑧ 判分模型改**运行时覆盖**而非文件 patch（PC-014），`frozen.json` 记生效值 +
+   `is_upstream_default=false`。
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from retail_lab import judge, upstream  # noqa: E402
+
+# M0-1 §1.4 记录的上游默认 judge（`upstream/tau2-bench/src/tau2/config.py:49-50`）
+UPSTREAM_JUDGE_MODEL = "gpt-5.4-mini-2026-03-17"
+UPSTREAM_JUDGE_ARGS = {"reasoning_effort": "low"}
+
+
+@pytest.fixture()
+def restore_judge():
+    """用例结束后把上下游模块常量与 retail_lab.judge 状态恢复原样。"""
+    import tau2.config as config
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+    saved = (
+        config.DEFAULT_LLM_NL_ASSERTIONS,
+        dict(config.DEFAULT_LLM_NL_ASSERTIONS_ARGS),
+        evaluator.DEFAULT_LLM_NL_ASSERTIONS,
+        dict(evaluator.DEFAULT_LLM_NL_ASSERTIONS_ARGS),
+    )
+    judge.reset_for_tests()
+    yield
+    judge.reset_for_tests()
+    config.DEFAULT_LLM_NL_ASSERTIONS = saved[0]
+    config.DEFAULT_LLM_NL_ASSERTIONS_ARGS = saved[1]
+    evaluator.DEFAULT_LLM_NL_ASSERTIONS = saved[2]
+    evaluator.DEFAULT_LLM_NL_ASSERTIONS_ARGS = saved[3]
+
+
+def _load_run_tau2():
+    spec = importlib.util.spec_from_file_location(
+        "run_tau2_under_test", REPO_ROOT / "scripts" / "run_tau2.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+# ---------------------------------------------------------------- ⑧ 运行时覆盖
+
+
+def test_override_sets_both_modules_and_is_recorded(restore_judge):
+    record = judge.apply_judge_override()
+
+    import tau2.config as config
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+    assert config.DEFAULT_LLM_NL_ASSERTIONS == record["model"] == "openai/zai.glm-5"
+    assert evaluator.DEFAULT_LLM_NL_ASSERTIONS == record["model"]
+    assert config.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
+    assert evaluator.DEFAULT_LLM_NL_ASSERTIONS_ARGS == record["args"]
+    assert record["args"]["api_base"] == "http://127.0.0.1:8787/v1"
+
+    # frozen.json 需要的记账字段（TASKS M0-4 ⑤）
+    assert record["source"] == "runtime_override"
+    assert record["is_upstream_default"] is False
+    assert record["upstream_original"] == {
+        "model": UPSTREAM_JUDGE_MODEL,
+        "args": UPSTREAM_JUDGE_ARGS,
+    }
+    assert record["applied_at"] == list(judge.APPLIED_AT)
+    assert len(record["code_commit"]) == 40
+    assert record["file_patch"] is None
+
+
+def test_override_keeps_first_upstream_snapshot_and_honours_env(
+    restore_judge, monkeypatch
+):
+    judge.apply_judge_override()
+    monkeypatch.setenv("RETAIL_LAB_JUDGE_MODEL", "openai/second-model")
+    record = judge.apply_judge_override()
+
+    assert record["model"] == "openai/second-model"
+    # 第二次调用不得把第一次的生效值当成「上游默认」
+    assert record["upstream_original"]["model"] == UPSTREAM_JUDGE_MODEL
+
+
+def test_entry_refuses_to_run_without_override(restore_judge):
+    with pytest.raises(judge.JudgeOverrideError):
+        judge.require_judge_override()
+
+    judge.apply_judge_override()
+    assert judge.require_judge_override()["model"] == "openai/zai.glm-5"
+
+
+def test_judge_record_is_none_before_override(restore_judge):
+    assert judge.judge_record() is None
+
+
+# ---------------------------------------------------------------- ⑦ 门禁回归
+
+
+def _make_repo(tmp_path: Path) -> tuple[Path, str]:
+    repo = tmp_path / "up"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "t")
+    (repo / "f.txt").write_text("x")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-qm", "one")
+    return repo, _git(repo, "rev-parse", "HEAD")
+
+
+def test_gate_accepts_clean_tree(tmp_path, monkeypatch):
+    repo, sha = _make_repo(tmp_path)
+    monkeypatch.setattr(upstream, "locked_commit", lambda: sha)
+    assert upstream.ensure_locked(repo) == sha
+
+
+def test_gate_rejects_commit_drift(tmp_path, monkeypatch):
+    repo, _ = _make_repo(tmp_path)
+    monkeypatch.setattr(upstream, "locked_commit", lambda: "0" * 40)
+    with pytest.raises(upstream.UpstreamLockError) as exc:
+        upstream.ensure_locked(repo)
+    assert "commit 不符" in str(exc.value)
+
+
+def test_gate_rejects_dirty_tree(tmp_path, monkeypatch):
+    repo, sha = _make_repo(tmp_path)
+    monkeypatch.setattr(upstream, "locked_commit", lambda: sha)
+    (repo / "untracked.txt").write_text("dirty")
+    with pytest.raises(upstream.UpstreamLockError) as exc:
+        upstream.ensure_locked(repo)
+    assert "工作树不干净" in str(exc.value)
+    assert "运行时覆盖" in str(exc.value)
+
+
+def test_run_tau2_exits_2_when_gate_fails(tmp_path, monkeypatch):
+    module = _load_run_tau2()
+    monkeypatch.setattr(module, "UPSTREAM_DIR", tmp_path / "missing-clone")
+    assert module.main(["run", "--dry-run"]) == 2
+
+
+def test_run_tau2_applies_judge_before_cli(tmp_path, monkeypatch):
+    """入口在交给 tau2.cli 之前必须已完成 judge 覆盖并能报出生效模型。"""
+    module = _load_run_tau2()
+    repo, sha = _make_repo(tmp_path)
+    monkeypatch.setattr(upstream, "locked_commit", lambda: sha)
+    monkeypatch.setattr(module, "UPSTREAM_DIR", repo)
+    monkeypatch.setattr(module, "data_dir", lambda _: tmp_path / "data")
+    monkeypatch.setattr(module, "snapshot_runs", lambda _: {})
+    monkeypatch.setattr(module, "collect_new_runs", lambda *a, **k: [])
+    captured = {}
+
+    import tau2.cli
+
+    def fake_main() -> None:
+        import tau2.evaluator.evaluator_nl_assertions as evaluator
+
+        captured["model"] = evaluator.DEFAULT_LLM_NL_ASSERTIONS
+
+    monkeypatch.setattr(tau2.cli, "main", fake_main)
+    from retail_lab import judge as judge_module
+
+    judge_module.reset_for_tests()
+    try:
+        assert module.main(["run", "--dry-run"]) == 0
+    finally:
+        judge_module.reset_for_tests()
+    assert captured["model"] == "openai/zai.glm-5"

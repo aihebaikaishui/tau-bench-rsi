@@ -28,7 +28,16 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from retail_lab.artifacts import collect_new_runs, snapshot_runs  # noqa: E402
-from retail_lab.upstream import UPSTREAM_DIR, data_dir, ensure_locked  # noqa: E402
+from retail_lab.judge import (  # noqa: E402
+    apply_judge_override,
+    require_judge_override,
+)
+from retail_lab.upstream import (  # noqa: E402
+    UPSTREAM_DIR,
+    UpstreamLockError,
+    data_dir,
+    ensure_locked,
+)
 
 SAVE_FLAGS = ("--save-to", "--output")
 
@@ -47,8 +56,22 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
     upstream = UPSTREAM_DIR
-    commit = ensure_locked(upstream)  # commit 不符/工作树脏 → 直接失败，不跑实验
+    try:
+        commit = ensure_locked(upstream)  # commit 不符/工作树脏 → 直接失败，不跑实验
+    except UpstreamLockError as exc:
+        print(f"[run_tau2] 门禁拒绝：{exc}", file=sys.stderr)
+        return 2
     os.environ["TAU2_DATA_DIR"] = str(data_dir(upstream))
+
+    # judge 必须在 CLI 之前覆盖：上游 `evaluator_nl_assertions.py:118/121` 调用时查模块全局。
+    judge = apply_judge_override()
+    require_judge_override()
+    print(
+        f"[run_tau2] judge={judge['model']} source={judge['source']} "
+        f"api_base={judge['args'].get('api_base')} "
+        f"api_key_present={judge['api_key_present']}",
+        file=sys.stderr,
+    )
 
     from retail_lab.agents import register_all
 

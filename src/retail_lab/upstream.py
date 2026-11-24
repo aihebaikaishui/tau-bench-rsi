@@ -72,7 +72,7 @@ def ensure_locked(upstream: Path = UPSTREAM_DIR) -> str:
     dirty = _git("status", "--porcelain", cwd=upstream)
     if dirty:
         raise UpstreamLockError(
-            "上游工作树不干净，实验证据不可信（judge patch 需登记在 configs/patches/ 并由 M0-4 记 sha256）：\n"
-            + dirty
+            "上游工作树不干净，实验证据不可信（不得修改上游文件；judge 换模型走"
+            "运行时覆盖 src/retail_lab/judge.py，见 ADR-0008）：\n" + dirty
         )
     return actual

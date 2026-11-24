@@ -451,17 +451,35 @@ UV_CACHE_DIR="$PWD/.uv-cache" uv run --offline tau2 run \
 
 > 该 dry-run 只验证「编排解析」，不验证 agent/user/evaluator 运行时；真正的零成本运行时验证仍要等 M1-1 用 mock LLM 或首条真实任务（见 §5）。
 
-### 1.4 judge patch 记录（供 M0-4 `frozen.json` 引用）
+### 1.4 judge 切换：运行时覆盖（采纳）+ 文件 patch（不采用）
 
-**为什么必须打 patch**：Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/evaluator_nl_assertions.py:118` 的 `generate(model=DEFAULT_LLM_NL_ASSERTIONS, ...)`；该模型是**模块常量**，上游没有 CLI 开关（`src/tau2/cli.py` 无 `--judge-model` 之类参数，`grep -n "nl-assert" src/tau2/cli.py` 无输出），只能用 patch 换模型。
+Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/evaluator_nl_assertions.py:118` 的 `generate(model=DEFAULT_LLM_NL_ASSERTIONS, ...)`。该模型是**模块常量**（上游没有 `--judge-model` 之类 CLI 开关），但**不需要改文件**也能换：
 
-- patch 文件：`configs/patches/0001-judge-glm5.patch`
-- patch sha256：`9838658deaa4670307a9f714b35c72a315021712e15497dadd088b8b9219e48f`
-- 目标文件/行号：`upstream/tau2-bench/src/tau2/config.py:49-50`
-- `git apply --check`（在 `upstream/tau2-bench` 下指向该 patch）→ 通过（exit 0）
-- `is_upstream_default=false` 依据：上游默认 `DEFAULT_LLM_NL_ASSERTIONS = "gpt-5.4-mini-2026-03-17"`（`src/tau2/config.py:49`），我们改成 `openai/zai.glm-5` + `api_base=http://127.0.0.1:8787/v1`。
+- `src/tau2/evaluator/evaluator_nl_assertions.py:3` 是**按值导入**（`from tau2.config import DEFAULT_LLM_NL_ASSERTIONS, ..._ARGS`）；
+- `evaluator_nl_assertions.py:118`/`:121` 是**调用时查模块全局**。
 
-patch 全文：
+所以覆盖 `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS` 与 `..._ARGS` 即可生效，`tau2.config` 上的同名常量同步修改保持一致。决策见 ADR-0008。
+
+**采纳的落地方式**
+
+- 实现：`src/retail_lab/judge.py` — `apply_judge_override(model=None, args=None, base_url=None)`、`require_judge_override()`（未覆盖即报错，禁止静默落回上游默认）、`judge_record()`（给 M0-4 `frozen.json`）。
+- 入口：`scripts/run_tau2.py` 在 `tau2.cli.main()` **之前**调用，并打印生效模型。
+- 生效值：model `openai/zai.glm-5`、`api_base=http://127.0.0.1:8787/v1`、`temperature=0.0`；可用 `RETAIL_LAB_JUDGE_MODEL` / `RETAIL_LAB_JUDGE_BASE_URL` 覆盖。
+- 凭据：只从环境变量 `OPENAI_API_KEY` 读（litellm 的 `openai/` provider 约定），代码/文档/日志不出现明文；记录里只写 `api_key_source` 与 `api_key_present` 布尔。
+- `frozen.json` 必记字段（M0-4 ⑤）：`model` / `args` / `source="runtime_override"` / `is_upstream_default=false` / `upstream_original{model,args}` / `applied_at`（4 个模块属性路径）/ `code_commit` / `api_key_source`。
+- 上游默认值（`src/tau2/config.py:49-50`）：`gpt-5.4-mini-2026-03-17` + `{"reasoning_effort": "low"}`，与生效值不同即 `is_upstream_default=false` 的硬依据。
+
+**不采用：文件 patch**
+
+`configs/patches/0001-judge-glm5.patch`（sha256 `9838658deaa4670307a9f714b35c72a315021712e15497dadd088b8b9219e48f`，目标 `upstream/tau2-bench/src/tau2/config.py:49-50`，`git apply --check` 曾 exit 0）**只作留档与回退方案，不再 apply**。原因：`ensure_locked()` 要求上游工作树干净（ADR-0006），「patch 已登记就豁免脏树」会削掉门禁本身；patch 与本文件的 sha256 记录保留，供回退或审计。
+
+**关键取舍**
+
+1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
+2. **不沿用 `reasoning_effort: low`**：那是 GPT-5 系参数，GLM-5 网关不保证接受；改 `temperature=0.0` 固定确定性。**代价**：judge 行为与原论文设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
+3. **验证状态**：运行时覆盖的机制证据见 `tests/test_judge.py`（覆盖两处模块常量、未覆盖即拒跑、门禁脏树/commit 漂移回归）；真实 judge 调用证据见本节「真实调用证据」小节（若无则标「未验证」）。
+
+历史 diff（**不采用**，仅留档）：
 
 ```diff
 --- a/src/tau2/config.py

@@ -63,5 +63,17 @@
   3. `TAU2_DATA_DIR` **不能**指向 `experiments/`：`src/tau2/utils/utils.py:17-25` 用它同时定位输入（`tau2/domains/...`）与输出（`data/simulations/`，`src/tau2/runner/batch.py:1226`）。故入口把它钉到 `upstream/tau2-bench/data` 绝对路径，run 结束后把新增 run 目录回拷 `experiments/<run_name>/`。
   4. 自定义 Agent 注册集中在 `src/retail_lab/agents/__init__.py:register_all()`（幂等，先查后注册，避免 `src/tau2/registry.py:112` 起的重名 `ValueError`），由 `scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用；工厂签名按 `src/tau2/runner/build.py:166` 的调用方式接受 `tools`/`domain_policy`/`**kwargs`。
 - 备选：① 上游用 git submodule（ADR-0004 已否，1.4G）；② 只在 README 里写「记得用某个 commit」（被否：无法机检，漂移静默）；③ 把 `TAU2_DATA_DIR` 指到 `experiments/` 并复制一份数据进去（被否：33MB 数据入库、与冻结 sha 校验双份维护）；④ 用 `--save-to` 指向绝对路径（被否：`batch.py:1226` 是 `DATA_DIR / "simulations" / run_name`，绝对路径会被拼进 simulations 下，行为不可控）。
-- 影响：新机器需先 clone+checkout 上游才能 `uv sync`（README 第 1 步）；上游一旦被改（哪怕 judge patch）入口直接拒跑，必须先把 patch 登记进 `configs/patches/` 并让 M0-4 `frozen.json` 记 sha256。`uv.lock` 的 registry 指向 `mirrors.aliyun.com`（锁定时 pypi.org 不可达），换网络可用 `UV_DEFAULT_INDEX` 覆盖，哈希不变。
+- 影响：新机器需先 clone+checkout 上游才能 `uv sync`（README 第 1 步）；上游一旦被改入口直接拒跑；judge 换模型**不再走文件 patch**（ADR-0008 运行时覆盖），`configs/patches/` 只留档。`uv.lock` 的 registry 指向 `mirrors.aliyun.com`（锁定时 pypi.org 不可达），换网络可用 `UV_DEFAULT_INDEX` 覆盖，哈希不变。
+- 锁定时的实际索引（`uv sync` 环境变量，2026-11-24）：`UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple`、`UV_CACHE_DIR=$PWD/upstream/tau2-bench/.uv-cache`；生成的 `uv.lock` 中 `registry = "https://mirrors.aliyun.com/pypi/simple"` 共 82 处、包文件 URL 前缀 `https://mirrors.aliyun.com/pypi/packages` 共 1703 处，`pypi.org` 出现 0 次。复原到官方源需在可访问 pypi.org 的机器上 `uv lock --default-index https://pypi.org/simple` 重生成并复核 sha。
 - 状态：ACCEPTED
+
+## ADR-0008：judge 换 GLM-5 用运行时覆盖，不改上游文件
+
+- 日期：2026-11-24（M0-3b 返工）
+- 背景：Reviewer 的 BLOCKER——`ensure_locked()` 要求上游工作树干净，而换 judge 的唯一办法曾被写成「apply `configs/patches/0001-judge-glm5.patch`」，patch 一 apply 工作树就脏，门禁要么失效要么永远拒跑。
+- 决策：**不打文件 patch，改运行时覆盖**。`src/tau2/evaluator/evaluator_nl_assertions.py:3` 按值导入常量，但 `:118`/`:121` 是调用时查模块全局，所以覆盖 `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)` 即生效，`tau2.config` 同名常量同步改。实现集中在 `src/retail_lab/judge.py`，`scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用 `apply_judge_override()` 并 `require_judge_override()` 兜底。
+- 默认值：model `openai/zai.glm-5`、`api_base=http://127.0.0.1:8787/v1`、`temperature=0.0`（上游默认 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`，`config.py:49-50`）⇒ `is_upstream_default=false`；密钥只读 `OPENAI_API_KEY`。
+- 备选：① 继续用文件 patch + 给门禁加「已登记 patch」豁免（被否：豁免条件靠人维护，等于自己削门禁）；② 用 `TAU2_*` 环境变量（被否：该版本没有 judge 相关环境变量，全仓 grep 为空）；③ fork 上游仓库并改常量（被否：违背「不修改上游」纪律，两份源码无法用 commit sha 对齐）。
+- 影响：`frozen.json` 的 judge 块必须来自 `judge_record()`（`model`/`args`/`source`/`is_upstream_default`/`upstream_original`/`applied_at`/`code_commit`/`api_key_source`）；`configs/patches/0001-judge-glm5.patch` 标记「不采用」只留档；Judge 行为与上游默认不同，M1 报告不得与官方榜单分数直接横比。
+- 状态：ACCEPTED
+
