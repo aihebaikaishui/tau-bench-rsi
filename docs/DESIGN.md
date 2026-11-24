@@ -260,7 +260,7 @@ experiments/<exp-id>/
 | `retryable` | boolean \| null | 是 | 未知 null |
 | `at` | string | 是 | ISO-8601 UTC |
 
-> V11（每个 `(task_id, trial)` 恰一条 `reward` 或一条 `infrastructure_error`）是 M0-5a TSR 分母的唯一依据：`n_scored = #reward`（**含** `evaluated=false` 的 0.0）、`n_not_evaluated = #reward(evaluated=false)`（诊断用）、`n_infra_error = #infrastructure_error`，三者关系为 `n_scored + n_infra_error == n_simulations` 且 `n_not_evaluated ⊆ n_scored`。**TSR 分母 = `n_scored`（只剔 infra）**，与 `docs/EXPERIMENTS.md:53` 的 `pass_hat_1` 口径一致。
+> V11（每个 `(task_id, trial)` 恰一条 `reward` 或一条 `infrastructure_error`）是 M0-5a TSR 分母的唯一依据：`n_scored = #reward`（**含** `evaluated=false` 的 0.0）、`n_not_evaluated = #reward(evaluated=false)`（诊断用）、`n_infra_error = #infrastructure_error`，三者关系为 `n_scored + n_infra_error == n_simulations` 且 `n_not_evaluated ⊆ n_scored`。**`n_scored` 是参与汇总的 trial 池（只剔 infra），TSR 按任务 macro 计算**（逐任务 `success_count / 该任务有效 trials` 再对在场任务取算术平均 = 官方 `pass_hat_1`，`agent_metrics.py:240-244`），**不是 pooled 成功率**；各任务有效 trials 不等时两者不同，报告只认 macro。
 
 ### 5.5.8 `run_end`
 

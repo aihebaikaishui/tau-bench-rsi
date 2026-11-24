@@ -12,7 +12,8 @@ benchmark 模式强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`），父�
 ----
 被 `PYTHONPATH` 前插后，Python 启动时自动 import 本文件（site 模块机制）。
 只有设了 `KARE_JUDGE_CONFIG` 才生效，普通脚本/工具不受影响；配置解析或
-retail_lab 导入失败会**直接抛错**，不允许静默落回上游默认 judge。
+retail_lab 导入失败会**直接退出进程（`os._exit(78)`）**，不允许静默落回上游默认
+judge —— 因为 `site.execsitecustomize()` 会吞掉异常、只打一行日志，`raise` 拦不住。
 
 配置 JSON 形状（由 `scripts/run_tau2.py` 写入）：
 
