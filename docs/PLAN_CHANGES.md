@@ -60,9 +60,10 @@
 ### 生效动作（待执行）
 
 1. `data/splits/retail50/manifest.json` 的 `status` 由 `PROVISIONAL` 改 `FROZEN`（M0-6，Evaluator）。
-2. `data/splits/official40/` 标为 `ARCHIVED-BACKUP`，README 注明「不得用于正式评估」；不删除目录。
-3. 同步 `docs/QA.md` Q4（已完成）、`docs/TASKS.md` M0-6、`data/splits/README.md`、`docs/EXPERIMENTS.md`。
-4. 任何 run 的 `frozen.json` 写死：commit `01e812d1…`、tasks.json sha256 `8e03ebce…`、split sha256 `ed0580ec…`、retail_50 sha256 `dc7490f0…`、显式 task_ids。
+2. 剩余 64 条按用户决定重划为 Dev 30 / Regression 16 / **Holdout 18**（见 PC-007），Evaluator 核实可行性并重建，保留确定性（同 seed 重跑同结果）。
+3. `data/splits/official40/` 标为 `ARCHIVED-BACKUP`，README 注明「不得用于正式评估」；不删除目录。
+4. 同步 `docs/QA.md` Q4（已完成）、`docs/TASKS.md` M0-6、`data/splits/README.md`、`docs/EXPERIMENTS.md`。
+5. 任何 run 的 `frozen.json` 写死：commit `01e812d1…`、tasks.json sha256 `8e03ebce…`、split sha256 `ed0580ec…`、retail_50 sha256 `dc7490f0…`、显式 task_ids。
 
 - 状态：**APPROVED**（用户，2026-11-24）—— 口径已定，冻结动作随 M0-6 完成。
 
@@ -73,8 +74,9 @@
 - 问题：计划 §8.2「50 × 4 组 × 3 次 = 600 条」未含消融（B0–B4、C0–C2、D0–D3）与 D 组迭代重跑，实际量级为 3–5 倍；且一条轨迹含 agent + user simulator + judge 三次计费。
 - 提议：M1 前出三张规模表（主实验 / 消融 / 迭代），每行给「配置数 × 任务数 × trials × 模型调用次数」；成本口径 = Σ(角色 token × 单价) + judge 调用，标定后乘 ≥1.3 安全系数，报 per scored task 与 per successful task 两栏。
 - 影响：决定预算总额与分批节奏；不改变实验设计。
-- 决定（2026-11-24 用户批准）：**口径批准**（三张规模表 + 成本口径 + 安全系数）；**M1 正式实验预算暂不批**——用户在预算项填 0，5 任务标定单任务成本后另行报批。
-- 状态：**APPROVED（口径）/ 预算 PENDING**（用户，2026-11-24）
+- 决定（2026-11-24 用户）：**口径采纳**（三张规模表 + 成本口径 + 安全系数）；**M1 预算未授权**——等 M0 成本标定完成后另报，未获批不得跑 M1-2。
+- 本文件不写金额；预算金额只在用户批准的报批件里出现。
+- 状态：**APPROVED（口径）/ 预算未授权 PENDING**（用户，2026-11-24）
 
 ## PC-005 M0-2 不阻塞 M0/M1 关键路径（排期）
 
@@ -92,3 +94,54 @@
 - 提议：不把 5pp 当验收目标，改为「效应量 + 任务级配对 Bootstrap CI（10k 次、固定 seed）+ 是否与 A 组噪声下限分离」。
 - 影响：最终报告表述与 M6 结论方式；不影响实验执行。
 - 状态：**APPROVED**（用户，2026-11-24）—— 主结论 = 效应量 + 任务级配对 Bootstrap CI（10k 次、固定 seed）+ 下界是否 >0；5pp 只作方向性期望。
+
+## PC-007 数据划分改为 Test 50 / Dev 30 / Regression 16 / Holdout 18（研究口径）
+
+- 日期：2026-11-24
+- 提出人：PM 记录用户决定（启动报告 8 项决定之①）
+- 决定：Test = retail_50 FROZEN，n=50；剩余 64 条分 **Dev 30 / Regression 16 / Holdout 18**，ID 无交集；Evaluator 核实可行性后重建 `data/splits/retail50/`。
+- 与 PC-003 原方案差异：原为 Dev 29 / Regression 30，无 Holdout；现新增 Holdout 18，Regression 缩至 16。
+- 可行性待核（PM 提示，不预设结论）：64 = 30 + 16 + 18 已占满，原 Smoke 5（`3,46,67,76,99`）必须落在 Dev 内或另作 Dev 子集，否则并集会超过 114；`official40` 作为 backup 不受影响。
+- 影响：Dev 缩小后失败分析样本减少（30 条中扣掉 Smoke）；Holdout 提供「从未参与开发」的独立检验集，代价是它与 Regression 一起不得用于调参；M6 增加 Holdout 报告口径。
+- Holdout 规则（已同步 AGENTS §7）：任何阶段不得用于开发、调参或优化，只在最终报告启用。
+- 可行性核实结果（2026-11-24，Evaluator 执行 + PM 复算）：**成立**。`smoke_from_dev=true`（Smoke 5 是 Dev 的子集）；实际计数 test 50 / dev 30 / regression 16 / holdout 18 / smoke 5，并集 114、除 dev∩smoke=5 外两两不交；manifest `status=FROZEN`、`frozen=true`，collective commit `bc3134d`（`feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber`）。各集合 sha256 记在 `data/splits/retail50/manifest.json` 的 `sets.*.sha256`；官方 test 40 口径的 `official40/` 为 `BACKUP-ALTERNATIVE`。
+- 状态：**APPROVED + 已落地**（用户，2026-11-24）
+
+## PC-008 模型后端定为 Bedrock GLM-5 网关，并要求两套 Runtime 公平性验证（技术选型）
+
+- 日期：2026-11-24
+- 提出人：PM 记录用户决定（决定之③）
+- 决定：优先验证 **Bedrock GLM-5 网关**（本地 `127.0.0.1:8787`，model `zai.glm-5`，region `us-west-2`；前提：合法授权）。Agent / User Simulator / Judge 统一走该网关。
+- 必须验证（两套 Runtime 各一遍）：① 模型接入可用；② 工具调用兼容性；③ 推理参数一致性（温度/top_p/max_tokens/停止条件等）。**不满足公平对照就提替代模型方案**，不得静默换模型或混用后端。
+- 影响：M0-3b 增加网关连通性与参数探测；M3 开工前需产出「两套 Runtime 参数对照表」；若验证不通过，C 组结论不可归因到 Harness。
+- 备选（需报批）：DeepSeek 官方 API；其他经用户批准的单一后端。
+- 状态：**APPROVED**（用户，2026-11-24）
+
+## PC-009 指标三层与离线复算三档（评测口径）
+
+- 日期：2026-11-24
+- 提出人：PM 记录用户决定（决定之⑤）+ 汇总 Evaluator/Reviewer 口径
+- 决定：
+  - 指标三层：结果层（官方 Reward 及其分量）、过程层（可从 trace 机械计算的子集）、质量层（LLM Judge，标 M4 前未测或单列）。
+  - 结果主口径：官方 Reward；不单列 DB Accuracy（它是 reward 乘积因子）；不报 Communication Accuracy（Retail 114 条 COMMUNICATE 出现 0 次）；`pass^k` 沿用官方 `pass_hat_k`；基础设施错误单列 `error_trials`，不计入分母。
+  - 离线复算三档：**确定性评估**逐任务全等；**缓存评分复算**（复用已存 judge verdict）差异 = 0；**LLM Judge 重评**只报翻转率 + judge 模型/版本/prompt hash，不作为一致证据。
+- 影响：M1-3 验收改为三档（原「差异 ≤0」单一要求作废）；报告模板固定；M0-5a 据此写 `docs/EXPERIMENTS.md`。
+- 状态：**APPROVED**（用户，2026-11-24）
+
+## PC-010 成本分账：实验消耗与团队消耗分开统计（统计口径）
+
+- 日期：2026-11-24
+- 提出人：PM 记录用户决定（决定之⑧）
+- 决定：
+  - 实验侧：每条 trace 按角色记录 token 与 cost（agent / user simulator / judge），汇总到 run 与配置；报告与预算只引用实验侧数字。
+  - 团队侧（开发 Bot 自身消耗）：不可测就如实标 **N/A**，不许估算或编造。
+- 影响：M0-4 trace schema 增加分角色 token/cost 字段；M1-1 成本标定与 M1-4 报告按此出表；`frozen.json` 记录价格表版本。
+- 状态：**APPROVED**（用户，2026-11-24）
+
+## PC-011 生成 DEVELOPMENT_PLAN_V2.md（流程）
+
+- 日期：2026-11-24
+- 提出人：PM 记录用户决定（决定之⑦）
+- 决定：**保留原始 `docs/DEVELOPMENT_PLAN.md` 一字不改**；新增 `docs/DEVELOPMENT_PLAN_V2.md`，逐节写明「改了什么 / 为什么 / 影响」，`docs/PLAN_CHANGES.md` 为每项变更的来源与审批记录；由 Reviewer 与 Evaluator 独立审核，PM 不代写审核意见。
+- 影响：V2 在审核通过前不替代原计划的法律效力；已批准的用户决定（PC-003/006/007/008/009/010）先按 V2 生效。
+- 状态：**APPROVED**（用户，2026-11-24）—— V2 已生成，待 Reviewer / Evaluator 审核结论。

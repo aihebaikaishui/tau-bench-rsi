@@ -39,8 +39,8 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-6 | 数据划分：Smoke / Dev / Regression / Holdout / Test 冻结（Q4 已定 `retail50`） | Evaluator | ← M0-1（口径已定，解除阻塞） | **REVIEW**（PM 已核对 sha256/计数，待 Reviewer 复核） | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① ✅ `retail50/manifest.json` 已 `status=FROZEN`、`frozen=true`、note 写明「Q4 decided… Frozen 2026-11-24」；② ⚠️ 实际标为 `BACKUP-ALTERNATIVE`（非 `ARCHIVED-BACKUP`，语义一致：备选保留、不用于实验、不删除）；③ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、显式 task_ids；④ Test 50 冻结后改动只能走 PLAN_CHANGES，且 Dev/Regression/Holdout 不得使用这 50 条；⑤ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑥ 已知 issue 任务 4/5/7 保留不剔除；⑦ Holdout 18 已就位（Q9 RESOLVED，见 QA）；⑧ ✅ `docs/EXPERIMENTS.md` 划分节已改「FROZEN 2026-11-24」并列表（含「Smoke 是 Dev 的 5 条子集」）。**PM 复核**（commit `bc3134d`）：六个文件 sha256 与 `data/splits/README.md` 表逐条一致；并集 114、除 dev∩smoke=5 外两两不交 |
-| M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算）；⑥ Reviewer 复核能支撑 M1-3 离线复算 |
+| M0-6 | 数据划分：Test 50 FROZEN + Dev 30 / Regression 16 / Holdout 18（Smoke 5 ⊂ Dev，PC-007） | Evaluator | ← M0-1（口径已定，解除阻塞） | TODO（仅剩 EXPERIMENTS 措辞收尾） | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① `retail50/manifest.json` `status=FROZEN`、`frozen=true`（2026-11-24）；② **五集合已就位**：test 50 / dev 30 / regression 16 / holdout 18 / smoke 5，`smoke_from_dev=true`，并集 114、除 dev∩smoke=5 外两两不交（commit `bc3134d`）；③ `official40/` 为 `BACKUP-ALTERNATIVE`（备选、不用于实验、不删除）；④ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、各集合 sha256 与显式 task_ids；⑤ Test 与 Holdout 的改动只能走 PLAN_CHANGES，Dev/Regression/Holdout 不得使用 Test 50 条；⑥ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑦ Holdout 18 manifest 注明「只在最终报告启用」，不得用于开发/调参；⑧ 已知 issue 任务 4/5/7 保留在 dev，不剔除、报告单列含/不含；⑨ 收尾：改 `docs/EXPERIMENTS.md` 划分节的过期措辞（仍写「Q4 未拍板，两套都 PROVISIONAL」与旧 29/30） |
+| M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算/价格表版本）；⑥ **trace 按角色记 token 与 cost**（agent / user simulator / judge），可汇总到 run 与配置；实验侧必记，团队侧不可测标 N/A、不许估造（PC-010）；⑦ Reviewer 复核能支撑 M1-3 三档离线复算 |
 | M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`，不自定义；⑤ 不给 DB Accuracy 单列（DB 是 reward 乘积因子），不报 COMMUNICATE；⑥ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
 | M0-5b | 评估器骨架实现 | Dev | ← M0-4、M0-5a | TODO | `src/**`、`tests/**` | ① 官方 Evaluator 逻辑零修改（用 diff 或调用关系说明）；② 机械可算指标实现并单测；③ 对 3 条构造样本判定正确并贴输出；④ judge 类指标如未实现，显式标未测，不留空 |
 
@@ -48,7 +48,7 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-2 | DSH 能力核实 + 工具执行归属 spike（可做，demo 付费上限 **¥20**，Q5 已批） | Dev | —（不阻塞 M1） | TODO | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 若需付费调用，先按 Q5 获准，否则只做静态核实并如实标「未跑 demo」 |
+| M0-2 | DSH 能力核实 + 工具执行归属 spike + 后端连通性（demo 付费上限 **¥20**，Q5 已批；不阻塞 M1） | Dev | —（不阻塞 M1） | TODO | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 付费调用 ≤¥20（超限先报批），否则只做静态核实并如实标「未跑 demo」；⑥ **用 Bedrock GLM-5 网关（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`）验证 DSH 侧模型接入 + 工具调用**，输出与 τ²-bench 侧参数对照表（温度/top_p/max_tokens/停止条件/工具调用格式）；不满足公平对照就提替代方案，不静默换模型（PC-008） |
 | M0-7 | 架构文档与首批 ADR | Dev | ← M0-1、M0-4 | TODO | `docs/DESIGN.md`、`docs/DECISIONS.md` | ① 架构图 + 模块边界（负责/不负责）+ Adapter 接口签名；② 新增 ADR ≥3 条，含背景/备选/理由/影响；③ 所有接口以锁定版本源码为准；④ DSH 相关部分如 M0-2 未完成，标为「待验证假设」，不写成事实 |
 | M0-8 | M0 汇总审查 + 启动报告 | Chief（唯一负责人；PM 提供汇总输入） | ← M0-1…M0-7 | TODO | 启动报告、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② `docs/REVIEW.md` 只由 Reviewer 写结论，PM 与 Chief 只引用，不代写；③ 风险与待确认问题逐条有负责人；④ 启动报告提交用户；⑤ 用户确认后才进 M1 |
 
@@ -78,13 +78,25 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 验收标准 |
 |---|---|---|---|---|---|
-| M1-1 | 冒烟：5 个显式 task_id 跑通原生 Agent + 成本标定 | Dev | ← M0-4、M0-6、预算 | TODO | 5 条轨迹落盘；每条记录 token/工具轮/时延/重试；输出单任务成本均值与区间（per scored task / per successful task） |
-| M1-2 | 完整 Baseline 运行（规模以批准的规模表为准） | Dev | ← M1-1 | TODO | 规模、trials、max_steps/超时/并发、种子全部写入 `frozen.json`；原始 trace 完整；无人工干预；规模表见 PLAN_CHANGES PC-004 |
+| M1-1 | 冒烟：5 个显式 task_id 跑通原生 Agent + 成本标定 | Dev | ← M0-4、M0-6、预算 | TODO | 5 条轨迹落盘；每条**按角色（agent / user simulator / judge）**记 token/工具轮/时延/重试与 cost；输出单任务成本均值与区间（per scored task / per successful task）；标定结果作为 PC-004 报批依据 |
+| M1-2 | 完整 Baseline 运行（规模以批准的规模表为准） | Dev | ← M1-1 | TODO | 规模、trials、max_steps/超时/并发（`--workers 0`）、种子全部写入 `frozen.json`；原始 trace 完整；无人工干预；规模表见 PLAN_CHANGES PC-004；**M1 预算未授权，未获批不得开跑**（M1-1 标定后另报） |
 | M1-3 | 离线复算：DB 分量逐任务全等；judge 翻转率单报 | Evaluator | ← M1-2 | TODO | 复用首轮 judge verdict 时差异 = 0；重跑 judge 只报翻转率 + judge 版本；DB 分量必须逐任务全等，不等即失败 |
-| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI）、典型成功/失败案例、失败分类为 M2 提供依据 |
+| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI + 含/不含 issue 4/5/7）、典型成功/失败案例、失败分类为 M2 提供依据、**成本分账表（实验侧按角色；团队侧不可测标 N/A）** |
 | M1-5 | M1 审核与验收 | Reviewer | ← M1-1…M1-4 | TODO | `docs/REVIEW.md` 通过结论；PM 更新 PROGRESS 里程碑状态 |
 
-## 5. 当前约束
+## 5. 后续里程碑预置（未开工，仅写定约束，不派单）
+
+| 约束 | 内容 | 依据 |
+|---|---|---|
+| M2 预算 | Enhanced 与消融规模按 PC-004 三张规模表，报批后才跑 | PC-004 |
+| M3 模型后端 | **写定 Bedrock GLM-5 网关**（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`），Agent/User/Judge 统一；两套 Runtime 同网关同参数，M3 开工前交「参数对照表」；不可用则提替代方案另报 | PC-008 / QA Q10 |
+| M3 工具归属 | 以 M0-2 spike 的 go/no-go 结论写进 DESIGN；禁止两个 Runtime 重复执行同一业务工具 | M0-2 / V2 §6.4 |
+| M3 并发 | 默认 `--workers 0`；启用多进程须先证明进程内 MCP 与 per-task DB 路由不失效 | V2 §6.4 |
+| M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
+| M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
+| M6 报告 | 必须含 Holdout 18 结果（只在此出现一次）、含/不含 issue 任务、效应量 + 配对 Bootstrap CI（10k、固定 seed） | PC-006 / PC-007 |
+
+## 6. 当前约束
 
 - 未获预算批准前不跑付费实验；M0-2 若需调模型，按 Q5 单独报批。
 - 任何任务只能由一个 Bot 推进；跨 Bot 协作走 Chief 派单。
