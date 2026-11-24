@@ -955,3 +955,140 @@ M0-4 实现（trace schema + `validate_trace` + `run_trace.py` 写入侧）**通
 ### 结论
 
 M0-4 ④ 五任务标定证据 **通过**（0 BLOCKER / 0 MAJOR 影响 ④ 本身），可计入 M0-4 验收；上面 1 条 MAJOR 与 4 条 MINOR 在 M1 正式实验/报告前处理。⑥「真实路径」仍按 PC-014/QA Q14 挂 M1-1 首冒烟，不用标定代替。
+
+---
+
+## M1-0 frozen 审计字段复核（`af0974b`，2026-11-24 20:27）— 不通过（1 MAJOR / 6 MINOR）
+
+- 审核对象：`af0974b feat(M1-0): frozen 审计字段补齐`（+337/−17：`configs/fx.yaml`、`docs/DESIGN.md`、`scripts/run_trace.py`、`tests/test_run_trace.py`）。干净 worktree `/tmp/wt_m10`（`af0974b` + upstream 软链），`pytest -v` → **99 passed, 1 failed**（`test_frozen_records_argv_for_replay`，见 MINOR 2）。复核期间仓库 HEAD 前移到 `4309ecc`（M0-5b 指标/文档，未改本批代码），本节结论只对 `af0974b`。
+- 未采信自述：自建 frozen 探针（`apply_judge_override()` + 真实 pricing/fx），分别用上游默认组合与 GLM-5 组合、传/不传预算上限、`agent=enhanced` 跑 `build_frozen`；另实测 `_project_status()` 与 `git status`。
+
+### 1. `is_upstream_default` 语义统一 — 通过
+
+- `docs/DESIGN.md:337` 已有唯一定义句：「该角色的实现、模型与参数是否**全部**沿用上游默认」，并点名 agent / user_simulator / judge 三处同名同义；`:302-303` 示例给 `false` + `upstream_original`。
+- 实现：`scripts/run_trace.py:196-203` `_role_defaults()` 从 `tau2.config.DEFAULT_LLM_AGENT`/`DEFAULT_LLM_USER`（`upstream/tau2-bench/src/tau2/config.py:30-31`，实测 gpt-4.1-2025-04-14）取上游值；agent 判据 `agent_impl == "llm_agent" and llm_agent == 默认`（`:274-282`），user 判据 `llm_user == 默认`（`:289`），两者都补 `upstream_original`。
+- 探针：`agent_impl=enhanced` + `anthropic/zai.glm-5` → agent/user 均 `false`；上游默认组合 → 均 `true`；judge 侧仍由 `judge_record()` 给 `false`。`clone_date` 全仓已无残留（只 DESIGN:339 的改名说明），旧语义只存在于历史标定的更正注记（`docs/EXPERIMENTS.md:282`，Evaluator 已写）。
+- 结论：**两套语义已消除**，DESIGN 与代码一致。
+
+### 2. 四条 MINOR 的落实
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| `budget.approved_by/cap_currency/fx` | 基本满足 | `build_budget()`（`:333-367`）：`approved_by` 只有在传 `--budget-cap-cny` 时才落（`args.budget_approved_by if cap is not None else None`）；20 CNY → `cap_usd=2.76`；不传 → `approved_by/cap_amount/cap_usd` 均 null，`fx` 子块仍记 version/file_sha256/as_of/rate/source |
+| `project_status_sha256` 排除 `experiments/**` | 满足 | `_project_status()`（`:118-133`）用 `git status --porcelain -- . ':(exclude)experiments/**'`；实测在 `experiments/` 下放未跟踪文件后 `project_status_n` 不变；字段含 `project_dirty`/`_sha256`/`_n`/`_excluded` |
+| `commit_committed_at` | 满足 | 由 `clone_date` 改名，值仍为上游 HEAD 的 `%cI` 提交时间；代码与示例无旧名 |
+| agent/user `prompt_sha256` | 部分满足 | agent 真实采到 `4cf6e442…`（retail policy + `AGENT_INSTRUCTION`，`llm_agent.py:89-92`）；user 为模板文件 `01e27b99…` + 逐任务 `fabf3980/2edb9a97/1e8f9331/0d12e9f9/5575fb98…`；均非裸 null |
+
+### 3. `run.argv/command/cwd/python` — **MAJOR：`command` 不可重放**
+
+- 真实入口调用 `build_frozen()` 时**不传** `run_argv`（`scripts/run_trace.py:899-915`），走 `sys.argv` 分支；`:302` 的构造是 `" ".join(["python", *sys.argv[1:]])`，**丢掉了 `sys.argv[0]`**。
+- 探针（`sys.argv=["scripts/run_trace.py","--exp-id","x"]`）实测 frozen：`argv=["scripts/run_trace.py","--exp-id","x"]` 正确，但 `command="python --exp-id x"` —— 按 `command` 原样执行会报 `python: unrecognized option`。
+- 测试没暴露该 bug：`tests/test_run_trace.py:638-646` 显式传了带脚本名的 `run_argv`，命令拼接恰好正确；真实路径（`run_argv=None`）无覆盖。DESIGN 写的「每条证据可原样重放」对该字段不成立。
+- 修法：`command` 直接用同一个 argv（`" ".join(["python", *argv])`，或 `shlex.join`）；补一条 `run_argv=None` 时 `command.startswith("python scripts/run_trace.py")` 的测试。
+
+### 4. 汇率与预算参数化 — 通过（1 MINOR）
+
+- `configs/fx.yaml` 有 `version=2026-11-24.1`、`fx_cny_per_usd=7.25`、`as_of`、`source`、`note`；`build_budget` 只读该文件，`cap_usd` 由 `cap_cny/rate` 算并 2 位小数；`--budget-cap-cny` 无默认值，不传即 null。
+- 全仓 grep：运行期代码无 `7.25`/`7.10`/`BUDGET_CNY_CAP` 硬编码；`7.25` 只在 `configs/fx.yaml` 与两处测试断言里。正面结论：预算上限已离开脚本常量。
+
+### MINOR
+
+1. **`budget.scope` 硬编码 M0**（`:352` 默认 `"M0 阶段总花费（含标定）"`）：探针用 `group=M1`、cap 133.4（≈$18.4，PC-004 M1 额度）生成 frozen，`scope` 仍写 M0。M1 正式跑会带着错的阶段标签入库；同时 `approved_at` 无任何 CLI 入参、恒 null。修法：加 `--budget-scope` 或按 `group`/`exp_id` 推导，`approved_at` 一并参数化。
+2. **新增测试依赖仓库目录名**：`tests/test_run_trace.py:645` 断言 `run["cwd"].endswith("retail-agent-evolution-lab")`，我把同一提交放进 `/tmp/wt_m10` 跑即失败（99 passed / 1 failed）；Dev 报的「100 passed」只在仓库根目录成立。改为断言 `Path(run["cwd"]).is_absolute()` 或与 `os.getcwd()` 比较；顺带 `test_frozen_code_status_fingerprint_excludes_experiments` 只查字段类型/`_excluded` 值，没验证「`experiments/` 下新文件不算脏」，建议补一条真实文件探针。
+3. **`is_upstream_default` 未比较参数**：定义句写「实现、模型与参数**全部**」，代码只比 implementation/model（agent）与 model（user），`temperature`/`reasoning_effort` 记 None 后不参与判定。当前 CLI 无参数覆盖入口，值不会错；但契约未完全实现，M2 若加温度/推理参数会静默失真。
+4. **非 `llm_agent` 实现的 `agent.prompt_sha256` 仍是上游 prompt**：探针 `agent_impl=enhanced` 时 hash 与 `llm_agent` 情形同为 `4cf6e442…`。`prompt_sha256_scope` 已写明「上游 agent system prompt」，字段本身诚实，但 B/C/D 组无法用它核对实际 system prompt。M2 前应改为采集实际实现、或写 `"N/A：非上游 agent 实现"`。
+5. **user prompt 两段仍不完整**：实际 system prompt = `SYSTEM_PROMPT.format(global_user_sim_guidelines_with_persona, instructions)`（`upstream/tau2-bench/src/tau2/user/user_simulator.py:29-56`），还依赖 `tau2/user/guidelines.py` 与 persona 配置；现在只 hash 模板文件与 instructions，guidelines/persona 未覆盖。建议至少把 `guidelines.py` 文件 sha256 并列记录。
+6. **测试把汇率写死**：`tests/test_run_trace.py:622/628` 直接断言 `7.25`，汇率升 version 后测试会红；应读 `configs/fx.yaml` 再比（或断言 `cap_usd == round(cap/rate,2)`）。
+
+### 结论
+
+M1-0 **不通过**：`is_upstream_default` 语义、预算/状态指纹/改名/prompt 采集与汇率参数化主体均落实，但 `run.command` 在真实调用路径上不可重放（MAJOR），且 `budget.scope` 会在 M1 run 里写错阶段。修完 MAJOR 与 MINOR 1、2 后复审；其余 MINOR 可随 M1-1 一并处理。
+
+## M0-7 架构 / 边界 / Adapter / ADR 复核（`7e83ba9`，2026-11-24 21:10）— 通过（0 BLOCKER / 0 MAJOR / 3 MINOR）
+
+审核对象：`docs/DESIGN.md` + `docs/DECISIONS.md` @ `7e83ba9`（+152/−23）。复核时 HEAD `4011a4b`；`git diff 7e83ba9..HEAD -- docs/DESIGN.md docs/DECISIONS.md` 只有 M1-0 收口改动（§5.6 budget 参数化、`shlex.join` command、非上游 prompt 记 N/A、user `prompt_sha256_files`、ADR-0012 预算范围），不改本节架构/边界/Adapter/ADR 主体，故结论对 HEAD 有效。
+
+### Chief 要求点逐条
+
+1. **三层架构图** — §1.1 给了 Textual ASCII 图：用户模拟器 ↔ Orchestrator ↔ Environment（DB/工具/政策）↔ Agent；A/B/C/D 四组落在 Agent 侧，DSH 单独画成「另一个 Runtime + MCP 工具面」，与 V2 的 B/C 分组一致。
+2. **§2 边界表** — 每行都有「模块 / 负责 / 明确排除 / 代码位置」，共 9 行（agent 适配层、工具执行、环境、DB、政策与断言、评分、指标、trace、进化）；排除项写清了「Agent 不执行工具」「指标不解析消息文本」「进化不碰 Test」。
+3. **§3.1 Adapter 签名** — 与上游 `src/tau2/agent/base_agent.py:52/70/75` 完全一致（`__init__(tools, domain_policy)`、`get_init_state(message_history=None)`、`generate_next_message(message, state)`）；`llm_agent.py:54/94/115` 的 `system_prompt` / 首条 message 构造 / 工具注入位置也对。
+4. **§3.2 注册时机** — 关键断言成立：`--agent` 的 choices 来自 `get_options().agents`，在 parser 构造时求值（`upstream/tau2-bench/src/tau2/cli.py:79`），所以 `scripts/run_tau2.py:112-120` 必须「先 `agents.register_all()`、后 `import tau2.cli`」，这一顺序在代码里是显式的，并且我在 M0-3b 用过 `--agent enhanced --dry-run` exit 0 的实测证据。
+5. **§3.3 五条不变量** — 逐条对应可验证对象：单入口（`run_trace.py`）、工具只由 Orchestrator 执行（ADR-0011）、消息 content/tool_calls 互斥（`AGENTS.md:37`）、评分只调官方 evaluator（ADR-0013）、trace 只追加不改写（§5.3 hash）。
+6. **ADR-0007/0011/0012/0013** — 四份都有背景/决策/备选/影响/状态；ADR-0007 补上了悬空引用（trace 唯一入口），ADR-0011 的工具执行链方向正确，ADR-0012 的「M0 不做 DSH Adapter」与 V2 一致，ADR-0013 的「指标层只读 trace」与 M0-5b 实现相符。
+
+### `file:line` 抽查（全部对 `upstream/tau2-bench` @ `768f3d8`）
+
+逐条 `sed -n` 实读，23 处全命中，含 Dev 声称修过的两处：`config.py:319` 确为 `DEFAULT_BENCHMARK_WORKERS = 1`；`agent/base_agent.py:75` 确为 `generate_next_message`。其余抽中：`runner/build.py:55/100/166/180/570`、`orchestrator/orchestrator.py:327/840/931`、`environment.py:158`、`evaluator.py:89`、`agent/llm_agent.py:54/94/115`、`message.py:284`、`registry.py:112`、`cli.py:79/83`、`controller.py:375/389`；`AGENTS.md:37` 也确写「content 与 tool_calls 不同时出现」。
+
+### DSH 部分口吻
+
+§4.2 明写「**待验证假设**（M0-2 未完成，不得当作事实）」，四条假设各给验证方式（SDK 子进程、MCP 工具面、profile 白名单、工具只经 Orchestrator），末尾「已知风险」列出 `--profile` 默认带文件工具、工具双执行、judge 覆盖只在进程内。符合「假设不是事实」的要求。
+
+### MINOR（不阻塞）
+
+1. **ADR-0011 省略中间跳**：`_execute_tool_calls` 实际先调 `self.environment.get_response(tool_call)`（`orchestrator.py:335` 附近），再由 `Environment.get_response`（`environment.py:483`）转 `make_tool_call`（`environment.py:158`）。现文从 Orchestrator 直接画到 `:158`，建议补一句中间层，避免读者误以为 `:931` 直接调 `:158`。
+2. **§3.2「唯一入口」表述与 trace 入口**：`scripts/run_tau2.py` 是 `tau2 run` 的唯一入口，但本项目的 trace 唯一入口是 `scripts/run_trace.py`（§5.11），而 `run_trace.py` 没有 import/调用 `retail_lab.agents.register_all()`；B/C/D 组若走 trace 入口会得到 `Agent factory 'enhanced' not found`。M0/M1 只跑 A 组不阻塞，但需在 §3.2 注明「trace 入口的注册接入是 B/C/D 前置」，否则 M2 会踩。
+3. **§3.1 措辞**：写「要求两个方法」但列出 `__init__` + 两个方法，改成「构造函数 + 两个方法」即可。
+
+### 结论
+
+M0-7 **通过**。架构图、边界表、Adapter 签名、注册时机、五条不变量与四份 ADR 均可核；`file:line` 无漂移；DSH 部分保持假设口吻。3 条 MINOR 不阻塞 M0-8，其中 MINOR 2 记为 B/C/D 组前置条件。
+
+## M0-5b 评估器骨架复核（`c96bc48`，2026-11-24 21:10）— 通过（0 BLOCKER / 0 MAJOR / 5 MINOR）
+
+审核对象：`src/retail_lab/metrics.py`（445 行）、`tests/test_metrics.py`（330 行）、`scripts/metrics.py`（26 行）@ `c96bc48`（含 `904869a`）。
+
+### 复现命令与结果
+
+- `pytest tests/test_metrics.py -q` → **15 passed**，exit 0。
+- 实跑两份标定 trace：
+  - `python scripts/metrics.py experiments/m0-calib/task3/trace.jsonl` → `TSR=1.0000`，`pass^1=1.0000`，`pass^3=N/A`（trials<k，文案引「官方 `get_metrics_df` 把 max_k 收紧到 min trials，不 raise 也不记 0」），`cost_total=0.1057`（agent 0.0927 / user 0.0077 / judge 0.0053），`judge_calls=1`，`assertion_evals=1`，`tool_calls=11`，`success_rate=1.0`，wall p50 `43.313772s`。
+  - `python scripts/metrics.py experiments/m0-calib/rest/trace.jsonl` → `TSR=0.7500`（46/67/99 成功、76 失败），`pass^1=0.7500`，`pass^3=N/A`，`cost_total=0.3646`（agent 0.3039 / user 0.0481 / judge 0.0127），`judge_calls=3`，`assertion_evals=4`，`tool_calls=31`，`success_rate=28/31=0.9032`，wall p50 `50.3163275s`。
+- 自建 1 ok / 1 error / 1 rejected 的合成 trace 探针：`success_rate=0.5`（见 MINOR 1）。
+- 构造 partial-null 探针：只给 turn0 合成消息时 `tokens_by_role.agent=null`、`cost_total=null`；额外一条缺失 usage 的真实消息会使两项按 0.01 补齐、累计成本只加上真实那条（0.000995）——与「缺失即 null」的字面口径冲突（见 MINOR 2）。
+
+### ① 官方逻辑零修改
+
+只 `from tau2.metrics.agent_metrics import is_successful, pass_hat_k`，没有复制公式；`upstream/tau2-bench` 的 `git status --porcelain` 为空；对拍测试 `test_mixed_matches_official_pass_hat_formula` 存在。
+
+### ② 主口径数字正确
+
+- TSR 走官方 `pass_hat_1` 的任务 macro（`agent_metrics.py:240-244`），不是 pooled；pooled 只作附注。
+- infra 失败 trial 剔出分母并进 `excluded_tasks`，全 infra 任务不记 0；pass^k 仅在 `trials>=k` 时报，且 per-task 的 `pass_hat_2` 仍单独给出、不冒充汇总。
+- 成本三项与 trace 里 `cost_by_role` 逐项相等（0.1057324 / 0.3646226），judge 计入成本；延迟按 DESIGN §5.12.3 的口径（同 trial 首末消息差，不含 judge）并附 `n` 与 P95 不启用原因。
+
+### ③ 三个构造样本
+
+单测覆盖 `sample_mixed`（TSR 0.75、pass^2 0.5）、`sample_all_infra`（a=0.5 进 macro、b 剔出记 excluded 而非 0，TSR 0.5）、`sample_no_k`（pass^2 N/A，同时印 per-task pass_hat_2），断言逐项数值。仓库内没有独立的打印输出记录；若按验收字面「贴输出」，可补一条 PROGRESS 注记，不阻塞。
+
+### ④ 未测指标与 null/0 声明
+
+六项 judge 类指标显式列 `unmeasured`（工具语义、政策违规、虚假承诺、过度拒绝、回复质量、翻转率），各带原因与时间点（M1-3/M4 前）。null 与 0.0 的差异已在 `docs/EXPERIMENTS.md:61` 与 DESIGN §5.12.3 声明。
+
+### MINOR
+
+1. **工具执行成功率分母与 M0-5a 字面不一致**：`docs/EXPERIMENTS.md:105`（M0-5a，已 DONE）写「成功调用数 / 总调用数」，实现是 `executed_ok / executed`（`metrics.py:369`，DESIGN §5.12.1 同步实现口径）。探针 1 ok / 1 error / 1 rejected → 0.5；按字面应为 1/3。M0 标定 rejected=0，当前数字不变；但 M1 报告前必须由 Evaluator 用一句钉死分母（建议「分母=executed，rejected 单列」并同步 EXPERIMENTS），否则报告会带着未定义口径。
+2. **「缺失 usage 记 null」的边界未写清**：turn 0 的开场消息是上游合成消息（`orchestrator.py:49` `INITIAL_ASSISTANT_MESSAGE`，`cost=0.0`、无 usage），trace 里 `usage/cost_usd` 为 null，metrics 求和时按 0 跳过——经济含义正确，但字面规则会把它判成「缺失」。标定 trace 各 1/4 条此类消息。建议文档写明「无 LLM 调用的合成消息不计入缺失」，或 trace 端把该消息记 `cost_usd=0.0` / 加 `llm_called=false`。
+3. **CLI 未校验**：`scripts/metrics.py`/`main()` 直接 `compute_metrics`，而 docstring 声明输入必须已过 V1–V14；建议 main 里先 `validate_trace`（成本极低），避免报告从半截/坏 trace 出数。
+4. **未知 task_id 静默丢弃**：`compute_metrics` 对 `task_id` 不在 `run_meta.task_ids` 的 reward 记录不报错（校验层 V11 能拦，但 CLI 未校验时无提示）；建议显式抛错。
+5. **测试注释与原意相反**：`test_all_infra_task_is_excluded_not_zero` 注释写「只有 a 进 macro → 1.0；若把 b 记 0 则是 0.5」，实际 a=0.5，若 b 记 0 则 0.25；断言是对的，注释会误导后来人，改注释即可。
+
+### 结论
+
+M0-5b **通过**（0 BLOCKER / 0 MAJOR / 5 MINOR）。官方评分函数复用、TSR/pass^k 剔除规则、成本与 trace 对账、未测指标显式化均达标；5 条 MINOR 不阻塞 M0-8，其中 1 由 Evaluator 在 M1 出报告前钉死，2–4 建议随 M1-1 一并处理。
+
+## M1-0 复审（`fc3b0de`，2026-11-24 21:12）— 通过（0 BLOCKER / 0 MAJOR / 0 MINOR）
+
+在干净 worktree `/tmp/wt_fc`（`fc3b0de` + upstream 软链）复核上一轮 1 MAJOR + 6 MINOR：
+
+- `pytest tests/test_run_trace.py -q` → **30 passed，exit 0**（日志 `/tmp/fc_test.log`；Dev 报的仓内目录名依赖已消除）。
+- **MAJOR 关闭**：`scripts/run_trace.py:297` `run_command = shlex.join(["python", *actual_argv])`，`actual_argv` 在 `run_argv=None` 时取完整 `sys.argv`，`command` 现在含脚本路径且可原样执行；新增测试覆盖真实入口路径。
+- MINOR 1 关闭：`--budget-scope`/`--budget-approved-at` 参数化，缺省按 `f"{args.group} 组 {args.exp_id} 的花费上限"` 推导，不再硬编码 M0；`:1003-1004` 与 `:387` 的 `scope=budget_scope` 一致。
+- MINOR 2 关闭：测试不再断言 `cwd` 以仓库目录名结尾、汇率改为读 `configs/fx.yaml`（`tests/test_run_trace.py:640` 注释佐证）。
+- MINOR 3 关闭：`is_upstream_default` 现在比较实现 + 模型 + 采样参数（`_args_are_default`，`:236-246`；`null` 视为未显式改）。
+- MINOR 4 关闭：非上游 agent 实现时 `prompt_sha256` 写 `N/A：非上游 agent 实现（…）`（`:290-292`）。
+- MINOR 5 关闭：user 侧新增 `prompt_sha256_files`（模板、guidelines、persona 等文件 sha256，`:351`）。
+- 残留口径：`user_simulator.is_upstream_default` 仍只比 model（`:357`），因 user 侧无 CLI 采样参数入口，可接受。
+
+**结论：M1-0 通过。**
