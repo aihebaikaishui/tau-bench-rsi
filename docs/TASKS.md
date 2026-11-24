@@ -106,22 +106,24 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ### 4.2 M0 复核遗留 MINOR（计入 M1 跟踪，不阻塞 M0-8）
 
-来源：`docs/REVIEW.md` 终稿（`d8d4783`）——M0-5b `:1035`（6 条）、M0-7 `:1007`（4 条）、M1-0 `:1065`（2 条），合计 **12 条**，全部不阻塞 M0-8。下表编号即正文引用口径。
+来源：`docs/REVIEW.md` 终稿（`d8d4783`）——M0-5b `:1035`（6 条）、M0-7 `:1007`（4 条）、M1-0 `:1065`（2 条），合计 **12 条**。**已关闭 4 条（#1 #3 #4 #7），其余 8 条 OPEN 进 M1。** 下表编号即正文引用口径。
 
-| # | 来源 | 内容 | 负责人 | 时点 |
-|---|---|---|---|---|
-| 1 | M0-5b ① | **工具执行成功率分母未钉死**：`docs/EXPERIMENTS.md:105` 写「成功调用数 / 总调用数」，实现是 `executed_ok / executed`（`src/retail_lab/metrics.py:369`），`rejected` 不进分母；探针 1 ok / 1 error / 1 rejected → 实现 0.5、字面 1/3。M0 标定 `rejected=0` 数字不变，但**须 Evaluator 一句话写死口径** | **Evaluator** | **M1 出报告前** |
-| 2 | M0-5b ② | 部分消息缺 usage 时 token 被静默按 0 累加：每条 trial 首条 agent 消息是上游合成的 `INITIAL_ASSISTANT_MESSAGE`（task3 30 条里第 1 条），`metrics.py:238-247` 取 `or 0`；经济含义对，但与「缺失 usage 记 null，不得补 0」字面冲突，建议 trace 层标注「上游合成消息」 | Dev（文档/实现） | 随 M1-1 |
-| 3 | M0-5b ③ | `scripts/metrics.py` 的 `main()` 不校验 trace：构造 `run_meta.task_ids=["a"]` + `task_id="999"` 的 reward，不报错、`n_valid_trials=2`、TSR 仍按 a 算——坏 trace 静默出数。main 里先 `validate_trace` | Dev | 随 M1-1 |
-| 4 | M0-5b ④ | 测试用了非法 trace：`test_cost_missing_is_null_not_zero` 追加 `_reward("a",0,1.0)` 使 (a,0) 两条 reward（违反 V11），换任务或删重复 reward | Dev（测试） | 随 M1-1 |
-| 5 | M0-5b ⑤ | `test_all_infra_task_is_excluded_not_zero` 注释与断言相反（a=1/2→0.5、b 记 0→0.25），断言对、注释需改 | Dev（测试） | 随 M1-1 |
-| 6 | M0-5b ⑥ | DESIGN §7 测试数过期（写 13 passed，实为 15）；验收③「贴输出」仓库里缺一次真实 CLI 输出，建议 PROGRESS 补记 | Dev | 随 M1-1 |
-| 7 | M0-7 ① | ADR-0011 工具链省略中间跳：实为 `orchestrator.py:335` → `environment.get_response` → `environment.py:483` → `make_tool_call`（`:158`），现文从 `:931` 直写 `:158`，补一句中间层 | Dev（文档） | 随 M1-1 |
-| 8 | M0-7 ② | **B/C/D 组前置条件**：`scripts/run_trace.py` 没有 `retail_lab.agents.register_all()`，B/C/D 组从 trace 入口跑会报 `Agent factory 'enhanced' not found`。M0/M1 只跑 A 组不阻塞 | Dev | **B/C/D 组开工前（最迟 M2-1）** |
-| 9 | M0-7 ③ | DESIGN 状态行过期：第 3 行仍「骨架（M0-7 由 Dev 补全…）」、§5 头部「待 PM / Reviewer 复核」停在 M0-4 送审时，需同步，避免 M0-8 汇总误读 | Dev（文档） | 随 M1-1 |
-| 10 | M0-7 ④ | §3.1 措辞「要求两个方法」但列出构造函数 + 两个方法，改为「构造函数 + 两个方法」 | Dev（文档） | 随 M1-1 |
-| 11 | M1-0 ① | `user_simulator.is_upstream_default` 只比模型、没比参数（判据 `llm_user == DEFAULT_LLM_USER`），与「实现、模型与参数全沿用上游默认」的定义句不符；当前 CLI 无 user 温度入口故无错判，但契约未闭环——补 `user_temperature` 或在 DESIGN 写明「user 无参数覆盖入口，按模型判定」 | Dev | 随 M1-1 |
-| 12 | M1-0 ② | `agent_temperature`/`agent_reasoning_effort` 进了 `build_frozen` 但 `scripts/run_trace.py` 无对应 `add_argument`，真实 run 记不了非默认采样参数；M1-1 用默认值无影响，若要报「温度敏感」需 M1-2 前补 CLI 或明确不支持 | Dev | **M1-2 前** |
+| # | 来源 | 内容 | 状态 | 负责人 | 时点 |
+|---|---|---|---|---|---|
+| 1 | M0-5b ① | 工具执行成功率分母：钉死为 `executed_ok / executed`，`rejected` 不计入分母、单列 | **CLOSED**（`28c675a`）：`docs/DESIGN.md:631`、`docs/EXPERIMENTS.md:105`、`src/retail_lab/metrics.py:372`（`tool_ok / len(executed)`）三处一致 | Evaluator（已关） | 已关 |
+| 2 | M0-5b ② | 部分消息缺 usage 时 token 被静默按 0 累加：每条 trial 首条为上游合成 `INITIAL_ASSISTANT_MESSAGE`，`metrics.py:238-247` 取 `or 0`；与「缺失 usage 记 null」字面冲突，建议 trace 层标注上游合成消息 | **OPEN** | Dev（文档/实现） | 随 M1-1 |
+| 3 | M0-5b ③ | `scripts/metrics.py` 的 `main()` 不校验 trace，坏 trace 静默出数 | **CLOSED**（`c40f64c`）：入口先 `validate_trace` 并守 run 作用域；实测把 4 条 reward 的 `task_id` 改成 `999` → rc=1，报 `E-V2 trace_sha256 重算不符`，不再出数 | Dev（已关） | 已关 |
+| 4 | M0-5b ④ | 测试用了非法 trace（`test_cost_missing_is_null_not_zero` 追加 `_reward("a",0,1.0)` 致 (a,0) 两条 reward，违反 V11） | **CLOSED**（`c40f64c`）：越界/重复 reward 不再静默丢弃，测试与断言同步修正 | Dev（已关） | 已关 |
+| 5 | M0-5b ⑤ | `test_all_infra_task_is_excluded_not_zero` 注释与断言相反（a=1/2→0.5、b 记 0→0.25） | **OPEN**（`c40f64c` 声称注释已与断言一致，PM 未逐行复核，Reviewer 可抽查） | Dev（测试） | 随 M1-1 |
+| 6 | M0-5b ⑥ | DESIGN §7 测试数过期（写 13 passed，实为 15）；验收③「贴输出」缺一次真实 CLI 输出 | **OPEN** | Dev | 随 M1-1 |
+| 7 | M0-7 ① | ADR-0011 工具链省略中间跳 | **CLOSED**（`c40f64c`）：补 `orchestrator.py:335` → `environment.get_response` → `environment.py:483` → `make_tool_call`（`:158`） | Dev（已关） | 已关 |
+| 8 | M0-7 ② | **B/C/D 组前置条件**：`scripts/run_trace.py` 没有 `retail_lab.agents.register_all()`，B/C/D 从 trace 入口跑会报 `Agent factory 'enhanced' not found` | **OPEN** | Dev | **B/C/D 组开工前（最迟 M2-1）** |
+| 9 | M0-7 ③ | DESIGN 状态行过期（第 3 行「骨架（M0-7 由 Dev 补全…）」、§5 头部「待 PM / Reviewer 复核」停在 M0-4 送审时） | **OPEN** | Dev（文档） | 随 M1-1 |
+| 10 | M0-7 ④ | §3.1 措辞「要求两个方法」但列出构造函数 + 两个方法 | **OPEN** | Dev（文档） | 随 M1-1 |
+| 11 | M1-0 ① | `user_simulator.is_upstream_default` 只比模型、没比参数，契约未闭环 | **OPEN** | Dev | 随 M1-1 |
+| 12 | M1-0 ② | `agent_temperature`/`agent_reasoning_effort` 进了 `build_frozen` 但 `run_trace.py` 无对应 `add_argument`，真实 run 记不了非默认采样参数 | **OPEN** | Dev | **M1-2 前** |
+
+- 备注：#5 的注释改动随 `c40f64c` 一并提交（commit message 含「注释与断言一致」），但 PM 未逐行核对断言行；按「不代写他人技术结论」只记状态，待 Reviewer 抽查后改 CLOSED。
 
 ## 5. 后续里程碑预置（未开工，仅写定约束，不派单）
 

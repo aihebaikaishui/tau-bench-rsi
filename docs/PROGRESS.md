@@ -328,7 +328,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | 无待提交的文档；`git status --porcelain` 现有 4 个文件是 Dev 的 M0 收尾在写（`docs/DECISIONS.md`、`docs/DESIGN.md`、`src/retail_lab/metrics.py`、`tests/test_metrics.py`），由 Dev 自己提交 | Dev | 不阻塞 |
+| 未提交改动 | 无（工作树干净，HEAD `c40f64c`；`docs/REVIEW.md` 有一处 Reviewer 续写，Chief 已叫停，不计入） | — | — |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -408,3 +408,10 @@
 - **预算拆分**：M1-1 首冒烟 5 条（预估 $0.61，硬上限 ¥10）→ M1-2 A 组 150 条 **$18.4（≈¥133）** → M1-3 离线复算（①② 零成本；③ judge 重评待报价）→ M1-4 汇总报告（零成本，须按 group 过滤 calibration）→ M1-5 审核验收。
 - **已标出的预算缺口**：EXPERIMENTS §3 的单阶段 $18.4 只含 150 条全量，**不含 5 条冒烟、不含 M1-3③ judge 重评**；M1 实际报批约 **$20（≈¥143）+③**，报批时按此说，不得只报 $18.4。
 - 纪律：只排任务不执行；未获用户批准不得开跑；M1-1 成本超 ¥10 立即停并报 Chief。
+
+## 2026-11-24 4 条 M0 复核 MINOR 关闭（PM 记录）
+
+- `28c675a`：工具执行成功率分母钉死为 `executed_ok / executed`、`rejected` 单列 → §4.2 #1 CLOSED（DESIGN:631 / EXPERIMENTS:105 / metrics.py:372 三处一致）。
+- `c40f64c`：`scripts/metrics.py` 入口先 `validate_trace` 并守 run 作用域（#3 CLOSED，实测 4 条 reward 的 `task_id` 改 `999` → rc=1 报 `E-V2 trace_sha256 重算不符`）；越界/重复 reward 不再静默丢弃（#4 CLOSED）；ADR-0011 补 `orchestrator.py:335 → environment.py:483 → :158` 中间跳（#7 CLOSED）。
+- 其余 **8 条 OPEN** 进 M1（不是 9 条：12 − 4 = 8）。#5（测试注释）虽随 `c40f64c` 提交，PM 未逐行核对断言，标 OPEN 待 Reviewer 抽查。
+- PROGRESS A.3「未提交改动」改为「无（工作树干净，HEAD `c40f64c`）」。
