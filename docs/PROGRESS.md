@@ -44,6 +44,11 @@
 - 待用户拍板 5 项：Q1 模型与预算、Q4 Test 口径（A official40 / B retail50）、Q5 M0-2 付费额度、Q6 5pp 是否降级、Q7 消融范围（决定 600 / 1,080–2,850 条成本）。
 - 用户拍板前不派 M0 执行任务；当前里程碑仍为 **M0 启动（未验收）**。
 
+## 2026-11-24 M0-5a 验收口径修正 + 状态转 REVIEW（PM）
+
+- 依 Evaluator 转达的 Reviewer MINOR（`docs/TASKS.md:44`）：M0-5a 验收②原要求「Communication 按是否非空分层给分母」，与同行⑤及 `docs/EXPERIMENTS.md:58` 冲突（Retail 114 条 `reward_basis` 无 COMMUNICATE，`communicate_checks` 全 null），该验收无法执行。
+- 已改为「不报 Communication，只记录 `communicate_checks` 为 null 的条数」；M0-5a 状态 TODO → **REVIEW**，依据 Evaluator 定稿 `67b5820` 与修正 `053183f`，待 Reviewer 复审。
+
 ## 2026-11-24 启动报告事实修正（PM）
 
 - 按 Reviewer 复核（`docs/REVIEW.md` MAJOR 8）改正 `docs/STARTUP_REPORT.md:28`：`--benchmark text` 冻结集前 5 条 id 6/8/11/13/14 属 retail_50 测试集、落在官方 **train**（official40 的 dev/regression），不在官方 test。已独立核对 `data/splits/` 两套划分确认。
