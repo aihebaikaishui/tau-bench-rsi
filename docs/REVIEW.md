@@ -738,43 +738,10 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 
 ---
 
-## M0-4 DESIGN 复核补充（`0cdc76c`，2026-11-24 19:39）— 1 BLOCKER / 1 MAJOR
-
-- 只补核两条：V8 范围（上节仍开放的 MAJOR）与 frozen/worker 契约。**结论：V8 关闭；但 n_scored 口径与 frozen 形状各有一条未闭合，M0-4 暂不放行写代码。**
-
-### V8 范围 — 关闭
-
-`docs/DESIGN.md:222`/`:241-242` 已改成「`evaluated` 派生：`termination_reason ∈ {"agent_stop","user_stop"}`」，V8 只校验 `evaluated=true` 的 trial，`termination_reason` 别名、`evaluated=false` 不跑 V8、由 V11 管，`:220-221` 有反例；上游 `evaluator.py:123-131` 实读确认非这两种终止直接返回 `RewardInfo(reward=0.0, reward_basis=None)`。上节 MAJOR 关闭。
-
-### BLOCKER｜`n_scored` 被当成 TSR 分母，与定稿口径冲突
-
-- `docs/DESIGN.md:270` 定 `n_scored = #reward(evaluated=true)`，`:241-242` 明说 `max_steps`/`timeout`/`too_many_errors` 等「不进 TSR 分母」。
-- 但 V2 §8.1（`docs/DEVELOPMENT_PLAN_V2.md:121`、`:293`）与 `docs/EXPERIMENTS.md:53` 的定稿口径是：**只剔除 `INFRASTRUCTURE_ERROR`；模型自身放弃/拒答算失败**，且官方 `is_successful` 对 `reward=0` 的 `max_steps` 计失败。把 `evaluated=false` 从分母剔除等于「跑飞了不扣分」，会系统性抬高 TSR（极端情况：全部 `max_steps` → `n_scored=0`，TSR 无定义而不是 0%）。
-- 修法：拆成两个量，别复用 `n_scored`——
-  - `n_evaluated`（仅用于 V8 校验范围）= `#evaluated=true`；
-  - `n_tsr_denominator` = `n_simulations − n_infra_error`（含 `max_steps`/`timeout`/`too_many_errors`，其 reward=0 计失败）；
-  - `run_end` 至少同时有 `n_simulations`、`n_infra_error`、`n_tsr_denominator`、`n_evaluated`；TSR 用 `n_tsr_denominator`，`excluded_tasks` 只由「全部 trial 都是 infra」的任务产生。
-- 验收：DESIGN 里 TSR 的乘法/除法示例按「非 infra 轨迹」重算一次；V11 的「reward 或 error 恰一条」保持不变。
-
-### MAJOR｜frozen.judges 的形状与 `judge_record()` 实际输出不一致
-
-- `docs/DESIGN.md:290-300` 的 frozen 示例用扁平 `temperature: 0.0`、`reasoning_effort: null`、`patch_sha256`；`:320` 还注「GLM-5 覆盖用 temperature=0.0」。而 `judge_record()` 实际返回的是嵌套 `args`（`{"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"}`）、`file_patch: null`、**没有** `temperature` 键；`revision` 默认 `"unknown"`，示例却写 `"zai.glm-5"`。§6 又说 frozen 直接嵌 `judge_record()` 结果，三处互相矛盾；M0-4 按示例写 schema 会导致 frozen 与运行记录不可比。
-- 修法：frozen.judges 直接采用 `judge_record()` 的原样结构（`args` 原样嵌套、`file_patch`、`revision`），不另行拍平/重命名；示例改成实际输出；若要用网关 `response_model` 回填 revision，写明来源与回退规则。`is_upstream_default` 与 `upstream_original` 保持现值。
-
-### MINOR
-
-1. `docs/DESIGN.md:89`/`:127` 写「`message` 每个 scored simulation N 条」，但 `evaluated=false` 的 trial 也有 messages，Dev 失败分析基数 22 要依赖这些轨迹；建议改成「每条非 infra-error simulation」。
-2. `db_snapshot` 写「每条 simulation 1 条」，未排除 infra-error（无 DB）；建议写「每条非 infra-error simulation」或允许 null。
-3. 旧 MINOR 仍有效：V9 未逐条校验 `cost_usd` 算式、`db-canon-v1` 措辞与 M1-3 未逐字对齐。
-
-- 复核方式：`git show 0cdc76c -- docs/DESIGN.md` 与当前 HEAD 文件逐行对照；上游 `evaluator.py:123-131`、`simulation.py:1070-1080` 实读；未跑仿真、零付费。
-
----
-
 ## M0-4 第二轮复核（HEAD `f45dfd6`，2026-11-24 19:40）— 不通过
 
-- 审的是 `f45dfd6`（在 `b4cc43a` 之上只改 `docs/DESIGN.md`）。M0-3b 已在上节通过；本节只判 M0-4 是否可放行写代码。
-- **结论：不通过（1 BLOCKER / 1 MAJOR / 0 MINOR）**，M0-4 仍不得开工。
+- 审的是 `f45dfd6`（在 `b4cc43a` 之上只改 `docs/DESIGN.md`）。M0-3b 见上节（`54ef28c` 改判：正常路径通过、失败路径 1 BLOCKER）；本节只判 M0-4 是否可放行写代码。
+- **结论：不通过（1 BLOCKER / 1 MAJOR / 2 MINOR）**，M0-4 仍不得开工。
 
 ### 已关闭（相对 19:33 那节）
 
@@ -798,6 +765,11 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
   - (a) 主实验/Test 一律 in-process（直调 `run_simulation` 或 `--benchmark none` + 自校验冻结子集），并在 `run_tau2.py` 里实现 task_ids ⊂ retail_50 的检查；或
   - (b) 保留 `tau2 run --benchmark text`，则 worker 必须把每次 judge 调用（`call_id`/`prompt_sha256`/tokens/cost）落盘回传（如 `KARE_JUDGE_CONFIG` 里加 `calls_jsonl` 路径，worker 追加写、父进程合并去重）。
 - 验收：M1-1 首个 `--benchmark text` 冒烟后，trace 里 `judge_call` 条数 == 实际 judge 调用数（可从 worker stderr/网关日志对账），且 `cost_by_role.judge` 非 null。这条不写清楚，M0-4 写出来的 `judge_call` 会在真实 Test 上静默为空。
+
+### MINOR
+
+1. `docs/DESIGN.md:89`/`:127` 写「`message` 每个 scored simulation N 条」，但 `evaluated=false` 的 trial 也有 messages，Dev 失败分析基数 22 要依赖这些轨迹；建议改成「每条非 infra-error simulation」。
+2. `db_snapshot` 写「每条 simulation 1 条」，未排除 infra-error（无 DB）；建议写「每条非 infra-error simulation」或允许 null。
 
 ### 复核方式
 
