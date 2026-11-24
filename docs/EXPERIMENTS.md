@@ -52,7 +52,7 @@ ALL CHECKS PASSED
 |---|---|---|
 | Task Success Rate（TSR） | **TSR ≡ 官方 `pass_hat_1`（任务 macro）**：逐任务 `success_count / num_trials`（`is_successful`：`1-1e-6 ≤ reward ≤ 1+1e-6`），再对在场任务取算术平均（`agent_metrics.py:240-244`）。**不是 pooled 成功率**；pooled 值（成功轨迹数/有效轨迹数）如要报只能作附注，且两者仅当各任务有效 trials 全相等时相同 | 分母 = 有效 trials ≥ 1 的任务；剔除 `termination_reason=INFRASTRUCTURE_ERROR` 的轨迹，剔除条数单列 `error_trials`，全轨迹被剔的任务记 `excluded_tasks`、不记 0 |
 | Reward（avg_reward） | 官方 `AgentMetrics.avg_reward` = 轨迹 `reward` 算术平均 | 同上；`reward` = `reward_basis` 各分量**相乘**（Retail 112 条 `[DB, NL_ASSERTION]`、2 条 `[DB]`） |
-| NL_ASSERTION 通过 | judge 判定取与后作为 reward 分量；单列通过率仅作诊断 | judge 模型/版本/temperature/system prompt sha256 必须写进实验配置 |
+| NL_ASSERTION 通过 | judge 判定取与后作为 reward 分量；单列通过率仅作诊断 | judge 模型/版本/推理参数（上游为 `reasoning_effort=low`，无 temperature）/system prompt sha256 必须写进实验配置 |
 
 **不单列 DB Accuracy**：DB 是 reward 的乘积因子（哈希等价二值分量），只可作诊断（`db_check` 通过/失败条数）。
 **不报 Communication Accuracy**：Retail 114 条 `reward_basis` 中 COMMUNICATE 出现 0 次。
@@ -123,20 +123,21 @@ ALL CHECKS PASSED
 
 | 层 | 名称 | 输入 | 判定标准 | 报告字段 |
 |---|---|---|---|---|
-| ① | 确定性评估（deterministic，不含 LLM 调用；与 V2 §4.4 档①一致） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 只对**可机械判定子集**复算：DB 终态断言、动作检查（action_checks）、非 LLM 的 env_assertions。与在线结果的 DB 分量/逐条检查**差异必须 = 0**。**不在此层复算完整 reward**（`reward = DB × NL_ASSERTION`，NL_ASSERTION 需 judge） | `deterministic_mismatch`、`unrecomputable`、逐条 diff 文件 |
+| ① | 确定性评估（deterministic，不含 LLM 调用；与 V2 §4.4 档①一致） | trace 的 `message` 记录（含 `tool_calls.arguments`、工具回执、`execution_status`）+ `task.initial_state` + 金标 `evaluation_criteria.actions` + trace `db_snapshot` + 冻结 commit 的 env 代码 | Retail 实测 `action_checks`、`env_assertions` **均为 0 条**，本层实际只剩 **DB 终态**。算法（照官方 `EnvironmentEvaluator`）：用金标 `actions` 在全新 gold env 回放得到目标 DB → 对预测 env 执行 `set_state(message_history=完整轨迹, strict=strict_replay)` 重放 → 比 `get_db_hash`/`get_user_db_hash`（`evaluator_env.py:52-53`、`:83-123`）。**禁止直接读回 `reward_info.db_check` 当复算结果**（那是自证）。差异必须 = 0。**不在此层复算完整 reward**（`reward = DB × NL_ASSERTION`，NL_ASSERTION 需 judge） | `deterministic_mismatch`、`unrecomputable`、逐条 diff 文件 |
 | ② | 缓存评分复算（cached replay） | 首轮 judge verdict 缓存（不重新调模型）+ trace + 金标 | 用同一缓存复算**完整官方 reward**（DB × NL_ASSERTION 等 gated 分量相乘）及聚合管线，与在线逐条比对，**差异必须 = 0**；非 0 视为管线 bug | `replay_mismatch`、`cache_sha256` |
 | ③ | LLM Judge 重评一致性 | 冻结 judge 版本重新判分 | 只报**翻转率** = 翻转条数 / 重评条数（分 direction：对→错、错→对）；不进入官方 reward | `judge_flip_rate`、`judge_n`、judge 版本三元组 |
 
 - ① 只做诊断、不 gate；它是「不调模型就能证明的那部分」，完整官方 reward 的复算由 ② 负责。① 无法复算的项（缺失字段、trace 截断、需 judge 的断言）记为 `unrecomputable`，单列不计入 mismatch。
+- ① 的 `strict_replay` 取值与理由必须写进报告：冻结 commit + 旧 trace 重评时官方注释建议 `False`（`evaluator_env.py:41-43`），本实验 pin commit 后是否沿用默认 `True`，由 M1-3 实跑对比两值后定，先记 `strict_replay=TBD(M1-3)`。
 - ② 缓存缺失时不得临时重调模型来「补齐再比」，记 `cache_missing` 并单独报告。
 - ② 缓存键必须完整：`run_id` 或 `trace_sha256` × `task_id` × `trial` × `assertion_index`（或断言文本 sha256）× judge 三元组（provider/model/version）× `prompt_sha256`；缺任一项都不得命中（跨 run 命中会制造「假 0 差异」，见 `docs/RISKS.md` R15）。其中 `assertion_index` 与 `trace_sha256` 必须由 M0-4 trace schema 逐条落盘，**M0-4 验收须包含这两个字段**，否则 M1-3 的档②不可复算。比较用 canonical JSON（键排序 + 相对误差 `1e-6`）。
-- ③ 的 judge 版本必须冻结并记录：模型名、temperature、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
+- ③ 的 judge 版本必须冻结并记录：模型名、推理参数（`reasoning_effort`；上游默认不传 temperature）、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
 - ③ 需要付费调用，计入实验预算；未获批准时该层写「未测」。
 - 三层都只做审计，均不替换官方评分；过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a，不 gate 官方 reward。
 
 ## 记录规则
 
-- 实验前冻结：commit、模型名、温度、种子、任务 ID 列表、预算上限。
+- 实验前冻结：commit、agent 模型与推理参数、judge 三元组与推理参数、种子、任务 ID 列表、每任务 trials、预算上限（写入 `experiments/<id>/frozen.json`）。
 - 指标必须可从 **`trace.jsonl` + 缓存 judge verdict + 冻结 judge 元数据**离线复算（M1-3 验证）；只靠 trace 不足以复算依赖 judge 的 TSR。
 - 失败实验也保留，不删目录；结论写进 `reports/`。
 - 命名：`<milestone>-<group>-<seq>`，例如 `m1-A-001`。
@@ -156,13 +157,14 @@ ALL CHECKS PASSED
 | n | 有效轨迹 47（5×3 − 3 error_trials…） | 写**有效 n**，并单列 `error_trials` |
 | issue 任务 | Test：无 issue；Dev：标注 4/5/7 | Dev 分母 30（失败分析基数 22、剔 issue 敏感性 27），Test 不设两套分母 |
 | Smoke | 含/不含 | Dev 分母 30 含 Smoke，净 25 |
-| 冻结 refs | commit、`tasks.json` sha256、split 文件 sha256 | 缺一不可复现 |
+| 冻结 refs | τ²-bench commit、`tasks.json`/split 文件 sha256、`frozen.json` sha256、agent 模型与参数、每任务 trials | 缺一不可复现 |
 
 ### 2. 结果表（固定表头）
 
 `指标 | 值 | n | CI（95%） | 备注`
 
-- 指标行：Task Success Rate（官方 reward）、avg_reward、DB 分量通过数（诊断，不单列为 accuracy）、NL_ASSERTION 通过数（诊断）、`pass^k`（k=1、k=3，另注 `excluded_tasks`）。
+- 指标行：Task Success Rate（官方 `pass_hat_1`，任务 macro）、avg_reward、DB 分量通过数（诊断，不单列为 accuracy）、NL_ASSERTION 通过数（诊断）、`pass^k`（k=1、k=3，另注 `excluded_tasks`）、`avg turns`、`judge_flip_rate`、Regression 16 与 Holdout 18 两行（Holdout 仅最终报告）。
+- 表头须带 judge 三元组摘要（provider/model/version + `prompt_sha256` 短码），因为 TSR 在 114 条中有 112 条依赖 NL judge。
 - CI 分两类：**单臂比例**（TSR、pass^k、各诊断比例）用 95% **Wilson**；**组间差 Δ** 用**任务级配对 Bootstrap**（10,000 次、固定 `seed=20261124`、按 `task_id` 配对，同一任务在两个配置下成对重采样，不是独立两样本），percentile 法取 2.5/97.5 分位、`numpy.percentile` 默认线性插值。单臂禁止自配对自举；10k 次的蒙特卡洛误差约 ±0.2pp，报告可忽略但不得与解析 Wilson 混用。
 - 主结论写法固定为：`ΔTSR = x.x pp（95% CI [a, b]）；配对 bootstrap 下界 > 0 / ≤ 0`。不得写「显著提升 5pp」。
 
@@ -178,7 +180,7 @@ ALL CHECKS PASSED
 |---|---|
 | `judge.model` | 模型名（与 agent 区分） |
 | `judge.version` / `judge.snapshot` | 版本或快照 id（可复现的最小粒度） |
-| `judge.temperature`、`judge.top_p`、`judge.max_tokens` | 全部推理参数 |
+| `judge.temperature`、`judge.top_p`、`judge.max_tokens`、**`judge.reasoning_effort`** | 实际生效的推理参数。上游默认只传 `{"reasoning_effort":"low"}`、**不传 temperature**（`config.py:49-50`）；不得把 temperature 写成必填项，缺省即记 `null` |
 | `judge.system_prompt_sha256` | system prompt 文本 sha256 |
 | `judge.user_prompt_template_sha256` | 每个 judge 任务（NL_ASSERTION / tool_use / 自建 rubric）的模板 sha256 |
 | `judge.sampled_at` | 采样日期 |
@@ -219,7 +221,7 @@ ALL CHECKS PASSED
 - **M-1 命名统一**：`official40` 在计划里叫 ARCHIVED-BACKUP、在 manifest 里叫 BACKUP-ALTERNATIVE。二选一，正文 + manifest + `data/README.md` + `data/splits/README.md` 一次改齐；不改 manifest 状态也能做，但需在计划里注明「即 manifest 的 BACKUP-ALTERNATIVE」。
 - **M-2 §8.1 issue 表述**：原文「报告单列含/不含其影响的 TSR」在 retail50 口径下无法执行——4/5/7 全在 Dev，Test 一条都不含。应改为：「Dev 分析时标注这三条、单列含/不含它们的 Dev 指标；Test 的 TSR 不受影响」。
 - **M-3 §8.1 Dev 行残留**：「Smoke 5 若与 Dev 冲突，须落在 Dev 内或作其子集，M0-6 核实」已核实为 `smoke_from_dev=true`，应改成定稿句，并补「Dev 有效分析基数 = 25（30 扣 Smoke）」。
-- **M-4 §4.3 Latency 与已定稿口径冲突（已按 P50/P90 收口）**：计划写 P50/P90，我原定稿写 P50/P95。现统一为 **avg + P50 + P90，P95 只在 n≥100 时报**（n=50 的 P95 落在第 48/49 位，接近最大值、无分辨力）；EXPERIMENTS 与报告模板已同步。
+- **M-4 §4.3 Latency 与已定稿口径冲突（已按 P50/P90 收口）**：计划写 P50/P90，我原定稿写 P50/P95。现统一为 **avg + P50 + P90，P95 只在 n≥100 时报**（n=50 的 P95 插值位置落在第 47/48 个次序统计量之间，接近最大值、无分辨力）；EXPERIMENTS 与报告模板已同步。
 - **M-5 `pass_hat_k` 与 trials 绑定**：k=3 的前提是每任务 ≥3 次 trial（§8.2 原文保留）。开发期每任务 1 次时官方 `pass_hat_k` 会直接 `raise ValueError`，不是返回 0——必须在报告模板写明「trial<3 记 N/A，不记 0」。若某任务 infra error 被剔除后剩 2 次，同样记 N/A。
 
 ### 三、需决策项（D）
