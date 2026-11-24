@@ -251,3 +251,75 @@
 - 新增 **M1-0**（Dev，依赖 M0-5b，M1 前置项）：① `is_upstream_default` 语义统一（MAJOR，现有两套语义与 `model` 字段矛盾；已有标定 frozen 不改，更正注记归 **Evaluator** 写 `docs/EXPERIMENTS.md`）；② `budget.approved_by` + `cap_currency`；③ `project_dirty` 记 `git status --porcelain` 的 sha256；④ `upstream.clone_date` → `commit_committed_at`；⑤ 补采 agent/user 的 `prompt_sha256`。
 - trace 按 ADR-0009 不入库（本标定约 7.4MB）：frozen 提供 `trace_sha256` 可复算，但 clone 后只能验证 frozen 自洽、不能重算 trace——M1 报告引用该证据时必须写明这一限。
 - M0 收口报告（M0-8）**暂不起草**：等 M0-5b 与 M1-0 落定、Chief 给提纲后再写。
+
+---
+
+## 附录 A · M0 收口输入索引（2026-11-24 20:xx，供 M0-8 报告使用）
+
+> 用途：M0-8 汇报的输入材料。**只列状态与出处，不下结论、不做评价**；凡未复核到位的一律标「未复核」，不补推。
+> M0-8 负责人是 Chief；本附录由 PM 维护。
+
+### A.1 每个 M0 任务的最终状态与证据指针
+
+| 任务 | 状态（截至本文） | 证据指针 |
+|---|---|---|
+| M0-3a 最小可跑环境 | **DONE** | `c55b4ef`（环境证据）、`3d29547`（上游锁定）；文件 `docs/M0-UPSTREAM.md`；`docs/REVIEW.md` §「M0-1 + M0-3a 审核」:417、§「M0-1 + M0-3a/3b 复核」:507 |
+| M0-1 版本锁定 + Retail 事实 + 假设核实表 | **DONE** | `3d29547`；`docs/REVIEW.md` :507 复核节（Reviewer 独立复现）；差异与更正落 `docs/PLAN_CHANGES.md` PC-003、【更正】段 |
+| M0-3b 工程化（pyproject/uv.lock/骨架/注册入口） | **DONE** | Reviewer 0/0/0，`d919d5f`，23 passed；`docs/REVIEW.md` §「M0-3b + M0-4 最终复核（`793c203`）」:819；历史不通过节 :702 |
+| M0-6 数据划分冻结 | **DONE** | `bc3134d`（冻结，15 文件 + build/verify 脚本 v2.0.0）、`8138257`（smoke 补 status 等 5 项）；`docs/REVIEW.md` :112、复看 :356；`data/splits/retail50/manifest.json` `status=FROZEN`/`frozen=true`；六份 sha256 见 TASKS M0-6 与 PC-003 |
+| M0-4 Trace 结构与单入口 | **REVIEW 通过 → EVALUATION 完成，待 PM 收口** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
+| M0-5a 指标口径定义 | **DONE** | `f687764`（`053183f` 后复审）；`docs/REVIEW.md` :366、:449、:476；文件 `docs/EXPERIMENTS.md` |
+| M0-5b 评估器骨架实现 | **TODO**（Dev 手上，M0 收尾关键路径） | 验收见 `docs/TASKS.md` M0-5b ①–④ |
+| M0-7 架构文档 + ADR | **TODO**（依赖 M0-1、M0-4 已满足） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
+| M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
+| M1-0 M1 前置项（frozen 字段语义） | **TODO**（新建，Dev，依赖 M0-5b） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR；验收见 TASKS M1-0 ①–⑤ |
+| M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录 |
+
+### A.2 计划审查的结论与闭合情况
+
+审查产物：`docs/reviews/{Dev,Evaluator,PM,Reviewer}.md`（对 `docs/DEVELOPMENT_PLAN.md` 542 行 @`9e2b11b` 的一次性审查）、`docs/reviews/V2-Evaluator.md`（对 V2 的审查）。正式结论以 `docs/REVIEW.md` 为准。
+
+**PLAN-001（对原计划）：不通过（计划阶段）** — 2 BLOCKER / 8 MAJOR / 6 MINOR。
+
+| 项 | 内容 | 现状 | 依据 |
+|---|---|---|---|
+| B1 | 114/40/50 三套分母；冒烟与「50 冻结」不是同一批任务 | **已关** | PC-003 APPROVED；`retail50` FROZEN + sha256 + 显式 `--task-ids`；TASKS M0-6 DONE |
+| B2 | 「离线复算差异 ≤0」不可达（judge 可翻转） | **已关** | PC-009 APPROVED（三层 / 三档）；V2 §4.4；TASKS M1-3 |
+| M1 | 指标与官方字段不对齐（DB/COMMUNICATE/pass^k/分母） | **已关** | PC-012 + M0-5a DONE（`f687764`）；V2 §4.3/§8.3 |
+| M2 | 金标泄漏只有禁令、无技术措施 | **未关**（设计已写，实测证据未出） | V2 §6.4 硬约束（Agent 侧不可读 `data/`、工具白名单入 trace）；实测归 M3 开工前 / M0-2 |
+| M3 | 工具执行归属未定 | **未关** | 归 TASKS M0-2 ③（go/no-go 结论） |
+| M4 | 自定义 Agent 接入缺启动路径 | **已关** | M0-3b DONE（注册入口 `d919d5f`） |
+| M5 | 「提升 5pp」n=50 不可判定 | **已关** | PC-006 APPROVED（主结论改配对 Bootstrap CI） |
+| M6 | 三个过程指标无定义来源 | **部分**（口径已限为诊断；rubric 未定） | Q7 仍 OPEN（消融是否必进报告）；过程指标只诊断已定 |
+| M7 | 预算按 600 条报批明显不足 | **部分** | PC-004 口径 APPROVED、金额 **DRAFT 待批**；R12 实测 2.1× |
+| M8 | `docs/STARTUP_REPORT.md:28` 事实错误 | **已关** | `f6761c5` 修正（6/8/11/13/14 属官方 train，不属 test） |
+| m1 | 默认冒烟 5 条含 issue task 4 | **已关** | Smoke 改为显式 `3 46 67 76 99` |
+| m2 | manifest `source` 指 /tmp 与另一工作区 | **已关** | QA Q13 ① RESOLVED（`8138257`） |
+| m3 | 两套 PROVISIONAL 划分并存 | **已关** | retail50 FROZEN、official40 `BACKUP-ALTERNATIVE`；`verify_splits.py` 校验 status 必须匹配 |
+| m4 | `docs/REVIEW.md` 所有权冲突 | **已关** | `227e75d`：M0-8 单一负责人，REVIEW.md 只由 Reviewer 写 |
+| m5 | Latency 只能按 simulation `duration` 报 | **已关** | PC-012（avg+P50+P90；P95 仅 n≥100） |
+| m6 | custom/released 的 User Simulator 默认不同等命令陷阱 | **已关** | V2 §8.2 强制显式 `--user-llm`；§4.2 命令模板 |
+
+**V2 审查链**（`docs/DEVELOPMENT_PLAN_V2.md`）：V2-Evaluator 判 3 BLOCKER + 5 MAJOR → PLAN-002 / PLAN-003 / PLAN-004 逐轮复核 → PLAN-004 补充节**通过**；残留 5 MINOR 已修（`5993180`）。`docs/REVIEW.md` :173/:208/:309/:436/:485。
+
+**M0-4 ④ 复核新增**：1 MAJOR + 4 MINOR（`docs/REVIEW.md` :918）→ 全部转为 **TASKS M1-0**，其中 EXPERIMENTS 的更正注记归 Evaluator。
+
+### A.3 仍未决的条目与负责人
+
+| 项 | 内容 | 负责人 | 阻塞性 |
+|---|---|---|---|
+| QA Q7 | 消融（B0–B4/C0–C2/D0–D3）是否必进最终报告 | 用户/Chief | 不阻塞 M0；决定 M1 之后的预算量级 |
+| QA Q8 | `docs/reviews/` 归属与生命周期（建议一次性产物，Chief 汇总后归档） | Chief | 不阻塞 M0 |
+| PC-004 金额 | M1 预算报批件（单价 $0.0941×1.3=$0.1223；规模数字需 Evaluator 三档表） | 用户批准 | **未批不得跑 M1-2** |
+| R1–R16 | 全部 OPEN（R13/R14 已 RESOLVED、R8 MITIGATING） | 见 RISKS 表各负责人 | R15（缓存键粒度）M1-3 前必修；R16 待办不阻塞 |
+| QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
+| 未跟踪/未提交 | `docs/DECISIONS.md`、`docs/DESIGN.md`、`docs/STARTUP_REPORT.md` 有过他人未提交改动（PM 未碰） | Dev / Chief | 提交前需作者自己推 |
+
+### A.4 M1 预算三档数字的出处
+
+- 规模表（主实验 / 消融 / 迭代）：**`docs/EXPERIMENTS.md`，Evaluator 出**；截至本文该文件**尚无三档规模数字**（只有分母口径与「模型调用次数须含 agent+user+judge 三类」的定义要求，:232），故预算总量**暂无数字可引用**。
+- 单价：`configs/pricing.yaml` v2026-11-24.1（$1.00 in / $3.20 out per 1M tokens，`file_sha256=6b0cdb5c…`）；实测 mean **$0.0941/任务**（n=5，`experiments/m0-calib/`，见 QA Q15 / PC-004 表）。
+- 报批单价基准：$0.0941 × ≥1.3 = **$0.1223/任务**（PC-004 草案）。
+- 已有计划值：原「50 × 4 组 × 3 次 = 600 条」；PLAN-001 MAJOR-7 实测区间估计 **1,350–2,850 条**（含消融与迭代）。
+- 约束：PM 不另算一套数字；报批件金额只在用户批准的报批件里出现。
+

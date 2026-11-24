@@ -75,6 +75,32 @@
 - 入库状态：`data/splits/**` 已入库，冻结提交 **`bc3134d`「feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber」**（15 个文件，含两套 manifest 与生成/校验脚本）；同时新增 `.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`。证据 = commit `bc3134d` + 各集合文件 sha256（manifest 内）。
 - 状态：**RESOLVED**（2026-11-24）
 
+## Q10 模型后端与公平对照
+
+- Q：四组实验用哪个模型后端？两套 Runtime 的模型接入、工具调用、推理参数是否等价？
+- A（2026-11-24，用户）：**优先验证 Bedrock GLM-5 网关**（本地网关 `127.0.0.1:8787`，model `zai.glm-5`，region `us-west-2`；前提：合法授权）。必须在 **τ²-bench 与 DSH 两套 Runtime** 上分别验证：模型接入、工具调用兼容性、推理参数一致性；**不满足公平对照就提替代模型方案**，不得静默换模型或混用。
+- 影响：M0-2 与 M0-3b 都要覆盖后端连通性；M3 开工前需给出两套 Runtime 的参数对照表。
+- 状态：ANSWERED（用户批准，见 PC-008）
+
+## Q11 离线复算与官方指标口径
+
+- Q：M1-3 的离线复算与指标口径怎么写才可判定？
+- A（2026-11-24，用户）：**采纳离线复算与官方指标口径修订**，并区分三档：
+  1. **确定性评估**（DB 状态、工具回执等无随机性分量）：必须逐任务完全一致；
+  2. **缓存评分复算**（复用首轮 LLM judge 的已存 verdict）：差异必须为 0，只验证打分链路可重放；
+  3. **LLM Judge 重评一致性**：重跑 judge 只报翻转率 + judge 模型/版本/prompt hash，不作为「复算一致」的证据。
+- 指标：结果主口径只用官方 Reward 及其分量，不单列 DB Accuracy，不报 Communication Accuracy，`pass^k` 沿用官方 `pass_hat_k`，基础设施错误单列 `error_trials`。
+- 状态：ANSWERED（用户批准，见 PC-009；落 `docs/EXPERIMENTS.md` M0-5a）
+
+## Q12 成本分账
+
+- Q：开发团队的模型消耗与客服 Agent 实验消耗如何统计？
+- A（2026-11-24，用户）：**两者分开统计，不得混算**。
+  - 实验侧：每条 trace 按角色（agent / user simulator / judge）记录 token 与 cost，汇总到配置与 run；
+  - 团队侧：开发 Bot 自身消耗**不可测就如实标 N/A**，不许估算或编造数字；
+  - 报告与预算只引用实验侧数字。
+- 状态：ANSWERED（用户批准，见 PC-010）
+
 ## Q13 Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项（归 Evaluator；原编号 Q10，因与「模型后端」重号而改）
 
 - 来源：`docs/REVIEW.md`「V2 审核」MINOR 4 与「独立复核补充」（2026-11-24）。
@@ -110,29 +136,3 @@
 - `pass^k` **沿用官方 `pass_hat_k`**（`C(s,k)/C(n,k)`），不自定义「3 次全成功」。
 - 基础设施错误不计入分母，单列 `error_trials`。
 - 过程指标只做诊断，不 gate 官方 Reward。
-
-## Q10 模型后端与公平对照
-
-- Q：四组实验用哪个模型后端？两套 Runtime 的模型接入、工具调用、推理参数是否等价？
-- A（2026-11-24，用户）：**优先验证 Bedrock GLM-5 网关**（本地网关 `127.0.0.1:8787`，model `zai.glm-5`，region `us-west-2`；前提：合法授权）。必须在 **τ²-bench 与 DSH 两套 Runtime** 上分别验证：模型接入、工具调用兼容性、推理参数一致性；**不满足公平对照就提替代模型方案**，不得静默换模型或混用。
-- 影响：M0-2 与 M0-3b 都要覆盖后端连通性；M3 开工前需给出两套 Runtime 的参数对照表。
-- 状态：ANSWERED（用户批准，见 PC-008）
-
-## Q11 离线复算与官方指标口径
-
-- Q：M1-3 的离线复算与指标口径怎么写才可判定？
-- A（2026-11-24，用户）：**采纳离线复算与官方指标口径修订**，并区分三档：
-  1. **确定性评估**（DB 状态、工具回执等无随机性分量）：必须逐任务完全一致；
-  2. **缓存评分复算**（复用首轮 LLM judge 的已存 verdict）：差异必须为 0，只验证打分链路可重放；
-  3. **LLM Judge 重评一致性**：重跑 judge 只报翻转率 + judge 模型/版本/prompt hash，不作为「复算一致」的证据。
-- 指标：结果主口径只用官方 Reward 及其分量，不单列 DB Accuracy，不报 Communication Accuracy，`pass^k` 沿用官方 `pass_hat_k`，基础设施错误单列 `error_trials`。
-- 状态：ANSWERED（用户批准，见 PC-009；落 `docs/EXPERIMENTS.md` M0-5a）
-
-## Q12 成本分账
-
-- Q：开发团队的模型消耗与客服 Agent 实验消耗如何统计？
-- A（2026-11-24，用户）：**两者分开统计，不得混算**。
-  - 实验侧：每条 trace 按角色（agent / user simulator / judge）记录 token 与 cost，汇总到配置与 run；
-  - 团队侧：开发 Bot 自身消耗**不可测就如实标 N/A**，不许估算或编造数字；
-  - 报告与预算只引用实验侧数字。
-- 状态：ANSWERED（用户批准，见 PC-010）
