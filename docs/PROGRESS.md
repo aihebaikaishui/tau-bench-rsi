@@ -148,3 +148,17 @@
 - TASKS M1-3 验收 ①–③ 补写：Tier② 缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`，cache miss 记 `cache_missing` 不得重调模型；Tier① 只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`）；Tier③ 翻转率分母按 assertion 数。
 - RISKS 新增 **R15**（缓存键粒度不足 → 假 0 差异，M1-3 前必修，owner Dev）；R14 因 EXPERIMENTS 划分节已改而关闭。
 - 追加：TASKS M0-4 验收补 ⑩⑪——trace 逐条落 `assertion_index` + 规范化 `trace_sha256`；证据需一条真实 dry-run trace 展示字段，且缺字段时 schema 校验报错（正反两例）。同步通知 Dev（M0-4 未开工，避免返工）。
+
+## 2026-11-24 V2 评审意见定稿落文档（PM，Chief 2026-11-24）
+
+- **Latency（M-4）**：报 avg + P50 + P90；P95 仅 n≥100，**n<100 一律写「样本不足，未报」**（§4.3 指标表 + §8.3 结果表行同步）。
+- **M-1**：`official40` 状态名统一 `BACKUP-ALTERNATIVE`（§8.1、§9 与 manifest 一致；PC-012 第 4 条）。
+- **M-2**：§8.1「含/不含 issue 的 TSR」改为 Dev 口径；Test 无 issue，报告不列。
+- **M-3**：TASKS M0-6 ⑧ 改定稿句，补分母 30 / 失败分析基数 22（30−Smoke 5−issue 3）/ 敏感性 27。
+- **M-5**：`pass_hat_k` k=3 必须绑 trials≥3，trial<3 记 N/A 不写 0（§8.2 已有，PC-012 定稿）。
+- **D-2**：规模表两句已在 §8.2——模型调用次数含 agent+user sim+judge；per successful task 与 TSR 同时报。
+- **Reviewer MINOR 2**：TASKS M0-4 ⑤ 已含 `reasoning_effort`/`is_upstream_default`/patch sha256；M0-1 ⑥ 已含补丁 diff+sha256 记录；M1-4 基数统一为 22（敏感性 27），与 TASKS/V2 无 25 残留。
+- **§7.2「M4 需要」改 M3**：进程级隔离与工具白名单的判断点提前到 C 组开工前。
+- **§6.4 新增 DSH profile 硬约束**（STARTUP_REPORT P0-4 关闭条件）：Agent 侧不可读 `data/`；工具白名单写入 trace，可逐 run 复核，缺证据不进 C 组。
+- **D-1 成本实现口径**：单价固定为 `configs/pricing.yaml` 版本号 + 冻结进 `frozen.json`（§8.2 价格表行）；PC-012 状态改 APPROVED（Chief 2026-11-24）。
+- 待办（非 PM 文件）：`docs/EXPERIMENTS.md` 报告模板需同步 Latency 口径与 issue 口径（Evaluator），已发消息。

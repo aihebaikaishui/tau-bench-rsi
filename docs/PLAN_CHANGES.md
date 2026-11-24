@@ -166,4 +166,5 @@
   6. **judge 成本记账**：官方 `SimulationRun` 不落 judge token/调用字段，M0-4 trace schema 必须补 judge 调用级记账（模型/prompt hash/tokens/单价版本）——列为 M0-4 硬依赖。
 - 依据：Evaluator 审核 M-1…M-5、D-1、D-2；PM 采纳全部措辞项与 D-1/D-2；Latency 选择 avg+P50+P90（不采纳 P50/P95 or P50/P90 单项，避免 n=50 报无分辨力的 P95）。
 - 影响：V2 §4.3/§4.4/§8.1/§8.2/§9/§十二、TASKS M0-4/M1-3/M1-4、EXPERIMENTS.md 报告模板。
-- 状态：**PM 采纳，待 Chief 确认**（Latency 口径为报告呈现口径，不改变实验设计）。
+- 状态：**APPROVED**（Chief，2026-11-24）——六条全部采纳，已落 V2 §4.3/§8.1/§8.2/§8.3 与 TASKS。
+- 追加（Chief 2026-11-24）：单价口径固定为 `configs/pricing.yaml` 的版本号 + 冻结进 `frozen.json`（Dev 已按此落 PC-012 的成本实现）。

@@ -124,7 +124,7 @@ tau2 run --benchmark text --domain retail --language en \
 | 过程 | Tool Execution Success | 成功工具调用 / 总工具调用（仅机械可算部分） | 否 |
 | 过程 | 违规 / 虚假承诺 / 过度拒绝 | 有定义、有分母、有缺失与 uncertain 规则后才计；Judge 类标「M4 前未测」 | 否 |
 | 质量 | Response Quality | LLM Judge + Rubric，记录 judge 版本与 prompt hash | 否 |
-| 效率 | Tool Calls / Token / Latency / Cost | 按角色分账；Latency 用 simulation duration，报 **avg + P50 + P90**（`numpy.percentile` 线性插值，写进表注）；P95 只在 n≥100 时报告（n=50 不给 P95） | 否 |
+| 效率 | Tool Calls / Token / Latency / Cost | 按角色分账；Latency 用 simulation duration，报 **avg + P50 + P90**（`numpy.percentile` 线性插值，写进表注）；P95 只在 n≥100 时报告（n=50 不给 P95）；**n<100 一律写「样本不足，未报」，不写「近似」也不省略** | 否 |
 
 **成本记账的硬依赖（PC-010）**：官方 `SimulationRun` 的 `reward_info` 只含 reward / db_check / env_assertions / action_checks / nl_assertions，**不含 judge 的 token 与调用信息**，且官方 `get_cost` 只汇总 agent + user 两侧（`src/tau2/utils/llm_utils.py:778`）。所以 judge 调用级记账必须由我方 trace schema 补：每条 judge 调用记 模型 / prompt hash / tokens / 单价版本，否则成本分账不可执行。这是 **M0-4 的硬依赖**。
 
@@ -189,6 +189,7 @@ tau2 run --benchmark text --domain retail --language en \
    禁止两个 Runtime 重复执行同一业务工具。
 2. **模型后端与公平性对照**：DSH 侧必须与 τ²-bench 侧使用同一网关、同一参数；给出两套 Runtime 的参数对照表（温度/top_p/max_tokens/停止条件/工具调用格式），不满足即按 PC-008 提替代方案。
 3. 单进程约束：`--workers 0`；若需多进程，必须先证明进程内 MCP 与 per-task DB 路由不失效。
+4. **DSH profile 隔离（2026-11-24 补，STARTUP_REPORT P0-4 关闭条件）**：Agent 侧不可读 `data/`（金标、Test/Holdout 不得出现在其可见路径）；工具白名单（允许调用的 MCP 工具列表）必须写入 trace，可逐 run 复核。缺证据不进 C 组。
 
 - 为什么：工具双执行与后端不一致会让 C 组结论无法归因。
 - 影响：M3 开工前必须有 spike 结论 + 参数对照表，否则不进入实现。
@@ -213,7 +214,8 @@ tau2 run --benchmark text --domain retail --language en \
 - 低置信度/争议诊断进人工复核，不直接用于自动优化（原文保留）。
 
 - 为什么：否则等于对着评分器优化，且 C/D 组可直接读 `data/` 取答案。
-- 影响：M4 需要进程级隔离与工具白名单证据，写入验收。
+- 影响：**M3** 需要进程级隔离与工具白名单证据，写入验收（原写 M4，2026-11-24 更正；判断点应在 C 组开工前，不是等自动评估阶段）。
+- **硬约束（2026-11-24 补，关闭 STARTUP_REPORT P0-4）**：DSH profile 必须做到 **Agent 侧不可读 `data/`**（工作目录只挂载代码与运行产物，金标与 Test/Holdout 不在可见路径），且**工具白名单写入 trace**；两项都有实测证据才允许 C 组开跑。
 
 ### 7.3–7.6
 
@@ -283,7 +285,7 @@ tau2 run --benchmark text --domain retail --language en \
 | Judge | provider / model / version / temperature（默认 0）/ prompt sha256 / 是否偏离上游默认（见 §4.3.1） |
 | `max_steps` 与超时 | 写具体整数（M0-1 以锁定 commit 的默认值为基线，改则记录理由） |
 | 每 trial 种子 | 列表写死，主实验 seed=`20261124`；同 run 内每任务每 trial 独立记录 |
-| 价格表 | 版本号 + 生效日期 + 单价（输入/输出分列），随 `frozen.json` 冻结 |
+| 价格表 | **`configs/pricing.yaml`** 的版本号 + 生效日期 + 单价（输入/输出分列），随 `frozen.json` 冻结；PC-012 |
 | 运行模式 | 冒烟 `--benchmark none`；Test `--benchmark text`（见 §4.2）；**同一次比较内不得混用** |
 | `--user-llm` | 必须显式指定（两模式默认值不同：custom `gpt-4.1-2025-04-14` / released `gpt-5.5`）；写入 `frozen.json` |
 | `--workers` | `0`；released 下等价 1 个 worker 进程、custom 为 in-process，报告需注明 |
@@ -311,7 +313,7 @@ tau2 run --benchmark text --domain retail --language en \
 | judge 翻转率（重评子集，含 judge 版本） | 待测 | 待测 | 待测 | 待测 |
 | 过程诊断（工具成功率等 M1 可机械算项） | 待测 | 待测 | 待测 | 待测 |
 | 平均工具调用数 / avg turns / Token（分角色） | 待测 | 待测 | 待测 | 待测 |
-| Latency avg / P50 / P90（P95 仅 n≥100；线性插值） | 待测 | 待测 | 待测 | 待测 |
+| Latency avg / P50 / P90（P95 仅 n≥100，n<100 写「样本不足，未报」；线性插值） | 待测 | 待测 | 待测 | 待测 |
 | 成本：per scored task / per successful task | 待测 | 待测 | 待测 | 待测 |
 
 每个数字必须带：口径（retail50）、集合名、n、CI 方法（Wilson 或任务级配对 Bootstrap 10k 次、seed=`20261124`）、judge 三元组摘要。禁止编造数据；`successes=0` 时 per-success 记 **N/A**，不记 0 或 ∞。
