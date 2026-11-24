@@ -1,0 +1,198 @@
+{
+  "finish": {
+    "finished_at": "2026-11-24T13:41:41Z",
+    "n_errors": 0,
+    "n_infra_error": 0,
+    "n_not_evaluated": 0,
+    "n_records": 146,
+    "n_scored": 5,
+    "trace_sha256": "e83dbbef5b65c3d48352ab6b5d8eeb0bd37333b70055f637dbf2671058e3e0f5",
+    "verdicts_sha256": null
+  },
+  "frozen": {
+    "agent": {
+      "implementation": "llm_agent",
+      "is_upstream_default": false,
+      "model": "anthropic/zai.glm-5",
+      "patch_sha256": null,
+      "prompt_sha256": "4cf6e44236a35dda69511c196e882c7465b547e942bd9d26984ab6eb4d28ef83",
+      "prompt_sha256_scope": "上游 agent system prompt（domain policy + 固定指令）",
+      "provider": "anthropic",
+      "reasoning_effort": null,
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "llm_agent",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    },
+    "budget": {
+      "approved_at": "2026-11-24T21:33:00+08:00",
+      "approved_by": "user",
+      "cap_amount": 10.0,
+      "cap_currency": "CNY",
+      "cap_usd": 1.38,
+      "fx": {
+        "as_of": "2026-11-24",
+        "file_sha256": "baeb0964c693f5784e65a8ed8aa59142469ae0b774b7e5b9f789f539c45dde03",
+        "fx_cny_per_usd": 7.25,
+        "source": "M0 报批口径：用户批准的 M0 总花费硬上限 ¥20，按 1 USD = 7.25 CNY 折算； 与 docs/EXPERIMENTS.md 的 ¥0.75/任务、¥3.41、累计 ¥5.5 同一汇率。",
+        "version": "2026-11-24.1"
+      },
+      "scope": "M1-1 5-task smoke"
+    },
+    "code": {
+      "project_commit": "b692aca9f82bb2a80e7803d47abf04e19e86aaef",
+      "project_dirty": false,
+      "project_status_excluded": [
+        "experiments/**"
+      ],
+      "project_status_n": 0,
+      "project_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "created_at": "2026-11-24T13:37:29Z",
+    "exp_id": "m1-smoke-a",
+    "group": "A",
+    "judges": {
+      "nl_assertions": {
+        "api_key_present": true,
+        "api_key_source": "env:KARE_GATEWAY_KEY",
+        "applied_at": [
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.generate"
+        ],
+        "applied_at_utc": "2026-11-24T13:37:29Z",
+        "args": {
+          "api_base": "http://127.0.0.1:8787",
+          "reasoning_effort": "low"
+        },
+        "code_commit": "b692aca9f82bb2a80e7803d47abf04e19e86aaef",
+        "file_patch": null,
+        "is_upstream_default": false,
+        "model": "anthropic/zai.glm-5",
+        "prompt_sha256": null,
+        "provider": "anthropic",
+        "purpose": "nl_assertions",
+        "revision": "unknown",
+        "source": "runtime_override",
+        "upstream_original": {
+          "args": {
+            "reasoning_effort": "low"
+          },
+          "model": "gpt-5.4-mini-2026-03-17"
+        }
+      }
+    },
+    "max_steps": 200,
+    "mode": "experiment",
+    "num_trials": 1,
+    "pricing": {
+      "effective_date": "2026-11-24",
+      "file_sha256": "6b0cdb5c3a2767cb95695a172cd42775032c3857ffef0801114a0eb472ca2c12",
+      "version": "2026-11-24.1"
+    },
+    "run": {
+      "argv": [
+        "scripts/run_trace.py",
+        "--exp-id",
+        "m1-smoke-a",
+        "--group",
+        "A",
+        "--mode",
+        "experiment",
+        "--task-ids",
+        "3",
+        "46",
+        "67",
+        "76",
+        "99",
+        "--num-trials",
+        "1",
+        "--max-steps",
+        "200",
+        "--seed",
+        "20261124",
+        "--agent",
+        "llm_agent",
+        "--llm-agent",
+        "anthropic/zai.glm-5",
+        "--llm-user",
+        "anthropic/zai.glm-5",
+        "--api-base",
+        "http://127.0.0.1:8787",
+        "--subset",
+        "dev",
+        "--allow-partial",
+        "--budget-cap-cny",
+        "10",
+        "--budget-approved-by",
+        "user",
+        "--budget-approved-at",
+        "2026-11-24T21:33:00+08:00",
+        "--budget-scope",
+        "M1-1 5-task smoke"
+      ],
+      "command": "python scripts/run_trace.py --exp-id m1-smoke-a --group A --mode experiment --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent --llm-agent anthropic/zai.glm-5 --llm-user anthropic/zai.glm-5 --api-base http://127.0.0.1:8787 --subset dev --allow-partial --budget-cap-cny 10 --budget-approved-by user --budget-approved-at 2026-11-24T21:33:00+08:00 --budget-scope 'M1-1 5-task smoke'",
+      "cwd": "/Users/ghhe/Projects/my_github/retail-agent-evolution-lab",
+      "python": "3.12.4"
+    },
+    "seed": 20261124,
+    "tasks": {
+      "n": 5,
+      "split": "dev",
+      "task_ids": [
+        "3",
+        "46",
+        "67",
+        "76",
+        "99"
+      ],
+      "task_ids_sha256": "815d115eb7ff818087137b727f7dd48b6992cb2fa404e1a9f75e7343532bf2fd",
+      "tasks_sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+    },
+    "upstream": {
+      "commit": "768f3d8fe8528b4f32a5096f9ed008ae50f48ead",
+      "commit_committed_at": "2026-11-20T23:12:57-08:00",
+      "dirty": false,
+      "repo": "https://github.com/sierra-research/tau2-bench",
+      "version": "2.0.0"
+    },
+    "user_simulator": {
+      "implementation": "user_simulator",
+      "is_upstream_default": false,
+      "model": "anthropic/zai.glm-5",
+      "patch_sha256": null,
+      "prompt_sha256": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec",
+      "prompt_sha256_by_task": {
+        "3": "fabf39800b4738921546bad6fc7846319c3d00488553716fa8b505328c138de2",
+        "46": "2edb9a9751d37376e012cc23b85ef6306220fcee3cda2bd9beabf2b59f4f3ac8",
+        "67": "1e8f9331a3f96d84590a3814b7519b71aec1ba2b3b250a9d1143f20209731f80",
+        "76": "0d12e9f95ef579a96c2cf3c2979112ba86809ec02c3a5122464c02652a154bdc",
+        "99": "5575fb98b993da52a83360796600d59e2373b0f1763a1eb6465dd8e01bba6e2d"
+      },
+      "prompt_sha256_files": {
+        "guidelines.py": "6545ae179b31cc0c58361175eaa150ba5a00d76b6b2170404e510ad7a995aeea",
+        "user_simulator.py": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec"
+      },
+      "prompt_sha256_scope": "模板文件 sha256（upstream/tau2-bench/src/tau2/user/user_simulator.py:29 SYSTEM_PROMPT + :40 build_user_system_prompt）；逐任务 instructions 见 prompt_sha256_by_task",
+      "provider": "anthropic",
+      "reasoning_effort": null,
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "user_simulator",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    }
+  },
+  "frozen_sha256": "44f23af702378012a1544b979421e8de7e640c03dcef659f19532db3df9b5e9b"
+}
