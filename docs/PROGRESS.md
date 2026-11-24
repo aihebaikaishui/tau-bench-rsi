@@ -179,3 +179,10 @@
 - 核对命令：`python3 data/splits/verify_splits.py --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json --split …/split_tasks.json --subset …/task_subsets/retail_50.json --dir data/splits` → `retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes` / `official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114` / `ALL CHECKS PASSED`，exit=0。
 - **哈希变更（更正前记录）**：`smoke.json` 加 `status` 字段后 sha256 由 `6e323bac…` 变为 `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1`，`manifest.json` 变为 `22db917d…`；test/dev/regression/holdout 四份逐字节未变。此后以新值为准。
 
+
+## 2026-11-24 PLAN-004 复审 MINOR 修正（PM）
+
+- Reviewer 实测 `tau2 run --benchmark text --dry-run --json`：`text-v1: en, es, pt, hi, zh, ko × airline, retail, telecom; 900 calls`；`data/tau2/benchmarks/text.json` 的 `cells`=18。
+- 改正 §4.2 的规模数字：原写「9 语言 × 3 domain = 450 槽位」**翻倍错误**，现为「**6 语言 × 3 domain = 18 cell、900 槽位**」（依据 `src/tau2/runner/presets.py:62-64`）。该数字进 M1-2 规模与成本估算。
+- §4.3.1 行号 `config.py:28-29` → `:30-31`（28/29 是 `AGENT_IMPLEMENTATION`/`USER_IMPLEMENTATION`）。
+- §8.1 改「划分创建于 `bc3134d`，`smoke.json` 的 `status` 由 `8138257` 补」。

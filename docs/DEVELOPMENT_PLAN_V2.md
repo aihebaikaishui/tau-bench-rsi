@@ -102,7 +102,7 @@ tau2 run --benchmark text --domain retail --language en \
   --user-llm <网关模型名> --agent-llm <网关模型名>
 ```
 
-- **`--domain retail --language en` 必须显式写**（M0-1 实测）：`--benchmark text` 不给 domain/language 会展开成 **9 语言 × 3 domain = 450 个槽位**，不是 50 条。
+- **`--domain retail --language en` 必须显式写**（Reviewer PLAN-004 实测，`tau2 run --benchmark text --dry-run --json` exit 0）：`--benchmark text` 不给 domain/language 会选中**全部已发布语言**（`src/tau2/runner/presets.py:62-64`），即 **6 语言（en/es/pt/hi/zh/ko）× 3 domain（airline/retail/telecom）= 18 个 cell、900 个槽位**（`data/tau2/benchmarks/text.json` 的 `cells`=18），不是 50 条。此处数字直接进 M1-2 规模与成本估算，不得写错。
 
 - **模式口径写死**：冒烟用 `--benchmark none`；Test 用 `--benchmark text`。`--benchmark text` 下 `--task-ids` 必须 ⊂ 冻结子集，否则报 `Requested task IDs are outside the frozen subset; use --benchmark none for custom tasks`（`src/tau2/runner/presets.py:288-294`）。冒烟 5 条不在 retail_50 内，**套 text 必失败**。
 - **两种模式默认 User Simulator 不同**（custom 默认 `gpt-4.1-2025-04-14`，released 默认 `gpt-5.5`），所以命令**必须显式 `--user-llm`**，并把该参数记入 §8.2 控制变量；漏写即不可比。
@@ -135,7 +135,7 @@ tau2 run --benchmark text --domain retail --language en \
 
 ### 4.3.1 judge 溯源与自我偏好（**BLOCKER B1**）
 
-**事实（V2-Reviewer 2026-11-24 校正，已对照 `main@768f3d8` 源码）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`）。上游默认 **NL-assertion judge 是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`**（`src/tau2/config.py:49-50`）；`gpt-4.1-2025-04-14` 是 **agent/user 默认**（`config.py:28-29`），别混。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 之类的环境变量（全仓 grep 为空），**换判分模型只能 patch 上游 `config.py`** 或在进程内注入常量。**所以「TSR」不是纯确定性量**。
+**事实（V2-Reviewer 2026-11-24 校正，已对照 `main@768f3d8` 源码）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`）。上游默认 **NL-assertion judge 是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`**（`src/tau2/config.py:49-50`）；`gpt-4.1-2025-04-14` 是 **agent/user 默认**（`config.py:30-31`；:28-29 是 `AGENT_IMPLEMENTATION`/`USER_IMPLEMENTATION`），别混。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 之类的环境变量（全仓 grep 为空），**换判分模型只能 patch 上游 `config.py`** 或在进程内注入常量。**所以「TSR」不是纯确定性量**。
 
 **写死规则**：
 
@@ -247,7 +247,7 @@ tau2 run --benchmark text --domain retail --language en \
 | Holdout | 18 | 任何阶段不得用于开发/调参/优化，只在最终报告启用 |
 | Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids`（`3,46,67,76,99`），禁用 `--num-tasks` |
 
-- 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；**已核实定稿**（2026-11-24，Evaluator 实测），各集合 sha256 见 `data/splits/retail50/manifest.json`，唯一提交 `bc3134d`。
+- 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；**已核实定稿**（2026-11-24，Evaluator 实测），各集合 sha256 见 `data/splits/retail50/manifest.json`；划分创建于 `bc3134d`，`smoke.json` 的 `status` 字段由 `8138257` 补（该次使 smoke sha 变为 `ec1fc9aa…`，其余四份逐字节不变）。
 - 已知 issue 任务 4/5/7 保留不剔除，且**全部落在 Dev；Test 内无已知 issue**，因此**不设「含/不含 issue 的 TSR」两套分母**（retail50 下是空转）。口径定稿：Dev 报告 TSR 分母 = **30**；失败分析基数 = **22**（30 − Smoke 5 − issue 3，人工标注 4/5/7、不计「模型错误」）；另报剔 issue 的敏感性表，分母 **27**；任何分母变化必须在报告中声明。
 - 原「优先将官方冻结 50 作测试集、从剩余任务构造开发/回归」的口径作废；`official40`（官方 test 40）manifest 状态为 **`BACKUP-ALTERNATIVE`**（原计划文称 ARCHIVED-BACKUP，语义一致：备选保留、不用于实验、不删除），不用于正式评估。
 - 跨语言同源任务不得作为独立未见样本（原文保留）。
