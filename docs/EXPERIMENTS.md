@@ -272,6 +272,7 @@ ALL CHECKS PASSED
 | 模型 | agent / user simulator / judge 统一 `anthropic/zai.glm-5`（本地网关 `127.0.0.1:8787`，Anthropic Messages 协议） |
 | 配置 | `max_steps=200`、`num_trials=1`、`seed=0`；judge 运行时覆盖，`is_upstream_default=false` |
 | 价目表 | `configs/pricing.yaml`，`version=2026-11-24.1`，sha256 `6b0cdb5c3a2767cb95695a172cd42775032c3857ffef0801114a0eb472ca2c12`；agent/user/judge 同价：in $1.00/1M、out $3.20/1M |
+| 汇率 | **7.25 CNY/USD**（M0 全部人民币数字统一按此换算，写死在 `configs/`，不随日期变动）。换算：$0.0941 ≈ ¥0.68；$0.4704 ≈ ¥3.41；M1 三档预算 $73.5 / $146.8 / $293.6 / $367 ≈ ¥533 / ¥1,064 / ¥2,129 / ¥2,661 |
 | 上游 | commit `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（τ²-bench 2.0.0） |
 | 本项目 | commit `9ff0693ec6ad80ad0d1e6701bc6ca64755d91bcc`，`project_dirty=true`（复现需同一工作区状态） |
 | 质量门 | 两个 run `validate_trace` 均 OK；`n_errors=0`、`n_infra_error=0` |
@@ -289,9 +290,9 @@ ALL CHECKS PASSED
 | 67 | 1.0 | 0.0551 | 0.0061 | 0.0017 | **0.0630** | 11 | 5 |
 | 76 | 0.0（user_stop，非 infra） | 0.0837 | 0.0122 | 0.0070 | **0.1029** | 11 | 11 |
 | 99 | 1.0 | 0.0797 | 0.0122 | 0（无断言） | **0.0919** | 10 | 11 |
-| 合计 | 4/5 成功 | **0.3965** | **0.0558** | **0.0180** | **0.4704** | — | — |
+| 合计 | 4/5 成功 | **0.3965** | **0.0558** | **0.0180** | **0.4704**（≈ ¥3.41）| — | — |
 
-- 分布（n=5）：mean **0.0941** / p50 **0.1029** / p90 **0.1064** / max **0.1068**；per successful task = 0.4704/4 = **$0.1176**。
+- 分布（n=5）：mean **0.0941**（≈ ¥0.68）/ p50 **0.1029** / p90 **0.1064** / max **0.1068**；per successful task = 0.4704/4 = **$0.1176**。
 - token 合计：agent in 373,512 / out 7,189；user_sim in 49,136 / out 2,091；judge in 16,347 / out 520；judge 实际调用 **4 次**（task 99 无 `nl_assertions`）。
 - 注：n=5、单 trial、含高复杂度任务 `3`（12 个金标动作），分布很窄（0.063–0.107），只用于量级测算，不当作逐任务精确值。
 
