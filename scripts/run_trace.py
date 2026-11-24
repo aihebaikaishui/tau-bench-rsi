@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import os
 import subprocess
 import sys
@@ -153,9 +154,12 @@ def _agent_prompt_sha256(policy_path: Path = POLICY_PATH) -> str:
 
 
 USER_SIMULATOR_SOURCE = UPSTREAM_DIR / "src" / "tau2" / "user" / "user_simulator.py"
+USER_GUIDELINES_SOURCE = UPSTREAM_DIR / "src" / "tau2" / "user" / "guidelines.py"
 
 
-def _user_prompt_sha256(task_ids: list[str], tasks_bytes: bytes) -> tuple[str, dict]:
+def _user_prompt_sha256(
+    task_ids: list[str], tasks_bytes: bytes
+) -> tuple[str, dict, dict]:
     """user simulator prompt 按两段记录（Chief m02137 收口）。
 
     user simulator 的 system prompt 由任务指令插值生成
@@ -163,11 +167,21 @@ def _user_prompt_sha256(task_ids: list[str], tasks_bytes: bytes) -> tuple[str, d
     `:40 build_user_system_prompt(instructions=…)`），run 级没有唯一整份值，
     因此拆成两段：模板文件 sha256 + 每个 task 的 `user_scenario.instructions`
     canonical sha256。任一段取不到时显式写 N/A 与原因，不留裸 null、不编造。
+
+    M1-0 MINOR-5（Reviewer）：user system prompt 还引用 `tau2/user/guidelines.py`，
+    只 hash 模板 + instructions 会漏掉它，故把该文件 sha256 并列记进
+    `prompt_sha256_files`。
     """
-    try:
-        template_sha = sha256_text(USER_SIMULATOR_SOURCE.read_text(encoding="utf-8"))
-    except OSError as exc:  # pragma: no cover - 上游缺文件是环境错误
-        template_sha = f"N/A：读不到 user_simulator.py（{type(exc).__name__}: {exc}）"
+    files: dict[str, str] = {}
+    for name, path in (
+        ("user_simulator.py", USER_SIMULATOR_SOURCE),
+        ("guidelines.py", USER_GUIDELINES_SOURCE),
+    ):
+        try:
+            files[name] = sha256_text(path.read_text(encoding="utf-8"))
+        except OSError as exc:  # pragma: no cover - 上游缺文件是环境错误
+            files[name] = f"N/A：读不到 {name}（{type(exc).__name__}: {exc}）"
+    template_sha = files["user_simulator.py"]
 
     by_task: dict[str, str] = {}
     index: dict[str, Any] = {}
@@ -190,16 +204,46 @@ def _user_prompt_sha256(task_ids: list[str], tasks_bytes: bytes) -> tuple[str, d
             if instructions is not None
             else "N/A：该 task 无 user_scenario.instructions"
         )
-    return template_sha, by_task
+    return template_sha, by_task, files
 
 
 def _role_defaults(role: str) -> dict:
-    """上游默认实现与模型（`tau2/config.py:30-35`）。"""
-    from tau2.config import DEFAULT_LLM_AGENT, DEFAULT_LLM_USER
+    """上游默认实现、模型与采样参数（`upstream/tau2-bench/src/tau2/config.py:28-35`）。
+
+    M1-0 MINOR-3（Reviewer）：`is_upstream_default` 的语义是「实现 + 模型 + 参数
+    全部沿用上游默认」，所以默认 args 也要在这里给出，供比较用。
+    """
+    from tau2.config import (
+        DEFAULT_LLM_AGENT,
+        DEFAULT_LLM_ARGS_AGENT,
+        DEFAULT_LLM_ARGS_USER,
+        DEFAULT_LLM_USER,
+    )
 
     if role == "agent":
-        return {"implementation": "llm_agent", "model": DEFAULT_LLM_AGENT}
-    return {"implementation": "user_simulator", "model": DEFAULT_LLM_USER}
+        return {
+            "implementation": "llm_agent",
+            "model": DEFAULT_LLM_AGENT,
+            "args": dict(DEFAULT_LLM_ARGS_AGENT),
+        }
+    return {
+        "implementation": "user_simulator",
+        "model": DEFAULT_LLM_USER,
+        "args": dict(DEFAULT_LLM_ARGS_USER),
+    }
+
+
+def _args_are_default(
+    temperature: float | None,
+    reasoning_effort: str | None,
+    defaults: dict,
+) -> bool:
+    """采样参数是否全部落回上游默认（`null` 视为「没显式改」，算默认）。"""
+    if temperature is not None and temperature != defaults.get("temperature"):
+        return False
+    if reasoning_effort is not None and reasoning_effort != defaults.get("reasoning_effort"):
+        return False
+    return True
 
 
 def build_frozen(
@@ -221,6 +265,10 @@ def build_frozen(
     fx: dict | None = None,
     cap_cny: float | None = None,
     approved_by: str | None = None,
+    approved_at: str | None = None,
+    budget_scope: str | None = None,
+    agent_temperature: float | None = None,
+    agent_reasoning_effort: str | None = None,
     run_argv: list[str] | None = None,
     policy_path: Path = POLICY_PATH,
 ) -> dict:
@@ -232,7 +280,21 @@ def build_frozen(
         raise SystemExit("judge 未覆盖：先 apply_judge_override()（见 ADR-0008）")
     agent_default = _role_defaults("agent")
     user_default = _role_defaults("user_simulator")
-    user_prompt_template, user_prompt_by_task = _user_prompt_sha256(task_ids, tasks_bytes)
+    user_prompt_template, user_prompt_by_task, user_prompt_files = _user_prompt_sha256(
+        task_ids, tasks_bytes
+    )
+    # MINOR-4：只有上游 llm_agent 实现的 prompt 才是「上游 agent system prompt」；
+    # B/C/D 组换实现后，把上游 prompt 的 hash 挂上去会误导核对，显式写 N/A。
+    agent_is_upstream_impl = agent_impl == agent_default["implementation"]
+    agent_prompt_sha = (
+        _agent_prompt_sha256(policy_path)
+        if agent_is_upstream_impl
+        else f"N/A：非上游 agent 实现（{agent_impl}）"
+    )
+    # 证据可复现（M1-0 第 6 条）：command 必须是可原样执行的完整命令，
+    # 所以补上解释器与 argv[0]（脚本路径）；argv[0] 缺失会让 command 无法重放。
+    actual_argv = list(sys.argv) if run_argv is None else list(run_argv)
+    run_command = shlex.join(["python", *actual_argv])
     return {
         "exp_id": exp_id,
         "group": group,
@@ -259,12 +321,20 @@ def build_frozen(
             "provider": llm_agent.split("/")[0] if "/" in llm_agent else "unknown",
             "model": llm_agent,
             "revision": "unknown",
-            "temperature": None,
-            "reasoning_effort": None,
-            "prompt_sha256": _agent_prompt_sha256(policy_path),
-            "prompt_sha256_scope": "上游 agent system prompt（domain policy + 固定指令）",
+            "temperature": agent_temperature,
+            "reasoning_effort": agent_reasoning_effort,
+            "prompt_sha256": agent_prompt_sha,
+            "prompt_sha256_scope": (
+                "上游 agent system prompt（domain policy + 固定指令）"
+                if agent_is_upstream_impl
+                else f"N/A：{agent_impl} 不是上游 agent 实现，未采其 prompt"
+            ),
             "is_upstream_default": (
-                agent_impl == agent_default["implementation"] and llm_agent == agent_default["model"]
+                agent_is_upstream_impl
+                and llm_agent == agent_default["model"]
+                and _args_are_default(
+                    agent_temperature, agent_reasoning_effort, agent_default["args"]
+                )
             ),
             "upstream_original": dict(agent_default),
             "patch_sha256": None,
@@ -278,6 +348,7 @@ def build_frozen(
             "reasoning_effort": None,
             "prompt_sha256": user_prompt_template,
             "prompt_sha256_by_task": user_prompt_by_task,
+            "prompt_sha256_files": user_prompt_files,
             "prompt_sha256_scope": (
                 "模板文件 sha256（upstream/tau2-bench/src/tau2/user/user_simulator.py:29 "
                 "SYSTEM_PROMPT + :40 build_user_system_prompt）；逐任务 instructions 见 "
@@ -298,8 +369,8 @@ def build_frozen(
         # 证据可复现（M1-0 第 6 条，Chief m02137）：把实际 argv 落进 frozen，
         # 每个 run 的证据都能逐字重放，不靠文档里的命令模板。
         "run": {
-            "argv": list(sys.argv) if run_argv is None else list(run_argv),
-            "command": " ".join(["python", *sys.argv[1:]]) if run_argv is None else " ".join(run_argv),
+            "argv": actual_argv,
+            "command": run_command,
             "cwd": str(Path.cwd()),
             "python": sys.version.split()[0],
         },
@@ -312,6 +383,8 @@ def build_frozen(
             fx=fx or load_fx(),
             cap_cny=cap_cny,
             approved_by=approved_by,
+            approved_at=approved_at,
+            scope=budget_scope,
         ),
         "pricing": {
             "version": pricing["version"],
@@ -336,13 +409,16 @@ def build_budget(
     cap_cny: float | None,
     approved_by: str | None,
     approved_at: str | None = None,
-    scope: str = "M0 阶段总花费（含标定）",
+    scope: str | None = None,
 ) -> dict:
     """M0 预算块（Chief m02075 MINOR-1 / m02137）。
 
     上限**不**由脚本常量决定：必须由调用方（用户批准后的 run 配置）通过
     `--budget-cap-cny` 传入；汇率从 `configs/fx.yaml` 读，frozen 只引用它的版本号。
     未传上限时如实记 null，不替用户设限。
+
+    M1-0 MINOR-1（Reviewer）：`scope` 与 `approved_at` 也不能写死 M0 口径，
+    由调用方按当次 run 传入；两者都没传时如实记 null。
     """
     rate = float(fx["fx_cny_per_usd"])
     cap_usd = round(cap_cny / rate, 2) if cap_cny is not None else None
@@ -861,6 +937,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="用户批准的本次 run 花费上限（CNY）；不传则 frozen 记 null，脚本不替用户设限",
     )
     parser.add_argument("--budget-approved-by", default="user")
+    parser.add_argument(
+        "--budget-approved-at",
+        default=None,
+        help="用户批准本次预算的时间（ISO8601）；不传则冻结时如实记 null",
+    )
+    parser.add_argument(
+        "--budget-scope",
+        default=None,
+        help="预算覆盖范围说明；不传则按 group/exp_id 推导，不写死 M0 口径",
+    )
     parser.add_argument("--subset", default=DEFAULT_SUBSET)
     parser.add_argument(
         "--allow-partial",
@@ -913,6 +999,11 @@ def main(argv: list[str] | None = None) -> int:
         fx=load_fx(),
         cap_cny=args.budget_cap_cny,
         approved_by=args.budget_approved_by if args.budget_cap_cny is not None else None,
+        approved_at=args.budget_approved_at,
+        budget_scope=(
+            args.budget_scope
+            or f"{args.group} 组 {args.exp_id} 的花费上限"
+        ),
     )
     write_frozen(frozen_path, frozen)
 

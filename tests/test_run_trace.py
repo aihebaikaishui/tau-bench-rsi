@@ -570,10 +570,9 @@ def test_frozen_is_upstream_default_means_all_of_impl_model_args(rt, pricing, ju
 
     # 换了模型 ⇒ 不是上游默认；但 upstream_original 记上游默认值（语义统一，MAJOR）
     assert frozen["agent"]["is_upstream_default"] is False
-    assert frozen["agent"]["upstream_original"] == {
-        "implementation": "llm_agent",
-        "model": "gpt-4.1-2025-04-14",
-    }
+    assert frozen["agent"]["upstream_original"]["implementation"] == "llm_agent"
+    assert frozen["agent"]["upstream_original"]["model"] == "gpt-4.1-2025-04-14"
+    assert frozen["agent"]["upstream_original"]["args"]["temperature"] == 0.0
     assert frozen["user_simulator"]["is_upstream_default"] is False
     assert frozen["user_simulator"]["upstream_original"]["model"] == "gpt-4.1-2025-04-14"
     assert frozen["judges"]["nl_assertions"]["is_upstream_default"] is False
@@ -584,10 +583,21 @@ def test_frozen_is_upstream_default_means_all_of_impl_model_args(rt, pricing, ju
     )
     assert default["agent"]["is_upstream_default"] is True
 
+    # MINOR-3：采样参数也要参与比较——实现与模型都对、但显式改了 temperature ⇒ false
+    tweaked = _frozen_for_audit(
+        rt,
+        pricing,
+        task_set,
+        agent_impl="llm_agent",
+        llm_agent="gpt-4.1-2025-04-14",
+        agent_temperature=0.7,
+    )
+    assert tweaked["agent"]["is_upstream_default"] is False
+
 
 def test_frozen_prompt_sha256_is_never_bare_null(rt, pricing, judge_on):
     task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
-    frozen = _frozen_for_audit(rt, pricing, task_set)
+    frozen = _frozen_for_audit(rt, pricing, task_set, agent_impl="llm_agent")
     agent_sha = frozen["agent"]["prompt_sha256"]
     assert isinstance(agent_sha, str) and len(agent_sha) == 64  # 真实采到
     # user simulator prompt 分两段：模板文件 sha256 + 逐任务 instructions sha256
@@ -596,7 +606,16 @@ def test_frozen_prompt_sha256_is_never_bare_null(rt, pricing, judge_on):
     assert user["prompt_sha256_by_task"]["3"]
     assert len(user["prompt_sha256_by_task"]["3"]) == 64
     assert "prompt_sha256_by_task" in user["prompt_sha256_scope"]
+    # MINOR-5：guidelines.py 的 sha256 与模板并列记
+    assert len(user["prompt_sha256_files"]["guidelines.py"]) == 64
+    assert len(user["prompt_sha256_files"]["user_simulator.py"]) == 64
     assert frozen["agent"]["prompt_sha256_scope"]
+
+    # MINOR-4：非上游 agent 实现不挂上游 prompt 的 hash，显式 N/A 且说明原因
+    other = _frozen_for_audit(rt, pricing, task_set)  # agent_impl="enhanced"
+    assert other["agent"]["prompt_sha256"].startswith("N/A：非上游 agent 实现")
+    assert "enhanced" in other["agent"]["prompt_sha256"]
+    assert other["agent"]["prompt_sha256_scope"].startswith("N/A：")
 
 
 def test_frozen_code_status_fingerprint_excludes_experiments(rt, pricing, judge_on):
@@ -618,14 +637,16 @@ def test_frozen_clone_date_renamed_to_commit_committed_at(rt, pricing, judge_on)
 
 def test_frozen_budget_comes_from_run_config_and_fx_file(rt, pricing, judge_on):
     task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    # MINOR-6：汇率从 configs/fx.yaml 读，测试不写死 7.25
     fx = rt.load_fx()
-    assert fx["fx_cny_per_usd"] == pytest.approx(7.25)  # 与 EXPERIMENTS 同一汇率
+    rate = fx["fx_cny_per_usd"]
+    assert rate > 0
     frozen = _frozen_for_audit(rt, pricing, task_set, fx=fx, cap_cny=20.0, approved_by="user")
     budget = frozen["budget"]
     assert budget["approved_by"] == "user"
     assert budget["cap_amount"] == pytest.approx(20.0)
     assert budget["cap_currency"] == "CNY"
-    assert budget["cap_usd"] == pytest.approx(round(20.0 / 7.25, 2))
+    assert budget["cap_usd"] == pytest.approx(round(20.0 / rate, 2))
     assert budget["fx"]["version"] == fx["version"]
     assert budget["fx"]["as_of"] and budget["fx"]["source"]
 
@@ -635,12 +656,51 @@ def test_frozen_budget_comes_from_run_config_and_fx_file(rt, pricing, judge_on):
     assert bare["budget"]["cap_usd"] is None
     assert bare["budget"]["approved_by"] is None
 
+    # MINOR-1：scope / approved_at 由 run 配置传入，不写死 M0 口径
+    scoped = _frozen_for_audit(
+        rt,
+        pricing,
+        task_set,
+        fx=fx,
+        cap_cny=20.0,
+        approved_by="user",
+        approved_at="2026-11-24T20:00:00+08:00",
+        budget_scope="M1 A 组 50×3 的上限",
+    )
+    assert scoped["budget"]["approved_at"] == "2026-11-24T20:00:00+08:00"
+    assert scoped["budget"]["scope"] == "M1 A 组 50×3 的上限"
+    assert "M0 阶段总花费" not in (scoped["budget"]["scope"] or "")
 
-def test_frozen_records_argv_for_replay(rt, pricing, judge_on):
+
+def test_frozen_records_argv_for_replay(rt, pricing, judge_on, monkeypatch):
     task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
     frozen = _frozen_for_audit(rt, pricing, task_set)
     run = frozen["run"]
     assert run["argv"][:2] == ["scripts/run_trace.py", "--exp-id"]
     assert "--task-ids" in run["command"]
-    assert run["cwd"].endswith("retail-agent-evolution-lab")
+    # MINOR-2：cwd 断言改成绝对路径判断，换目录跑不红
+    assert Path(run["cwd"]).is_absolute()
     assert run["python"]
+
+    # MAJOR：run_argv=None 时 command 也必须可原样重放（含解释器与脚本名 argv[0]）
+    monkeypatch.setattr(rt.sys, "argv", ["scripts/run_trace.py", "--exp-id", "audit-test"])
+    implicit = _frozen_for_audit(rt, pricing, task_set, run_argv=None)
+    assert implicit["run"]["argv"] == ["scripts/run_trace.py", "--exp-id", "audit-test"]
+    assert implicit["run"]["command"].startswith("python scripts/run_trace.py")
+    assert "--exp-id" in implicit["run"]["command"]
+
+
+def test_project_status_ignores_untracked_experiments_file(rt, tmp_path):
+    """MINOR-2：experiments/ 下新增未跟踪文件不算 dirty（真实文件探针）。"""
+    probe_dir = rt.REPO_ROOT / "experiments"
+    probe_dir.mkdir(exist_ok=True)
+    before = rt._project_status()  # 开发期工作树本身可能是脏的，只比增量
+    probe = probe_dir / "_status_probe_untracked.json"
+    probe.write_text("{}", encoding="utf-8")
+    try:
+        after = rt._project_status()
+        assert after["project_status_excluded"] == ["experiments/**"]
+        assert after["project_status_n"] == before["project_status_n"]
+        assert after["project_status_sha256"] == before["project_status_sha256"]
+    finally:
+        probe.unlink(missing_ok=True)
