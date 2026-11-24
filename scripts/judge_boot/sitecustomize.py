@@ -27,28 +27,45 @@ import os
 import sys
 
 
+def _fail(reason: str) -> "NoReturn":
+    """配置坏了必须让**子进程**死掉，而不是靠 raise。
+
+    CPython 的 `site.execsitecustomize()` 会捕获 sitecustomize 抛出的异常，只
+    打一行 "Error in sitecustomize" 然后继续启动（实测 rc=0、业务代码照跑）。
+    那样 worker 会在覆盖未生效的情况下静默用上游 gpt-5.4-mini —— 正是要堵的
+    失效模式。所以先写 stderr，再 `os._exit(78)`（EX_CONFIG，sysexits.h）。
+    """
+    sys.stderr.write("[judge_boot] 致命配置错误：%s\n" % reason)
+    sys.stderr.flush()
+    os._exit(78)
+
+
 def _boot() -> None:
     raw = os.environ.get("KARE_JUDGE_CONFIG")
     if not raw:
         return
     try:
         cfg = json.loads(raw)
-    except json.JSONDecodeError as exc:  # 配错就炸，别静默用默认 judge
-        raise RuntimeError(f"KARE_JUDGE_CONFIG 不是合法 JSON: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        _fail(f"KARE_JUDGE_CONFIG 不是合法 JSON: {exc}")
+    if not isinstance(cfg, dict):
+        _fail("KARE_JUDGE_CONFIG 必须是 JSON object")
 
     try:
         from retail_lab.judge import apply_judge_override
     except ImportError as exc:
-        raise RuntimeError(
-            "judge_boot 已激活但 retail_lab 不可导入；PYTHONPATH 必须包含仓库 src"
-        ) from exc
+        _fail(f"retail_lab 不可导入，PYTHONPATH 必须包含仓库 src: {exc}")
 
-    record = apply_judge_override(
-        model=cfg.get("model"),
-        args=cfg.get("args"),
-        base_url=cfg.get("base_url"),
-        revision=cfg.get("revision"),
-    )
+    try:
+        record = apply_judge_override(
+            model=cfg.get("model"),
+            args=cfg.get("args"),
+            base_url=cfg.get("base_url"),
+            revision=cfg.get("revision"),
+        )
+    except Exception as exc:  # noqa: BLE001 - 覆盖失败同样不能继续跑
+        _fail(f"apply_judge_override 失败: {type(exc).__name__}: {exc}")
+
     sys.stderr.write(
         "[judge_boot] pid=%d judge=%s args=%s\n"
         % (os.getpid(), record["model"], json.dumps(record["args"], ensure_ascii=False))

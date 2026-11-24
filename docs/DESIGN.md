@@ -86,7 +86,7 @@ experiments/<exp-id>/
 | `record_kind` | 每条 trace 数量 | 用途 | 关键字段 |
 |---|---|---|---|
 | `run_meta` | 恰好 1（第 1 行） | run 身份与全局配置 | run_id、upstream_commit、task_ids、trace_sha256、frozen_sha256 |
-| `message` | 每个 scored simulation N 条（= 上游 trajectory 长度） | 对话与工具回执 | task_id、trial、turn_idx、role、actor、tool_calls、usage |
+| `message` | 每个有 `messages` 的 simulation N 条（= 上游 trajectory 长度，含 `evaluated=false` 的提前终止轨迹；infra-error 的 `messages=[]` 故 0 条） | 对话与工具回执 | task_id、trial、turn_idx、role、actor、tool_calls、usage |
 | `judge_call` | 每个 judge 调用 1 条 | judge 调用级记账 | purpose、provider/model/revision、prompt_sha256、tokens、cost |
 | `assertion_eval` | 每条 nl_assertion 1 条 | Tier② 缓存键载体 | task_id、trial、assertion_index、assertion_text_sha256、met、prompt_sha256、judge |
 | `db_snapshot` | 每条 simulation 1 条（收尾） | Tier① DB 重放 | task_id、trial、db_sha256、db、upstream_db_hash |
@@ -206,7 +206,7 @@ experiments/<exp-id>/
 | `record_kind` | string | 是 | `"db_snapshot"` |
 | `task_id` | string | 是 | |
 | `trial` | integer | 是 | 0 基 |
-| `phase` | string | 是 | `"final"`（首批只记终态） |
+| `phase` | string | 是 | `"final"`（首批只记终态）。**infra-error trial 不出 `db_snapshot`**（`controller.py:61-78 make_infra_failure_sim` 没跑环境，没有可信 DB 态；与 `message` 为空一致） |
 | `db_sha256` | string | 是 | 规范化 DB 的 sha256，算法 `db-canon-v1`（与 M1-3 同一套口径）：dict 键排序、浮点 `round(x, 6)`、对象列表按 canonical JSON 字符串排序后逐项输出；与上游 `get_dict_hash` 口径**不同**，故另记 `upstream_db_hash` |
 | `db` | object | 是 | 规范化后的终态 DB 全量（Tier① 重放依据） |
 | `db_normalization` | string | 是 | 固定 `"db-canon-v1"` |
@@ -295,16 +295,7 @@ experiments/<exp-id>/
                   "prompt_sha256": "...", "is_upstream_default": true,
                   "patch_sha256": null },
     "user_simulator": { /* 同 agent 结构，implementation="user_simulator" */ },
-    "judges": { "nl_assertions": { "provider": "anthropic", "model": "anthropic/zai.glm-5",
-                  "revision": "unknown", "temperature": null, "reasoning_effort": "low",
-                  "prompt_sha256": "...", "is_upstream_default": false,
-                  "source": "runtime_override",          // ADR-0008；非文件 patch
-                  "upstream_original": {"model": "gpt-5.4-mini-2026-03-17",
-                                        "args": {"reasoning_effort": "low"}},
-                  "applied_at": ["tau2.config.DEFAULT_LLM_NL_ASSERTIONS", "..."],
-                  "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true,
-                  "file_patch": null,
-                  "code_commit": "...", "patch_sha256": null } },
+    "judges": { "nl_assertions": <judge_record() 原样，见下> },
     "tasks":    { "split": "smoke", "task_ids": ["3","46"], "n": 2,
                   "task_ids_sha256": "...", "tasks_sha256": "..." },
     "seed": 0, "num_trials": 1, "max_steps": 100,
@@ -329,7 +320,23 @@ experiments/<exp-id>/
 - 阶段二：只填 `finish`；`frozen` 块与 `frozen_sha256` 不动。
 - `max_total_usd` 由用户批准额度决定，**不参与**自动扣费判断，仅记录。
 - `pricing` 是**唯一**成本来源：所有 `cost_usd` 由 tokens × 该表算出（§5.5.2/§5.5.3/§5.5.6），上游自报值另存 `upstream_cost_usd` 只做对账（评审 MAJOR-1）。`pricing.file_sha256` 必须指向 `configs/pricing.yaml` 的实际内容，V9 用它核对 `price_table_version`。
-- `judges` 的 `reasoning_effort` 写**实际入参**：GLM-5 覆盖用 `temperature=0.0`，故为 `null`；`upstream_original.args.reasoning_effort="low"` 才是上游默认值（评审 MINOR-9：不要两者混写）。
+- `judges.nl_assertions` **必须原样嵌 `retail_lab.judge.judge_record()`**（不做字段展平、不重命名、不补默认值）。实际输出形状（`src/retail_lab/judge.py`）：
+
+```jsonc
+{ "purpose": "nl_assertions", "source": "runtime_override",
+  "is_upstream_default": false, "provider": "anthropic",
+  "model": "anthropic/zai.glm-5", "revision": "unknown",
+  "args": { "reasoning_effort": "low", "api_base": "http://127.0.0.1:8787" },
+  "upstream_original": { "model": "gpt-5.4-mini-2026-03-17",
+                         "args": { "reasoning_effort": "low" } },
+  "applied_at": ["tau2.config.DEFAULT_LLM_NL_ASSERTIONS", "...5 处..."],
+  "api_key_source": "env:KARE_GATEWAY_KEY", "api_key_present": true,
+  "code_commit": "<40 hex>", "applied_at_utc": "...Z",
+  "prompt_sha256": "<首次调用的 system prompt sha256；未调用为 null>",
+  "file_patch": null }
+```
+
+  判分参数在 `args` 里**嵌套**记录（不设扁平 `temperature`/`reasoning_effort`），因为实际入参就是 `**args` 展开传给 `generate()`；`upstream_original.args.reasoning_effort="low"` 才是上游默认值。V9/§5.7 只需 `provider`/`model`/`revision`/`prompt_sha256` 四键。
 
 ## 5.7 M1-3 Tier② 缓存键（可直接从 `assertion_eval` 记录构造）
 

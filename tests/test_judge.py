@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -306,3 +307,30 @@ def test_worker_module_import_gets_override():
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("anthropic/zai.glm-5 ")
     assert "[judge_boot]" in result.stderr
+
+
+# --------------------------------------- ⑧d 配置坏掉必须拒绝启动（fail closed）
+
+
+def test_bad_config_kills_child_instead_of_running():
+    """sitecustomize 的异常会被 CPython 吞掉，必须 os._exit(78) 才能拦住 worker。"""
+    env = _child_env(KARE_JUDGE_CONFIG="{not json")
+    result = _run_child("print('CHILD RAN')", env)
+    assert result.returncode == 78, (result.returncode, result.stderr)
+    assert "CHILD RAN" not in result.stdout
+    assert "KARE_JUDGE_CONFIG 不是合法 JSON" in result.stderr
+
+
+def test_missing_retail_lab_kills_child(tmp_path):
+    """retail_lab 不可导入时也不能让 worker 带着上游默认 judge 继续跑。"""
+    blocker = tmp_path / "blocker"
+    (blocker / "retail_lab").mkdir(parents=True)
+    (blocker / "retail_lab" / "__init__.py").write_text(
+        'raise ImportError("blocked for test")\n'
+    )
+    env = _child_env(KARE_JUDGE_CONFIG=_judge_config())
+    env["PYTHONPATH"] = os.pathsep.join([str(blocker), env["PYTHONPATH"]])
+    result = _run_child("print('CHILD RAN')", env)
+    assert result.returncode == 78, (result.returncode, result.stderr)
+    assert "CHILD RAN" not in result.stdout
+    assert "retail_lab 不可导入" in result.stderr
