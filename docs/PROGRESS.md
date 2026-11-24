@@ -267,12 +267,12 @@
 | M0-1 版本锁定 + Retail 事实 + 假设核实表 | **DONE** | `3d29547`；`docs/REVIEW.md` :507 复核节（Reviewer 独立复现）；差异与更正落 `docs/PLAN_CHANGES.md` PC-003、【更正】段 |
 | M0-3b 工程化（pyproject/uv.lock/骨架/注册入口） | **DONE** | Reviewer 0/0/0，`d919d5f`，23 passed；`docs/REVIEW.md` §「M0-3b + M0-4 最终复核（`793c203`）」:819；历史不通过节 :702 |
 | M0-6 数据划分冻结 | **DONE** | `bc3134d`（冻结，15 文件 + build/verify 脚本 v2.0.0）、`8138257`（smoke 补 status 等 5 项）；`docs/REVIEW.md` :112、复看 :356；`data/splits/retail50/manifest.json` `status=FROZEN`/`frozen=true`；六份 sha256 见 TASKS M0-6 与 PC-003 |
-| M0-4 Trace 结构与单入口 | **REVIEW 通过 → EVALUATION 完成，待 PM 收口** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
+| M0-4 Trace 结构与单入口 | **ACCEPTANCE** | 实现 `e639f57`（79 tests，`docs/REVIEW.md` :886）；④ 标定证据通过（`docs/REVIEW.md` :918）：`experiments/m0-calib/task3`（36 records，`trace_sha256=b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`）、`experiments/m0-calib/rest`（121 records，`45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba`），`frozen.json` 入库于 `68515d3`；trace 按 ADR-0009 **不入库**（约 7.4MB），clone 后只能验 frozen 自洽、不能重算 trace；**⑥ 首冒烟仍挂 M1-1**；PC-015 单入口 `scripts/run_trace.py` |
 | M0-5a 指标口径定义 | **DONE** | `f687764`（`053183f` 后复审）；`docs/REVIEW.md` :366、:449、:476；文件 `docs/EXPERIMENTS.md` |
-| M0-5b 评估器骨架实现 | **TODO**（Dev 手上，M0 收尾关键路径） | 验收见 `docs/TASKS.md` M0-5b ①–④ |
-| M0-7 架构文档 + ADR | **TODO**（依赖 M0-1、M0-4 已满足） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
+| M0-5b 评估器骨架实现 | **REVIEW** | `c96bc48`；等 Reviewer 结论；验收见 `docs/TASKS.md` M0-5b ①–④ |
+| M0-7 架构文档 + ADR | **IN PROGRESS**（Dev 已开工） | `docs/DESIGN.md`、`docs/DECISIONS.md`（ADR-0009 等已由 Dev 落） |
 | M0-2 DSH spike（可选，不阻塞 M1） | **TODO** | 验收见 TASKS M0-2 ①–⑥（¥20 内、单价按实测 $0.0941） |
-| M1-0 M1 前置项（frozen 字段语义与可审计性） | **TODO**（Dev，依赖 M0-5b） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
+| M1-0 M1 前置项（frozen 字段语义与可审计性） | **REVIEW**（`af0974b`） | 来源 `docs/REVIEW.md` :918 的 1 MAJOR + 4 MINOR，加 Chief 追加 2 条（argv 落 frozen、汇率/上限出脚本常量）；验收见 TASKS M1-0 ①–⑦；① 的关闭判定在 Reviewer |
 | M0-8 M0 收口报告 | **TODO（Chief 唯一负责人）** | 提纲待 Chief 给；输入即本附录 |
 
 ### A.2 计划审查的结论与闭合情况
