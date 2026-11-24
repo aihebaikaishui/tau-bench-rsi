@@ -72,7 +72,7 @@
   - holdout 18 来自 test 之外那 64 条池子（`rules.holdout`：dev、regression 之后的剩余，never used for dev/tuning）。
   - `data/splits/official40/manifest.json`：`status=BACKUP-ALTERNATIVE`、`frozen=false`、note「Kept as alternative caliber only; not used in experiments. Do not delete.」；其四集合 test 40 / dev 30 / regression 39 / smoke 5，两两不交、并集 114（smoke 不在 dev 内）。
 - 结论：**「holdout 缺口」不成立，R13 撤销**；AGENTS §7 的 Holdout 条款有对应制品，可执行。
-- 入库状态（诚实记录）：`data/` 整个目录**尚未被 git 跟踪**（`git ls-files data/` 为空，无 Evaluator 冻结提交可引用）。因此上述证据是**工作区文件 + sha256**，不是 commit。是否需要把 `data/splits/**` 入库由 Chief 定（大文件/数据入库规则）。
+- 入库状态：`data/splits/**` 已入库，冻结提交 **`bc3134d`「feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber」**（15 个文件，含两套 manifest 与生成/校验脚本）；同时新增 `.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`。证据 = commit `bc3134d` + 各集合文件 sha256（manifest 内）。
 - 状态：**RESOLVED**（2026-11-24）
 
 ## 定版指标口径（2026-11-24，随 Q4/Q6 一并生效）

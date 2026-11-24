@@ -75,5 +75,5 @@
   - `retail50/manifest.json`：`status=FROZEN`、`frozen=true`、`generated_at=2026-11-24T10:56:54Z`。
   - `official40/manifest.json`：`status=BACKUP-ALTERNATIVE`、`frozen=false`；Test 40 / Dev 30 / Regression 39 / Smoke 5，两两不交，并集 114。
 - 处置：QA Q9 → RESOLVED；RISKS R13 → RESOLVED、R14 → 仅剩文案（且 EXPERIMENTS 工作区已改）；TASKS M0-6 ⑦⑧ 改写。
-- **仍未入库**：`data/splits/**` 全部 untracked（`git ls-files data/` 为空），所以证据只能给文件 + sha256，没有 commit 可引。是否入库需 Chief 定。
+- 入库：`data/splits/**` 已由 commit **`bc3134d`** 冻结入库（15 文件），`.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`；证据链现在是 commit + sha256，不再有「未入库」问题。M0-6 ①②③⑦ 完成，仅剩 EXPERIMENTS 措辞（bc3134d 已改，待 PM 核对）。
 
