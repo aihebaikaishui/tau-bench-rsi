@@ -57,6 +57,15 @@ ALL CHECKS PASSED
 **不单列 DB Accuracy**：DB 是 reward 的乘积因子（哈希等价二值分量），只可作诊断（`db_check` 通过/失败条数）。
 **不报 Communication Accuracy**：Retail 114 条 `reward_basis` 中 COMMUNICATE 出现 0 次。
 
+### 分母口径（issue 与 Smoke，定稿）
+
+- **Test（50）无已知 issue**（4/5/7 全在 Dev）→ **不设「含/不含 issue 的 TSR」两套分母**，Test TSR 分母固定为有效轨迹数。
+- Dev 分母写死三档，报告用到哪档必须写明：
+  - Dev TSR 分母 = **30**（含 Smoke 5、含 issue 3）；
+  - Dev 失败分析基数 = **22**（30 − Smoke 5 − issue 3），issue 任务单列归因、不计「模型错误」；
+  - 「剔 issue」敏感性表分母 = **27**（30 − issue 3，Smoke 仍在）。
+- 上述任一档变化都必须在该表表注明写（例如 `n=27（剔 issue 3，含 Smoke）`），不得静默改分母。
+
 ### pass^k（严格按官方 `pass_hat_k`）
 
 **不自造公式**：只用 `tau2/metrics/agent_metrics.py` 的 `pass_hat_k(num_trials, success_count, k) = math.comb(success_count, k) / math.comb(num_trials, k)`。禁止写 `1-(1-p)^k` 之类的近似式。
@@ -69,7 +78,7 @@ ALL CHECKS PASSED
 | 任务级值 | `pass_hat_k(num_trials, success_count, k)` | 官方函数直接调用；`num_trials < k` 时官方 `raise ValueError`，**不得当 0** |
 | 汇总 | 对任务取**算术平均**（macro） | 分母 = 「有效 trials ≥ k」的任务数；被排除的任务数须在表注写明（记 `excluded_tasks`），不记 0 |
 | 是否 gate | 否，稳定性诊断 | 不替换 TSR；报告位置固定为结果表第三节 |
-| 多 k 的边界 | 只报 k ≤ 每任务最少有效 trials 的 k | 例如有任务只剩 2 次有效 trial，则 k=3 整体不可报，只能报 k=1/2 |
+| 多 k 的边界 | 只报 k ≤ 每任务最少有效 trials 的 k（PC-012：k=3 必须绑 trials≥3，`trial<3` 记 **N/A**，**不写 0**） | 例如有任务只剩 2 次有效 trial，则 k=3 整体不可报，只能报 k=1/2 |
 
 
 ### 统计与结论形式（5pp 已降级）
@@ -87,7 +96,7 @@ ALL CHECKS PASSED
 | Tool Calls | 一次轨迹内 agent 发起的工具调用总数（含失败调用） | `trace.jsonl` 每步 `tool_calls`（官方 `AssistantMessage.tool_calls`） | 逐轨迹计数 → 报 avg / P50 / P90；按工具名另给分布 | 否 | M1 可算 |
 | Tool Execution Success | 工具调用**未抛异常且未返回错误码**的比例 | trace 中工具回执（官方 `ToolMessage` 的错误标记 / 自研 trace 的 `tool_result.status`） | 成功调用数 / 总调用数；只报「执行层成功」，不判「工具选得对不对」 | 否 | M1 可算（口径限定为执行层） |
 | Token Usage | 提示 + 生成 token 总量，按角色分账 | `SimulationRun.agent_usage`、user simulator usage；judge usage 需 M0-4 补记 | 与官方 `get_token_usage` 同口径累加；分 agent / user sim / judge 三栏 | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
-| Latency | 单条轨迹耗时（秒） | `SimulationRun.duration` | avg / P50 / P90，百分位用**线性插值**（`numpy.percentile` 默认 method='linear'）；judge 时延单列。n=50 时 P95 落在第 48/49 位、接近最大值无分辨力，**仅在 n≥100 时补报 P95** | 否 | M1 可算 |
+| Latency | 单条轨迹耗时（秒） | `SimulationRun.duration` | avg / P50 / P90，百分位用**线性插值**（`numpy.percentile` 默认 method='linear'）；judge 时延单列。n=50 时 P95 落在第 48/49 位、接近最大值无分辨力，**n≥100 才补报 P95；n<100 一律写「样本不足，未报」**（不写近似、不省略） | 否 | M1 可算 |
 | Cost（实验消耗） | 按角色分账的 API 花费 | `SimulationRun.agent_cost` / `user_cost`；judge 需按调用次数×单价另记 | Σ(角色 token × 单价) + judge 调用成本；报 per scored task 与 per successful task 两栏 | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
 | Cost（团队消耗） | 开发 Bot 自身消耗 | 不可测 | 一律写 **N/A**，禁止估算 | 否 | N/A |
 | Tool Semantic Accuracy | 工具选择是否语义正确（选对工具、参数合理） | 官方 `judges/tool_use.py` 输出 + 人工校准 | 官方 judge 是 LLM 判定，非确定性；只报通过率 + judge 版本 | 否 | **M4 前未测**（需人工标注方案，见下） |
@@ -141,7 +150,7 @@ ALL CHECKS PASSED
 | 口径 frame | `retail50`（FROZEN） | 不写 frame 的数字无效 |
 | 集合 | Test / Dev / Regression / Holdout | 集合名必须出现 |
 | n | 有效轨迹 47（5×3 − 3 error_trials…） | 写**有效 n**，并单列 `error_trials` |
-| issue 任务 | 含/不含 4/5/7 | retail50 下 issue 任务只在 Dev，Test 无 |
+| issue 任务 | Test：无 issue；Dev：标注 4/5/7 | Dev 分母 30（失败分析基数 22、剔 issue 敏感性 27），Test 不设两套分母 |
 | Smoke | 含/不含 | Dev 分母 30 含 Smoke，净 25 |
 | 冻结 refs | commit、`tasks.json` sha256、split 文件 sha256 | 缺一不可复现 |
 
@@ -155,7 +164,7 @@ ALL CHECKS PASSED
 
 ### 3. 百分位与聚合方法（写死在表注）
 
-- 延迟：avg / P50 / P90，**线性插值**；n≥100 时补 P95。样本量写进表注。
+- 延迟：avg / P50 / P90，**线性插值**；P95 仅 n≥100 时补报，**n<100 一律写「样本不足，未报」**。样本量写进表注。
 - Token / 工具调用：avg + P50 + P90，同样线性插值、同样写样本量。
 - 成本两栏：`实验消耗`（agent / user sim / judge 分账，per scored task 与 per successful task）与 `团队消耗 = N/A`（PC-010，禁止估算）。
 
@@ -240,5 +249,5 @@ ALL CHECKS PASSED
 ### 六、审核结论
 
 - **通过**（实验设计、划分、指标分层、三档复算方向均正确，§8.1 与 manifest 完全一致）。
-- 放行条件：M-1…M-5 为文档必改（不改代码、不改划分）；D-1 必须在 M0-4 落地（judge 记账入 trace schema），D-2 补两句话。M-4 需 PM/Chief 给出 P90 或 P95 的最终选择，我同步 EXPERIMENTS。
+- 放行条件：M-1…M-5 为文档必改（不改代码、不改划分）；D-1 必须在 M0-4 落地（judge 记账入 trace schema，另见 `c0764d6` 缓存键字段要求），D-2 补两句话。M-4 已定稿为 avg+P50+P90（P95 仅 n≥100），已同步 EXPERIMENTS。
 - 审核位置：本文件本节；未改动 `docs/DEVELOPMENT_PLAN_V2.md`。
