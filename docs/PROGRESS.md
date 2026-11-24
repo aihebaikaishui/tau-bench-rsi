@@ -328,7 +328,7 @@
 | R16 | `uv.lock` registry 来自阿里云镜像 | Dev | 待办，不阻塞 |
 | R1–R12 | 仍 OPEN（R8 MITIGATING；预算相关见 R12） | 见 RISKS 表 | 随里程碑跟踪 |
 | QA Q14 | M0-3b ⑥ 真实落盘降级 | Dev + Evaluator | 由 M1-1 首冒烟关闭 |
-| 未提交改动 | 无（工作树干净，记录时 HEAD `35977d9`；`docs/REVIEW.md` 有一处 Reviewer 续写，Chief 已叫停，不计入） | — | — |
+| 未提交改动 | 无（工作树干净，记录时 HEAD `a2f74df`；`docs/REVIEW.md` 的 Reviewer 续写已叫停，不计入） | — | — |
 
 ### A.4 阶段预算与三档数字的出处
 
@@ -421,3 +421,82 @@
 - M0-5b ⑤ 关闭（`c40f64c`）：`tests/test_metrics.py:214-215` 注释已改为「任务 a 的 2 个 trial 一成一败 → pass_hat_1 = 0.5，且它是 macro 里唯一的任务；任务 b 全被 infra 剔除、不进 macro。若把 b 当失败补一个 0 进 macro，就会变成 0.25」，与断言 `tsr == 0.5`、`excluded_tasks == ["b"]` 一致；原文由 Chief 核对。
 - 遗留 MINOR 统计改为 **CLOSED 5 / OPEN 7**（#2 #6 #8 #9 #10 #11 #12 仍 OPEN）；其中 #8 是 B/C/D 组前置（最迟 M2-1）、#12 需在 M1-2 前决定、#11 随 M1-1。
 - A.3「未提交改动」的 HEAD 更新为 `35977d9`（实际最新提交）。
+
+## 附录 B · M0-8 收口报告提纲（草稿，供 Chief 定稿；PM 维护）
+
+> 来源：Chief 2026-11-24 21:26 指示「M0-8 提纲你照我给的 8 节写，正文事实以 Git 为准」。
+> **本文把「8 节」理解为 `docs/STARTUP_REPORT.md` 的八节**（一 结论 / 二 已核实的上游事实 / 三 四个 BLOCKER / 四 计划结构问题 / 五 M0 状态与顺序 / 六 成本 / 七 已拍板决定 / 八 证据）。若所指另有出处，请 Chief 指正，再按新结构重排。
+> 分工：M0-8 负责人是 Chief。本附件只给**提纲 + 事实指针 + 逐节必须刷新的过期点**，不写结论、不代写他人技术判断；`docs/STARTUP_REPORT.md` 不由 PM 改动（定稿后由 Chief 标 `SUPERSEDED`，不留两份事实）。
+> 基准版本：HEAD `a2f74df`，工作树干净；行号一律以该 commit 为准。
+
+### B.0 一句话定位
+
+M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划能不能开工」，M0-8 回答「M0 到底交付了什么、计划阶段的问题关了几条、M1 还差什么才允许花钱」。因此**第一节结论、第五节状态、第六节成本必须重写；第二、三、四节是「保留结构 + 逐行翻新状态」；第七、八节是增量**。
+
+### B.1 第 1 节 结论
+
+- 定位：一段总判断 + 三条共识 + 一句「M1 未授权」。
+- 必含事实：
+  - M0 关键路径已收口：M0-1 / M0-3a / M0-3b / M0-5a / M0-5b / M0-6 / M0-7 / M1-0 **DONE**；M0-4 **ACCEPTANCE**（⑥ 首冒烟挂 M1-1）；M0-2 可选、未做。
+  - 出口条件（`docs/TASKS.md §3`）逐条对账：条件 1 满足（M0-2 属允许后置，但「书面 go/no-go + 后置批准」尚未有，见 B.9 缺口）；条件 2 满足（`docs/REVIEW.md` 全部 PASS，0 BLOCKER）；条件 3 部分（Q7 / Q8 仍 OPEN）；条件 4 满足（R1–R16 状态已更新，PC-004 金额 DRAFT）；条件 5 待用户确认。
+- 必须刷新：v2 的「方向通过，计划阶段不通过」是**计划阶段判词**，不能原样当 M0 结论用；v2「M1 预算暂不批」要改成「M1 口径已定、金额待用户选档批准」。
+- 事实来源：`docs/TASKS.md`（看板 + §3）、`docs/REVIEW.md`、`docs/PROGRESS.md` 附录 A。
+
+### B.2 第 2 节 已核实的上游事实
+
+- 定位：保留 v2 的表格结构（事实 / 实测 / 计划原写法 / 影响），只更新条目与「影响」列。
+- 可直接沿用（未变）：Retail 114 题；官方 train 74 / test 40 严格不相交；`task_subsets/retail_50.json` n=50、sha256 `dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be`、stratified seed 42；与官方 train 重叠 28、与 test 重叠 22；`frame_digest = sha256("\n".join(task_ids))`（`src/tau2/task_subsets/schema.py:23-25`，值 `f05763b3…a88213`，`tau2 tasks verify --name retail_50` exit 0）。
+- 必须修正的三条：
+  1. **judge**：v2 写上游默认 `gpt-5.4-mini-2026-03-17`。本实验改用 GLM-5 **运行时覆盖**（PC-014，注入 `tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS(_ARGS)`），不 patch 文件、门禁不放宽；`frozen.json` 记生效值 + `is_upstream_default=false` + 注入点。**v2 里的「patch sha256」表述已作废**，不许再写。
+  2. **reward_basis**：114 题中 112 条含 `NL_ASSERTION`（判定走 LLM，不是纯确定性），2 条仅 DB；`COMMUNICATE` 出现 0 次 → 一次不调用、cost=0、`communicate_checks=null`，报告不报 Communication。
+  3. **冒烟命令**：`--benchmark none --task-ids 3 46 67 76 99`（空格，`nargs="+"`）；`--benchmark text` 只能跑完整冻结集（`--task-ids` 会报 "outside the frozen subset"，`src/tau2/runner/presets.py:288-294`）；`--num-tasks` 是前缀切片、随加载路径漂移，禁用。
+- 建议新增一行：`--benchmark text` 不给 domain/language 会展开成 **6 语言 × 3 domain = 18 cell / 900 槽位**（`data/tau2/benchmarks/text.json` cells=18，`presets.py:62-64`），v2 原写 450 已于 `1e2267a` 修正。
+
+### B.3 第 3 节 四个 BLOCKER
+
+- 每条固定四段：事实 → 关闭标准 → 现状（关闭 / 部分 / 未关）→ 证据指针。
+- **P0-1 唯一冻结口径与数据划分：已关闭。** 证据 `data/splits/retail50/`（status=FROZEN，frozen=true，generated_at 2026-11-24T11:05:16Z）、`docs/REVIEW.md:112`（M0-6）、PC-003/PC-007。计数口径写死：test 50 / dev 30 / regression 16 / holdout 18 / smoke 5（smoke ⊂ dev），并集 114，除 dev∩smoke=5 外两两不交；official40 = BACKUP-ALTERNATIVE。
+- **P0-3 指标口径：已关闭。** 证据 `docs/REVIEW.md:366`（M0-5a，0/0/0，`f687764`）、`docs/EXPERIMENTS.md`。关键约定保留：TSR = 官方 `pass_hat_1`（任务级 macro）；单臂 Wilson / 单臂 pass^k 任务级非配对 Bootstrap / Δ 任务级配对 Bootstrap（10k，seed=20261124）不得混用；`INFRASTRUCTURE_ERROR` 剔分母单列；DB 复算用金标 actions 回放 + `set_state`；`pass_hat_k` 绑 trials≥3，trial<3 记 N/A 不写 0。
+- **P0-2 工具执行归属：未关闭（不阻塞 M1）。** 设计层已由 ADR-0011 关闭（`docs/DECISIONS.md`；中间跳以 `orchestrator.py:339 → environment.py:483 → :158` 为准），实测 go/no-go 仍挂 **M0-2③**（¥20 额度、可选）。报告只能写「设计层已定、实测未验证」，不许写成已解决。
+- **P0-4 可复现：部分关闭。** 已落：judge 三元组 + `prompt_sha256` 进 `frozen.json`（PC-014 + M1-0 ①/⑥/⑦，`fc3b0de`）、`argv` 原样入库、汇率/上限出脚本常量进 `configs/`、`fx_cny_per_usd: 7.25`。未落：M1-3 三档复算（①② 零成本，③ judge 重评未报价）、Tier② 缓存键粒度 **R15 必须先修**；DSH profile 硬约束（Agent 侧进程级不可读 `data/`、工具白名单写入 trace）已写进 V2 §6.4，作为 P0-4 关闭条件。
+
+### B.4 第 4 节 计划结构问题
+
+- 定位：12 行表原样保留，只改「状态」列；另加一句「新增变更 PC-012…PC-016 与 ADR-0007…0013 的归属」。
+- 已关（APPROVED + 落地）：#1 双负责人（PC-002）、#2 依赖环（PC-001）、#3 M0-2 付费（PC-005）、#6 5pp（PC-006）、#7 Dev 独占关键路径（已在看板解决）、#8 Test 口径（PC-003/PC-007）、#9 模型与 judge（PC-008 + PC-014）、#10 离线复算（PC-009）、#11 成本分账（PC-010）、#12 保留原计划（PC-011）。
+- 部分：#4 成本口径 —— 口径 APPROVED（PC-004「阶段预算」：**M1 = 仅 A 组 150 条 = $18.4 ≈ ¥133**，M2/M3/M4 各同额，四组全量 600 条 $73.5 ≈ ¥533 属跨阶段），**金额仍 DRAFT、待用户选档批准**。
+- 未关：#5 gate —— G0 条件已实质满足（待用户签收）；G1 未满足（缺 M0-2 go/no-go、缺用户批预算；5 任务标定已完成）；G2 属 M1 出口，尚未开始。
+- 引用建议：ADR 与审查闭合的对照表**不要重写**，直接引用 `docs/PROGRESS.md` 附录 A.2（ADR-0007→M0-4 MAJOR-2/PC-015/016；0008→PC-014；0009→trace 不入库；0010→M1-0 ①⑦；0011→MAJOR 3 设计层关闭；0012→DSH 假设；0013→metrics 只读 trace）。
+
+### B.5 第 5 节 M0 状态与顺序
+
+- 定位：v2 这张表已完全过期（M0-1「2 条 MAJOR 待清」、M0-4「开发中」、M0-3b/5b/7「待做」）。**不要逐行手改**，改为「状态表见 `docs/PROGRESS.md` 附录 A.1」+ 一张 6 行摘要表（任务 / 状态 / 证据）。
+- 摘要行（以 HEAD `a2f74df` 为准）：M0-3a DONE `c55b4ef`+`3d29547`；M0-1 DONE `3d29547`（REVIEW:417/507）；M0-3b DONE `d919d5f`（REVIEW:819，23 passed）；M0-6 DONE（REVIEW:112）；M0-5a DONE `f687764`（REVIEW:366）；M0-4 ACCEPTANCE `e639f57` + ④（REVIEW:918），⑥→M1-1；M0-5b DONE `c96bc48`（REVIEW:1035，0/0/6）；M0-7 DONE `7e83ba9`（REVIEW:1007，0/0/4）；M1-0 DONE `fc3b0de`（REVIEW:1065，复审 0/0/2）；M0-2 TODO（可选）；M0-8 本报告。
+- 顺序图需改两处：M1-0 插入 M0-3b 之后（frozen 语义修正，M1 前置）；M0-2 明确「后置到 M1 期间，不占关键路径」。
+- 一句必须写进去的流程事实：`trace.jsonl` 不入库（ADR-0009，约 7.4MB），clone 后只能验 `frozen.json` 自洽、不能重算 trace —— M1 报告引用标定数据时要写明这一点。
+
+### B.6 第 6 节 成本
+
+- 定位：v2 的第六节是「预估」，M0-8 要改成「实测 + 待批」两段。
+- 实测：5 条标定合计 **$0.4704 ≈ ¥3.41**；单任务 mean **$0.0941** / p50 $0.1029 / p90 $0.1064；judge 调用 4 次；M0 累计已用 **约 ¥4.7 / ¥20**（含两次失败 run）。**计划估算 $0.0445 已被实测取代（2.1×）**，报告里两者的关系要写清（R12）。
+- 待批：M1 = A 组 150 条 $14.1 → ×1.3 = **$18.4 ≈ ¥133**；另加 M1-1 首冒烟 5 条（预估 $0.61，硬上限 ¥10）与 M1-3③ judge 重评（**报价未出**）→ **M1 报批口径 ≤ $20 ≈ ¥143**，不得只报 $18.4。四组全量 $73.5 ≈ ¥533；跨阶段三档 ¥1,064 / ¥2,129 / ¥2,661。
+- 口径要素：单价 `configs/pricing.yaml` v2026-11-24.1（版本号冻结进 `frozen.json`）；汇率 `fx_cny_per_usd: 7.25` 写死在 `configs/`；per-success $0.1176 只作上限参考（勿与 TSR 混读）；实验消耗与团队消耗分开记，团队侧不可测标 N/A。
+- 欠：M1-3③ 报价（Evaluator）、per-success 的分母口径随 M1-4 定。
+
+### B.7 第 7 节 已拍板决定
+
+- 保留 v2 的 D1–D5，并追加（均为用户/Chief 已拍板，日期 2026-11-24）：Test = retail50 n=50 FROZEN、official40 = BACKUP-ALTERNATIVE；模型后端 GLM-5 网关（`127.0.0.1:8787` / `zai.glm-5` / `us-west-2`）三处通用；5pp 降方向性 + 主结论 = 效应量 + 任务级配对 Bootstrap CI（10k，seed 20261124）+ 下界>0；统计口径（不报 DB Accuracy 单列、不报 COMMUNICATE、pass^k 用官方 `pass_hat_k` 绑 trials≥3）；成本分账；M1 = 仅 A 组阶段预算；judge 改运行时覆盖（PC-014）；trace 单入口 `scripts/run_trace.py`（PC-015/016，禁 `tau2 run --benchmark text` 直接产 trace）。
+- 纪律：**Q7 / Q8 仍是 OPEN，不得混进「已拍板」**；PC-004 金额是 DRAFT，写法必须是「已定口径、待选档批准」。
+
+### B.8 第 8 节 证据
+
+- 定位：可复核清单，不要罗列观点。
+- 必含：① commit 表（`bc3134d` 划分 / `8138257` smoke status / `e639f57` M0-4 / `c96bc48` M0-5b / `7e83ba9` M0-7 / `fc3b0de` M1-0 / `768f3d8` 上游锁定）；② `docs/REVIEW.md` 行号表（:112 / :366 / :417 / :507 / :819 / :886 / :918 / :1007 / :1035 / :1065 / :1093）；③ 划分 sha 前缀（test f12fcb92 / dev 9681a700 / regression def5df78 / holdout 7d510ec2 / smoke ec1fc9aa）与 tasks/split/retail_50 三份全值（PC-003 有）；④ `verify_splits.py` 期望输出（`retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes`）；⑤ 标定 trace（`b0bbeb99…` 36 records / `45e7d05d…` 121 records，不入库）；⑥ 900 槽位 dry-run 输出；⑦ 上游 commit `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`。
+- 格式建议：每条给「命令 + 关键输出 + 文件路径」，未跑的一律标「未测」。
+
+### B.9 交给 Chief 的缺口清单（4 条，需在定稿前定）
+
+1. **「8 节」的出处**：本附件按 STARTUP_REPORT 八节对齐；若你指的是另一版八节，请给出条目名。
+2. **Q7（消融范围）/ Q8（reviews/ 生命周期）**：出口条件 3 要求「有答复或不阻塞 M0」。两人都是 Operator 级，需你给出结论或指定答复人；否则第一节无法写「出口条件全满足」。
+3. **M0-2 的后置批准**：TASKS §3 条件 1 允许后置，但要求**书面 go/no-go 与后置批准**。目前两样都没有，需要你出书面后置批准（或把它列为「已批准的延期项」）。
+4. **M1-3③ judge 重评报价**：缺这一个数，M1 报批就写不实；可写成「待报价，超限另行报批」，但必须在第六节显式标注。
