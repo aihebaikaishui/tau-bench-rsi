@@ -162,3 +162,8 @@
 - **§6.4 新增 DSH profile 硬约束**（STARTUP_REPORT P0-4 关闭条件）：Agent 侧不可读 `data/`；工具白名单写入 trace，可逐 run 复核，缺证据不进 C 组。
 - **D-1 成本实现口径**：单价固定为 `configs/pricing.yaml` 版本号 + 冻结进 `frozen.json`（§8.2 价格表行）；PC-012 状态改 APPROVED（Chief 2026-11-24）。
 - 待办（非 PM 文件）：`docs/EXPERIMENTS.md` 报告模板需同步 Latency 口径与 issue 口径（Evaluator），已发消息。
+
+## 2026-11-24 M0-4 trace 字段口径定稿（PM 落文档）
+
+- 依据：Chief 2026-11-24 口径（Dev 被停过两次，只发消息不可靠，故写死进 TASKS）。
+- TASKS M0-4 验收 ⑩–⑫ 改为：`trace_sha256` **run 级**（整份 trace 一个值，存 `frozen.json`，可选 trace 首行 meta；不写进每条 record 以免自指；算法 = record 按固定行序 canonical JSON 键排序后剔除该字段自身再 hash）；`assertion_index` 挂**断言评估记录**（每 task 1–4 条，不挂消息级），记录带 `task_id`/`trial`/judge 三元组/`prompt_sha256`；证据需一条真实 dry-run trace 展示两字段 + 缺字段时 schema 校验报错（正反两例）。
