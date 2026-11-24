@@ -47,3 +47,7 @@ htmlcov/
 # 实验产物中的大文件（trace 由 run 生成，按需再定是否入库）
 # =========================================================
 experiments/**/raw/
+
+# trace 是 run 生成的大文件（本标定 5 条合计 7.4MB），入库只放 frozen.json：
+# 配置 + trace_sha256 + 可重跑命令即证据，见 ADR-0009。
+experiments/**/trace.jsonl
