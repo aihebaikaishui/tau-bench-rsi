@@ -447,6 +447,32 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 
 **注意**：这里不含 `llm_agent_gt`/`solo` 等变体、不含重试（`max_retries`）、不含 `communicate_checks` 的 semantic judge（若 M1 打开，judge 调用数会按 assertion 数量再涨，Retail 40/114 题有断言、最多 4 条）。
 
+### 5.12.1 实测锚点（独立复算，仍非 GLM-5 实测调用）
+
+上表是任务形态假设；为把它钉在真实轨迹上，我从上游 shipped results 反推 token（`scripts/cost_anchor.py`，只读文件、不调模型）：
+
+- 数据源：`upstream/tau2-bench/data/tau2/results/final/gpt-4.1-2025-04-14_retail_default_gpt-4.1-2025-04-14_4trials.json`，n=456 simulations（4 trials × 114 tasks），全部 `termination_reason=user_stop`。
+- 方法：该文件每条 assistant/user 消息带 `cost`（gpt-4.1 价 in $2e-6、out $8e-6/token），轨迹里没有 usage 字段，所以 out tokens ≈ (content + tool_call arguments 字符数)/4，in tokens = (cost − out×8e-6)/2e-6；再按 `configs/pricing.yaml` 的 GLM-5 价（in $1e-6、out $3.2e-6）重算。分位数用线性插值。
+- 单消息：agent in p50 1,668 / p90 4,324，out p50 32 / p90 149；user simulator in p50 757 / p90 1,344，out p50 31 / p90 73。
+- 单任务（agent + user simulator，USD）：**p50 0.0334 / mean 0.0350 / p90 0.0533 / max 0.1124**；消息数 p50 26 / p90 34 / max 56，assistant 轮数 p50 12。
+- judge 另计：轨迹 content p50 ≈2,700 tokens，judge 只在 40/114 题上跑（最多 4 条断言），摊到全任务 ≈$0.0013。
+- 结论：上表 **$0.0445/任务** 属保守估计，实测锚点均值 **≈$0.035/任务**，两者同量级；5 任务 mean ≈$0.18、p90 ≈$0.27、最坏（5×max）≈$0.56，均远低于 M0 上限 ¥20。
+- 外推（仅量级参考，M1 规模未批）：50 题 × 4 组 × 3 trials = 600 条 ≈ **$21**（mean），乘 V2 §8.1 的 1.3 安全系数 ≈ **$27**；不含消融与 D 组迭代。
+- 误差来源：字符/4 的 token 估计、gpt-4.1 与 GLM-5 的分词差异、user simulator 实际换模型；量级可信，不应当作逐任务精确值。
+
+### 5.12.2 真实标定实测（M0-4 ④，2026-11-24，**M1 预算以此为准**）
+
+上面 5.12.1 是从上游 shipped results 反推的锚点；M0-4 ④ 已经用真实 GLM-5 跑完 5 条 smoke 标定（task 3/46/67/76/99，`max_steps=200`、1 trial、seed=0），实测比锚点**高约 2.7 倍**，M1 规模估算必须用本节数字。
+
+- 产物：`experiments/m0-calib/task3/frozen.json`、`experiments/m0-calib/rest/frozen.json`（trace 按 ADR-0009 不入库），两条 `validate_trace` 均 OK（`trace_sha256=b0bbeb99…` / `45e7d05d…`）。
+- 单任务 `cost_total_usd`：sum **0.470354**、mean **0.094071**、p50 **0.1029**、p90 **0.1064**（线性插值，n=5）⇒ 约 **¥0.75/任务**（按 7.25 汇率）。
+- 分角色 sum：agent 0.396518（84%）、user_simulator 0.055827（12%）、judge 0.018011（4%）；judge 只在有 `nl_assertions` 的任务上跑（5 条里 4 条命中，task 99 无断言 → 0 次调用）。
+- tokens sum：agent 373,512 in / 7,189 out、user 49,136 / 2,091、judge 16,347 / 520，**cached 全 0**（网关不回 prompt cache，故 §5.12 表里假设的 0.10× 缓存折扣在 M0 标定里没有兑现）。
+- latency：wall（首末消息时间差）p50 **47.3s**、p90 **55.46s**；单任务 agent 生成时间合计 21–35s。
+- 与 5.12.1 的差异来源：① 锚点的 out tokens 用「字符/4」估，偏低；② 锚点假设有 prompt cache；③ GLM-5 实际输出更长（agent 每任务 out 645–2,108 tokens）；④ 上游 gpt-4.1 轨迹的对话轮数分布与本项目 user simulator 不同。
+- 结论：**M1 规模估算用 mean $0.094/任务、p90 $0.106**；`scripts/cost_anchor.py` 保留为「不花 API 的粗估工具」，与实测对照使用，**不得**作为预算依据。
+
+
 ## 6. judge 运行时覆盖（M0-3b ⑧，ADR-0008）
 
 为什么不打文件 patch：`ensure_locked()` 要求上游工作树干净（ADR-0006），「patch 登记后豁免脏树」会自己削掉门禁。上游调用点允许纯运行时替换：`src/tau2/evaluator/evaluator_nl_assertions.py:3` 按值导入常量，但 `:118`/`:121` 是调用时查模块全局，所以覆盖模块属性即生效（`tau2.config` 同名常量同步改）。
