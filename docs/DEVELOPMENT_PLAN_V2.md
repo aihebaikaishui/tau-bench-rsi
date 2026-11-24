@@ -99,11 +99,13 @@
 |---|---|---|---|
 | 结果 | Task Success（官方 Reward） | 官方 reward；分母剔除 `INFRASTRUCTURE_ERROR`，单列 `error_trials` | 是（唯一主口径） |
 | 结果 | Reward 分量 | Retail `reward_basis` = `(DB, NL_ASSERTION)` ×112、`(DB)` ×2；分量为乘积因子，不单列为 accuracy | 是（分量） |
-| 结果 | `pass_hat_k` | 沿用官方 `C(s,k)/C(n,k)`，k=3；不自定义「3 次全成功」 | 否（稳定性诊断） |
+| 结果 | `pass_hat_k` | 沿用官方 `C(s,k)/C(n,k)`，k=3；**必须绑 trials≥3**（官方实现 trial<3 直接 `raise ValueError`），开发期 1 trial 记 N/A，不写 0 | 否（稳定性诊断） |
 | 过程 | Tool Execution Success | 成功工具调用 / 总工具调用（仅机械可算部分） | 否 |
 | 过程 | 违规 / 虚假承诺 / 过度拒绝 | 有定义、有分母、有缺失与 uncertain 规则后才计；Judge 类标「M4 前未测」 | 否 |
 | 质量 | Response Quality | LLM Judge + Rubric，记录 judge 版本与 prompt hash | 否 |
-| 效率 | Tool Calls / Token / Latency / Cost | 按角色分账；Latency 用 simulation duration，报 P50/P90（n=50 时 P95 无分辨力） | 否 |
+
+**成本记账的硬依赖（PC-010 + D-1）**：官方 `SimulationRun` 的 `reward_info` 只含 reward / db_check / env_assertions / action_checks / nl_assertions，**不含 judge 的 token 与调用信息**——所以 judge 调用级记账必须由我方 trace schema 补：每条 judge 调用记 模型 / prompt hash / tokens / 单价版本，否则成本分账不可执行。这是 **M0-4 的硬依赖**。
+| 效率 | Tool Calls / Token / Latency / Cost | 按角色分账；Latency 用 simulation duration，报 **avg + P50 + P90**；P95 只在 n≥100 时报告（n=50 不给 P95） | 否 |
 
 **明确删除**：`Communication Accuracy`（Retail 114 条 COMMUNICATE 出现 0 次，算不出来）；`DB Accuracy` 不再单列（它是 reward 乘积因子）。
 
@@ -201,15 +203,15 @@
 
 | 集合 | 规模 | 规则 |
 |---|---|---|
-| Test | 50（`retail_50.json`，FROZEN） | 封存，仅最终评估；不得用于 Prompt/Skill/Harness 优化；与官方 train 重叠 28 条需在报告声明 |
+| Test | 50（`retail_50.json`，FROZEN） | 封存，仅最终评估；不得用于 Prompt/Skill/Harness 优化；与官方 train 重叠 28、与官方 test 重叠 22，须在报告声明 |
 | Dev | 30 | 失败分析与优化唯一来源（Smoke 5 若与 Dev 冲突，须落在 Dev 内或作其子集，M0-6 核实） |
 | Regression | 16 | 回归验证与候选版本选择 |
 | Holdout | 18 | 任何阶段不得用于开发/调参/优化，只在最终报告启用 |
 | Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids`（`3,46,67,76,99`），禁用 `--num-tasks` |
 
-- 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；已核实并冻结，各集合 sha256 见 `data/splits/retail50/manifest.json`。
-- 已知 issue 任务 4/5/7 保留不剔除：报告单列含/不含其影响的 TSR；失败分析时人工标注，不计「模型错误」。
-- 原「优先将官方冻结 50 作测试集、从剩余任务构造开发/回归」的口径作废；`official40`（官方 test 40）作为 **ARCHIVED-BACKUP** 保留，不用于正式评估。
+- 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；**已核实定稿**（2026-11-24，Evaluator 实测），各集合 sha256 见 `data/splits/retail50/manifest.json`，唯一提交 `bc3134d`。
+- 已知 issue 任务 4/5/7 保留不剔除，且**全部落在 Dev**（Test 无 issue）：Dev 分析报「含/不含 issue」两版 TSR，报告主表不单列；失败分析时人工标注，不计「模型错误」。Dev 扣掉 Smoke 5 后有效分析基数 = **25**。
+- 原「优先将官方冻结 50 作测试集、从剩余任务构造开发/回归」的口径作废；`official40`（官方 test 40）manif 状态为 **`BACKUP-ALTERNATIVE`**（原计划文称 ARCHIVED-BACKUP，语义一致：备选保留、不用于实验、不删除），不用于正式评估。
 - 跨语言同源任务不得作为独立未见样本（原文保留）。
 
 ### 8.2 控制变量与规模
@@ -219,7 +221,7 @@
 四组统一锁定：基础模型与全部推理参数（同一网关）、User Simulator 模型、Judge 模型与评估 Prompt、τ²-bench commit、任务 ID 集合与语言、业务库与政策、`max_steps` / 超时 / Token 预算、并发（`--workers 0`）、随机种子、trials、价格表版本。
 
 - 开发阶段每任务 1 次；最终实验每任务 ≥3 次（原文保留）。
-- 规模表按 PC-004 口径：主实验 / 消融 / 迭代三张表，每行「配置数 × 任务数 × trials × 模型调用次数」；成本 = Σ(角色 token × 单价) + judge 调用，标定后乘 ≥1.3 安全系数；报 per scored task 与 per successful task。
+- 规模表按 PC-004 口径：主实验 / 消融 / 迭代三张表，每行「配置数 × 任务数 × trials × 模型调用次数」；**「模型调用次数」必须含 agent + user simulator + judge 三类**（只算 agent 会低估约 3 倍）；成本 = Σ(角色 token × 单价) + judge 调用，标定后乘 ≥1.3 安全系数；**per successful task 与 TSR 同时报**（分子分母可达性清楚）。
 - **预算边界**：M1 预算未授权，M0 成本标定后另报；未获批不得跑 M1-2。
 
 ### 8.3 最终实验结果表
@@ -233,7 +235,7 @@
 | `pass_hat_k`（k=3） | 待测 | 待测 | 待测 | 待测 |
 | 过程诊断（工具成功率 / 违规 / 虚假承诺 / 过度拒绝） | 待测 | 待测 | 待测 | 待测 |
 | 平均工具调用数 / Token（分角色） | 待测 | 待测 | 待测 | 待测 |
-| P50 / P90 Latency | 待测 | 待测 | 待测 | 待测 |
+| Latency avg / P50 / P90（P95 仅 n≥100） | 待测 | 待测 | 待测 | 待测 |
 | 单任务成本（per scored / per successful） | 待测 | 待测 | 待测 | 待测 |
 
 每个数字必须带：口径（retail50）、集合名、n、是否含 issue 任务、CI（任务级配对 Bootstrap 10k 次、固定 seed）。禁止编造数据。
@@ -251,7 +253,7 @@
 - `docs/` 增 `DEVELOPMENT_PLAN_V2.md`（本文件）、`PLAN_CHANGES.md`、`REVIEW.md`、`EXPERIMENTS.md`、`QA.md`、`RISKS.md`、`STARTUP_REPORT.md`。
 - `src/evaluation/` 下明确三档复算：确定性复算 / 缓存 verdict 重放 / judge 重评（分别脚本与测试）。
 - `data/splits/` 增 `retail50/holdout.json` 与 `official40/`（ARCHIVED-BACKUP）。
-- `experiments/<id>/` 必含 `trace.jsonl` 与 `frozen.json`。
+- `experiments/<id>/` 必含 `trace.jsonl` 与 `frozen.json`；`trace.jsonl` 必含 judge 调用级记账（模型/prompt hash/tokens/单价版本），`frozen.json` 必含缓存 verdict 的 sha256（M1-3 缓存 0 差异的重放依据）。
 
 其余目录树、上游引用方式（submodule 或锁定依赖）**不变**。
 
@@ -292,7 +294,7 @@ M0 出口：M0-1…M0-7 验收 + Reviewer 通过 + QA 无阻塞项 + 用户确�
 
 1. M0-3a 环境与 M0-1 上游锁定（关键路径起点）。
 2. M0-6 划分定版：Test 50 FROZEN、Dev 30 / Regression 16 / Holdout 18、Smoke 5 显式 task_ids；Evaluator 核实可行性并重建，产物入库。
-3. M0-4 Trace schema（含分角色 token/cost 与 `frozen.json`）。
+3. M0-4 Trace schema（含分角色 token/cost；**必须补 judge 调用级记账**，官方 `reward_info` 不含；`frozen.json` 记缓存 sha256）。
 4. M0-5a 指标口径（三层，删除 COMMUNICATION/DB Accuracy 单列）。
 5. M0-2 DSH spike（不阻塞 M0；预算上限 ¥20）。
 6. 本 V2 待 Reviewer / Evaluator 独立审核。

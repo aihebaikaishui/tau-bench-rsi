@@ -145,3 +145,18 @@
 - 决定：**保留原始 `docs/DEVELOPMENT_PLAN.md` 一字不改**；新增 `docs/DEVELOPMENT_PLAN_V2.md`，逐节写明「改了什么 / 为什么 / 影响」，`docs/PLAN_CHANGES.md` 为每项变更的来源与审批记录；由 Reviewer 与 Evaluator 独立审核，PM 不代写审核意见。
 - 影响：V2 在审核通过前不替代原计划的法律效力；已批准的用户决定（PC-003/006/007/008/009/010）先按 V2 生效。
 - 状态：**APPROVED**（用户，2026-11-24）—— V2 已生成，待 Reviewer / Evaluator 审核结论。
+
+## PC-012 评测报告口径细化（Latency / pass_hat_k / issue / 官方40 命名 / 规模表）
+
+- 日期：2026-11-24
+- 提出人：PM 汇总 Evaluator 对 V2 的审核（`docs/EXPERIMENTS.md`「V2 计划审核」节，commit `89384e2`）
+- 改动：
+  1. **Latency**：报 avg + P50 + P90；P95 只在 n≥100 时报告（n=50 不给 P95）。
+  2. **`pass_hat_k`**：k=3 必须绑 trials≥3；官方实现在 trial<3 时直接 `raise ValueError`，报告写「N/A」，不写 0。
+  3. **issue 任务**：4/5/7 全在 Dev，Test 无 issue；Dev 分析报「含/不含」两版 TSR，主表不单列；Dev 有效分析基数 25（30 扣 Smoke）。
+  4. **`official40` 命名**：统一用 manifest 的 `BACKUP-ALTERNATIVE`（原计划文称 ARCHIVED-BACKUP），语义一致。
+  5. **规模表**：「模型调用次数」含 agent + user simulator + judge 三类；per successful task 与 TSR 同时报。
+  6. **judge 成本记账**：官方 `SimulationRun` 不落 judge token/调用字段，M0-4 trace schema 必须补 judge 调用级记账（模型/prompt hash/tokens/单价版本）——列为 M0-4 硬依赖。
+- 依据：Evaluator 审核 M-1…M-5、D-1、D-2；PM 采纳全部措辞项与 D-1/D-2；Latency 选择 avg+P50+P90（不采纳 P50/P95 or P50/P90 单项，避免 n=50 报无分辨力的 P95）。
+- 影响：V2 §4.3/§4.4/§8.1/§8.2/§9/§十二、TASKS M0-4/M1-3/M1-4、EXPERIMENTS.md 报告模板。
+- 状态：**PM 采纳，待 Chief 确认**（Latency 口径为报告呈现口径，不改变实验设计）。
