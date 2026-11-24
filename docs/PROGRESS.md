@@ -95,3 +95,11 @@
   - 顺手修了两个格式问题：成本段原先误插在 §4.3 指标表中间、§4.3 表被空行断成两截。
 - 附录 A 五问改成「结论表 + 原文保留」，结论逐条落点。
 - 状态：V2 待 Reviewer 出结论后与 M0 一起收口。
+
+## 2026-11-24 M0-6 收口为 DONE（PM）
+
+- 依据：`docs/REVIEW.md`「M0-6 数据划分冻结」（2026-11-24，Reviewer）结论 **通过、可收口**，附 3 条 MINOR 不阻塞。
+- TASKS M0-6 状态 → **DONE**，验收标准补第 ⑩ 条复核证据：并集 114、`smoke⊂dev`、`retail50/test.json` 与上游 `retail_50.json` 逐条一致（含顺序）、`build_splits.py` 重建除 `generated_at` 外逐字节相同、`verify_splits.py` 独立复跑通过。
+- 同步口径：Test 无已知 issue（4/5/7 全在 Dev）→ 删除「含/不含 issue 两版 TSR」的说法，TASKS M0-6 ⑧、M1-4、M6 报告行三处已改。
+- MINOR 1（README/EXPERIMENTS 缺「禁用 `--num-tasks 5`」字面）：核对当前 `README.md:50`、`docs/EXPERIMENTS.md:28`、`data/README.md:39` 都已写明；`AGENTS.md` 全文无 `--num-tasks` 表述，**不存在相反表述**。结论：无冲突，无需改动。
+

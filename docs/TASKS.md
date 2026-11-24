@@ -39,7 +39,7 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-6 | 数据划分：Test 50 FROZEN + Dev 30 / Regression 16 / Holdout 18（Smoke 5 ⊂ Dev，PC-007） | Evaluator | ← M0-1（口径已定，解除阻塞） | TODO（仅剩 EXPERIMENTS 措辞收尾） | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① `retail50/manifest.json` `status=FROZEN`、`frozen=true`（2026-11-24）；② **五集合已就位**：test 50 / dev 30 / regression 16 / holdout 18 / smoke 5，`smoke_from_dev=true`，并集 114、除 dev∩smoke=5 外两两不交（commit `bc3134d`）；③ `official40/` 为 `BACKUP-ALTERNATIVE`（备选、不用于实验、不删除）；④ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、各集合 sha256 与显式 task_ids；⑤ Test 与 Holdout 的改动只能走 PLAN_CHANGES，Dev/Regression/Holdout 不得使用 Test 50 条；⑥ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑦ Holdout 18 manifest 注明「只在最终报告启用」，不得用于开发/调参；⑧ 已知 issue 任务 4/5/7 保留在 dev，不剔除、报告单列含/不含；⑨ 收尾：改 `docs/EXPERIMENTS.md` 划分节的过期措辞（仍写「Q4 未拍板，两套都 PROVISIONAL」与旧 29/30） |
+| M0-6 | 数据划分：Test 50 FROZEN + Dev 30 / Regression 16 / Holdout 18（Smoke 5 ⊂ Dev，PC-007） | Evaluator | ← M0-1（口径已定，解除阻塞） | **DONE**（2026-11-24，Reviewer PASS） | `data/splits/retail50/*`、`docs/EXPERIMENTS.md` 划分节 | ① `retail50/manifest.json` `status=FROZEN`、`frozen=true`（2026-11-24）；② **五集合已就位**：test 50 / dev 30 / regression 16 / holdout 18 / smoke 5，`smoke_from_dev=true`，并集 114、除 dev∩smoke=5 外两两不交（commit `bc3134d`）；③ `official40/` 为 `BACKUP-ALTERNATIVE`（备选、不用于实验、不删除）；④ 冻结口径写死 commit `01e812d1…`、tasks/split/retail_50 三份 sha256、各集合 sha256 与显式 task_ids；⑤ Test 与 Holdout 的改动只能走 PLAN_CHANGES，Dev/Regression/Holdout 不得使用 Test 50 条；⑥ Smoke 必须用 `--task-ids`（`3,46,67,76,99`），禁止 `--num-tasks 5`；⑦ Holdout 18 manifest 注明「只在最终报告启用」，不得用于开发/调参；⑧ 已知 issue 任务 4/5/7 保留在 dev，不剔除；**Test 内无已知 issue，故不设「含/不含 issue 的 TSR」两套分母**，Dev 分析时标注；⑨ ✅ `docs/EXPERIMENTS.md` 划分节已改「FROZEN 2026-11-24」并写明禁用 `--num-tasks 5`；⑩ **Reviewer 复核 PASS**（`docs/REVIEW.md`「M0-6 数据划分冻结」2026-11-24）：并集 114、`smoke⊂dev`、与上游 `retail_50` 逐条一致（含顺序）、`build_splits.py` 重建除 `generated_at` 外逐字节相同；3 条 MINOR 不阻塞 |
 | M0-4 | 统一 Trace 结构 + 统一实验入口骨架 | Dev | ← M0-3b | TODO | `src/**`、`tests/**`、`experiments/<id>/trace.jsonl`、`experiments/<id>/frozen.json` | ① 一条 dry-run 产出 `trace.jsonl`；② 字段表文档（名称/类型/必填/缺失值语义）；③ schema 校验单测通过并贴输出；④ 入口选定「包装脚本 + 直调 run_simulation」或「调 tau2 run 再读 results.json」之一并写明理由；⑤ 跑前生成 `frozen.json`（commit/模型/温度/judge 版本/task 列表哈希/预算/价格表版本）；⑥ **trace 按角色记 token 与 cost**（agent / user simulator / judge），可汇总到 run 与配置；实验侧必记，团队侧不可测标 N/A、不许估造（PC-010）；⑦ **judge 调用级记账**：官方 `SimulationRun.reward_info` 不含 judge token/调用信息，schema 必须自补 模型/prompt hash/tokens/单价版本（D-1，M0-4 硬依赖）；⑧ `frozen.json` 记缓存 verdict 的 sha256（M1-3 重放依据）；⑨ Reviewer 复核能支撑 M1-3 三档离线复算 |
 | M0-5a | 指标口径定义（对齐官方实现） | Evaluator | ← M0-1 | TODO | `docs/EXPERIMENTS.md` | ① 每个指标写官方字段名、分母、是否 gate reward；② 明确 Retail `reward_basis` 为 DB + NL_ASSERTION（无 COMMUNICATE），Communication 只作诊断且按是否非空分层给分母；③ TSR 分母剔除 `INFRASTRUCTURE_ERROR` 并单列 `error_trials`；④ pass^k 沿用官方 `pass_hat_k`，不自定义；⑤ 不给 DB Accuracy 单列（DB 是 reward 乘积因子），不报 COMMUNICATE；⑥ 过程指标给出可机械计算的子集与「M4 前未测」边界 |
 | M0-5b | 评估器骨架实现 | Dev | ← M0-4、M0-5a | TODO | `src/**`、`tests/**` | ① 官方 Evaluator 逻辑零修改（用 diff 或调用关系说明）；② 机械可算指标实现并单测；③ 对 3 条构造样本判定正确并贴输出；④ judge 类指标如未实现，显式标未测，不留空 |
@@ -81,7 +81,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M1-1 | 冒烟：5 个显式 task_id 跑通原生 Agent + 成本标定 | Dev | ← M0-4、M0-6、预算 | TODO | 5 条轨迹落盘；每条**按角色（agent / user simulator / judge）**记 token/工具轮/时延/重试与 cost；输出单任务成本均值与区间（per scored task / per successful task）；标定结果作为 PC-004 报批依据 |
 | M1-2 | 完整 Baseline 运行（规模以批准的规模表为准） | Dev | ← M1-1 | TODO | 规模、trials、max_steps/超时/并发（`--workers 0`）、种子全部写入 `frozen.json`；原始 trace 完整；无人工干预；规模表见 PLAN_CHANGES PC-004；**M1 预算未授权，未获批不得开跑**（M1-1 标定后另报） |
 | M1-3 | 离线复算三档：确定性全等 / 缓存 verdict 0 差异 / judge 重评只报翻转率 | Evaluator | ← M1-2 | TODO | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；② 缓存 verdict 重放：禁网+stub，逐条 diff=0，cache miss 记 `cache_missing`；③ judge 重评只报翻转率 + judge 版本/prompt hash；④ `pass_hat_k` 在 trials<3 时记 N/A（官方 `raise ValueError`），不写 0 |
-| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI + 含/不含 issue 4/5/7）、典型成功/失败案例、失败分类为 M2 提供依据、**成本分账表（实验侧按角色；团队侧不可测标 N/A）**、Latency 报 avg+P50+P90（P95 仅 n≥100）、issue 4/5/7 落在 Dev 故报含/不含两版 TSR（Dev 有效基数 25） |
+| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI；Test 无已知 issue，不设含/不含两套分母）、典型成功/失败案例、失败分类为 M2 提供依据、**成本分账表（实验侧按角色；团队侧不可测标 N/A）**、Latency 报 avg+P50+P90（P95 仅 n≥100）、issue 4/5/7 全在 Dev，Dev 失败分析标注、有效基数 25（剔除 Smoke 5 需声明） |
 | M1-5 | M1 审核与验收 | Reviewer | ← M1-1…M1-4 | TODO | `docs/REVIEW.md` 通过结论；PM 更新 PROGRESS 里程碑状态 |
 
 ## 5. 后续里程碑预置（未开工，仅写定约束，不派单）
@@ -94,7 +94,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M3 并发 | 默认 `--workers 0`；启用多进程须先证明进程内 MCP 与 per-task DB 路由不失效 | V2 §6.4 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
-| M6 报告 | 必须含 Holdout 18 结果（只在此出现一次）、含/不含 issue 任务、效应量 + 配对 Bootstrap CI（10k、固定 seed） | PC-006 / PC-007 |
+| M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
 
 ## 6. 当前约束
 
