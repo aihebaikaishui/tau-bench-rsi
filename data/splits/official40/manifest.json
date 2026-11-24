@@ -1,0 +1,145 @@
+{
+  "generated_at": "2026-11-24T10:57:09.782101+00:00",
+  "domain": "retail",
+  "frame": "official40",
+  "status": "BACKUP-ALTERNATIVE",
+  "status_note": "Kept as alternative caliber only; not used in experiments. Do not delete.",
+  "frozen": false,
+  "decision": {
+    "status": "BACKUP-ALTERNATIVE",
+    "decided_at": "2026-11-24",
+    "decision": "Q4",
+    "approver": "user",
+    "basis": "Q4 未选该口径：仅作备选/复核参考，不用于正式实验，不得删除",
+    "change_policy": "kept read-only as alternative caliber"
+  },
+  "generator": {
+    "script": "data/splits/build_splits.py",
+    "script_version": "2.0.0",
+    "script_sha256": "b76a42c63f4ec2738f15f0d5718eab7988a2ceac3383f6c703c4153e380d189e"
+  },
+  "source": {
+    "tasks_json": "/tmp/retail_tasks_upstream.json",
+    "tasks_json_sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8",
+    "tasks_json_n": 114,
+    "split_tasks_json": "/Users/ghhe/Projects/my_github/tau2-bench/data/tau2/domains/retail/split_tasks.json",
+    "split_tasks_json_sha256": "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20",
+    "upstream_repo": "sierra-research/tau2-bench",
+    "upstream_commit": "01e812d1d1c4df6d8d2299bf175e482527112244",
+    "upstream_commit_note": "last commit touching retail/tasks.json on main, verified 2026-11-24"
+  },
+  "official_split": {
+    "train": 74,
+    "test": 40,
+    "base": 114
+  },
+  "rules": {
+    "seed_tag": "retail-split-v1",
+    "test": "official split_tasks.json test, train/test strictly disjoint",
+    "pool": "all 114 tasks minus Test",
+    "dev": "stratified allocation of 30 tasks from the pool",
+    "regression": "39 tasks after dev",
+    "holdout": "0 tasks after regression; never used for dev/tuning",
+    "smoke": "one task per category (exchange/return/modify_items/cancel/no_write), min sha256, clean tasks only",
+    "smoke_from_dev": false
+  },
+  "sets": {
+    "dev": {
+      "n": 30,
+      "sha256": "747e0340288a9501d7454ef464e59e10a6b18f8f42a8f9624c15668ea093893a",
+      "strata": {
+        "exchange_only": 7,
+        "return_only": 6,
+        "modify_items_only": 4,
+        "no_write": 2,
+        "multi": 9,
+        "cancel_only": 2
+      },
+      "known_issue_tasks": [
+        "4",
+        "7"
+      ]
+    },
+    "regression": {
+      "n": 39,
+      "sha256": "0c58d63f2a652edb0eda9e762b92ccb1c00a2bdfdb52880eb7dd20a2b209d9ac",
+      "strata": {
+        "exchange_only": 8,
+        "no_write": 3,
+        "return_only": 8,
+        "modify_items_only": 4,
+        "multi": 12,
+        "address_only": 1,
+        "cancel_only": 3
+      },
+      "known_issue_tasks": []
+    },
+    "smoke": {
+      "n": 5,
+      "sha256": "867ce0319b18a9733e08e6e7c1cabbe6265f8cc51666f2e8dc9c46d2740b2e35",
+      "strata": {
+        "return_only": 1,
+        "modify_items_only": 1,
+        "no_write": 1,
+        "cancel_only": 1,
+        "exchange_only": 1
+      },
+      "known_issue_tasks": []
+    },
+    "test": {
+      "n": 40,
+      "sha256": "5d2b760f378859b69929e21301a6a03535e48028b4196439591c0e6a9c665ce5",
+      "strata": {
+        "return_only": 5,
+        "exchange_only": 8,
+        "no_write": 4,
+        "address_only": 1,
+        "multi": 14,
+        "modify_items_only": 5,
+        "cancel_only": 2,
+        "payment_only": 1
+      },
+      "known_issue_tasks": [
+        "5"
+      ]
+    }
+  },
+  "tile_check": {
+    "union_n": 114,
+    "all_114": true,
+    "smoke_subset_of_dev": false
+  },
+  "known_issue_tasks": {
+    "4": [
+      {
+        "id": "issue_2b74ee61",
+        "title": "Task looks for number 10, but user does not ask for a number. It is happy with \"various\" or a description.",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_4_issue_2b74ee61.json"
+      }
+    ],
+    "5": [
+      {
+        "id": "issue_770466c1",
+        "title": "Domain level issue. Agent is allowed to do user level actions e.g. look-up their order info, without authenticating the user. The tool should throw an error if user has not been authenticated yet.",
+        "description": "See above.",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_5_issue_770466c1.json"
+      }
+    ],
+    "7": [
+      {
+        "id": "issue_9a37c151",
+        "title": "For tasks where user does not know order ID, mention explicitly that user does not know th",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_7_issue_9a37c151.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "generated_at": "2026-11-24T10:57:24.164832+00:00",
+  "domain": "retail",
+  "frame": "retail50",
+  "status": "FROZEN",
+  "status_note": "Q4 decided: Test = retail_50 (n=50). Frozen 2026-11-24; any change requires docs/PLAN_CHANGES.md.",
+  "frozen": true,
+  "decision": {
+    "status": "FROZEN",
+    "decided_at": "2026-11-24",
+    "decision": "Q4",
+    "approver": "user",
+    "basis": "用户 2026-11-24 批准：Test = retail_50（n=50），作为唯一正式 Test 口径",
+    "freeze_basis": "sha256 of each written <set>.json, recorded in sets[*].sha256",
+    "change_policy": "ID lists may only change via docs/PLAN_CHANGES.md, then rebuild; never use Test for tuning",
+    "verify": "python3 data/splits/verify_splits.py --tasks <tasks.json> --split <split_tasks.json> --subset <retail_50.json>"
+  },
+  "generator": {
+    "script": "data/splits/build_splits.py",
+    "script_version": "2.0.0",
+    "script_sha256": "b76a42c63f4ec2738f15f0d5718eab7988a2ceac3383f6c703c4153e380d189e"
+  },
+  "source": {
+    "tasks_json": "/tmp/retail_tasks_upstream.json",
+    "tasks_json_sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8",
+    "tasks_json_n": 114,
+    "split_tasks_json": "/Users/ghhe/Projects/my_github/tau2-bench/data/tau2/domains/retail/split_tasks.json",
+    "split_tasks_json_sha256": "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20",
+    "upstream_repo": "sierra-research/tau2-bench",
+    "upstream_commit": "01e812d1d1c4df6d8d2299bf175e482527112244",
+    "upstream_commit_note": "last commit touching retail/tasks.json on main, verified 2026-11-24",
+    "subset_json": "/tmp/retail_50.json",
+    "subset_json_sha256": "dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be",
+    "subset_declared": {
+      "name": "retail_50",
+      "strategy": "stratified",
+      "stratifier": "write_profile",
+      "seed": 42,
+      "created": "2026-07-27"
+    },
+    "subset_frame": {
+      "task_set": "retail",
+      "task_split": "base",
+      "size": 114,
+      "digest": "f05763b3fe863611f18a82c95cb3cf72c3243b3e95d8e40e88c046861fa88213"
+    }
+  },
+  "official_split": {
+    "train": 74,
+    "test": 40,
+    "base": 114
+  },
+  "rules": {
+    "seed_tag": "retail-split-v1",
+    "test": "task_subsets/retail_50.json verbatim; overlaps official train on 28 tasks and official test on 22 tasks",
+    "pool": "all 114 tasks minus Test",
+    "dev": "stratified allocation of 30 tasks from the pool",
+    "regression": "16 tasks after dev",
+    "holdout": "18 tasks after regression; never used for dev/tuning",
+    "smoke": "one task per category (exchange/return/modify_items/cancel/no_write), min sha256, clean tasks only",
+    "smoke_from_dev": true
+  },
+  "sets": {
+    "dev": {
+      "n": 30,
+      "sha256": "9681a7008d0ba5d45949e78f82bf528271363a2aee51de213e0b9584b80c75cc",
+      "strata": {
+        "exchange_only": 7,
+        "return_only": 5,
+        "modify_items_only": 4,
+        "no_write": 3,
+        "multi": 8,
+        "cancel_only": 3
+      },
+      "known_issue_tasks": [
+        "4",
+        "5",
+        "7"
+      ]
+    },
+    "regression": {
+      "n": 16,
+      "sha256": "def5df78cf255cfdb3e51cf2f7f74771b0eb8e4c251383518297925173f3d38e",
+      "strata": {
+        "exchange_only": 3,
+        "no_write": 1,
+        "modify_items_only": 2,
+        "address_only": 1,
+        "multi": 5,
+        "return_only": 3,
+        "cancel_only": 1
+      },
+      "known_issue_tasks": []
+    },
+    "holdout": {
+      "n": 18,
+      "sha256": "7d510ec2110c3a775b85c92f2883ba50ebe2d1c985e387747d59ee4bf11013ab",
+      "strata": {
+        "no_write": 2,
+        "modify_items_only": 2,
+        "return_only": 3,
+        "exchange_only": 4,
+        "multi": 5,
+        "cancel_only": 2
+      },
+      "known_issue_tasks": []
+    },
+    "smoke": {
+      "n": 5,
+      "sha256": "6e323bacd6da412f4da6123087a4ee10fc9e520d467956cfbf01e1f1462178ef",
+      "strata": {
+        "modify_items_only": 1,
+        "return_only": 1,
+        "no_write": 1,
+        "cancel_only": 1,
+        "exchange_only": 1
+      },
+      "known_issue_tasks": []
+    },
+    "test": {
+      "n": 50,
+      "sha256": "f12fcb92b91c3a5688366cf93062524614d75f70df7a78cc21fb05d091c788b1",
+      "strata": {
+        "exchange_only": 10,
+        "return_only": 9,
+        "multi": 17,
+        "address_only": 1,
+        "modify_items_only": 6,
+        "no_write": 4,
+        "cancel_only": 2,
+        "payment_only": 1
+      },
+      "known_issue_tasks": []
+    }
+  },
+  "tile_check": {
+    "union_n": 114,
+    "all_114": true,
+    "smoke_subset_of_dev": true
+  },
+  "known_issue_tasks": {
+    "4": [
+      {
+        "id": "issue_2b74ee61",
+        "title": "Task looks for number 10, but user does not ask for a number. It is happy with \"various\" or a description.",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_4_issue_2b74ee61.json"
+      }
+    ],
+    "5": [
+      {
+        "id": "issue_770466c1",
+        "title": "Domain level issue. Agent is allowed to do user level actions e.g. look-up their order info, without authenticating the user. The tool should throw an error if user has not been authenticated yet.",
+        "description": "See above.",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_5_issue_770466c1.json"
+      }
+    ],
+    "7": [
+      {
+        "id": "issue_9a37c151",
+        "title": "For tasks where user does not know order ID, mention explicitly that user does not know th",
+        "status": "open",
+        "created_at": "2026-01-16",
+        "author_email": "keshav@sierra.ai",
+        "simulation_file": "task_issues/task_7_issue_9a37c151.json"
+      }
+    ]
+  }
+}

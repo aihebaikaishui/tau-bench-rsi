@@ -8,6 +8,44 @@
 |---|---|---|---|---|---|---|---|
 | （待 M1 填写） | | A | | Smoke 5 | 5 | | |
 
+## 数据划分（M0-6，FROZEN 2026-11-24）
+
+用户拍板 Q4：**Test = `retail_50`（n=50），FROZEN**。剩余 64 条拆 Dev 30 / Regression 16 / Holdout 18，Smoke 5 条从 Dev 中取。详细规则与复现命令见 `data/splits/README.md`。
+
+上游锁定：`sierra-research/tau2-bench` main，`retail/tasks.json` 最后修改 commit `01e812d1d1c4df6d8d2299bf175e482527112244`（2026-03-18）；`tasks.json` sha256 `8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8`（n=114）；`split_tasks.json` sha256 `ed0580ec…`；`retail_50.json` sha256 `dc7490f0…`。
+
+| 集合 | n | task_ids | 文件 sha256 前缀 | 用途 |
+|---|---|---|---|---|
+| Test | 50 | 6,8,11,13,14,16,17,18,19,21,22,23,25,26,30,32,36,38,39,40,42,47,49,50,52,53,56,58,59,63,64,65,66,68,70,71,74,78,79,80,83,85,86,89,97,102,104,105,107,112 | `f12fcb92…` | 最终评估，封存 |
+| Dev | 30 | 0,2,3,4,5,7,24,27,31,43,44,46,57,61,67,69,72,76,82,87,90,93,94,96,99,101,106,108,109,111 | `9681a700…` | Bad Case 分析/优化 |
+| Smoke | 5 | 3,46,67,76,99（⊂ Dev） | `6e323bac…` | 冒烟 + 单任务成本标定 |
+| Regression | 16 | 1,9,12,20,34,35,37,41,54,55,73,75,81,84,91,92 | `def5df78…` | 候选版本回归门禁 |
+| Holdout | 18 | 10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113 | `7d510ec2…` | 可选，只在最终报告启用 |
+
+- 互斥规则：Test / Dev / Regression / Holdout 两两不相交，并集 = 114。Smoke 是 Dev 的 5 条子集（用户指定），分析时若剔除 Smoke 必须在报告中声明。
+- Test 封存：不做任何优化、不用于调参；Dev/Regression/Holdout 均不得包含 Test 任务。
+- Holdout 定义：**可选、任何开发/调参/优化不得使用，只在最终报告启用（若启用）**。启用时在报告中写明「启用了 Holdout」。
+- Smoke 必须 `--task-ids` 显式指定（`--num-tasks` 会落到 Test）；`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。
+- 已知 issue 任务 `4/5/7` 全部落在 Dev，失败分析时人工标注、不剔除、不改金标。
+- `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，不参与任何实验、不得删除。
+- `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。重跑必须逐字节复现（`generated_at` 除外）。
+
+## 评估口径：三层可复算性（用户第 5 条）
+
+官方 Reward 与官方评估逻辑**不改**。下列三层只用于审计「在线结果能不能被独立复算」，不替换官方评分：
+
+| 层 | 名称 | 输入 | 判定标准 | 报告字段 |
+|---|---|---|---|---|
+| ① | 确定性评估（deterministic） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 从 trace 离线重放 DB 终态断言、动作检查（action_checks）；复算 reward 与在线逐条比对，**差异必须 = 0** | `deterministic_mismatch`、逐条 diff 文件 |
+| ② | 缓存评分复算（cached replay） | 首轮 judge verdict 缓存（不重新调模型） | 用同一缓存重跑聚合与评分管线，**差异必须 = 0**；出现非 0 视为管线 bug | `replay_mismatch`、缓存 sha256 |
+| ③ | LLM Judge 重评一致性 | 冻结 judge 版本重新判分 | 只报**翻转率** = 翻转条数 / 重评条数（分 direction：对→错、错→对）；不进入官方 reward | `judge_flip_rate`、`judge_n`、judge 版本三元组 |
+
+- ③ 的 judge 版本必须冻结并记录：模型名、temperature、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
+- ① 无法复算的项（缺失字段、trace 截断）记为 `unrecomputable`，单列不计入 mismatch。
+- ② 缓存缺失时不得临时重调模型来「补齐再比」，记 `cache_missing` 并单独报告。
+- ③ 需要付费调用，计入实验预算；未获批准时该层写「未测」。
+- 过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a；不 gate 官方 reward。
+
 ## 记录规则
 
 - 实验前冻结：commit、模型名、温度、种子、任务 ID 列表、预算上限。
