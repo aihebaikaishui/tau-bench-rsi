@@ -36,7 +36,7 @@ official40 为 BACKUP-ALTERNATIVE：其中 18 条官方 test 任务在 retail50 
 - Test / Dev / Regression / Holdout 两两不相交，并集 = 114 个任务（不重不漏）。
 - Smoke ⊂ Dev（用户指定）；分析中剔除 Smoke 必须在报告里声明。
 - Test 封存：不做任何优化、不用于调参；其余集合不得包含 Test 任务。
-- **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 原因不是随机取样，而是**确定性取当前列表前 N 条**且跨模式落点不同、不受控：`--benchmark text` 下前 5 条 = `6,8,11,13,14`（全在 Test），`--benchmark none` 下前 5 条 = `0,1,2,3,4`（含已知 issue 任务 `4`）。依据 `runner/helpers.py:97 tasks[:num_tasks]`、`runner/presets.py:297 selected_ids[:template.num_tasks]`。
+- **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 原因不是随机取样，而是**确定性取当前列表前 N 条**且跨模式落点不同、不受控：`--benchmark text` 下前 5 条 = `6,8,11,13,14`（**在本 frame 中属 Test**；这 5 条原属官方 train，是 retail_50 与官方 train 重叠的 28 条之一），`--benchmark none` 下前 5 条 = `0,1,2,3,4`（本 frame 中属 Dev/Regression、不落 Test，但含已知 issue 任务 `4`）。注意本 frame 的 Test = retail_50（50 条），**不是**官方 test 40。依据 `runner/helpers.py:97 tasks[:num_tasks]`、`runner/presets.py:297 selected_ids[:template.num_tasks]`。
 - 报告数字必须写明 frame、集合名、n、是否含已知 issue 任务（`4/5/7`，均在 Dev）。
 - 冻结后改动只能走 `docs/PLAN_CHANGES.md`；`manifest.source` 里的路径只是生成时的历史路径，**路径不构成校验契约，契约是 sha256**。
 - `verify_splits.py` 强校验：输入文件实算 sha256 必须等于 `manifest.source.*_sha256`；`retail50` 还要求 `decision.approver=="user"`、`decided_at=="2026-11-24"`；任一不满足即非 0 退出。

@@ -25,7 +25,7 @@
 - 互斥规则：Test / Dev / Regression / Holdout 两两不相交，并集 = 114。Smoke 是 Dev 的 5 条子集（用户指定），分析时若剔除 Smoke 必须在报告中声明。
 - Test 封存：不做任何优化、不用于调参；Dev/Regression/Holdout 均不得包含 Test 任务。
 - Holdout 定义：**可选、任何开发/调参/优化不得使用，只在最终报告启用（若启用）**。启用时在报告中写明「启用了 Holdout」。
-- **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 原因是 `--num-tasks` 并非随机取样，而是**确定性取当前列表前 N 条**，且跨 benchmark 模式落点不同、不受控：`text` 模式前 5 条 = `6,8,11,13,14`（全在 Test）；`none` 模式前 5 条 = `0,1,2,3,4`（含已知 issue 任务 `4`）。源码：`runner/helpers.py:97`、`runner/presets.py:297`。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。
+- **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 原因是 `--num-tasks` 并非随机取样，而是**确定性取当前列表前 N 条**，且跨 benchmark 模式落点不同、不受控：`text` 模式前 5 条 = `6,8,11,13,14`（**在本 frame 中属 Test**——这 5 条原属官方 train，是 retail_50 与官方 train 重叠 28 条之一）；`none` 模式前 5 条 = `0,1,2,3,4`（本 frame 中属 Dev/Regression、不落 Test，含已知 issue 任务 `4`）。本 frame 的 Test = retail_50（50 条），不是官方 test 40。源码：`runner/helpers.py:97`、`runner/presets.py:297`。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。
 - 已知 issue 任务 `4/5/7` 全部落在 Dev，失败分析时人工标注、不剔除、不改金标。
 - `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，只作备份、不参与任何实验、不得删除；其 64 条非 test 任务同样不得用于开发/调参，任何读取须在 `docs/PROGRESS.md` 留痕。
 - `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。五个集合文件重跑必须逐字节一致；`manifest.json` 含 `generated_at` 与输入绝对路径，跨路径重建会不同，比较只看集合 sha256。
