@@ -111,3 +111,14 @@
 - MINOR：§8.1 Dev 行删旧条件句；§九 official40 改 `BACKUP-ALTERNATIVE`；§十二 M0-6 改已完成（`bc3134d`，Reviewer PASS）；§4.4 档① 改为「只比 DB 分量 + action/env 断言、canonical JSON（键排序）+ `1e-6`，完整 reward 归 ②」；§7.7 写死 tripwire 越线后果（只记负结果、不改已发布版本、M6 不以 Holdout 为门）；`get_cost` 行号改 `llm_utils.py:778`；成本式注明 roles 只含 agent+user（judge 单列，防重复计数）；变更索引 §一/§8.5 的审批列改正。
 - 未闭环（归 Evaluator，已登记 QA Q10）：manifest `source` 仍带 `/tmp` 绝对路径；official40 有 18 条会被 retail50 开发接触未写明；EXPERIMENTS 三层表 ① 口径待改；smoke.json 缺 status 字段；verify_splits 的 `disjoint=yes` 是打印常量。
 
+## 2026-11-24 PLAN-002 收到与处置（PM）
+
+- 依据：`docs/REVIEW.md`「PLAN-002 V2 复审」（2026-11-24 19:18，407 行版 → 不通过 1 BLOCKER / 5 MAJOR / 8 MINOR）。
+- **B1（judge 溯源与覆盖机制）判定为已被后续修订关闭**，依据当前 `docs/DEVELOPMENT_PLAN_V2.md` §4.3.1（commit `5e4b623` 之后 429 行版）：
+  - 写死 judge 为 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`（`src/tau2/config.py:49-50`），`gpt-4.1` 是 agent/user 默认；
+  - 明写**不存在** `TAU2_NL_ASSERTIONS_LLM` 环境变量，换 judge 只能 patch 上游 `config.py` / 进程内注入，且 M0-1 须记补丁 diff + sha256、`frozen.json` 记 `is_upstream_default=false`；
+  - 行号改为 `evaluator_nl_assertions.py:118-121`；`frozen.json` 的 judge 块用 `temperature` 或 `reasoning_effort` 二选一。
+  - 仍以 Reviewer 复审判定为准，本节不代写通过结论。
+- **M4（Dev 分母三份文档互斥）已由 PM 定稿并同步**：Test 无 issue → 不设两套分母；Dev TSR 分母 30；失败分析基数 22（30−Smoke5−issue3）；敏感性表分母 27。已改 `docs/PLAN_CHANGES.md` PC-012 第 3 条、V2 §8.1、`docs/TASKS.md` M1-4。
+- MINOR 8（变更索引把实现约束冒充用户批准）：V2 §变更索引已按 `5e4b623` 修订，本次复核确认 §一/§8.5 审批列已改；未再动。
+- 待办：请 Reviewer 对当前版本（`5e4b623` 及本轮提交）出 PLAN-003 复审结论；若通过，M0 计划层收口，M0-4 解除「B1 前不开工」冻结。

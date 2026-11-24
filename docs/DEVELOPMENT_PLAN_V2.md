@@ -243,7 +243,7 @@ tau2 run --benchmark text --domain retail --language en \
 | Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids`（`3,46,67,76,99`），禁用 `--num-tasks` |
 
 - 合计：50 + 64 = 114；Smoke 是 Dev 的子集（`smoke_from_dev=true`），其余两两不交；**已核实定稿**（2026-11-24，Evaluator 实测），各集合 sha256 见 `data/splits/retail50/manifest.json`，唯一提交 `bc3134d`。
-- 已知 issue 任务 4/5/7 保留不剔除，且**全部落在 Dev；Test 内无已知 issue**，因此**不设「含/不含 issue 的 TSR」两套分母**（该口径在 retail50 下是空转）。Dev 失败分析时人工标注 4/5/7，不计「模型错误」。Dev 扣掉 Smoke 5 后有效分析基数 = **25**（若分析剔除 Smoke 必须在报告中声明分母变化）。
+- 已知 issue 任务 4/5/7 保留不剔除，且**全部落在 Dev；Test 内无已知 issue**，因此**不设「含/不含 issue 的 TSR」两套分母**（retail50 下是空转）。口径定稿：Dev 报告 TSR 分母 = **30**；失败分析基数 = **22**（30 − Smoke 5 − issue 3，人工标注 4/5/7、不计「模型错误」）；另报剔 issue 的敏感性表，分母 **27**；任何分母变化必须在报告中声明。
 - 原「优先将官方冻结 50 作测试集、从剩余任务构造开发/回归」的口径作废；`official40`（官方 test 40）manifest 状态为 **`BACKUP-ALTERNATIVE`**（原计划文称 ARCHIVED-BACKUP，语义一致：备选保留、不用于实验、不删除），不用于正式评估。
 - 跨语言同源任务不得作为独立未见样本（原文保留）。
 

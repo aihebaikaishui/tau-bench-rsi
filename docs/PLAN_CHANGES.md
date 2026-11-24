@@ -153,7 +153,7 @@
 - 改动：
   1. **Latency**：报 avg + P50 + P90；P95 只在 n≥100 时报告（n=50 不给 P95）。
   2. **`pass_hat_k`**：k=3 必须绑 trials≥3；官方实现在 trial<3 时直接 `raise ValueError`，报告写「N/A」，不写 0。
-  3. **issue 任务**：4/5/7 全在 Dev，Test 无 issue；Dev 分析报「含/不含」两版 TSR，主表不单列；Dev 有效分析基数 25（30 扣 Smoke）。
+  3. **issue 任务**（2026-11-24 复审后定稿，Reviewer PLAN-002 M4 闭环）：4/5/7 全在 Dev、Test 无 issue，故**不设「含/不含 issue」两套分母**（retail50 下是空转）。Dev 报告 TSR 分母 = 30；**失败分析基数 = 22**（30 − Smoke 5 − issue 3）；另报一张剔 issue 的敏感性表，分母 27；任何分母变化必须在报告中声明。
   4. **`official40` 命名**：统一用 manifest 的 `BACKUP-ALTERNATIVE`（原计划文称 ARCHIVED-BACKUP），语义一致。
   5. **规模表**：「模型调用次数」含 agent + user simulator + judge 三类；per successful task 与 TSR 同时报。
   6. **judge 成本记账**：官方 `SimulationRun` 不落 judge token/调用字段，M0-4 trace schema 必须补 judge 调用级记账（模型/prompt hash/tokens/单价版本）——列为 M0-4 硬依赖。

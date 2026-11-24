@@ -81,7 +81,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M1-1 | 冒烟：5 个显式 task_id 跑通原生 Agent + 成本标定 | Dev | ← M0-4、M0-6、预算 | TODO | 5 条轨迹落盘；每条**按角色（agent / user simulator / judge）**记 token/工具轮/时延/重试与 cost；输出单任务成本均值与区间（per scored task / per successful task）；标定结果作为 PC-004 报批依据 |
 | M1-2 | 完整 Baseline 运行（规模以批准的规模表为准） | Dev | ← M1-1 | TODO | 规模、trials、max_steps/超时/并发（`--workers 0`）、种子全部写入 `frozen.json`；原始 trace 完整；无人工干预；规模表见 PLAN_CHANGES PC-004；**M1 预算未授权，未获批不得开跑**（M1-1 标定后另报） |
 | M1-3 | 离线复算三档：确定性全等 / 缓存 verdict 0 差异 / judge 重评只报翻转率 | Evaluator | ← M1-2 | TODO | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；② 缓存 verdict 重放：禁网+stub，逐条 diff=0，cache miss 记 `cache_missing`；③ judge 重评只报翻转率 + judge 版本/prompt hash；④ `pass_hat_k` 在 trials<3 时记 N/A（官方 `raise ValueError`），不写 0 |
-| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI；Test 无已知 issue，不设含/不含两套分母）、典型成功/失败案例、失败分类为 M2 提供依据、**成本分账表（实验侧按角色；团队侧不可测标 N/A）**、Latency 报 avg+P50+P90（P95 仅 n≥100）、issue 4/5/7 全在 Dev，Dev 失败分析标注、有效基数 25（剔除 Smoke 5 需声明） |
+| M1-4 | Baseline 报告 + 失败分类体系 | Evaluator | ← M1-2 | TODO | `reports/baseline.md` 含指标表（点估计 + n + 配对 Bootstrap CI；Test 无已知 issue，不设含/不含两套分母）、典型成功/失败案例、失败分类为 M2 提供依据、**成本分账表（实验侧按角色；团队侧不可测标 N/A）**、失败分析基数 22（30−Smoke 5−issue 3）并附剔 issue 敏感性表（n=27）、Latency 报 avg+P50+P90（P95 仅 n≥100）、issue 4/5/7 全在 Dev，Dev 失败分析标注、有效基数 25（剔除 Smoke 5 需声明） |
 | M1-5 | M1 审核与验收 | Reviewer | ← M1-1…M1-4 | TODO | `docs/REVIEW.md` 通过结论；PM 更新 PROGRESS 里程碑状态 |
 
 ## 5. 后续里程碑预置（未开工，仅写定约束，不派单）
