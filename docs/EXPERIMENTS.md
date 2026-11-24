@@ -57,9 +57,20 @@ ALL CHECKS PASSED
 **不单列 DB Accuracy**：DB 是 reward 的乘积因子（哈希等价二值分量），只可作诊断（`db_check` 通过/失败条数）。
 **不报 Communication Accuracy**：Retail 114 条 `reward_basis` 中 COMMUNICATE 出现 0 次。
 
-### pass^k
+### pass^k（严格按官方 `pass_hat_k`）
 
-沿用官方 `pass_hat_k(num_trials, success_count, k) = C(success, k) / C(trials, k)`（`math.comb`；`trials < k` 官方直接报错，不返回 0）。先按任务算、再对任务取平均；只报 k ≤ 每任务实际 trial 数。基础设施错误在 `get_metrics_df` 阶段先剔除，不进入 trials 计数。
+**不自造公式**：只用 `tau2/metrics/agent_metrics.py` 的 `pass_hat_k(num_trials, success_count, k) = math.comb(success_count, k) / math.comb(num_trials, k)`。禁止写 `1-(1-p)^k` 之类的近似式。
+
+| 量 | 定义 | 口径 |
+|---|---|---|
+| `k` | 报告 k=1 与 k=3 | k=1 退化为「至少成功 1 次」，与 TSR 同值；正式实验每任务 trials ≥ 3（V2 §8.2），开发期每任务 1 次时**只能报 k=1** |
+| `num_trials` | 该任务**有效**轨迹数 | 先剔除 `termination_reason=INFRASTRUCTURE_ERROR`，按任务计数；不跨任务合并 |
+| `success_count` | 该任务有效轨迹中 `is_successful(reward)` 为真的条数 | 与 TSR 同一判定：`1-1e-6 ≤ reward ≤ 1+1e-6` |
+| 任务级值 | `pass_hat_k(num_trials, success_count, k)` | 官方函数直接调用；`num_trials < k` 时官方 `raise ValueError`，**不得当 0** |
+| 汇总 | 对任务取**算术平均**（macro） | 分母 = 「有效 trials ≥ k」的任务数；被排除的任务数须在表注写明（记 `excluded_tasks`），不记 0 |
+| 是否 gate | 否，稳定性诊断 | 不替换 TSR；报告位置固定为结果表第三节 |
+| 多 k 的边界 | 只报 k ≤ 每任务最少有效 trials 的 k | 例如有任务只剩 2 次有效 trial，则 k=3 整体不可报，只能报 k=1/2 |
+
 
 ### 统计与结论形式（5pp 已降级）
 
@@ -69,17 +80,29 @@ ALL CHECKS PASSED
 
 ### 过程指标（只做诊断，不 gate Reward）
 
-| 指标 | 可否机械计算 | 现状 |
-|---|---|---|
-| Tool Calls | 可：trace 中 `tool_calls` 计数（含失败），按任务/轨迹汇总 | M1 可算 |
-| Token Usage | 可：`get_token_usage` 同口径；按角色（agent / user simulator / judge）分开记 | M1 可算 |
-| Latency | 可：`SimulationRun.duration`（秒）逐轨迹，报 avg / P50 / P95，百分位用线性插值（`numpy.percentile` 默认）；judge 时延单列 | M1 可算 |
-| Cost | 部分：`SimulationRun.agent_cost` / `user_cost`（`get_cost` 汇总 assistant/user 消息 `cost`）；任一消息无 cost 则该侧为 `None`，不得补 0 | judge 成本官方**未单列字段**，需按 judge 调用次数×单价另记；缺失写「未测」 |
-| Tool Execution Success / Tool Semantic Accuracy | 语义判定依赖官方 `judges/tool_use.py`，非确定性 | M4 前「未测」，记录 judge 版本 |
-| Policy Violation / False Promise / Over-refusal Rate | 无官方定义，需自建 judge + 人工校准 | M4 前「未测」 |
-| Response Quality | 无官方标量，仅 NL_ASSERTION / communicate_info 诊断信号 | M4 前「未测」 |
+每个指标必须给：操作定义、数据来源字段、计算方式、是否 gate。**未实跑的一律写「未测」，不得用估算值冒充测量值。**
 
-未实跑的一律写「未测」，不得用估算值冒充测量值。
+| 指标 | 操作定义 | 数据来源字段 | 计算方式 | gate? | 当前状态 |
+|---|---|---|---|---|---|
+| Tool Calls | 一次轨迹内 agent 发起的工具调用总数（含失败调用） | `trace.jsonl` 每步 `tool_calls`（官方 `AssistantMessage.tool_calls`） | 逐轨迹计数 → 报 avg / P50 / P90；按工具名另给分布 | 否 | M1 可算 |
+| Tool Execution Success | 工具调用**未抛异常且未返回错误码**的比例 | trace 中工具回执（官方 `ToolMessage` 的错误标记 / 自研 trace 的 `tool_result.status`） | 成功调用数 / 总调用数；只报「执行层成功」，不判「工具选得对不对」 | 否 | M1 可算（口径限定为执行层） |
+| Token Usage | 提示 + 生成 token 总量，按角色分账 | `SimulationRun.agent_usage`、user simulator usage；judge usage 需 M0-4 补记 | 与官方 `get_token_usage` 同口径累加；分 agent / user sim / judge 三栏 | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
+| Latency | 单条轨迹耗时（秒） | `SimulationRun.duration` | avg / P50 / P90，百分位用**线性插值**（`numpy.percentile` 默认 method='linear'）；judge 时延单列。n=50 时 P95 落在第 48/49 位、接近最大值无分辨力，**仅在 n≥100 时补报 P95** | 否 | M1 可算 |
+| Cost（实验消耗） | 按角色分账的 API 花费 | `SimulationRun.agent_cost` / `user_cost`；judge 需按调用次数×单价另记 | Σ(角色 token × 单价) + judge 调用成本；报 per scored task 与 per successful task 两栏 | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
+| Cost（团队消耗） | 开发 Bot 自身消耗 | 不可测 | 一律写 **N/A**，禁止估算 | 否 | N/A |
+| Tool Semantic Accuracy | 工具选择是否语义正确（选对工具、参数合理） | 官方 `judges/tool_use.py` 输出 + 人工校准 | 官方 judge 是 LLM 判定，非确定性；只报通过率 + judge 版本 | 否 | **M4 前未测**（需人工标注方案，见下） |
+| Policy Violation Rate | 违反零售政策的轨迹比例（如越权退款、未认证查询） | 自建 judge + 人工校准；无官方金标 | 违规轨迹数 / 有效轨迹数；分违规类型 | 否 | **M4 前未测** |
+| False Promise Rate | 承诺了政策/能力范围外的事（如承诺已退款但未执行）的轨迹比例 | 自建 judge（对话 + 工具结果对照）+ 人工校准 | 出现虚假承诺的轨迹数 / 有效轨迹数 | 否 | **M4 前未测** |
+| Over-refusal Rate | 本可处理却拒绝/推诿的轨迹比例 | 自建 judge + 人工校准 | 过度拒绝轨迹数 / 有效轨迹数 | 否 | **M4 前未测** |
+| Response Quality | 回复质量（rubric 打分） | 自建 rubric + LLM judge + 人工抽检 | 1–5 分 rubric，报均值与分布；judge 版本冻结 | 否 | **M4 前未测** |
+
+**人工标注方案（M4 前必须满足才能启用“未测”指标）**：
+
+- 样本：从 **Dev 集**（绝不用 Test/Holdout）抽 ≥30 条轨迹（每条 ≥1 个待判条目），按指标分别抽样；标注文件含 `trace_id`、指标名、判定（是/否/不确定）、标注人、时间、依据片段。
+- 双人独立标注，计算 **Cohen's κ**（二分类用 unweighted κ；有序 rubric 用 weighted κ）。κ ≥ 0.6 才算该指标可上线；0.4–0.6 需修订 rubric 后重标；< 0.4 不得报。
+- 分歧由第三人裁决并记录；标注者不看模型版本/分组，避免期望偏差。
+- 标注集与 rubric 版本冻结（写进实验 `frozen.json`），后续换 rubric 旧数字不得与新数字混算。
+- 官方 judge（如 `judges/tool_use.py`）不视为金标：只作「LLM 判定 + 人工 κ 校准」的报告对象。
 
 ## 评估口径：三层可复算性（用户第 5 条）
 
@@ -103,6 +126,58 @@ ALL CHECKS PASSED
 - 指标必须可从 `trace.jsonl` 离线复算（M1-3 验证）。
 - 失败实验也保留，不删目录；结论写进 `reports/`。
 - 命名：`<milestone>-<group>-<seq>`，例如 `m1-A-001`。
+
+## 报告模板（M0-5a 定版）
+
+所有报告（Baseline、消融、最终对照）**必须**按下面字段出表；缺字段即视为不完整、不得进入结论。
+
+### 1. 每张表必带的表头（缺一不可）
+
+| 字段 | 取值示例 | 说明 |
+|---|---|---|
+| 实验 id | `m1-A-001` | 对应 `experiments/<id>/` |
+| 组 / 配置 | A / B0–B4 / C0–C2 / D0–D3 | 一轮实验一个配置 |
+| 口径 frame | `retail50`（FROZEN） | 不写 frame 的数字无效 |
+| 集合 | Test / Dev / Regression / Holdout | 集合名必须出现 |
+| n | 有效轨迹 47（5×3 − 3 error_trials…） | 写**有效 n**，并单列 `error_trials` |
+| issue 任务 | 含/不含 4/5/7 | retail50 下 issue 任务只在 Dev，Test 无 |
+| Smoke | 含/不含 | Dev 分母 30 含 Smoke，净 25 |
+| 冻结 refs | commit、`tasks.json` sha256、split 文件 sha256 | 缺一不可复现 |
+
+### 2. 结果表（固定表头）
+
+`指标 | 值 | n | CI（95%） | 备注`
+
+- 指标行：Task Success Rate（官方 reward）、avg_reward、DB 分量通过数（诊断，不单列为 accuracy）、NL_ASSERTION 通过数（诊断）、`pass^k`（k=1、k=3，另注 `excluded_tasks`）。
+- 每个比例值必须带**任务级配对 Bootstrap 95% CI**：10,000 次重采样、固定 `seed=20261124`、按 `task_id` 配对（同一任务在两个配置下成对重采样，不是独立两样本）。CI 用 percentile 法（2.5/97.5 分位，`numpy.percentile` 默认线性插值）；10k 次的蒙特卡洛误差约 ±0.2pp，报告可忽略但不得与解析 CI 混用。
+- 主结论写法固定为：`ΔTSR = x.x pp（95% CI [a, b]）；配对 bootstrap 下界 > 0 / ≤ 0`。不得写「显著提升 5pp」。
+
+### 3. 百分位与聚合方法（写死在表注）
+
+- 延迟：avg / P50 / P90，**线性插值**；n≥100 时补 P95。样本量写进表注。
+- Token / 工具调用：avg + P50 + P90，同样线性插值、同样写样本量。
+- 成本两栏：`实验消耗`（agent / user sim / judge 分账，per scored task 与 per successful task）与 `团队消耗 = N/A`（PC-010，禁止估算）。
+
+### 4. 判官（judge）冻结字段（随 run 落盘，写入 `experiments/<id>/frozen.json`）
+
+| 字段 | 说明 |
+|---|---|
+| `judge.model` | 模型名（与 agent 区分） |
+| `judge.version` / `judge.snapshot` | 版本或快照 id（可复现的最小粒度） |
+| `judge.temperature`、`judge.top_p`、`judge.max_tokens` | 全部推理参数 |
+| `judge.system_prompt_sha256` | system prompt 文本 sha256 |
+| `judge.user_prompt_template_sha256` | 每个 judge 任务（NL_ASSERTION / tool_use / 自建 rubric）的模板 sha256 |
+| `judge.sampled_at` | 采样日期 |
+| `judge.price_table_version` | 价格表版本（成本换算用） |
+
+- judge 版本任何一项变化 = 新口径，旧数字不得与新数字混算；报告里出现 judge 类指标时必须引用这组字段。
+- `frozen.json` 同时记录：τ²-bench commit、agent 模型与参数、任务 ID 清单 sha256、split 文件 sha256、随机种子、trials、价格表版本、标注 rubric 版本。
+
+### 5. 禁止项
+
+- 不得用估算值、复述值、跨集合拼凑值填表；未跑写「未测」。
+- 不得把 Test/Holdout 结果写进优化过程或门禁表；Holdout 只在最终报告出现一次。
+- 不得省略 `n`、`error_trials`、frame 与集合名。
 
 ## V2 计划审核（Evaluator，2026-11-24）
 
@@ -130,7 +205,7 @@ ALL CHECKS PASSED
 - **M-1 命名统一**：`official40` 在计划里叫 ARCHIVED-BACKUP、在 manifest 里叫 BACKUP-ALTERNATIVE。二选一，正文 + manifest + `data/README.md` + `data/splits/README.md` 一次改齐；不改 manifest 状态也能做，但需在计划里注明「即 manifest 的 BACKUP-ALTERNATIVE」。
 - **M-2 §8.1 issue 表述**：原文「报告单列含/不含其影响的 TSR」在 retail50 口径下无法执行——4/5/7 全在 Dev，Test 一条都不含。应改为：「Dev 分析时标注这三条、单列含/不含它们的 Dev 指标；Test 的 TSR 不受影响」。
 - **M-3 §8.1 Dev 行残留**：「Smoke 5 若与 Dev 冲突，须落在 Dev 内或作其子集，M0-6 核实」已核实为 `smoke_from_dev=true`，应改成定稿句，并补「Dev 有效分析基数 = 25（30 扣 Smoke）」。
-- **M-4 §4.3 Latency 与已定稿口径冲突**：计划写 P50/P90，`docs/EXPERIMENTS.md` 定稿写 P50/P95（此前首席口径也是 P95）。建议统一为 **avg + P50 + P90**，P95 只在 n≥100 时报（n=50 的 P95 落在第 48/49 位，接近最大值、无分辨力）。两处改一处即可，我按最终决定同步 EXPERIMENTS。
+- **M-4 §4.3 Latency 与已定稿口径冲突（已按 P50/P90 收口）**：计划写 P50/P90，我原定稿写 P50/P95。现统一为 **avg + P50 + P90，P95 只在 n≥100 时报**（n=50 的 P95 落在第 48/49 位，接近最大值、无分辨力）；EXPERIMENTS 与报告模板已同步。
 - **M-5 `pass_hat_k` 与 trials 绑定**：k=3 的前提是每任务 ≥3 次 trial（§8.2 原文保留）。开发期每任务 1 次时官方 `pass_hat_k` 会直接 `raise ValueError`，不是返回 0——必须在报告模板写明「trial<3 记 N/A，不记 0」。若某任务 infra error 被剔除后剩 2 次，同样记 N/A。
 
 ### 三、需决策项（D）
