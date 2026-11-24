@@ -774,3 +774,34 @@ V2 已无 23pp：§7.7 写「约 ±21pp」、§8.5.1 与附录 A 写「±21.0pp�
 ### 复核方式
 
 `git show f45dfd6` 逐行、`docs/DESIGN.md` 现文实读；`docs/EXPERIMENTS.md:53`、`docs/DEVELOPMENT_PLAN_V2.md:293`、`agent_metrics.py:129-151/169-191/222-226`、`judge.py:80/213`、`controller.py:375-389`、`cli.py:284-296` 实读；未跑模型、未跑真实 benchmark（零付费）。
+
+---
+
+## M0-4 复审（`a2d7eb1`，2026-11-24 19:41）— 1 MAJOR / 2 MINOR
+
+- 审的是 `a2d7eb1`（在 `f45dfd6` 之上只改 `docs/DESIGN.md`，+21/−10）。只复核上一节 1 BLOCKER + 1 MAJOR 是否关闭，不重审全文。
+- **结论：BLOCKER 与 MAJOR 均关闭；`frozen.judges` 形状仍有 1 MAJOR，M0-4 只差这一条。**
+
+### 已关闭
+
+1. **TSR 分母（BLOCKER）关闭。** `docs/DESIGN.md:222` 改成「`evaluated` 只决定 V8 是否校验，不决定 TSR 分母（TSR ≡ `pass_hat_1`，只剔 infra）」；`:241-246` 明写 `max_steps` 等 `evaluated=false` 的 0.0 **仍计入 TSR 分母**；`:263` 定 `n_scored = #reward`（含 `evaluated=false`）、`n_not_evaluated` 仅诊断、V11 改成 `n_scored + n_infra_error == n_simulations`；`:270-272` 同步；并给了 45/50 的算例。
+   - 与定稿口径一致：`docs/EXPERIMENTS.md:53`、`docs/DEVELOPMENT_PLAN_V2.md:293`。
+   - 与上游实现一致（实读）：`agent_metrics.py:139-147` `get_metrics_df()` 只过滤 `INFRASTRUCTURE_ERROR`；`agent_metrics.py:174-181` `get_tasks_pass_hat_k()` 按 task 分组用剩余**全部** trials；`max_steps` 的 `reward=0.0` 经 `is_successful` 计失败、留在分母。
+2. **`judge_call` 多进程丢失（MAJOR）关闭（设计层）。** §5.11 新增「入口唯一性」：写 trace 只允许 `scripts/run_trace.py`（in-process `run_simulation`），**禁止** `tau2 run --benchmark text` 产 trace；理由与我的实测一致（`judge.py:80` 的 `judge_calls()` 是进程内 list，worker 不回传）；并写明验收（`#judge_call` == 实际调用数、`cost_by_role.judge` 非 null）。
+   - 遗留依赖：DESIGN 自己点名 `docs/DEVELOPMENT_PLAN_V2.md §4.2` 的 Test 命令与本节冲突，需 PM 走 PC 改 V2（我方文件不代改）；`scripts/run_trace.py` 尚未实现，M0-4 写代码时一并落地。
+
+### 仍开放（1 MAJOR）
+
+**`frozen.judges` 仍不是 `judge_record()` 原样。**
+- `docs/DESIGN.md:298-310` 示例把 judge 字段拍平成 `temperature: null`、`reasoning_effort: "low"`，而 `judge_record()` 实际返回嵌套 `args`（`{"reasoning_effort": "low", "api_base": "http://127.0.0.1:8787"}`）、没有 `temperature` 键；`:431` 又写「frozen 的 judge 块直接嵌 `judge_record()`（字段见 §5.6）」——两处契约不一致。
+- `:332` 仍写「GLM-5 覆盖用 `temperature=0.0`，故为 `null`」，与同一段的 `reasoning_effort: "low"` 以及实现 `JUDGE_ARGS_DEFAULT={"reasoning_effort": "low"}` 直接矛盾；上一节要求改的就是这句，这次只改了示例字段、没改注释。
+- `prompt_sha256` 在示例里写 `"..."`，但 `run_trace.py` 单进程下能取到、worker 场景为 null；应允许 null 并注明来源（system prompt canonical sha256）。
+- 接受标准：frozen.judges 直接采用 `judge_record()` 原样结构（`args` 嵌套、`file_patch`、`revision: "unknown"`），示例按实际输出重写；删除/改写 `:332`；`prompt_sha256` 允许 null。
+
+### MINOR
+
+1. `docs/DESIGN.md:89`/`:127` 写「`message` 每个 scored simulation N 条」，但 `evaluated=false` 的 trial 也有 messages，Dev 失败分析基数 22 依赖这些轨迹；建议改成「每条非 infra-error simulation」。
+2. `db_snapshot` 写「每条 simulation 1 条」，未排除 infra-error（无 DB）；建议写「每条非 infra-error simulation」或允许 null。
+
+- 复核方式：`git show a2d7eb1 -- docs/DESIGN.md` 逐行；上游 `agent_metrics.py:139-147/174-181`、`evaluator.py:123-131` 实读；`docs/EXPERIMENTS.md:53`、`docs/DEVELOPMENT_PLAN_V2.md:293` 对照；未跑仿真、零付费。
+- 另：M0-3b 的 sitecustomize 失败路径 BLOCKER（上节 `54ef28c`）在 `a2d7eb1` 未涉及，仍开放，等 Dev 补 `os._exit` + 两支回归测试后复核。
