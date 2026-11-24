@@ -224,11 +224,13 @@ def test_no_k_trials_reports_na_instead_of_raising():
 def test_cost_missing_is_null_not_zero():
     records = sample_no_k() + [_reward("a", 0, 1.0)]
     metrics = compute_metrics(records, k_values=(1,))
-    # message 只给了一条 agent 成本 0.001；user/judge 没有 → null
+    # message 只给了一条 agent 成本 0.001；user 没有 → null
     assert metrics["cost_by_role_usd"]["agent"] == pytest.approx(0.001)
     assert metrics["cost_by_role_usd"]["user_simulator"] is None
-    assert metrics["cost_by_role_usd"]["judge"] is None
-    # 任一角色缺失 → 总价与单价一律 null，不补 0
+    # judge **0 次调用且 0 条断言评估** ⇒ 成本 0.0（确实没花），tokens 仍 null（M-3）
+    assert metrics["cost_by_role_usd"]["judge"] == pytest.approx(0.0)
+    assert metrics["tokens_by_role"]["judge"] is None
+    # 但 user 角色缺数据 → 总价与单价仍一律 null，不补 0
     assert metrics["cost_total_usd"] is None
     assert metrics["cost_per_scored_trial_usd"] is None
 
@@ -250,7 +252,7 @@ def test_unmeasured_judge_metrics_are_explicit():
     assert all(reason.startswith("需") for reason in metrics["unmeasured"].values())
     report = format_report(metrics)
     assert "未测" in report
-    assert "不得记 0" in report  # pass^k 的 N/A 说明出现在报告里
+    assert "trials<k 不报" in report  # pass^k 的 N/A 说明（M-1 文案）出现在报告里
 
 
 def test_success_rate_zero_successes_is_na():
@@ -288,3 +290,41 @@ def test_latency_wall_uses_first_last_timestamps():
 def test_missing_run_meta_raises():
     with pytest.raises(ValueError, match="run_meta"):
         compute_metrics([_reward("a", 0, 1.0)])
+
+
+def test_judge_zero_calls_cost_is_zero_total_still_sums():
+    """M-3：judge 0 调用 ⇒ judge=0.0，总价 = agent+user（不再被 null 带崩）。"""
+    records = [_run_meta(["a"], num_trials=1), _reward("a", 0, 1.0)]
+    records += [
+        _message("a", 0, 0, actor="agent", cost_usd=0.002),
+        _message("a", 0, 1, actor="user_simulator", role="user", cost_usd=0.001),
+    ]
+    metrics = compute_metrics(records, k_values=(1,))
+    assert metrics["judge_calls"] == 0
+    assert metrics["assertion_evals"] == 0
+    assert metrics["cost_by_role_usd"]["judge"] == pytest.approx(0.0)
+    assert metrics["cost_total_usd"] == pytest.approx(0.003)
+    assert metrics["cost_per_scored_trial_usd"] == pytest.approx(0.003)
+
+
+def test_assertion_evals_without_judge_call_keeps_cost_null():
+    """有断言评估却没有调用记录 ⇒ 数据缺失，成本必须 null（不能当 0）。"""
+    records = [_run_meta(["a"], num_trials=1), _reward("a", 0, 1.0)]
+    records += [
+        _message("a", 0, 0, actor="agent", cost_usd=0.002),
+        _message("a", 0, 1, actor="user_simulator", role="user", cost_usd=0.001),
+        {
+            "record_kind": "assertion_eval",
+            "task_id": "a",
+            "trial": 0,
+            "assertion_index": 0,
+            "assertion_text_sha256": "0" * 64,
+            "met": True,
+            "verdict_source": "judge",
+            "prompt_sha256": "0" * 64,
+            "run_id": "20260101T000000Z-test-0000",
+        },
+    ]
+    metrics = compute_metrics(records, k_values=(1,))
+    assert metrics["cost_by_role_usd"]["judge"] is None
+    assert metrics["cost_total_usd"] is None

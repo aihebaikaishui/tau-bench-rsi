@@ -526,10 +526,10 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | 层 | 指标 | 口径 |
 |---|---|---|
 | 结果（gate） | TSR | ≡ 官方 `pass_hat_1` 的**任务 macro**（逐任务 `success_count/num_trials`，再对在场任务取均值）；不是 pooled |
-| 结果（gate） | `pass^k` | 只用官方 `pass_hat_k`；任一在场任务 `num_trials < k` ⇒ 记 `"N/A（trial 数不足 k=…）"` |
+| 结果（gate） | `pass^k` | 只用官方 `pass_hat_k`；trials<k 不报（官方 `get_metrics_df` 在管线里把 `max_k` 收紧到 `min(trials)`，不 raise、不记 0），本模块记 `N/A` 并写明理由 |
 | 结果（诊断） | `avg_reward` / `pooled_success_rate` | 有效轨迹均值 / 成功率；**附注字段，不得当 TSR 报** |
 | 结果（诊断） | DB / NL 分量、`communicate_checks_null` | 通过条数；COMMUNICATE 不单列成指标，只报 null 条数 |
-| 过程 | 成本 | `cost_by_role_usd`（agent/user_simulator/judge）＋ `cost_total_usd`；**任一角色缺失 ⇒ 总价与单价一律 null**，不补 0；`cost_per_success_usd` 在 successes=0 时写 `"N/A（successes=0）"` |
+| 过程 | 成本 | `cost_by_role_usd`（agent/user_simulator/judge）＋ `cost_total_usd`；**judge 0 次调用且 0 条断言评估 ⇒ judge 成本记 `0.0`**（确实没花钱）、token 记 null；只有「本该有 judge 数据却缺失」才 null。其它角色缺数据 ⇒ 总价与单价 null，不补 0；`cost_per_success_usd` 在 successes=0 时写 `"N/A（successes=0）"` |
 | 过程 | Token | 按角色求和（逐消息 `usage`，judge 侧用 M0-4 记账）；cached 缺失记 null |
 | 过程 | 工具调用 | 总次数、按名分布、每轨迹 mean/p50/p90、每步均值 |
 | 过程 | 工具执行成功 | 只统计 `execution_status="executed"` 的消息；`rejected` **单列**不混进失败率；`tool_error` 非空记 `executed_error` |
@@ -549,5 +549,9 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - `experiments/m0-calib/task3/trace.jsonl` → `TSR=1.0000`、`cost_total=0.1057`（agent 0.0927 / user 0.0077 / judge 0.0053）、`tool_calls=11`（executed_ok 11、rejected 0）、wall 43.31s。
 - `experiments/m0-calib/rest/trace.jsonl` → `TSR=0.7500`（46/67/99 成功、76 失败）、`cost_total=0.3646`（0.3039 / 0.0481 / 0.0127）、`tool_calls=31`（executed_ok 28、executed_error 3、rejected 0）、wall p50 50.32s / p90 55.85s。
 - 成本与 §5.12.2 的标定逐任务数字相加一致（0.105732+0.106837+0.062958+0.102888+0.091939 = 0.470354），说明指标层与记账层同源。
+
+**有意偏离官方的一处**（M-2，Evaluator 核验）：空集或全部被 infra 剔除时本模块给 `null`/`N/A`，官方 `AgentMetrics` 同输入给 `avg_reward=0.0`。理由是「没有可评估样本」≠「确实全错」。报告引用官方数字时必须声明该差异，不得把 `null` 与官方 `0.0` 混排在同一张表而不说明。
+
+**前置条件**：`compute_metrics` 的输入必须已过 `retail_lab.trace.validate_trace()`（V1–V14）；它只统计、不重复校验结构。P95 的代码路径保留但 `n≥100` 才启用（当前 smoke 样本 n=1–5，一律只报 p50/p90，M2 前补足）。
 
 **已知限制**：trace 里没有 `SimulationRun.duration`，wall 用消息时间差近似（不含 judge 时间，故比标定脚本报的 43.3s/56.9s 略小的差异属于口径差异）；`agent` 的写操作工具在 `rejected` 时同样计入 `tool_calls`（拒绝是模型行为的一部分，不是执行失败）。

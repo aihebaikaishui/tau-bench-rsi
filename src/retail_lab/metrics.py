@@ -41,7 +41,10 @@ UNMEASURED_JUDGE_METRICS: dict[str, str] = {
     "judge_flip_rate": "需冻结 judge 重评一遍才有翻转率（M1-3 档③，未测）",
 }
 
-VALID_LATENCY_NOTE = "n<100 不报 P95（样本不足，未报）"
+VALID_LATENCY_NOTE = (
+    "P95 的代码路径保留，但 n≥100 才启用（M0 的 smoke 样本 n=1–5，M2 前补足；"
+    "当前一律不报 P95，先报 p50/p90）"
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -123,7 +126,21 @@ def compute_metrics(
     k_values: Sequence[int] = (1, 3),
     latency_percentiles: Sequence[float] = (50, 90),
 ) -> dict:
-    """从一条 run 的 trace 记录计算指标（M0-5a 口径）。"""
+    """从一条 run 的 trace 记录计算指标（M0-5a 口径）。
+
+    前置条件：`records` **必须先过 `retail_lab.trace.validate_trace()`**（V1–V14）。
+    本函数只做统计，不重复做结构校验；喂进未校验的 trace 属于调用方错误。
+
+    **有意偏离官方的一处**（M-2，Evaluator 核验）：空集或全部被 infra 剔除时，
+    本函数给出 `null` / `N/A`（「不可测」），而官方 `AgentMetrics` 在同样输入上
+    给 `avg_reward=0.0`。原因是把「没有可评估样本」写成 0 会让 M1 报告把
+    「跑挂了」和「确实全错」混为一谈。**引用官方数字时必须在报告里声明这一差异**，
+    不得把本模块的 `null` 与官方 `0.0` 混排在同一张表里不做说明。
+
+    成本语义（M-3）：judge **0 次调用且 0 条断言评估** ⇒ judge 成本记 `0.0`
+    （确实没花 judge 的钱），tokens 记 `null`（没有数据）；只有「本该有 judge 数据
+    却缺失」（有调用但 `cost_usd` 为 null）才让 judge 成本与总价保持 `null`。
+    """
     run_meta = _run_meta(records)
     kinds = _bucket(records)
     rewards = kinds.get("reward", [])
@@ -176,7 +193,10 @@ def compute_metrics(
         pass_hat_ks[f"pass^{k}"] = (
             _mean(per_task_k)
             if per_task_k
-            else f"N/A（trial 数不足 k={k}，官方 pass_hat_k 会 raise，不得记 0）"
+            else (
+                f"N/A（trials<k 不报：官方 get_metrics_df 在管线里把 max_k 收紧到"
+                f" min trials，不 raise、也不记 0；本 run 有任务 trial 数 < k={k}）"
+            )
         )
         for task_id in present_tasks:
             n_trials = per_task[task_id]["n_trials"]
@@ -227,7 +247,13 @@ def compute_metrics(
             if role_msgs
             else None,
         }
-    cost_by_role["judge"] = _sum(_num(c.get("cost_usd")) for c in judge_calls)
+    # judge 成本：有调用就求和（单价缺失 ⇒ null）；完全没有 judge 活动 ⇒ 0.0（M-3）
+    if judge_calls:
+        cost_by_role["judge"] = _sum(_num(c.get("cost_usd")) for c in judge_calls)
+    elif not assertion_evals:
+        cost_by_role["judge"] = 0.0  # 无 judge 调用（该题无断言），成本确实为 0
+    else:
+        cost_by_role["judge"] = None  # 有断言评估却没有调用记录 ⇒ 数据缺失，不补 0
     tokens_by_role["judge"] = (
         {
             "input_tokens": sum(int(c.get("input_tokens") or 0) for c in judge_calls),

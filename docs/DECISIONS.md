@@ -90,3 +90,17 @@
 - 备选：① 整份 trace 入库（被否：几十 MB 级、行式 diff 无信息、会把仓库变成数据盘）；② 用 Git LFS 存 trace（被否：M0 阶段引入额外基础设施与配额依赖，且 LFS 指针本身不可读）；③ 只存压缩包 `trace.jsonl.gz`（被否：二进制 blob 同样不可 review，压缩后仍有 MB 级）。
 - 影响：`docs/DESIGN.md §5.10` 的证据计划改以 `frozen.json` + `finish.trace_sha256` 为准；`experiments/` 下只提交 `frozen.json`（以及将来少量汇总 `report.md`/`metrics.json`）。已提交的标定产物：`experiments/m0-calib/task3/frozen.json`、`experiments/m0-calib/rest/frozen.json`。
 - 状态：ACCEPTED
+
+## ADR-0010：汇率、预算上限与 run 参数外部化；`is_upstream_default` 三处同义
+
+- 日期：2026-11-24（M0-4 ④ 评审 MAJOR/MINOR 收口）
+- 背景：① `frozen.agent.is_upstream_default=true` 同时 `model="anthropic/zai.glm-5"`，而 judge 侧同名字段因「只换模型」是 `false` —— 同一个键两套语义，M1 报告会自相矛盾；② 预算上限、汇率被写进脚本常量，等于脚本替用户设限，且汇率变动会与 `docs/EXPERIMENTS.md` 的 ¥ 口径冲突；③ 本批标定的两个 run 没把 argv 落盘，证据只能引文档里的「命令模板」，不能逐字重放。
+- 决策：
+  1. `is_upstream_default` **保留键名，语义统一成「该角色的实现、模型与参数是否全部沿用上游默认」**，agent / user_simulator / judge 三处同名同义；换模型的角色一律 `false`，并补 `upstream_original` 记上游默认值（agent/user 取 `tau2/config.py:30-35` 的 `DEFAULT_LLM_AGENT`/`DEFAULT_LLM_USER`，judge 取 `config.py:49-50`）。
+  2. 汇率只从 `configs/fx.yaml` 读（`version` / `as_of` / `fx_cny_per_usd=7.25` / `source`），`frozen.budget.fx` 嵌它的版本号与文件 sha256；与 EXPERIMENTS 的 ¥0.75/任务、¥3.41、累计 ¥5.5 同一汇率。改汇率只升 `version`，不回溯改已冻结的 frozen。
+  3. 预算上限**不由脚本常量决定**：`run_trace.py --budget-cap-cny`（用户批准的 run 配置）传入，未传则 `cap_amount=null`、`cap_usd=null`，脚本不替用户设限。
+  4. `frozen.run` 记 `argv` / `command` / `cwd` / `python`，每条证据都能逐字重放；argv 不含密钥（key 只在环境变量里）。
+  5. `code` 块补 `project_status_sha256` / `project_status_excluded=["experiments/**"]` / `project_status_n`，让「只动了未跟踪文档」与「跑了未提交代码」可区分；`upstream.clone_date` 改名 `commit_committed_at`（它存的是上游 HEAD 的提交时间）。
+- 备选：① 把 `is_upstream_default` 拆成两个键（如 `model_is_default` + `impl_is_default`）（被否：M0 已入库的证据 schema 与 Reviewer 已复核的字段表要重构，收益不足以抵消改动面）；② 汇率留在 `pricing.yaml`（被否：价目表管 token 单价，汇率是另一类外部事实，混在一起会让 `price_table_version` 语义变宽）；③ 预算上限写默认 `20`（被否：默认值会让未来别的 run 继承一个用户没批过的上限）。
+- 影响：`docs/DESIGN.md §5.6` 已同步字段与语义；两份已入库的标定 `frozen.json` 是不可变证据，**不按新语义改写**，差异由 Evaluator 在 `docs/EXPERIMENTS.md` 加更正注记；`configs/fx.yaml` 成为汇率唯一来源。
+- 状态：ACCEPTED
