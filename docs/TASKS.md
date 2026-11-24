@@ -29,7 +29,7 @@
 |---|---|---|---|---|---|---|
 | M0-3a | 最小可跑环境：clone τ²-bench、`uv sync`、跑通 `tau2 run --help` | Dev | — | TODO | `upstream/`、`docs/M0-UPSTREAM.md` 环境段 | ① 贴 clone 的 commit 与 `uv sync` 结果；② `uv run tau2 run --help` 原始输出入库；③ 不写业务代码，只验证能跑 |
 | M0-1 | 锁定版本 + 核实 Retail 事实 + 假设核实表 | Dev | ← M0-3a | TODO | `docs/M0-UPSTREAM.md` | ① 40 位 commit + 日期；② 实测 Retail `tasks.json` 数、`split_tasks.json` 各划分 n、`retail_50.json` 条数与 sha256；③ 数据文件清单；④ 原生 Agent/Orchestrator/Environment/Evaluator 关键位置 `file:line` ≥5 处；⑤ 「假设 → 实际 → 差异 → 影响 → 是否走 PLAN_CHANGES」表（计划至少 6 处假设）；⑥ Reviewer 复核通过 |
-| M0-3b | 工程化：pyproject/uv.lock（path 依赖锁 commit）、`.env.example`、目录骨架、agent 注册入口 | Dev | ← M0-1 | TODO | `pyproject.toml`、`uv.lock`、`.env.example`、`README.md`、`scripts/run_tau2.py` | ① 干净环境按 README 安装成功，贴 `uv run python -c "import tau2"`；② 依赖锁定的 commit 与 M0-1 一致；③ `.env.example` 只含键名；④ 注册入口能在 parser 构造前注册自定义 agent（`--agent enhanced` 不报 invalid choice）；⑤ `git status` 无密钥/大文件 |
+| M0-3b | 工程化：pyproject/uv.lock（path 依赖锁 commit）、`.env.example`、目录骨架、agent 注册入口 | Dev | ← M0-1 | TODO | `pyproject.toml`、`uv.lock`、`.env.example`、`README.md`、`scripts/run_tau2.py` | ① 干净环境按 README 安装成功，贴 `uv run python -c "import tau2"`；② 依赖锁定的 commit 与 M0-1 一致；③ `.env.example` 只含键名；④ 注册入口能在 parser 构造前注册自定义 agent（`--agent enhanced` 不报 invalid choice）；⑤ `git status` 无密钥/大文件；⑥ **落盘约束**：`save_to` 默认落到 `upstream/tau2-bench/data/simulations/`（clone 不入库），`scripts/run_tau2.py` 必须显式设 `TAU2_DATA_DIR`（或 run 后把 `results.json`/trace 拷进 `experiments/`），并验证一次真实路径；否则 M1 无仓库内证据 |
 
 > 说明：原 M0-3 拆 a/b 以消掉「锁版本需要先能 clone+sync、而环境又依赖锁定版本」的依赖环（见 PLAN_CHANGES PC-001）。
 

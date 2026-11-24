@@ -122,3 +122,11 @@
 - **M4（Dev 分母三份文档互斥）已由 PM 定稿并同步**：Test 无 issue → 不设两套分母；Dev TSR 分母 30；失败分析基数 22（30−Smoke5−issue3）；敏感性表分母 27。已改 `docs/PLAN_CHANGES.md` PC-012 第 3 条、V2 §8.1、`docs/TASKS.md` M1-4。
 - MINOR 8（变更索引把实现约束冒充用户批准）：V2 §变更索引已按 `5e4b623` 修订，本次复核确认 §一/§8.5 审批列已改；未再动。
 - 待办：请 Reviewer 对当前版本（`5e4b623` 及本轮提交）出 PLAN-003 复审结论；若通过，M0 计划层收口，M0-4 解除「B1 前不开工」冻结。
+
+## 2026-11-24 M0-1 产出落文档：PC-003 更正 + 控制变量实测值（PM）
+
+- 依据：`docs/M0-UPSTREAM.md`（Dev，M0-1，2026-11-24）。
+- **PC-003 更正**：原文保留，加【2026-11-24 更正】——`frame_digest = sha256("\n".join(task_ids))`（`src/tau2/task_subsets/schema.py:23-25`），复算 `f05763b3…a88213` 与 manifest 一致、`tau2 tasks verify --name retail_50` exit 0，「digest 无法复现」不成立；顺带作废「含/不含 task 5 两版 TSR」。
+- **V2 §8.2**：新增「上游默认 → 本实验取值」表，12 行写实：seed 300→20261124、max_steps 200、max_errors 10、max_concurrency 3、workers 0、language en、agent/user `gpt-4.1-2025-04-14`→GLM-5、communicate judge `gpt-5.5`(low)、review_model `claude-opus-4-5` 不启用、NL judge `gpt-5.4-mini-2026-03-17`(low)→GLM-5 patch、num_trials 1→3。
+- **V2 §4.2**：两条命令模板补 `--domain retail --language en --seed 20261124`，并写明不写 domain/language 会展开成 9 语言×3 domain=450 槽位。
+- **TASKS M0-3b**：验收加第 ⑥ 条落盘约束——`save_to` 默认落 `upstream/tau2-bench/data/simulations/`（clone 不入库），`scripts/run_tau2.py` 必须显式 `TAU2_DATA_DIR` 或 run 后拷进 `experiments/`。

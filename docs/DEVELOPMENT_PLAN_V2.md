@@ -91,15 +91,18 @@
 
 ```bash
 # 冒烟（5 条显式 task_ids，全部来自 Dev，不在 retail_50 冻结子集内 → 必须 benchmark none）
-tau2 run --benchmark none --domain retail \
+tau2 run --benchmark none --domain retail --language en \
   --task-ids 3 46 67 76 99 \
-  --user-llm <网关模型名> --agent-llm <网关模型名> \
-  --workers 0
+  --seed 20261124 --workers 0 \
+  --user-llm <网关模型名> --agent-llm <网关模型名>
 
 # Test（完整 50 条，不给 task-ids；retail_50 冻结子集）
 tau2 run --benchmark text --domain retail --language en \
+  --seed 20261124 --workers 0 \
   --user-llm <网关模型名> --agent-llm <网关模型名>
 ```
+
+- **`--domain retail --language en` 必须显式写**（M0-1 实测）：`--benchmark text` 不给 domain/language 会展开成 **9 语言 × 3 domain = 450 个槽位**，不是 50 条。
 
 - **模式口径写死**：冒烟用 `--benchmark none`；Test 用 `--benchmark text`。`--benchmark text` 下 `--task-ids` 必须 ⊂ 冻结子集，否则报 `Requested task IDs are outside the frozen subset; use --benchmark none for custom tasks`（`src/tau2/runner/presets.py:288-294`）。冒烟 5 条不在 retail_50 内，**套 text 必失败**。
 - **两种模式默认 User Simulator 不同**（custom 默认 `gpt-4.1-2025-04-14`，released 默认 `gpt-5.5`），所以命令**必须显式 `--user-llm`**，并把该参数记入 §8.2 控制变量；漏写即不可比。
@@ -252,6 +255,23 @@ tau2 run --benchmark text --domain retail --language en \
 **【变更：补齐 + 规模表规则】**
 
 四组统一锁定：基础模型与全部推理参数（同一网关）、User Simulator 模型、Judge 模型与评估 Prompt、τ²-bench commit、任务 ID 集合与语言、业务库与政策、`max_steps` / 超时 / Token 预算、并发（`--workers 0`）、随机种子、trials、价格表版本。
+
+**上游默认 → 本实验取值（M0-1 实测，`docs/M0-UPSTREAM.md` §7.2；改任何一项都要写进 `frozen.json`）**：
+
+| 参数 | 上游默认 | 本实验取值 | 依据 |
+|---|---|---|---|
+| `seed` | **300** | `20261124` | 固定可复现；42 只是 retail_50 抽样种子，不是 run 种子 |
+| `max_steps` | 200 | 200（沿用） | `config.py:4`；改动单独记录 |
+| `max_errors` | 10 | 10（沿用） | `config.py:5` |
+| `max_concurrency` | 3 | 3（沿用；受网关并发限制可下调并记录） | `config.py:9` |
+| `workers` | 0 | 0 | 进程内 MCP/DB 约束 |
+| `language` | en | en | `zh` 等会替换 DB/任务内容，不可跨语言比 reward |
+| `agent-llm` | `gpt-4.1-2025-04-14` | GLM-5 网关 | 用户批准的模型后端 |
+| `user-llm` | `gpt-4.1-2025-04-14` | GLM-5 网关（**必须显式传**） | 两 benchmark 模式默认值不同 |
+| communicate judge | `gpt-5.5` + `reasoning_effort: low` | 不参与评分（Retail COMMUNICATE=0） | 仍会加载，成本计入但不计入 reward |
+| `review_model` | `claude-opus-4-5` | 不启用 | 仅上游人工复核用 |
+| NL-assertion judge | `gpt-5.4-mini-2026-03-17` + `reasoning_effort: low` | GLM-5（patch `config.py`，记 diff + sha256） | §4.3.1 |
+| `num_trials` | 1 | 开发 1 / 最终 ≥3 | §8.2 正文 |
 
 **逐项写死（缺一项即不可复核，V2-Evaluator M4）**：
 

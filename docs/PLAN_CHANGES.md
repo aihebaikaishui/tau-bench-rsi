@@ -34,6 +34,13 @@
 - `retail_50.json` 是按 `write_profile` 分层 + `seed=42` 从 base 114 抽的 **50** 条：与官方 train 重叠 **28**、与官方 test 重叠 **22**（28+22=50）。所以「50 条冻结」≠「官方 test」。
 - 官方 test 中 **task 5** 是上游 open issue（未认证即可查订单，工具本应报错）。Test 冻结**不剔除**，报告需单列含/不含该任务的 TSR。
 - `retail_50.json` 的 `frame.digest = f05763b3…` 用当前代码无法复现，冻结只以**文件 sha256** 为准，digest 仅作记录。
+
+**【2026-11-24 更正（保留原文不删）】** Dev 在 M0-1 实测推翻了「digest 无法复现」的判断：
+
+- `frame_digest` 的算法是 `sha256("\n".join(task_ids))`（`src/tau2/task_subsets/schema.py:23-25`），不是对整份 JSON 做哈希。
+- 复算得 `f05763b3…a88213`，与 `retail_50.json` 里记录的值**一致**；`tau2 tasks verify --name retail_50` 退出码 0。
+- 因此该条判断**不成立**：digest 可复现，冻结仍以文件 sha256 为准（两层校验同时成立，digest 可作二级校验）。
+- 同段「报告需单列含/不含 task 5 的 TSR」也已作废：task 5 在官方 test，不在 retail50 的 Test 50 内；issue 任务 4/5/7 全在 Dev，只作失败分析标注（见 TASKS M0-6 ⑧）。
 - 版本锁定：`retail/tasks.json` 最后修改 commit `01e812d1d1c4df6d8d2299bf175e482527112244`（2026-03-18）；`tasks.json` sha256 `8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8`；官方 split sha256 `ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20`；`retail_50` sha256 `dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be`。
 
 ### 两个方案（均已生成 PROVISIONAL，两两不相交、并集 114，`verify_splits.py` → ALL CHECKS PASSED）
