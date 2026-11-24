@@ -28,3 +28,13 @@
 - 理由：避免同时改同一文件、便于回滚与审核留痕。
 - 影响：Dev 每任务一个分支，Reviewer 按分支审。
 - 状态：ACCEPTED
+
+## ADR-0004 上游 τ²-bench 以「本地克隆 + gitignore 排除」引用，不用 submodule
+
+- 日期：2026-11-24
+- 背景：M0-1 需要在 `upstream/tau2-bench` 有可读源码与可跑 CLI 的锁定版本；实测该克隆 1.4G（含 `.uv-cache`、数据与示例），不可能进主仓。M0-3a 需明确「上游怎么引用」。
+- 决策：`upstream/` 整体写入 `.gitignore`，永不提交；上游版本只通过 40 位 commit SHA 锁定，SHA + clone 日期 + 复现命令记录在 `docs/M0-UPSTREAM.md`（M0-1 产出），并作为 `pyproject.toml` 的 uv path 依赖目标。`data/` 只提交我们自己的 `splits/`、`manifest`、`README`，官方原始数据集（`data/raw/`、`data/datasets/`、`data/tau2/`）一律忽略。
+- 备选：① git submodule（只提交 gitlink）；② 直接把上游 vendored 进主仓。
+- 理由：① 本项目明确不改上游业务代码（见 `docs/reviews/Dev.md` B2：只做包装脚本注册自定义 Agent，不 patch `registry.py`），锁一个 SHA 已足够审计；submodule 会把 `--recursive` 拉取、1.4G 克隆和 `.uv-cache` 污染成本加到每个 clone/CI 上，收益只是「gitlink 可见」，不划算。② vendored 会把 1.4G 和上游历史塞进我们的仓库，且每次同步产生巨大 diff。
+- 影响：新机器 / CI 首次使用需执行 README 里的 `git clone https://github.com/sierra-research/tau2-bench upstream/tau2-bench && git -C upstream/tau2-bench checkout <SHA>`；若 SHA 记录缺失，视为 M0-1 未完成。上游目录不参与 `git status`，不会误提交。
+- 状态：ACCEPTED
