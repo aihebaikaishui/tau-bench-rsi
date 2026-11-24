@@ -147,3 +147,4 @@
 - 来源：Evaluator 2026-11-24 转达 `docs/REVIEW.md:336`（Reviewer PLAN-003 复审 MINOR 5）。
 - TASKS M1-3 验收 ①–③ 补写：Tier② 缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`，cache miss 记 `cache_missing` 不得重调模型；Tier① 只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`）；Tier③ 翻转率分母按 assertion 数。
 - RISKS 新增 **R15**（缓存键粒度不足 → 假 0 差异，M1-3 前必修，owner Dev）；R14 因 EXPERIMENTS 划分节已改而关闭。
+- 追加：TASKS M0-4 验收补 ⑩⑪——trace 逐条落 `assertion_index` + 规范化 `trace_sha256`；证据需一条真实 dry-run trace 展示字段，且缺字段时 schema 校验报错（正反两例）。同步通知 Dev（M0-4 未开工，避免返工）。
