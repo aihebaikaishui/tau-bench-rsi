@@ -242,7 +242,11 @@ FIELD_TABLE: dict[str, dict[str, str]] = {
 
 # 枚举约束（MINOR：拼错枚举值会静默漏算 V11，故在 V3 里拦住）
 ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
-    ("run_meta", "group"): frozenset({"A", "B", "C", "D", "dry-run", "calibration"}),
+    # `A`/`B`/`C`/`D` 是实验组；`M1`–`M4` 是同一件事的里程碑写法（`docs/EXPERIMENTS.md`
+    # 的 M1-1 命令与命名约定都写 `--group M1`），两种都接受但不允许自造词。
+    ("run_meta", "group"): frozenset(
+        {"A", "B", "C", "D", "M1", "M2", "M3", "M4", "dry-run", "calibration"}
+    ),
     ("run_meta", "mode"): frozenset({"experiment", "dry-run"}),
     ("run_meta", "data_source"): frozenset({"upstream", "synthetic_fixture"}),
     ("message", "role"): frozenset({"user", "assistant", "tool"}),

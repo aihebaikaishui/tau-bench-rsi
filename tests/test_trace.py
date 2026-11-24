@@ -383,6 +383,15 @@ def test_enum_rejects_bad_group():
     assert _code(records) == "E-V3"
 
 
+def test_enum_accepts_milestone_group_notation():
+    """`docs/EXPERIMENTS.md` 的 M1-1 命令用 `--group M1`，里程碑写法必须过校验。"""
+    records = _load()
+    for value in ("M1", "M2", "M3", "M4", "A"):
+        records[0]["group"] = value
+        _rehash(records)
+        trace.validate_records(records)  # 不抛即通过
+
+
 def test_enum_rejects_bad_verdict_source():
     records = _load()
     _by_kind(records, "assertion_eval")[0]["verdict_source"] = "guessed"

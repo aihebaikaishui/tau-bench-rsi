@@ -201,7 +201,7 @@ experiments/<exp-id>/
 | `hash_spec` | string | 是 | 固定 `"sha256-canonical-lines-v1"` |
 | `run_id` | string | 是 | 全局唯一；建议 `YYYYMMDDTHHMMSSZ-<exp_id>-<8hex>` |
 | `exp_id` | string | 是 | 与 `configs/` 的实验配置 id 一致 |
-| `group` | string | 是 | `A` / `B` / `C` / `D`；dry-run 填 `"dry-run"`；成本标定填 `"calibration"`（**不进任何指标/报告**） |
+| `group` | string | 是 | 实验组 `A` / `B` / `C` / `D`（等价的里程碑写法 `M1`–`M4` 亦接受，`docs/EXPERIMENTS.md` 的 M1-1 命令用 `M1`）；dry-run 填 `"dry-run"`；成本标定填 `"calibration"`（**不进任何指标/报告**） |
 | `mode` | string | 是 | `"experiment"` \| `"dry-run"`；dry-run **不得**进入任何指标/报告 |
 | `data_source` | string | 是 | `"upstream"` \| `"synthetic_fixture"`；dry-run 用后者 |
 | `created_at` | string | 是 | ISO-8601 UTC，带 `Z` |
@@ -504,7 +504,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | V13 | 结算对账：`reward.agent_cost_usd`/`user_cost_usd` 若非 null，必须等于同题 `message` 记录按 role 汇总的 `cost_usd` 之和（±1e-9）；`run_end.cost_total_usd` 同理 | 报错 |
 | V14 | `judge_call.temperature` 与 `reasoning_effort` **至少一个非 null**（两者全 null 说明采样参数未知，M1-3 缓存键与复现失效） | 报 `E-V14` |
 
-**V3 附带枚举校验**：`run_meta.group` ∈ {`A`,`B`,`C`,`D`,`dry-run`,`calibration`}、`mode` ∈ {`experiment`,`dry-run`}、`data_source` ∈ {`upstream`,`synthetic_fixture`}、`message.role` ∈ {`user`,`assistant`,`tool`}、`message.actor` ∈ {`agent`,`user_simulator`,`environment`}、`assertion_eval.verdict_source` ∈ {`judge`,`cache`}、`error.kind` ∈ {`infrastructure_error`,`agent_error`,`simulation_error`,`judge_missing_assertion`,`schema_error`}。拼错枚举值会让 V11/V9 静默漏算（评审 MINOR）。
+**V3 附带枚举校验**：`run_meta.group` ∈ {`A`,`B`,`C`,`D`,`M1`–`M4`,`dry-run`,`calibration`}、`mode` ∈ {`experiment`,`dry-run`}、`data_source` ∈ {`upstream`,`synthetic_fixture`}、`message.role` ∈ {`user`,`assistant`,`tool`}、`message.actor` ∈ {`agent`,`user_simulator`,`environment`}、`assertion_eval.verdict_source` ∈ {`judge`,`cache`}、`error.kind` ∈ {`infrastructure_error`,`agent_error`,`simulation_error`,`judge_missing_assertion`,`schema_error`}。拼错枚举值会让 V11/V9 静默漏算（评审 MINOR）。
 
 ## 5.10 证据计划（M0-4 ⑪）
 
