@@ -48,7 +48,7 @@
 |---|---|---|---|---|---|---|
 | M0-2 | DSH 能力核实 + 工具执行归属 spike | Dev | —（不阻塞 M1） | TODO | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 若需付费调用，先按 Q5 获准，否则只做静态核实并如实标「未跑 demo」 |
 | M0-7 | 架构文档与首批 ADR | Dev | ← M0-1、M0-4 | TODO | `docs/DESIGN.md`、`docs/DECISIONS.md` | ① 架构图 + 模块边界（负责/不负责）+ Adapter 接口签名；② 新增 ADR ≥3 条，含背景/备选/理由/影响；③ 所有接口以锁定版本源码为准；④ DSH 相关部分如 M0-2 未完成，标为「待验证假设」，不写成事实 |
-| M0-8 | M0 汇总审查 + 启动报告 | Chief（报告）+ PM（汇总） | ← M0-1…M0-7 | TODO | 启动报告、`docs/REVIEW.md`、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② 风险与待确认问题逐条有负责人；③ 启动报告提交用户；④ 用户确认后才进 M1 |
+| M0-8 | M0 汇总审查 + 启动报告 | Chief（唯一负责人；PM 提供汇总输入） | ← M0-1…M0-7 | TODO | 启动报告、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② `docs/REVIEW.md` 只由 Reviewer 写结论，PM 与 Chief 只引用，不代写；③ 风险与待确认问题逐条有负责人；④ 启动报告提交用户；⑤ 用户确认后才进 M1 |
 
 ## 2. M0 关键路径与并行
 

@@ -43,3 +43,9 @@
 - 关键路径以 `docs/TASKS.md` §2 为准：M0-3a → M0-1 → M0-3b → M0-4 → M0-5b → M0-8（本文件 11-24 旧条目里的「M0-1 → M0-3」已被 PC-001 取代）。
 - 待用户拍板 5 项：Q1 模型与预算、Q4 Test 口径（A official40 / B retail50）、Q5 M0-2 付费额度、Q6 5pp 是否降级、Q7 消融范围（决定 600 / 1,080–2,850 条成本）。
 - 用户拍板前不派 M0 执行任务；当前里程碑仍为 **M0 启动（未验收）**。
+
+## 2026-11-24 启动报告事实修正（PM）
+
+- 按 Reviewer 复核（`docs/REVIEW.md` MAJOR 8）改正 `docs/STARTUP_REPORT.md:28`：`--benchmark text` 冻结集前 5 条 id 6/8/11/13/14 属 retail_50 测试集、落在官方 **train**（official40 的 dev/regression），不在官方 test。已独立核对 `data/splits/` 两套划分确认。
+- `docs/REVIEW.md` 入库（PLAN-001 结论：计划阶段不通过）。
+- TASKS M0-8 改为 Chief 单一负责人，`docs/REVIEW.md` 只由 Reviewer 写（消除与 AGENTS §3 的所有权冲突）。
