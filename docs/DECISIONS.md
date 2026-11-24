@@ -52,3 +52,16 @@
 - 理由：实验可比性依赖成本口径可复现；外置 + 版本号是同时满足「可审计」与「不改上游」的最小方案。
 - 影响：M0-4 的 `frozen.json` / trace schema 必须落 `price_table_version` 与 judge 调用级字段（模型 / prompt hash / tokens / 单价版本）；首次付费前须核对 AWS 官方价目页一次。
 - 状态：ACCEPTED（PM 2026-11-24 确认口径；字段表随 M0-4 落地）
+
+## ADR-0006 根项目用 uv path 依赖 + 显式 commit 断言锁上游；结果回拷 `experiments/`
+
+- 日期：2026-11-24（M0-3b）
+- 背景：M0-3b 要求「pyproject/uv.lock 用 path 依赖锁 commit」「`save_to` 默认落 `upstream/tau2-bench/data/simulations/`（clone 不入库），入口必须显式设 `TAU2_DATA_DIR` 或把结果拷进 `experiments/`，并验证一次真实路径」。同时 `src/tau2/cli.py:79-83` 的 `--agent` `choices` 在 parser 构造时求值，外部 agent 必须早于 parser 注册。
+- 决策：
+  1. `pyproject.toml` 以 `[tool.uv.sources] tau2 = { path = "upstream/tau2-bench", editable = true }` 引用上游；`uv.lock` 记录 `tau2 2.0.0` + `editable = "upstream/tau2-bench"`。
+  2. **uv.lock 对 path 依赖只锁版本、不锁 commit**，所以 commit 单独记在 `[tool.retail-lab.upstream] commit`，由 `src/retail_lab/upstream.py:ensure_locked()` 在每次入口启动时断言「HEAD == 锁定 commit 且工作树干净」，并配 `scripts/check_upstream.py` 与 `tests/test_entrypoint.py` 双重校验（测试里另写死一份 SHA 与 `docs/M0-UPSTREAM.md` 交叉）。
+  3. `TAU2_DATA_DIR` **不能**指向 `experiments/`：`src/tau2/utils/utils.py:17-25` 用它同时定位输入（`tau2/domains/...`）与输出（`data/simulations/`，`src/tau2/runner/batch.py:1226`）。故入口把它钉到 `upstream/tau2-bench/data` 绝对路径，run 结束后把新增 run 目录回拷 `experiments/<run_name>/`。
+  4. 自定义 Agent 注册集中在 `src/retail_lab/agents/__init__.py:register_all()`（幂等，先查后注册，避免 `src/tau2/registry.py:112` 起的重名 `ValueError`），由 `scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用；工厂签名按 `src/tau2/runner/build.py:166` 的调用方式接受 `tools`/`domain_policy`/`**kwargs`。
+- 备选：① 上游用 git submodule（ADR-0004 已否，1.4G）；② 只在 README 里写「记得用某个 commit」（被否：无法机检，漂移静默）；③ 把 `TAU2_DATA_DIR` 指到 `experiments/` 并复制一份数据进去（被否：33MB 数据入库、与冻结 sha 校验双份维护）；④ 用 `--save-to` 指向绝对路径（被否：`batch.py:1226` 是 `DATA_DIR / "simulations" / run_name`，绝对路径会被拼进 simulations 下，行为不可控）。
+- 影响：新机器需先 clone+checkout 上游才能 `uv sync`（README 第 1 步）；上游一旦被改（哪怕 judge patch）入口直接拒跑，必须先把 patch 登记进 `configs/patches/` 并让 M0-4 `frozen.json` 记 sha256。`uv.lock` 的 registry 指向 `mirrors.aliyun.com`（锁定时 pypi.org 不可达），换网络可用 `UV_DEFAULT_INDEX` 覆盖，哈希不变。
+- 状态：ACCEPTED

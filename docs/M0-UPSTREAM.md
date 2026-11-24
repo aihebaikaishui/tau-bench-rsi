@@ -24,7 +24,7 @@
 
 1. **`retail_50` 不是官方 test split**：官方 test 只有 40 条；我们的 Test 50 是从 114 条里分层抽的（22 条来自官方 test、28 条来自 train，`seed=42`）。报告里不能写「retail_50 与官方 test 一致」。
 2. **Retail 不支持 solo mode**：`src/tau2/domains/retail/environment.py:25-26` 直接 `raise ValueError("Retail domain does not support solo mode")`。
-3. **`--num-tasks 5` 是随机取样、不可复现**：冒烟必须用 `--task-ids`（PC-007 已定 `3,46,67,76,99`）。
+3. **`--num-tasks 5` 不可用于冒烟**：它是有序前缀切片（不是随机抽样，见 §1.3 注），取到哪 5 条随加载路径漂移；冒烟必须用 `--task-ids`（PC-007 已定 `3,46,67,76,99`，且仅 `--language en` 下有效）。
 
 ## 1. 锁定版本（M0-3a）
 
@@ -387,7 +387,69 @@ options:
 | `--workers` | 0 默认（本进程执行） | M1 固定 0 |
 | `--seed` | 300 默认 | 实验取 20261124（V2 §8.2） |
 
-> 注：`--num-tasks` 为随机取样不可复现（PC-007/PC-003 已记录），本实验不使用。
+> 注（2026-11-24 实测修正）：`--num-tasks` **不是随机取样**，而是对「当前 loader 载入的任务列表」做**前缀切片**——`src/tau2/runner/helpers.py:97` `tasks = tasks[:num_tasks]`、`src/tau2/runner/presets.py:302` `selected_ids = selected_ids[: template.num_tasks]`；`src/tau2/runner/batch.py:879` 的 `random.seed(config.seed)` 只用于生成 trial seed，不参与任务挑选。所以它对同一条命令是**可复现**的，真正的问题是**前缀取决于走哪条加载路径**，同一句 `--num-tasks 5` 在不同命令形态下取到的不是同一批任务：
+>
+> | 命令形态 | 加载人口 | `--num-tasks 5` 实际取到 |
+> |---|---|---|
+> | `--domain retail --num-tasks 5`（无 benchmark） | canonical `tasks.json` 114 条 | `0,1,2,3,4` |
+> | `--domain retail --language en --num-tasks 5` | 同上（en 即 canonical 源语言，不换包） | `0,1,2,3,4` |
+> | `--domain retail --language zh --num-tasks 5` | `multilingual/zh` 语言包 50 条（顺序=retail_50） | `6_zh_identity,8_zh_identity,11_zh_identity,13_zh_identity,14_zh_identity` |
+> | `--benchmark text --domain retail --language en --num-tasks 5` | benchmark 冻结 subset `retail_50`（顺序=retail_50） | `6,8,11,13,14` |
+>
+> 命令与输出（零模型调用，`_load_run_tasks` 只做加载）：
+>
+> ```bash
+> cd upstream/tau2-bench
+> UV_CACHE_DIR="$PWD/.uv-cache" uv run --no-sync python - <<'PY'
+> from tau2.data_model.simulation import TextRunConfig
+> from tau2.runner.batch import _load_run_tasks
+> for kw in [dict(), dict(language="en"), dict(language="zh"), dict(language="hi")]:
+>     cfg = TextRunConfig(agent="llm_agent", user="user_simulator", domain="retail", num_tasks=5, **kw)
+>     print(kw, [t.id for t in _load_run_tasks(cfg)])
+> PY
+> # {'num_tasks': 5}                      ['0','1','2','3','4']
+> # {'language': 'en', 'num_tasks': 5}    ['0','1','2','3','4']
+> # {'language': 'zh', 'num_tasks': 5}    ['6_zh_identity','8_zh_identity','11_zh_identity','13_zh_identity','14_zh_identity']
+> # {'language': 'hi', 'num_tasks': 5}    ['6_hi_identity', ...]
+> ```
+>
+> 同一套代码走 benchmark 路径时（`resolve_benchmark` 返回的 retail en cell）解析结果为
+> `task_ids=['6','8','11','13','14']`、`canonical_task_ids` 共 50 条（=retail_50 顺序），
+> 与 `_load_run_tasks` 再解析一致。
+>
+> **对 M1 的两条约束**：(1) 结论「禁用 `--num-tasks`」不变，但理由从「不可复现」改为「取的是有序前缀，不是代表性子集，且随加载路径漂移」；(2) `--task-ids` 里的裸 id（`3,46,67,76,99`）只在 `--language en`/canonical 人口下有效，切 `zh/hi` 后 id 带 `_<lang>_identity` 后缀，同一份冒烟 id 会直接报 `Not all tasks were found`（`src/tau2/runner/helpers.py:90-92`），故 M1 必须显式固定 `--language en`。
+
+#### 1.3.1 `--dry-run` 零成本编排验证（M0-3a 通过的实证）
+
+官方 help 明确 `--dry-run`「Resolve and display the run without provider calls or output writes」，因此它是**零模型调用**下唯一能证明「环境+数据+CLI 全链路可跑」的手段：
+
+```bash
+cd upstream/tau2-bench
+UV_CACHE_DIR="$PWD/.uv-cache" uv run --offline tau2 run \
+  --domain retail --task-ids 3 46 67 76 99 --dry-run
+# exit=0
+```
+
+解析结果（原始 JSON 节选，非改写）：
+
+```json
+{ "agent": "llm_agent", "llm_agent": "gpt-4.1-2025-04-14",
+  "user": "user_simulator", "llm_user": "gpt-4.1-2025-04-14",
+  "domain": "retail", "task_set_name": null, "task_split_name": "base",
+  "task_ids": ["3","46","67","76","99"], "num_trials": 1,
+  "max_steps": 200, "max_errors": 10, "max_concurrency": 3, "workers": 0,
+  "seed": 300, "language": "en", "benchmark": null, "save_to": null,
+  "communicate_scoring": {"scorer": "semantic",
+     "judge": {"model": "gpt-5.5", "prompt_version": "communicate-semantic-v1"}} }
+```
+
+三点结论：
+
+1. **5 个冒烟 id 全部被 task loader 接受**（`["3","46","67","76","99"]`，split 默认 `base`），说明 tasks/DB/policy 加载链路正常；
+2. **确实无副作用**：跑完 `data/simulations/` 未创建、`upstream/tau2-bench` `git status --porcelain` 为空；
+3. 默认编排值与本文件 §3/§4 记录一致（`max_steps=200`、`max_errors=10`、`max_concurrency=3`、`workers=0`、`seed=300`、`num_trials=1`），可作为 M0-4 入口实现时的对齐基准。
+
+> 该 dry-run 只验证「编排解析」，不验证 agent/user/evaluator 运行时；真正的零成本运行时验证仍要等 M1-1 用 mock LLM 或首条真实任务（见 §5）。
 
 ### 1.4 judge patch 记录（供 M0-4 `frozen.json` 引用）
 
@@ -537,7 +599,7 @@ EOF
 | # | 计划假设 | 实际（锁定 commit 实测） | 差异 | 影响 | 是否走 PLAN_CHANGES |
 |---|---|---|---|---|---|
 | A1 | Retail 官方冻结测试集为 50 任务（§8.1、§8.2「600 条轨迹」） | 官方 test=40；`retail_50` 是 114 条里的分层抽样（test 22 + train 28） | 数量来源与「官方冻结」措辞不符，但 **Test 50 本身成立** | Test 口径按 `retail_50` 冻结；报告不得写「等于官方 test」 | 已由 PC-006/PC-007 记录，无需再来 |
-| A2 | 冒烟 `--num-tasks 5`（§4.2 示例命令） | `--num-tasks` 存在，但为随机取样，不可复现 | 冒烟不可复现 | M1-1 必须用 `--task-ids 3,46,67,76,99` | 已由 PC-007 记录 |
+| A2 | 冒烟 `--num-tasks 5`（§4.2 示例命令） | `--num-tasks` 是**有序前缀切片**（`src/tau2/runner/helpers.py:97`），非随机抽样；前缀取决于加载路径：canonical/en → `0-4`，benchmark text / `--language zh` → retail_50 前 5 条 `6,8,11,13,14`（zh/hi 带 `_zh_identity` 后缀） | 命令形态不同即取到不同 5 条，且前缀不具代表性 | M1-1 必须用 `--task-ids 3,46,67,76,99` + 显式 `--language en` | 已由 PC-007 记录，理由按本行修正 |
 | A3 | §4.3 把 Communication Accuracy 列为结果指标 | Retail 114 条里 `COMMUNICATE` 从未进入 `reward_basis`（112 条 DB+NL_ASSERTION、2 条 DB） | Communication 不是结果层 | 只能作诊断，按是否非空分层给分母 | 已由 M0-5a 口径吸收 |
 | A4 | 自定义 Agent 可直接 `--agent enhanced` | `--agent` 的 choices 在 parser 构造时固化（`src/tau2/cli.py:82`），注册晚于 parser 即 invalid choice | 必须「先注册再构造 parser」 | M0-3b 提供 `scripts/run_tau2.py` 包装入口 | 否（设计层解决，写 ADR） |
 | A5 | 运行结果直接落到 `experiments/` | `--save-to` 实际写 `data/simulations/<save_to>/results.json`（`src/tau2/cli.py:160-164`） | 输出位置与目录规范不符 | M0-4 入口改为「直调 `run_simulation` + 自己写 trace」，不搬官方输出 | 否（设计层解决，写 ADR） |
@@ -552,4 +614,6 @@ EOF
 - `uv sync` 与 `uv run tau2 run --help`：**已完成**（§1.2，exit 0，300 行原始输出已入库）。
 - 未跑任何模型调用（全程零付费）；judge patch 只做静态 `git apply --check`，judge 真实调用未测。
 - 已知 issue 任务 4/5/7 的具体问题内容未细读，只记录文件与体积；M1 报告时按 M0-6 单列。
-- 语音/多语言相关（`tasks_voice.json`、`--benchmark voice`）不在本实验范围，未核实。
+- 语音相关（`tasks_voice.json`、`--benchmark voice`、audio 参数）不在本实验范围，未核实。
+- 多语言：只核实了「`--language zh/hi` 会把任务人口换成对应语言包的 50 条、id 带 `_<lang>_identity` 后缀」（§1.3 注），语言包的 prompt/persona 内容与质量未读；本实验固定 `--language en`。
+- 本机 uv 环境的两个沙箱变通（不改上游、不入库）：`UV_CACHE_DIR=$PWD/.uv-cache`（默认 `~/.cache/uv` 在沙箱外不可写）、`UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple`（`pypi.org`/`files.pythonhosted.org` 直连超时）。`uv sync` 成功后可用 `uv run --offline --no-sync` 复跑；`upstream/tau2-bench/.uv-cache`（约 700MB）与 `.uv-python` 是本地缓存，`upstream/` 不入库故不影响仓库体积。

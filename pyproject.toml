@@ -1,0 +1,34 @@
+[project]
+name = "retail-agent-evolution-lab"
+version = "0.1.0"
+description = "Retail Agent Evolution Lab：τ²-bench Retail 上的 A/B/C/D 四组渐进实验"
+requires-python = ">=3.12"
+dependencies = [
+    "tau2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/retail_lab"]
+
+# 上游锁定：`upstream/tau2-bench` 是 gitignore 的本地克隆（ADR-0004）。
+# uv.lock 对 path 依赖只锁版本、不锁 commit，所以 commit 单独记在这里，
+# 由 scripts/check_upstream.py 与 tests/test_entrypoint.py 断言（ADR-0006）。
+[tool.uv.sources]
+tau2 = { path = "upstream/tau2-bench", editable = true }
+
+[tool.retail-lab.upstream]
+repository = "https://github.com/sierra-research/tau2-bench"
+commit = "768f3d8fe8528b4f32a5096f9ed008ae50f48ead"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
