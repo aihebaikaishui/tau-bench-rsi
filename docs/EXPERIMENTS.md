@@ -278,6 +278,8 @@ ALL CHECKS PASSED
 | 命令 | `python scripts/run_trace.py --exp-id m0-calib-task3 --group calibration --task-ids 3 --allow-partial`；`python scripts/run_trace.py --exp-id m0-calib --group calibration --task-ids 3 46 67 76 99 --allow-partial`（`run_trace.py` 文档串记载；实际运行未把 argv 写进产物，逐字命令按此模板） |
 | trace_sha256 | task3 `b0bbeb9939b075dedc2f36645f04669c0bda7820cba610382207856886de9639`；rest `45e7d05d1497e81c0e140cc9618844c4753317bcb6687472682006ed5f063fba` |
 
+> **注记（2026-11-24，语义更正）**：已入库的 `experiments/m0-calib/*/frozen.json` 里 `agent.is_upstream_default` 与 `user_simulator.is_upstream_default` 为 `true`，那是**旧语义**（当时按「实现类是否上游 `llm_agent`/`user_simulator`」取值），实际模型是 `anthropic/zai.glm-5`、judge 也做了运行时覆盖。新语义定为「实现 + 模型 + 参数**全部**沿用上游默认才为 true」，未来 run 遇任何模型/参数覆盖一律置 `false`。已入库 frozen 是不可变证据，**不修改**，仅在此加注记；引用旧 run 的判官/模型字段时以上表为准。
+
 ### 2. 单任务实测（USD，线性插值分位数）
 
 | task | reward | agent | user_sim | judge | 合计 | assistant 轮 | 工具调用 |
@@ -305,6 +307,7 @@ ALL CHECKS PASSED
 | 大 + D 迭代 | 大 + D0–D3 三轮进化 × 50 × 3 轮 | 3,000 | 282.3 | 367.0 |
 
 - 消融 12 配置 = B0–B4(5) + C0–C2(3) + D0–D3(4)。
+- **脚注**：标定样本是 n=5、单 trial、且含高复杂度任务 `3`（12 个金标动作），所以 per successful task `$0.1176` 只作**上限参考**，不得进入正式预算公式；正式预算一律用 mean $0.0941/任务 × 轨迹数 × 1.3。
 - 与 Chief 口径的换算：600 条 × 0.0941 = $56.46 ≈ $56.5；×1.3 = $73.4 ≈ $73.5；12 配置全 3 trials 为 1,800 条 = $169.4，加上主对照 600 条即「大」档 $225.8（约主对照的 4 倍，落在 3–5 倍区间内）。
 - 不含：重试（`max_retries`）、communicate_checks 的 semantic judge、人工标注人力、网关失败重跑。**未授权前不得据此支出。**
 
