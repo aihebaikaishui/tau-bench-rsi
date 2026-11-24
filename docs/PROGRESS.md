@@ -234,3 +234,11 @@
 - 依据：Reviewer 对 `e639f57` 复核：**0 BLOCKER / 0 MAJOR / 1 MINOR**，HEAD `e639f57`，79 tests 通过。
 - TASKS M0-4 状态：**REVIEW 通过**，但**不得提前置 DONE**——④ 的真 run 证据要等 5 条 smoke 标定（`--group m0-calib`）产出，⑥ 首冒烟仍等 M1-1。
 - M1 口径新增（写进 TASKS M1-4）：当前 `group="calibration"` 与 `mode="experiment"` 可同时成立且无校验，因此**汇总脚本必须按 `group` 过滤，`m0-calib` 的 run 一律不进指标与报告**；验收句式「给定含 calibration 与 experiment 混合的 run 列表，汇总输出里 calibration 计数为 0」。
+
+## 2026-11-24 成本标定实测与 M0-4 ④ 证据（PM）
+
+- M0-4 ④ 证据已就位：`experiments/m0-calib/task3|rest`，`validate_trace` 均 OK（trace sha `b0bbeb99…` / `45e7d05d…`）；5 条 smoke 中 4 条 `reward=1.0`，task 76 = 0（`user_stop`，非 infra）。**Reviewer 复核结论出来前 M0-4 保持 REVIEW 通过、不置 DONE**。
+- 单任务成本实测（`experiments/m0-calib/`，n=5）：mean **$0.0941**、P50 $0.1029、P90 $0.1064、合计 **$0.4704（≈¥3.4）**；相对 Dev 原估算 $0.0445 为 **2.1×**。M0 额度已用约 **¥4.7 / ¥20**（含此前两次失败 run）。
+- PC-004 追加「估算 vs 实测」对照表，明确**报批一律用 $0.0941**，并保留「×≥1.3 安全系数」；总量数字仍以 Evaluator 的 `docs/EXPERIMENTS.md` 三档规模表为准，PM 不另算。
+- QA 新增 **Q15**（估算 vs 实测 2.1×），状态 ANSWERED。
+- M0 剩余：M0-5b、M0-7、M0-2（可选）、M0-8；M0 收口报告等 ④ 复核完再动。
