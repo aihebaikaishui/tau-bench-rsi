@@ -490,7 +490,7 @@ benchmark 模式强制 `workers>=1`（`src/tau2/runner/cli.py:284-296`，`DEFAUL
 **关键取舍**
 
 1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
-2. **判分参数沿用上游默认 `{"reasoning_effort": "low"}`，不改 `temperature`**（V2 §4.3.1 / TASKS M0-4 ⑤）：只换模型、不动判分参数，才能把差异全部归因到 judge 模型而非解码设置。网关不认识 `reasoning_effort` 会静默忽略（实测不报错），整份入参照记进 `judge_record()["args"]`。**代价**：judge 行为仍与原论文的 GPT-5-mini 设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
+2. **判分参数沿用上游默认 `{"reasoning_effort": "low"}`，不改 `temperature`**（V2 §4.3.1 / TASKS M0-4 ⑤）：只换模型、不动判分参数，才能把差异全部归因到 judge 模型而非解码设置。网关**接受**该字段（带上它调用成功、不报错）；但网关是否真的按它生效无法观测，故只敢说「接受」不敢说「生效」，整份入参照记进 `judge_record()["args"]`，供 M1 报告如实注明。**代价**：judge 行为仍与原论文的 GPT-5-mini 设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，不与官方榜单分数直接横比。
 3. **验证状态**：机制证据见 `tests/test_judge.py`（覆盖两处模块常量、`generate` 包装幂等/可卸载、围栏剥离、未覆盖即拒跑、门禁脏树/commit 漂移回归）；真实调用见下。
 
 **真实调用证据（2026-11-24，1 次调用）**

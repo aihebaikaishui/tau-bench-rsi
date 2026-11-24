@@ -236,7 +236,27 @@ FIELD_TABLE: dict[str, dict[str, str]] = {
         "tokens_by_role": "obj",
         "cost_by_role_usd": "obj",
         "cost_total_usd": "num?",
+        "price_table_version": "str",
     },
+}
+
+# 枚举约束（MINOR：拼错枚举值会静默漏算 V11，故在 V3 里拦住）
+ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
+    ("run_meta", "group"): frozenset({"A", "B", "C", "D", "dry-run", "calibration"}),
+    ("run_meta", "mode"): frozenset({"experiment", "dry-run"}),
+    ("run_meta", "data_source"): frozenset({"upstream", "synthetic_fixture"}),
+    ("message", "role"): frozenset({"user", "assistant", "tool"}),
+    ("message", "actor"): frozenset({"agent", "user_simulator", "environment"}),
+    ("assertion_eval", "verdict_source"): frozenset({"judge", "cache"}),
+    ("error", "kind"): frozenset(
+        {
+            "infrastructure_error",
+            "agent_error",
+            "simulation_error",
+            "judge_missing_assertion",
+            "schema_error",
+        }
+    ),
 }
 
 
@@ -300,6 +320,12 @@ def check_fields(record: dict, index: int) -> None:
             raise TraceValidationError(
                 "E-V3", path, f"类型错误：期望 {type_spec}，实际 {type(record[field]).__name__}"
             )
+        allowed = ENUM_FIELDS.get((kind, field))
+        if allowed is not None and not (record[field] is None and type_spec.endswith("?")):
+            if record[field] not in allowed:
+                raise TraceValidationError(
+                    "E-V3", path, f"枚举值非法：{record[field]!r}，允许 {sorted(allowed)}"
+                )
 
 
 def _require(record: dict, field: str, index: int, code: str = "E-V3") -> Any:
@@ -532,6 +558,30 @@ def check_v11(records: list[dict]) -> None:
             )
 
     run_meta, run_end = records[0], records[-1]
+
+    # 期望集合 = task_ids × range(num_trials)：必须逐 key 对上，不能只比总数
+    # （否则串 run、task_id 拼错、丢一题换一题都能静默通过，M0-5a 会少算 TSR 分母）
+    expected_keys = {
+        (str(task_id), trial)
+        for task_id in run_meta["task_ids"]
+        for trial in range(int(run_meta["num_trials"]))
+    }
+    actual_keys = set(rewards) | set(infra)
+    missing = sorted(expected_keys - actual_keys)
+    extra = sorted(actual_keys - expected_keys)
+    if missing:
+        raise TraceValidationError(
+            "E-V11",
+            "task,trial",
+            f"缺少 {len(missing)} 个 trial 的 reward/infra 记录，首个 {missing[0]}",
+        )
+    if extra:
+        raise TraceValidationError(
+            "E-V11",
+            "task,trial",
+            f"多出 {len(extra)} 个不在 task_ids×num_trials 内，首个 {extra[0]}",
+        )
+
     expected = len(run_meta["task_ids"]) * run_meta["num_trials"]
     n_reward = sum(rewards.values())
     n_infra = sum(infra.values())
@@ -587,6 +637,23 @@ def check_v12(records: list[dict]) -> None:
         if dangling:
             raise TraceValidationError(
                 "E-V12", f"task_id={key[0]} trial={key[1]}", f"tool 消息指向不存在的 tool_call：{sorted(dangling)}"
+            )
+
+
+def check_v14(records: list[dict]) -> None:
+    """V14：`judge_call` 的 `temperature` 与 `reasoning_effort` 至少一个非 null。
+
+    DESIGN §5.5.3：两者都为 null 说明「不知道 judge 用什么采样参数」，
+    这种记录会让 M1-3 的缓存键与复现失效，故直接拒绝。
+    """
+    for index, record in enumerate(records):
+        if record.get("record_kind") != "judge_call":
+            continue
+        if record.get("temperature") is None and record.get("reasoning_effort") is None:
+            raise TraceValidationError(
+                "E-V14",
+                _loc(record, index),
+                "temperature 与 reasoning_effort 不能同时为 null",
             )
 
 
@@ -649,6 +716,7 @@ def validate_records(records: list[dict], frozen: dict | None = None) -> dict:
     check_v11(records)
     check_v12(records)
     check_v13(records)
+    check_v14(records)
     run_meta = records[0]
     return {
         "n_records": len(records),

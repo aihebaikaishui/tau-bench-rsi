@@ -544,6 +544,7 @@ def make_run_end(*, records: list[dict], pricing: dict, cost_by_role: dict, toke
         "tokens_by_role": tokens_by_role,
         "cost_by_role_usd": cost_by_role,
         "cost_total_usd": sum(totals) if all(v is not None for v in totals) else None,
+        "price_table_version": pricing["version"],
     }
 
 
@@ -630,7 +631,7 @@ def _check_subset(task_ids: list[str], subset: str, *, allow_partial: bool) -> N
         raise SystemExit(2)
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="生成 trace.jsonl + frozen.json（M0-4 ④）")
     parser.add_argument("--exp-id", required=True)
     parser.add_argument("--group", default="dry-run")
@@ -659,7 +660,11 @@ def main(argv: list[str] | None = None) -> int:
         help=f"允许 task_ids 少于 {DEFAULT_SUBSET} 全量（成本标定/冒烟用，不得当 Test 结果报）",
     )
     parser.add_argument("--output", type=Path, default=None)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
 
     if args.mode == "experiment" and args.group == "dry-run":
         raise SystemExit("mode=experiment 时 --group 不能是 dry-run")

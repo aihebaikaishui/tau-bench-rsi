@@ -300,3 +300,108 @@ def test_cli_reports_error_code_and_exits_nonzero(tmp_path):
     assert proc.returncode == 1
     # tau2 导入日志也走 stderr，只断言最后一行是我们的错误码
     assert proc.stderr.strip().splitlines()[-1].startswith("E-V3:")
+
+
+# --------------------------------------------------------------------------- #
+# 评审 MAJOR（2026-11-24 复核）：V11 必须是集合语义，不能只比总数
+# --------------------------------------------------------------------------- #
+
+
+def test_v11_rejects_task_id_outside_run_meta():
+    """把任务级记录的 task_id 改成 999（总数不变）必须报 E-V11。"""
+    records = _load()
+    for record in records[1:-1]:
+        if "task_id" in record:
+            record["task_id"] = "999"
+    _rehash(records)
+    assert _code(records) == "E-V11"
+
+
+def test_v11_rejects_missing_trial():
+    """num_trials=2 但只给了 trial 0 的记录：总数不足，集合也不足。"""
+    records = _load()
+    records[0]["num_trials"] = 2
+    _rehash(records)
+    assert _code(records) == "E-V11"
+
+
+def test_v11_rejects_extra_key_swapped_for_missing():
+    """丢一题换一题（总数不变，集合不同）必须报 E-V11。"""
+    records = _load()
+    records[0]["task_ids"] = ["6", "7"]
+    records[0]["num_trials"] = 1
+    records[-1]["n_simulations"] = 2
+    _rehash(records)
+    assert _code(records) == "E-V11"
+
+
+def test_v11_rejects_two_trials_same_key():
+    """同一 (task_id, trial) 出两条 reward 必须报 E-V11。"""
+    records = _load()
+    reward = _by_kind(records, "reward")[0]
+    duplicate = dict(reward)
+    records.insert(len(records) - 1, duplicate)
+    records[-1]["n_scored"] = 2
+    records[-1]["n_simulations"] = 2
+    records[0]["num_trials"] = 2
+    _rehash(records)
+    # trial 仍是 0，缺 trial 1 → 集合报错（无论缺/多，都是 E-V11）
+    assert _code(records) == "E-V11"
+
+
+# --------------------------------------------------------------------------- #
+# 评审 MINOR：字段表与枚举
+# --------------------------------------------------------------------------- #
+
+
+def test_run_end_requires_price_table_version():
+    records = _load()
+    del records[-1]["price_table_version"]
+    _rehash(records)
+    assert _code(records) == "E-V3"
+
+
+def test_enum_rejects_bad_message_role():
+    records = _load()
+    message = _by_kind(records, "message")[0]
+    message["role"] = "assistent"
+    _rehash(records)
+    assert _code(records) == "E-V3"
+
+
+def test_enum_rejects_bad_error_kind():
+    records = _load("trace_infra.jsonl")
+    _by_kind(records, "error")[0]["kind"] = "infra_error"
+    _rehash(records)
+    assert _code(records) == "E-V3"
+
+
+def test_enum_rejects_bad_group():
+    records = _load()
+    records[0]["group"] = "X"
+    _rehash(records)
+    assert _code(records) == "E-V3"
+
+
+def test_enum_rejects_bad_verdict_source():
+    records = _load()
+    _by_kind(records, "assertion_eval")[0]["verdict_source"] = "guessed"
+    _rehash(records)
+    assert _code(records) == "E-V3"
+
+
+def test_v14_rejects_judge_call_without_sampling_params():
+    records = _load()
+    call = _by_kind(records, "judge_call")[0]
+    call["temperature"] = None
+    call["reasoning_effort"] = None
+    _rehash(records)
+    assert _code(records) == "E-V14"
+
+
+def test_v14_allows_reasoning_effort_only():
+    records = _load()
+    call = _by_kind(records, "judge_call")[0]
+    assert call["temperature"] is None
+    assert call["reasoning_effort"] == "low"
+    trace.validate_records(records)  # 不抛

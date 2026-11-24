@@ -447,3 +447,79 @@ def test_cli_rejects_dry_run_mode(rt, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         rt.main(["--exp-id", "x", "--task-ids", "6", "--mode", "dry-run"])
     assert "dry-run" in str(exc.value)
+
+
+def test_subset_gate_rejects_sha_drift(rt, monkeypatch, tmp_path):
+    """subset 内容变了（sha256 与 text.json 冻结值不符）→ 退出码 2，按上游约定要换新 subset 名。"""
+    root = tmp_path / "upstream"
+    subset_dir = root / "data" / "tau2" / "task_subsets"
+    subset_dir.mkdir(parents=True)
+    (subset_dir / "retail_50.json").write_text(
+        json.dumps({"task_ids": [str(i) for i in range(50)]}), encoding="utf-8"
+    )
+    manifest_dir = root / "data" / "tau2" / "benchmarks"
+    manifest_dir.mkdir(parents=True)
+    (manifest_dir / "text.json").write_text(
+        json.dumps({"task_subsets": {"retail": {"name": "retail_50", "sha256": "0" * 64}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rt, "UPSTREAM_DIR", root)
+    with pytest.raises(SystemExit) as exc:
+        rt._check_subset(["6"], "retail_50", allow_partial=True)
+    assert exc.value.code == 2
+
+
+def test_subset_gate_accepts_frozen_sha(rt, monkeypatch, tmp_path):
+    """sha256 与冻结值一致时放行。"""
+    import hashlib
+
+    root = tmp_path / "upstream"
+    subset_dir = root / "data" / "tau2" / "task_subsets"
+    subset_dir.mkdir(parents=True)
+    payload = json.dumps({"task_ids": [str(i) for i in range(50)]}).encode()
+    (subset_dir / "retail_50.json").write_bytes(payload)
+    manifest_dir = root / "data" / "tau2" / "benchmarks"
+    manifest_dir.mkdir(parents=True)
+    (manifest_dir / "text.json").write_text(
+        json.dumps(
+            {
+                "task_subsets": {
+                    "retail": {"name": "retail_50", "sha256": hashlib.sha256(payload).hexdigest()}
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rt, "UPSTREAM_DIR", root)
+    rt._check_subset(["6"], "retail_50", allow_partial=True)  # 不抛
+
+
+def test_max_steps_defaults_to_locked_200(rt, monkeypatch, tmp_path):
+    """--max-steps 默认沿用 V2 §8.2 / 上游 config.py:4 的 200，不是上游旧默认 100。"""
+    captured: dict = {}
+
+    def fake_build_frozen(**kwargs):
+        captured.update(kwargs)
+        raise SystemExit("captured")
+
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    monkeypatch.setattr(rt, "_check_subset", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "load_pricing", lambda: {"version": "x", "models": {}})
+    monkeypatch.setattr(judge_mod, "apply_judge_override", lambda *a, **k: {})
+    monkeypatch.setattr(judge_mod, "require_judge_override", lambda: None)
+    monkeypatch.setattr(rt, "build_frozen", fake_build_frozen)
+    with pytest.raises(SystemExit):
+        rt.main(
+            [
+                "--exp-id",
+                "x",
+                "--group",
+                "g",
+                "--task-ids",
+                "6",
+                "--allow-partial",
+                "--output",
+                str(tmp_path / "out"),
+            ]
+        )
+    assert captured["max_steps"] == 200

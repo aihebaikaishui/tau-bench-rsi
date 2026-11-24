@@ -107,7 +107,7 @@ experiments/<exp-id>/
 | `hash_spec` | string | 是 | 固定 `"sha256-canonical-lines-v1"` |
 | `run_id` | string | 是 | 全局唯一；建议 `YYYYMMDDTHHMMSSZ-<exp_id>-<8hex>` |
 | `exp_id` | string | 是 | 与 `configs/` 的实验配置 id 一致 |
-| `group` | string | 是 | `A` / `B` / `C` / `D`；dry-run 填 `"dry-run"` |
+| `group` | string | 是 | `A` / `B` / `C` / `D`；dry-run 填 `"dry-run"`；成本标定填 `"calibration"`（**不进任何指标/报告**） |
 | `mode` | string | 是 | `"experiment"` \| `"dry-run"`；dry-run **不得**进入任何指标/报告 |
 | `data_source` | string | 是 | `"upstream"` \| `"synthetic_fixture"`；dry-run 用后者 |
 | `created_at` | string | 是 | ISO-8601 UTC，带 `Z` |
@@ -176,6 +176,8 @@ experiments/<exp-id>/
 ### 5.5.4 `assertion_eval`
 
 每题 1–4 条（retail 实测：114 题中仅 40 题有 nl_assertions；分布 0 条 74 / 1 条 25 / 2 条 10 / 3 条 4 / 4 条 1）。对应上游 `NLAssertionCheck`（`simulation.py:382`）逐条展开。
+
+> 另有 §5.4 公共字段 `record_kind` / `run_id`（`_COMMON` 统一要求、V7 检查非空），下表不再重复列。
 
 | 字段 | 类型 | 必填 | 缺失值 / 约束语义 |
 |---|---|---|---|
@@ -374,7 +376,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | # | 规则 | 违反时 |
 |---|---|---|
 | V1 | 第 1 行是 `run_meta`，最后 1 行是 `run_end`，各恰好 1 条 | `schema_error` |
-| V2 | 重算 `trace_sha256`（剔除自身）== `run_meta.trace_sha256` == `frozen.finish.trace_sha256`；`run_meta.frozen_sha256` == 重算 `canonical(frozen)` | 报错 |
+| V2 | 重算 `trace_sha256`（剔除自身）== `run_meta.trace_sha256`；若传了 `frozen`：`frozen.finish.trace_sha256` 与 `frozen_sha256` 也须一致。**`finish=null`（run 未收尾）时跳过 finish 侧比对**——两阶段写入中间态本来就还没有 finish，这是有意为之，不是漏检 | 报错 |
 | V3 | 必填字段缺失或类型错（按 §5.5 表） | 报错并列出字段路径 |
 | V3′ | **优先级**：`assertion_eval` 缺 `assertion_index` 一律报 `E-V3`；V5 只在字段存在但越界/重复时报（评审 MINOR 口径冲突） | 报 `E-V3` |
 | V4 | 每条 `message` 的 `(task_id, trial, turn_idx)` 唯一且连续 0..N-1 | 报错 |
@@ -384,9 +386,12 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | V8 | **只对「实际进入评估」的 trial**（有 `reward` 且 `evaluated=true`，即 `termination_reason ∈ {"agent_stop","user_stop"}`）：`n(assertion_eval) + n(missing_assertion_indices) == len(nl_assertions)`；**无** `nl_assertions` 的题（74/114）允许 0 条且不要求 `missing`。`evaluated=false` 的 trial（max_steps/timeout/too_many_errors/…）不跑 V8——它们由 V11 管，否则只要有断言就必报错（评审 MAJOR-2 会从后门回来） | 报错 |
 | V9 | `cost_usd != null` ⇒ `price_table_version != null` 且与 frozen 一致 | 报错 |
 | V10 | dry-run（`mode="dry-run"`）的 `run_meta.data_source` 必须是 `"synthetic_fixture"`（`data_source` 只在 `run_meta`，不逐条比对——原稿「不得含 upstream 任务结果」不可实现） | 报错 |
-| V11 | 每个 `(task_id, trial)` 恰有一条 `reward`（无论 `evaluated` 真假）或一条 `error(kind="infrastructure_error")`（互斥，不得两者都有/都无）；`run_end.n_scored == #reward`、`n_not_evaluated == #reward(evaluated=false)`、`n_infra_error == #infrastructure_error`，且 `n_scored + n_infra_error == len(task_ids) × num_trials` | 报错 |
+| V11 | **集合语义**：期望集合 = `task_ids × range(num_trials)`，实际集合 = `reward` 的 `(task_id,trial)` ∪ `infrastructure_error` 的 `(task_id,trial)`，两者必须**完全相等**（缺 key / 多 key / 串 run / task_id 拼错都报错，不能只比总数）；每个 key 恰一条 `reward`（无论 `evaluated` 真假）或一条 `error(kind="infrastructure_error")`（互斥，不得两者都有/都无）；`run_end.n_scored == #reward`、`n_not_evaluated == #reward(evaluated=false)`、`n_infra_error == #infrastructure_error`，且 `n_scored + n_infra_error == len(task_ids) × num_trials` | 报错 |
 | V12 | 同一 `(task_id, trial)` 内 `tool_call_id` 唯一；同一 `tool_call_id` 的 tool 消息恰好 1 条；`message.tool_calls[].id` 与对应 tool 消息的 `tool_call_id` 一一配对（悬空/重复都报错） | 报错 |
 | V13 | 结算对账：`reward.agent_cost_usd`/`user_cost_usd` 若非 null，必须等于同题 `message` 记录按 role 汇总的 `cost_usd` 之和（±1e-9）；`run_end.cost_total_usd` 同理 | 报错 |
+| V14 | `judge_call.temperature` 与 `reasoning_effort` **至少一个非 null**（两者全 null 说明采样参数未知，M1-3 缓存键与复现失效） | 报 `E-V14` |
+
+**V3 附带枚举校验**：`run_meta.group` ∈ {`A`,`B`,`C`,`D`,`dry-run`,`calibration`}、`mode` ∈ {`experiment`,`dry-run`}、`data_source` ∈ {`upstream`,`synthetic_fixture`}、`message.role` ∈ {`user`,`assistant`,`tool`}、`message.actor` ∈ {`agent`,`user_simulator`,`environment`}、`assertion_eval.verdict_source` ∈ {`judge`,`cache`}、`error.kind` ∈ {`infrastructure_error`,`agent_error`,`simulation_error`,`judge_missing_assertion`,`schema_error`}。拼错枚举值会让 V11/V9 静默漏算（评审 MINOR）。
 
 ## 5.10 证据计划（M0-4 ⑪）
 
@@ -456,7 +461,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 | generate 包装 | 剥 ```json 围栏（上游 `evaluator_nl_assertions.py:123` 直接 `json.loads`）＋逐次记账（`response_model`/tokens/`upstream_cost_usd`/`fence_stripped`/`prompt_sha256`）；幂等且可卸载 |
 | 记录补全 | `judge_record()` 带 `revision`（网关回传或 `unknown`，**不编造**）与 `prompt_sha256`（首次调用的 system prompt canonical sha256；未调用为 null） |
 | worker 传播 | benchmark 模式强制 `workers>=1`（`cli.py:284-296`）→ `controller.py:375-389` 起独立解释器；`run_tau2.py` 把 `scripts/judge_boot` 前插 `PYTHONPATH` 并设 `KARE_JUDGE_CONFIG`，`sitecustomize.py` 在子进程里 `apply_judge_override()`；无该 env 时什么都不做 |
-| 子进程失败策略 | `KARE_JUDGE_CONFIG` 非法或 `retail_lab` 不可导入 → 直接抛错（`RuntimeError`），不允许 worker 静默用上游默认 judge |
+| 子进程失败策略 | `KARE_JUDGE_CONFIG` 非法、非 JSON object、`retail_lab` 不可导入、`apply_judge_override()` 抛错 → 写 stderr 后 **`os._exit(78)`**（`EX_CONFIG`）。**不能靠 `raise`**：CPython 的 `site.execsitecustomize()` 会吞异常，进程照样 rc=0 跑下去（2026-11-24 实测），那等于静默回落到上游默认 judge |
 | 入口 | `scripts/run_tau2.py` 在 `tau2.cli.main()` 之前调用，并 `require_judge_override()` 兜底（未覆盖即失败） |
 | 门禁失败退出码 | `run_tau2.py` 返回 2（与 `check_upstream.py` 一致） |
 

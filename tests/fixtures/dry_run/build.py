@@ -155,6 +155,7 @@ def _scored_records() -> list[dict]:
             },
             "cost_by_role_usd": {"agent": 0.1, "user_simulator": 0.2, "judge": 0.05},
             "cost_total_usd": 0.35,
+            "price_table_version": PRICE_VERSION,
         },
     ]
     return _finalize(records)
@@ -186,6 +187,7 @@ def _infra_records() -> list[dict]:
             "tokens_by_role": {"agent": None, "user_simulator": None, "judge": None},
             "cost_by_role_usd": {"agent": None, "user_simulator": None, "judge": None},
             "cost_total_usd": None,
+            "price_table_version": PRICE_VERSION,
         },
     ]
     return _finalize(records)
