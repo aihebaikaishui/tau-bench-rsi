@@ -282,7 +282,7 @@ def main() -> None:
             "strata": {tid: strata[tid] for tid in ids},
             "known_issue_tasks": [tid for tid in ids if tid in known_issue],
         }
-        if name in ("dev", "regression", "holdout", "test"):
+        if name in ("dev", "regression", "holdout", "test", "smoke"):
             payload["status"] = "FROZEN" if args.frame == "retail50" else cfg["status"]
         if name == "dev" and cfg["smoke_from_dev"]:
             payload["smoke_subset"] = smoke

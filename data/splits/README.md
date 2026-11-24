@@ -27,7 +27,7 @@
 |---|---|---|---|
 | Test | 50 | `f12fcb92b91c3a5688366cf93062524614d75f70df7a78cc21fb05d091c788b1` | 最终评估，封存 |
 | Dev | 30 | `9681a7008d0ba5d45949e78f82bf528271363a2aee51de213e0b9584b80c75cc` | Bad Case 分析/优化 |
-| Smoke | 5 | `6e323bacd6da412f4da6123087a4ee10fc9e520d467956cfbf01e1f1462178ef` | 冒烟 + 单任务成本标定 |
+| Smoke | 5 | `ec1fc9aa25f4b5af2b02c9fa6724c2d86893e0469e5b3d7612e5b7c04eb53ea1` | 冒烟 + 单任务成本标定 |
 | Regression | 16 | `def5df78cf255cfdb3e51cf2f7f74771b0eb8e4c251383518297925173f3d38e` | 回归门禁 |
 | Holdout | 18 | `7d510ec2110c3a775b85c92f2883ba50ebe2d1c985e387747d59ee4bf11013ab` | 可选，最终报告才可启用 |
 
@@ -44,6 +44,8 @@ holdout (18):    10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113
 
 关于 `strata` 字段（重要）：各集合 JSON 里的 `strata`（如 test 的 `multi: 17`、`address_only: 1`、`exchange_only: 10`、`return_only: 9`、`modify_items_only: 6`、`no_write: 4`、`cancel_only: 2`、`payment_only: 1`）是**本地粗分类器**口径，只按金标动作名分 8 类，用于 Dev/Regression/Holdout 的分层抽样与可复现；它与上游 `retail_50.json` 的 `strata`（`stratifier=write_profile`，键形如 `exchange_delivered_order_items/1`，即「动作 / 写操作数」）**不同源、不可互换**。task_ids 未变，冻结口径只认 task_ids 与文件 sha256；不要把本地 `strata` 当上游元数据引用。
 
+`smoke.json` 现带 `status` 字段（2026-11-24 补，此前缺失）；重生成后只有 `smoke.json` 与 `manifest.json` 变化，其余四个集合文件逐字节不变（test `f12fcb92…`、dev `9681a700…`、regression `def5df78…`、holdout `7d510ec2…` 均与冻结值一致）。
+
 互斥与合并规则：
 
 - Test / Dev / Regression / Holdout 两两不相交，并集 = 114 个任务（不重不漏）。
@@ -55,7 +57,9 @@ holdout (18):    10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113
 ## 3. `official40`（BACKUP-ALTERNATIVE）
 
 Test = 官方 test 40，Smoke 5（`46,63,67,76,99`）/ Dev 30 / Regression 39，`manifest.json` 标 `status=BACKUP-ALTERNATIVE`、`frozen=false`。
-**不参与任何实验、不得删除**；如未来改口径需走 `docs/PLAN_CHANGES.md`。
+**只作备份，不参与任何实验、不得删除**；如未来改口径需走 `docs/PLAN_CHANGES.md`。
+
+`official40` 的其余 64 条（其 Dev 30 / Regression 39，以及 Smoke 5）同样是备份语料：**不得用于开发、失败分析、调参或优化**。若确有需要读取/比对（例如做划分口径对照），必须先在本轮记录里说明用途，并在 `docs/PROGRESS.md` 留痕（日期、任务、用途、是否影响结论），且不得因此改动 `retail50` 的冻结结果。
 
 注意：**它不是干净备选**。在 `retail50` 口径下被开发接触的 64 条中，有 18 条属于官方 test（retail50 的 dev 8 条、regression 3 条、holdout 7 条）；且 official40 的 test 含已知 issue 任务 `5`。若未来改用 official40，这 18 条不能再当作「未接触的 Test」。
 
@@ -72,8 +76,8 @@ python3 data/splits/verify_splits.py --tasks <upstream>/retail/tasks.json \
 2026-11-24 实际输出：
 
 ```text
-retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes smoke⊂dev=yes
-official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes
+retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes
+official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes (0 overlapping pairs)
 hashes:
   tasks.json     8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8  (114 tasks)
   split_tasks    ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20
@@ -83,9 +87,9 @@ ALL CHECKS PASSED
 
 `verify_splits.py` 额外强校验（2026-11-24 补，任一不满足即非 0 退出）：
 
-- (a) 三个输入文件**实算 sha256** 必须等于 `manifest.source.{tasks_json_sha256, split_tasks_json_sha256, subset_json_sha256}`。`manifest.source` 里的路径只是生成时用的历史路径（当前为 `/tmp/...` 与本地镜像），**契约是哈希，不是路径**；换机器只需给同哈希的输入文件。
+- (a) 三个输入文件**实算 sha256** 必须等于 `manifest.source.{tasks_json_sha256, split_tasks_json_sha256, subset_json_sha256}`。`manifest.source` 里的路径只是生成时用的历史路径（当前为 `/tmp/...` 与本地镜像），**路径不构成校验契约，契约是 sha256**（路径只是历史记录）；换机器只需给同哈希的输入文件。
 - (b) `retail50` 的 `manifest.decision.approver == "user"` 且 `decided_at == "2026-11-24"`，否则视为未获用户批准、不得当冻结件使用。
-- 负向测试（已跑）：改 `decision.approver=pm`/`decided_at=2026-11-23` → FAILED（exit=1）；给 tasks.json 末尾加一个空格 → 哈希不匹配 FAILED（exit=1）。
+- 负向测试（已跑）：改 `decision.approver=pm`/`decided_at=2026-11-23` → FAILED（exit=1）；给 tasks.json 末尾加一个空格 → 哈希不匹配 FAILED（exit=1）；把 test 的 `6` 强行塞进 dev → `disjoint=no (1 overlapping pairs)` + `test ∩ dev = ['6']`，exit=1。
 
 规则（`build_splits.py` v2.0.0）：
 

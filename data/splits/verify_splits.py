@@ -132,10 +132,12 @@ def main() -> int:
         if len(sets) != len(layout["expected"]):
             continue
         main_sets = [s for s in layout["sets"]]
+        overlap_pairs = 0
         for i in range(len(main_sets)):
             for j in range(i + 1, len(main_sets)):
                 ov = sets[main_sets[i]] & sets[main_sets[j]]
                 if ov:
+                    overlap_pairs += 1
                     errors.append(f"{frame}: {main_sets[i]} ∩ {main_sets[j]} = {sorted(ov, key=int)}")
         if layout["smoke_subset_of_dev"]:
             if not sets["smoke"] <= sets["dev"]:
@@ -161,7 +163,8 @@ def main() -> int:
             f"{frame} [{manifest.get('status')}]: test={len(sets['test'])} dev={len(sets['dev'])} "
             f"regression={len(sets['regression'])}"
             + (f" holdout={len(sets['holdout'])}" if "holdout" in sets else "")
-            + f" smoke={len(sets['smoke'])} union={len(union)} disjoint=yes"
+            + f" smoke={len(sets['smoke'])} union={len(union)} "
+            + f"disjoint={'yes' if overlap_pairs == 0 else 'no'} ({overlap_pairs} overlapping pairs)"
             + (" smoke⊂dev=yes" if layout["smoke_subset_of_dev"] else "")
         )
 

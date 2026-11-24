@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | Test | 50 | 6,8,11,13,14,16,17,18,19,21,22,23,25,26,30,32,36,38,39,40,42,47,49,50,52,53,56,58,59,63,64,65,66,68,70,71,74,78,79,80,83,85,86,89,97,102,104,105,107,112 | `f12fcb92…` | 最终评估，封存 |
 | Dev | 30 | 0,2,3,4,5,7,24,27,31,43,44,46,57,61,67,69,72,76,82,87,90,93,94,96,99,101,106,108,109,111 | `9681a700…` | Bad Case 分析/优化 |
-| Smoke | 5 | 3,46,67,76,99（⊂ Dev） | `6e323bac…` | 冒烟 + 单任务成本标定 |
+| Smoke | 5 | 3,46,67,76,99（⊂ Dev） | `ec1fc9aa…` | 冒烟 + 单任务成本标定 |
 | Regression | 16 | 1,9,12,20,34,35,37,41,54,55,73,75,81,84,91,92 | `def5df78…` | 候选版本回归门禁 |
 | Holdout | 18 | 10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113 | `7d510ec2…` | 可选，只在最终报告启用 |
 
@@ -27,14 +27,14 @@
 - Holdout 定义：**可选、任何开发/调参/优化不得使用，只在最终报告启用（若启用）**。启用时在报告中写明「启用了 Holdout」。
 - **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 用 `--num-tasks` 会静默落到 Test。`retail50` 的 Smoke 含 12 个金标动作的高复杂度任务 `3`，成本标定偏保守。
 - 已知 issue 任务 `4/5/7` 全部落在 Dev，失败分析时人工标注、不剔除、不改金标。
-- `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，不参与任何实验、不得删除。
+- `official40`（Test=官方 test 40，Smoke 5/Dev 30/Regression 39）保留目录，标 **BACKUP-ALTERNATIVE**，只作备份、不参与任何实验、不得删除；其 64 条非 test 任务同样不得用于开发/调参，任何读取须在 `docs/PROGRESS.md` 留痕。
 - `build_splits.py` v2.0.0 是唯一生成入口，`verify_splits.py` 是唯一校验入口；冻结后改动只能走 `docs/PLAN_CHANGES.md`。五个集合文件重跑必须逐字节一致；`manifest.json` 含 `generated_at` 与输入绝对路径，跨路径重建会不同，比较只看集合 sha256。
 
 冻结依据（`data/splits/retail50/manifest.json`）：`status=FROZEN`、`frozen=true`、`decision={decision: Q4, approver: user, decided_at: 2026-11-24}`、五份 `<set>.json` 的 sha256 记在 `sets[*].sha256`；`generator.script_version=2.0.0` + 脚本 sha256。校验实际输出（2026-11-24）：
 
 ```text
-retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes smoke⊂dev=yes
-official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes
+retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes
+official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes (0 overlapping pairs)
 hashes:
   tasks.json     8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8  (114 tasks)
   split_tasks    ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20
@@ -87,7 +87,7 @@ ALL CHECKS PASSED
 
 | 层 | 名称 | 输入 | 判定标准 | 报告字段 |
 |---|---|---|---|---|
-| ① | 确定性评估（deterministic，不含 LLM 调用） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 只对**可机械判定子集**复算：DB 终态断言、动作检查（action_checks）、非 LLM 的 env_assertions。与在线结果的 DB 分量/逐条检查**差异必须 = 0**。**不在此层复算完整 reward**（`reward = DB × NL_ASSERTION`，NL_ASSERTION 需 judge） | `deterministic_mismatch`、`unrecomputable`、逐条 diff 文件 |
+| ① | 确定性评估（deterministic，不含 LLM 调用；与 V2 §4.4 档①一致） | `trace.jsonl` + 金标 + 冻结 commit 的代码 | 只对**可机械判定子集**复算：DB 终态断言、动作检查（action_checks）、非 LLM 的 env_assertions。与在线结果的 DB 分量/逐条检查**差异必须 = 0**。**不在此层复算完整 reward**（`reward = DB × NL_ASSERTION`，NL_ASSERTION 需 judge） | `deterministic_mismatch`、`unrecomputable`、逐条 diff 文件 |
 | ② | 缓存评分复算（cached replay） | 首轮 judge verdict 缓存（不重新调模型）+ trace + 金标 | 用同一缓存复算**完整官方 reward**（DB × NL_ASSERTION 等 gated 分量相乘）及聚合管线，与在线逐条比对，**差异必须 = 0**；非 0 视为管线 bug | `replay_mismatch`、`cache_sha256` |
 | ③ | LLM Judge 重评一致性 | 冻结 judge 版本重新判分 | 只报**翻转率** = 翻转条数 / 重评条数（分 direction：对→错、错→对）；不进入官方 reward | `judge_flip_rate`、`judge_n`、judge 版本三元组 |
 
