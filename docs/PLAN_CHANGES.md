@@ -188,3 +188,14 @@
 - 影响：V2 §4.3.1、TASKS M0-3b ⑧ / M0-4 ⑤、M0-1 judge 记录方式；`docs/DECISIONS.md` 需补一条 ADR（Dev 写，归 M0-7 验收）。
 - 状态：**APPROVED**（Chief，2026-11-24）
 
+## PC-015 写 trace 的唯一入口改为 `scripts/run_trace.py`（工程口径）
+
+- 日期：2026-11-24
+- 提出人：PM 按 Chief 2026-11-24 指示登记；依据 `docs/DESIGN.md` §5.11「入口唯一性」与 M0-4 复审 MAJOR-2（judge_call 多进程丢失）。
+- 原口径（作废）：V2 §4.2 的 Test 命令写作 `tau2 run --benchmark text --domain retail --language en`。
+- 新口径：**正式 run 一律经 `scripts/run_trace.py`**（in-process 包装，内部直调 `run_simulation`），**禁止用 `tau2 run --benchmark text` 直接产 trace**。
+- 理由：`--benchmark text` 在 released 模式下 `--workers 0` 会被提升为 1 个 worker 进程，子进程里 judge 调用无法回落到父进程的 trace 记账，judge token/cost 与 `judge_call` 记录会丢失；单入口 in-process 才能保证「每条 judge 调用都进 trace」。这与 V2 §8.2「`--workers 0`」和 PC-010 成本分账互为前提。
+- 保留：冒烟仍可用 `tau2 run --benchmark none --task-ids 3 46 67 76 99` 做连通性验证，但**凡是要进报告或冻结的数字，必须由 `run_trace.py` 产出**。
+- 影响：V2 §4.2 命令模板、§9 目录（`scripts/run_trace.py`）、TASKS M0-4 ④ 与 M1-1/M1-2 入口；`run_trace.py` 启动自校验 `task_ids ⊆ retail_50` 且 trace 字段完整（DESIGN §5.11）。
+- 状态：**APPROVED**（Chief，2026-11-24）
+

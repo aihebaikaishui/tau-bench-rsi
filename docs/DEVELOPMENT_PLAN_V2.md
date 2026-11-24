@@ -96,11 +96,15 @@ tau2 run --benchmark none --domain retail --language en \
   --seed 20261124 --workers 0 \
   --user-llm <网关模型名> --agent-llm <网关模型名>
 
-# Test（完整 50 条，不给 task-ids；retail_50 冻结子集）
-tau2 run --benchmark text --domain retail --language en \
+# Test（完整 50 条；retail_50 冻结子集）
+# 按 PC-015：正式 run 必须走单入口脚本，禁止 tau2 run --benchmark text 直接产 trace
+uv run python scripts/run_trace.py \
+  --benchmark text --domain retail --language en \
   --seed 20261124 --workers 0 \
   --user-llm <网关模型名> --agent-llm <网关模型名>
 ```
+
+- **入口唯一（PC-015）**：`tau2 run --benchmark text` 在 released 模式下把 `--workers 0` 提升为 1 个 worker **进程**，judge 调用落在子进程里、无法回落到父进程的 trace 记账，`judge_call` 与 judge token/cost 会丢失（M0-4 复审 MAJOR-2）。因此**凡进报告或冻结的数字，必须由 `scripts/run_trace.py`（in-process 直调 `run_simulation`）产出**；冒烟仍可用 `tau2 run --benchmark none` 做连通性验证。
 
 - **`--domain retail --language en` 必须显式写**（Reviewer PLAN-004 实测，`tau2 run --benchmark text --dry-run --json` exit 0）：`--benchmark text` 不给 domain/language 会选中**全部已发布语言**（`src/tau2/runner/presets.py:62-64`），即 **6 语言（en/es/pt/hi/zh/ko）× 3 domain（airline/retail/telecom）= 18 个 cell、900 个槽位**（`data/tau2/benchmarks/text.json` 的 `cells`=18），不是 50 条。此处数字直接进 M1-2 规模与成本估算，不得写错。
 

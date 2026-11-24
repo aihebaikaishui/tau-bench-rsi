@@ -220,3 +220,11 @@
 - TASKS M0-3b 新增 ⑦（门禁 `ensure_locked` 需回归测试 + 不满足确实拒跑）⑧（运行时覆盖 + frozen 记生效值）。
 - M0-2 的 ¥20 内划一次**单任务 judge 真实调用**作证据，成本记**实验消耗**、不算团队消耗。
 
+
+## 2026-11-24 M0-3b/M0-4 通过、入口唯一与成本标定（PM）
+
+- 依据：Chief 2026-11-24（M0-3b Reviewer 0/0/0，`d919d5f` 23 passed；M0-4 schema `89d3c66`）。
+- TASKS：**M0-3b → DONE**；**M0-4 → DEVELOPING**（schema 已落，还差 ④ `scripts/run_trace.py` 入口）。
+- **PC-015 APPROVED**：写 trace 的唯一入口改为 `scripts/run_trace.py`（in-process `run_simulation`），**禁止 `tau2 run --benchmark text` 直接产 trace**；理由：released 模式下 `--workers 0` 被提升为 1 个 worker 进程，judge 调用落在子进程、`judge_call` 与 token/cost 丢失（M0-4 复审 MAJOR-2）。V2 §4.2 Test 命令模板已按此改写。
+- 成本标定口径写进 M1-1：**先报 5 任务预估、批准后再跑，硬上限 ¥20**（M0 Demo 额度），超过即停并报 Chief；标定结果作为 M1 预算申请依据（PC-004）。
+- `docs/REVIEW.md` 的 2 条 MINOR 归 Dev（`7fab2cb` 已修）；PM 只核对，不代写 REVIEW.md。
