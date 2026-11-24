@@ -42,6 +42,8 @@ regression (16): 1,9,12,20,34,35,37,41,54,55,73,75,81,84,91,92
 holdout (18):    10,15,28,29,33,45,48,51,60,62,77,88,95,98,100,103,110,113
 ```
 
+关于 `strata` 字段（重要）：各集合 JSON 里的 `strata`（如 test 的 `multi: 17`、`address_only: 1`、`exchange_only: 10`、`return_only: 9`、`modify_items_only: 6`、`no_write: 4`、`cancel_only: 2`、`payment_only: 1`）是**本地粗分类器**口径，只按金标动作名分 8 类，用于 Dev/Regression/Holdout 的分层抽样与可复现；它与上游 `retail_50.json` 的 `strata`（`stratifier=write_profile`，键形如 `exchange_delivered_order_items/1`，即「动作 / 写操作数」）**不同源、不可互换**。task_ids 未变，冻结口径只认 task_ids 与文件 sha256；不要把本地 `strata` 当上游元数据引用。
+
 互斥与合并规则：
 
 - Test / Dev / Regression / Holdout 两两不相交，并集 = 114 个任务（不重不漏）。
@@ -76,6 +78,12 @@ hashes:
   retail_50      dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be
 ALL CHECKS PASSED
 ```
+
+`verify_splits.py` 额外强校验（2026-11-24 补，任一不满足即非 0 退出）：
+
+- (a) 三个输入文件**实算 sha256** 必须等于 `manifest.source.{tasks_json_sha256, split_tasks_json_sha256, subset_json_sha256}`。`manifest.source` 里的路径只是生成时用的历史路径（当前为 `/tmp/...` 与本地镜像），**契约是哈希，不是路径**；换机器只需给同哈希的输入文件。
+- (b) `retail50` 的 `manifest.decision.approver == "user"` 且 `decided_at == "2026-11-24"`，否则视为未获用户批准、不得当冻结件使用。
+- 负向测试（已跑）：改 `decision.approver=pm`/`decided_at=2026-11-23` → FAILED（exit=1）；给 tasks.json 末尾加一个空格 → 哈希不匹配 FAILED（exit=1）。
 
 规则（`build_splits.py` v2.0.0）：
 

@@ -34,9 +34,10 @@
 - Test / Dev / Regression / Holdout 两两不相交，并集 = 114 个任务（不重不漏）。
 - Smoke ⊂ Dev（用户指定）；分析中剔除 Smoke 必须在报告里声明。
 - Test 封存：不做任何优化、不用于调参；其余集合不得包含 Test 任务。
-- Smoke 必须用 `--task-ids` 显式指定（`--num-tasks` 会落到 Test）。
+- **禁用 `--num-tasks 5`；冒烟必须 `--task-ids` 从非冻结任务取（当前 `3,46,67,76,99`）。** 用 `--num-tasks` 会静默落到 Test。
 - 报告数字必须写明 frame、集合名、n、是否含已知 issue 任务（`4/5/7`，均在 Dev）。
 - 冻结后改动只能走 `docs/PLAN_CHANGES.md`。
+- `verify_splits.py` 强校验：输入文件实算 sha256 必须等于 `manifest.source.*_sha256`；`retail50` 还要求 `decision.approver=="user"`、`decided_at=="2026-11-24"`；任一不满足即非 0 退出。
 
 ## 4. 脚本用法
 

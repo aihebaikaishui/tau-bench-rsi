@@ -67,6 +67,27 @@ def main() -> int:
         for key in ("tasks_json_sha256", "upstream_commit"):
             if not manifest.get("source", {}).get(key):
                 errors.append(f"{frame}: manifest missing source.{key}")
+
+        # (a) actual input bytes must match the hashes frozen in manifest.source.*
+        src = manifest.get("source", {})
+        input_hashes = [("tasks_json_sha256", tasks_path), ("split_tasks_json_sha256", split_path)]
+        if frame == "retail50":
+            input_hashes.append(("subset_json_sha256", subset_path))
+        for key, path in input_hashes:
+            want = src.get(key)
+            got = sha256(path)
+            if not want:
+                errors.append(f"{frame}: manifest missing source.{key}")
+            elif got != want:
+                errors.append(f"{frame}: {path} sha256 {got} != manifest.source.{key} {want}")
+
+        # (b) frozen frame must carry the user decision that authorized it
+        if frame == "retail50":
+            dec = manifest.get("decision") or {}
+            if dec.get("approver") != "user":
+                errors.append(f"{frame}: decision.approver {dec.get('approver')!r} != 'user'")
+            if dec.get("decided_at") != "2026-11-24":
+                errors.append(f"{frame}: decision.decided_at {dec.get('decided_at')!r} != '2026-11-24'")
         gen = manifest.get("generator", {})
         if not gen.get("script_version") or not gen.get("script_sha256"):
             errors.append(f"{frame}: manifest missing generator version/sha256")
