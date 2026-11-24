@@ -1089,3 +1089,34 @@ M0-5b **通过**（0 BLOCKER / 0 MAJOR / 6 MINOR）。四项验收满足；MINOR
 ### 结论
 
 M1-0 **通过**（0 BLOCKER / 0 MAJOR / 2 MINOR），① 语义统一的关闭判定成立，可由 Chief 合入后把 M1-0 记 DONE；2 条 MINOR 不阻塞 M1-1。
+
+## M0-5b MINOR 3/4 修复复核（`c40f64c`，2026-11-24 21:22）— 通过
+
+审核对象：`c40f64c fix(M0-5b,M0-7): metrics 入口先校验 trace 并守 run 作用域…`（`src/retail_lab/metrics.py` +44、`tests/test_metrics.py` +83、`docs/DESIGN.md` 1 行、`docs/DECISIONS.md` ADR-0011 补一跳）。只复核 MINOR 3（入口未校验）与 MINOR 4（作用域外 task 静默丢弃）。
+
+### 代码
+
+- `main()` 先 `validate_trace(args.trace)`，`TraceValidationError` → `exc.render()` 打到 stderr、`return 1`，不产生任何 stdout。
+- 校验通过后 `load_records` + `check_reward_task_scope(records)`：reward 的 `task_id` 不在 `run_meta.task_ids` 内 → `E-SCOPE: …拒绝出数`、`return 1`。
+- 两项都在 `compute_metrics` 之前，故失败时不会打印指标。
+
+### 探针复现（基于真实标定 trace `experiments/m0-calib/task3/trace.jsonl`，改动后重算 `run_meta.trace_sha256`）
+
+- 探针①（reward `task_id` → `999`）：`python scripts/metrics.py /tmp/probe1.jsonl` → **rc=1、stdout 0 字节**，stderr `E-V8: task_id=999 trial=0 断言条数不符：assertion_eval=0 + missing=0 != nl_assertion_count=1`。
+- 探针②（`run_meta.task_ids` 由 `["3"]` 换成 `["999"]`，记录仍是 3）：→ **rc=1、stdout 0 字节**，stderr `E-V11: task,trial 缺少 1 个 trial 的 reward/infra 记录，首个 ('999', 0)`。
+- 对照组：未篡改的 task3 trace 仍 `rc=0` 并正常打印 `run_id=20261124T120325Z-m0-calib-task3-4c2b92f6`（TSR=1.0000）。
+
+### 新增测试是否测到行为
+
+- `test_cli_rejects_invalid_trace_before_computing`：真写一个删掉 `run_end` 的临时文件，调 `metrics_mod.main([path])`，断言 `rc==1`、`stdout==""`、stderr 含 `E-V`；无 mock/monkeypatch。
+- `test_cli_rejects_reward_task_outside_run_scope`：读 fixture、把 reward 改 `999` 并重算 hash、写临时文件后调 `main`，断言 `rc==1` 且 stderr 含 `999`；无 mock。它断的是 `E-V` 而非 `E-SCOPE`——docstring 已写明「结构校验先拦（V8/V11）」，不构成虚报。
+- `test_check_reward_task_scope_rejects_unknown_task` / `accepts_in_scope`：直接调函数验证抛错/放行，行为真实。
+- `pytest tests/test_metrics.py -q` → **exit 0 全绿**。
+
+### 说明（非缺陷）
+
+`validate_trace` 打开后，CLI 路径上的 `E-SCOPE` 分支实际不可达：多出的 `(999, 0)` 必导致 V11 缺少原 task 记录，先于 scope 检查被拦。它作为 `compute_metrics` 直调方的二次防线方向正确；要让它可达只能放宽 V11，不建议。
+
+### 结论
+
+MINOR 3、MINOR 4 **关闭**；`c40f64c` 通过。
