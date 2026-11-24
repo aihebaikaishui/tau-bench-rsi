@@ -14,7 +14,7 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 
 | 角色 | 负责文件 |
 |---|---|
-| Chief | `README.md`、`AGENTS.md`、阶段汇总与启动报告 |
+| Chief | `README.md`、`AGENTS.md`、阶段汇总与启动报告（README「运行方式」节可委托 Dev 维护） |
 | PM | `docs/TASKS.md`、`docs/PROGRESS.md`、`docs/PLAN_CHANGES.md`、`docs/QA.md`、`docs/LEARNING_NOTES.md`、`docs/RISKS.md` |
 | Dev | `src/**`、`tests/**`、`configs/**`、`docs/DESIGN.md`、`docs/DECISIONS.md` |
 | Reviewer | `docs/REVIEW.md`（只写审核结论，不改业务代码） |
@@ -45,6 +45,7 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 ## 7. 实验纪律
 
 - 官方 Reward、金标数据、Test Set 冻结；不得用 Test Set 的失败轨迹做优化。
+- Test 集固定为 retail_50（n=50，FROZEN）；Holdout 集在任何阶段都不得用于开发、调参或优化，只在最终报告启用。
 - 过程指标只做诊断，不替换官方评分；不要求工具调用序列与参考完全一致。
 - 付费 API 实验先报预算，由用户批准；正式实验前先用 5 个任务标定单任务成本。
 - 禁止伪造数据、硬编码答案、跨任务读取其他任务状态。
