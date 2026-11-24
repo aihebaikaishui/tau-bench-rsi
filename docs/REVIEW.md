@@ -1023,7 +1023,7 @@ M1-0 **不通过**：`is_upstream_default` 语义、预算/状态指纹/改名/p
 
 ### MINOR（不阻塞）
 
-1. **ADR-0011 工具链省略中间跳**：`_execute_tool_calls` 实际是 `orchestrator.py:335` 调 `environment.get_response`，再由 `environment.py:483` 转 `make_tool_call`（`:158`）。现在从 `:931` 直接写到 `:158`，建议补一句中间层，避免被读成直接调用。
+1. **ADR-0011 工具链省略中间跳**：`_execute_tool_calls` 实际是 `orchestrator.py:339` 调 `environment.get_response`，再由 `environment.py:483` 转 `make_tool_call`（`:158`）。现在从 `:931` 直接写到 `:158`，建议补一句中间层，避免被读成直接调用。
 2. **trace 入口不注册自定义 Agent**：`scripts/run_trace.py` 没有 `retail_lab.agents.register_all()`，B/C/D 组若从 trace 入口跑会得到 `Agent factory 'enhanced' not found`。M0/M1 只跑 A 组不阻塞，但应把「trace 入口的 Agent 注册」写成 M2 前置条件。
 3. **文档状态行过期**：DESIGN 第 3 行仍写「状态：骨架（M0-7 由 Dev 补全…）」，而 §1 已写「M0-7 定稿」；§5 头部「待 PM / Reviewer 复核」也停在 M0-4 送审时。建议同步状态行，避免 M0-8 汇总误读。
 4. **§3.1 措辞**：写「要求两个方法」但列出构造函数 + 两个方法，改成「构造函数 + 两个方法」即可。
