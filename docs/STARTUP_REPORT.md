@@ -25,7 +25,7 @@ M0 期间不跑付费评测。用户确认「口径 + 预算 + M0-2 付费额度
 | 官方划分 | train **74** / test **40** / base **114**，严格不相交 | 未指定 | 三套分母 |
 | 官方 50 冻结集 | `task_subsets/retail_50.json`，n=50，sha256 `dc7490f023d1bf9c…`，stratified seed 42 | 「官方冻结 Retail 50」 | 仅 `--benchmark text` 时由 manifest 展开 |
 | 50 与官方划分重叠 | ∩ test = **22/40**，∩ train = **28/50** | 未写 | 「50 冻结」≠「官方 test」 |
-| 冒烟命令实际行为 | `--benchmark none --num-tasks 5` → base 前 5 条 **id 0–4** | §4.2 用 `--num-tasks 5` | 安全但无权威性；改到冻结集后前 5 条 id **6/8/11/13/14** 落在官方 test |
+| 冒烟命令实际行为 | `--benchmark none --num-tasks 5` → base 前 5 条 **id 0–4** | §4.2 用 `--num-tasks 5` | 安全但无权威性；若改 `--benchmark text` 取冻结集前 5 条 id **6/8/11/13/14**，这 5 条属 retail_50 测试集、落在官方 train（official40 的 dev/regression），**不在官方 test** |
 | Retail reward_basis | 112 条 `(DB, NL_ASSERTION)`，2 条 `(DB)`，**无 COMMUNICATE** | 设「Communication Accuracy」结果指标 | 零售域算不出来 |
 | NL 判定 | 40 题含 `nl_assertions`，由 LLM judge 判定（默认 gpt-5.4-mini-2026-03-17，待锁版本复核） | 未冻结 judge | 离线复算可能翻转 |
 | 已知问题任务 | **id 5**（官方 test）未认证即可查订单；id 4/7 亦带 `issues` | 未写 | 保留不剔除，报告需单列含/不含 task 5 的 TSR |
