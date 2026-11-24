@@ -1,0 +1,19 @@
+--- a/src/tau2/config.py
++++ b/src/tau2/config.py
+@@ -46,8 +46,14 @@
+ DEFAULT_ELICITATION_LLM_ARGS_USER = {"temperature": 0.0, "reasoning_effort": "low"}
+ DEFAULT_INTAKE_TASK_SEED = 20260824
+ 
+-DEFAULT_LLM_NL_ASSERTIONS = "gpt-5.4-mini-2026-03-17"
+-DEFAULT_LLM_NL_ASSERTIONS_ARGS = {"reasoning_effort": "low"}
++# [retail-agent-evolution-lab] judge switched to the Bedrock GLM-5 gateway
++# (upstream default: gpt-5.4-mini-2026-03-17). Keep temperature fixed for
++# reproducibility; credentials come from the environment, never from this file.
++DEFAULT_LLM_NL_ASSERTIONS = "openai/zai.glm-5"
++DEFAULT_LLM_NL_ASSERTIONS_ARGS = {
++    "api_base": "http://127.0.0.1:8787/v1",
++    "temperature": 0.0,
++}
+ 
+ DEFAULT_LLM_ENV_INTERFACE = "gpt-4.1-2025-04-14"
+ DEFAULT_LLM_ENV_INTERFACE_TEMPERATURE = 0.0

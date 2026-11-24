@@ -38,3 +38,17 @@
 - 理由：① 本项目明确不改上游业务代码（见 `docs/reviews/Dev.md` B2：只做包装脚本注册自定义 Agent，不 patch `registry.py`），锁一个 SHA 已足够审计；submodule 会把 `--recursive` 拉取、1.4G 克隆和 `.uv-cache` 污染成本加到每个 clone/CI 上，收益只是「gitlink 可见」，不划算。② vendored 会把 1.4G 和上游历史塞进我们的仓库，且每次同步产生巨大 diff。
 - 影响：新机器 / CI 首次使用需执行 README 里的 `git clone https://github.com/sierra-research/tau2-bench upstream/tau2-bench && git -C upstream/tau2-bench checkout <SHA>`；若 SHA 记录缺失，视为 M0-1 未完成。上游目录不参与 `git status`，不会误提交。
 - 状态：ACCEPTED
+
+## ADR-0005 成本记账：单价表外置 + 版本冻结 + judge 调用级补记
+
+- 日期：2026-11-24
+- 背景：PC-004/PC-010 要求成本 = Σ(角色 token × 单价) + judge 调用。上游 `get_cost` 只汇总 agent + user（`src/tau2/utils/llm_utils.py:778`），judge 的 token/调用不进 `SimulationRun.reward_info`；若单价写死在代码里，换价/换模型无法追溯旧 run 成本。
+- 决策：
+  1. 单价表外置为 `configs/pricing.yaml`，带 `version`、`effective_date`、`source.url` + `source.queried_at`，按角色（agent / user_simulator / judge）与 input/output 分列；代码只读表，不写死单价。
+  2. 每个 run 把 price table 的 version 与文件 sha256 写进 `experiments/<id>/frozen.json`；`trace.jsonl` 每条 agent / user / judge 调用事件记 `price_table_version`。
+  3. 口径：`cost = tokens_in/1e6*price_in + tokens_out/1e6*price_out`，按角色分别汇总到 run 与配置后相加；judge 单列，不与 agent/user 混算。缺失 token 记 `N/A`，不补 0、不估算。
+  4. 网关实际计费与价目表不一致时以账单为准，并在 run 目录留 `prices_reconciliation`（差额、采用哪份、日期），不得静默改口径；改价/改口径升 `version` 并同步本节。
+- 备选：① 单价硬编码在常量模块（被否：不可追溯、换价即污染历史）；② 直接信上游 `get_cost`（被否：缺 judge 侧，成本系统性低估）；③ 用网关账单做唯一来源（被否：M0/M1 期间拿不到逐调用账单，只能做事后对账）。
+- 理由：实验可比性依赖成本口径可复现；外置 + 版本号是同时满足「可审计」与「不改上游」的最小方案。
+- 影响：M0-4 的 `frozen.json` / trace schema 必须落 `price_table_version` 与 judge 调用级字段（模型 / prompt hash / tokens / 单价版本）；首次付费前须核对 AWS 官方价目页一次。
+- 状态：ACCEPTED（PM 2026-11-24 确认口径；字段表随 M0-4 落地）

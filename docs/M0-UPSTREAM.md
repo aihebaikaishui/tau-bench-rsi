@@ -1,0 +1,555 @@
+# M0-UPSTREAM — τ²-bench 版本锁定与 Retail 事实核实
+
+> 任务：M0-3a（环境可跑）+ M0-1（版本锁定与事实核实）
+> 负责人：Dev　分支：`feat/M0-1`　最后更新：2026-11-24
+> 原则：本文件所有数字与行号均来自**实际执行命令**或**锁定 commit 的源码读取**；未执行的写「未测」。
+
+## 0. 结论摘要
+
+| 项目 | 值 |
+|---|---|
+| 上游仓库 | `https://github.com/sierra-research/tau2-bench` |
+| 锁定 commit | `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（40 位） |
+| commit 日期 | 2026-11-20 23:12:57 -0800 |
+| 上游版本号 | `tau2` pyproject `version = "2.0.0"`，`requires-python = ">=3.12,<3.14"` |
+| 本地路径 | `upstream/tau2-bench/`（`.gitignore` 已排除，不入主库，见 ADR-0004） |
+| Retail 任务总数 | **114**（`tasks.json`，114 个 unique id） |
+| 官方 split | base 114 / train **74** / test **40**（train ∩ test = 0） |
+| `retail_50.json` | n=50，sha256 `dc7490f0…8f2be`；**不等于**官方 test（与 test 重叠 22、与 train 重叠 28，分层抽样） |
+| reward_basis 实测 | `DB+NL_ASSERTION` 112 条；`DB` 2 条；**无 `COMMUNICATE`** |
+| 环境 | `.venv-dev`（editable `tau2==2.0.0`）；`uv run --no-sync tau2 run --help` exit 0；官方 `.venv` 因外部进程持锁未建立 |
+| judge | patch 换 `openai/zai.glm-5`（上游默认 gpt-5.4-mini-2026-03-17，`is_upstream_default=false`），patch sha256 `9838658d…e48f`，见 §1.4 |
+
+三条与计划假设不符、必须让下游任务知道的事实：
+
+1. **`retail_50` 不是官方 test split**：官方 test 只有 40 条；我们的 Test 50 是从 114 条里分层抽的（22 条来自官方 test、28 条来自 train，`seed=42`）。报告里不能写「retail_50 与官方 test 一致」。
+2. **Retail 不支持 solo mode**：`src/tau2/domains/retail/environment.py:25-26` 直接 `raise ValueError("Retail domain does not support solo mode")`。
+3. **`--num-tasks 5` 是随机取样、不可复现**：冒烟必须用 `--task-ids`（PC-007 已定 `3,46,67,76,99`）。
+
+## 1. 锁定版本（M0-3a）
+
+### 1.1 clone 与 commit
+
+```bash
+git clone https://github.com/sierra-research/tau2-bench upstream/tau2-bench
+git -C upstream/tau2-bench rev-parse HEAD
+# 768f3d8fe8528b4f32a5096f9ed008ae50f48ead
+git -C upstream/tau2-bench log -1 --format='%H %ci %s'
+# 768f3d8fe8528b4f32a5096f9ed008ae50f48ead 2026-11-20 23:12:57 -0800 Merge pull request #771 from ksukrit/submission/ava-zero-voice-v2-2026-11-19
+```
+
+后续所有 `file:line` 均以此 commit 为准；升级版本 = 重新核实本文件。
+
+### 1.2 环境准备（`uv sync` 受阻 → `.venv-dev` 回退）
+
+环境约束（均为本机实测）：
+
+- 沙箱不能写 `~/.cache/uv`：`Failed to initialize cache at '/Users/ghhe/.cache/uv' ... Operation not permitted (os error 1)`，缓存必须放到工作区内；
+- PyPI 直连不可达，只能走镜像 `https://mirrors.aliyun.com/pypi/simple`（2026-11-24 实测可达）。
+
+官方默认路径尝试：
+
+```bash
+cd upstream/tau2-bench
+UV_CACHE_DIR="$PWD/.uv-cache" uv sync
+```
+
+**失败，未完成**：`.venv` 的锁被其它并发 uv 进程持有（`lsof .venv/.lock` 实测 4 个 PID：54185 / 54211 / 54265 / 54539），`uv sync` 等锁期间被 SIGKILL，日志为空。该锁不属于本任务，未强杀他人进程。
+
+回退方案（不改上游仓库内任何文件，环境目录被 `.gitignore` 覆盖）：
+
+```bash
+cd upstream/tau2-bench
+# .venv-dev 由前一次 UV_PROJECT_ENVIRONMENT=$PWD/.venv-dev 的 uv sync 创建（该次被 SIGKILL，仅留下 venv 骨架）
+UV_CACHE_DIR="$PWD/.uv-cache" UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple \
+  uv pip install --python .venv-dev/bin/python -e .
+# exit=0
+```
+
+安装结果（`upstream/tau2-bench/.venv-dev`）：
+
+```
+tau2 2.0.0 | litellm 1.82.6 | pydantic 2.14.4
+tau2 file: /Users/ghhe/Projects/my_github/retail-agent-evolution-lab/upstream/tau2-bench/src/tau2/__init__.py
+```
+
+结论：`tau2==2.0.0` 以 editable 方式装入 `.venv-dev`，指向本仓库锁定的同一份源码；正式 `.venv` 因外部进程占用未建立，`uv sync` 一项记为**未完成（环境阻塞）**。
+
+### 1.3 `tau2 run --help` 原始输出
+
+```bash
+cd upstream/tau2-bench
+UV_PROJECT_ENVIRONMENT="$PWD/.venv-dev" UV_CACHE_DIR="$PWD/.uv-cache" \
+  uv run --no-sync tau2 run --help > /tmp/help_uvrun.txt 2>&1
+# exit=0，300 行，md5 2a952c6c8f1e3ab91b8e970e45922251
+```
+
+完整输出（原样，首行为 stderr 的 DEBUG 日志）：
+
+```text
+2026-11-24 19:10:10.235 +08:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+usage: tau2 run [-h] [--communicate-scorer {semantic,substring}]
+                [--communicate-judge JSON] [--no-localize-db]
+                [--language LANGUAGE] [--benchmark BENCHMARK] [--dry-run]
+                [--json] [--global-limit GLOBAL_LIMIT] [--voice VOICE]
+                [--domain {mock,airline,retail,telecom,telecom-workflow,banking_knowledge,intake}]
+                [--num-trials NUM_TRIALS]
+                [--agent {llm_agent,llm_agent_gt,llm_agent_solo,discrete_time_audio_native_agent}]
+                [--agent-llm AGENT_LLM] [--agent-llm-args AGENT_LLM_ARGS]
+                [--user {user_simulator,dummy_user}] [--user-llm USER_LLM]
+                [--user-llm-args USER_LLM_ARGS]
+                [--task-set-name {mock,airline,retail,telecom_full,telecom_small,telecom,telecom-workflow,banking_knowledge,intake}]
+                [--task-split-name TASK_SPLIT_NAME]
+                [--task-ids TASK_IDS [TASK_IDS ...]] [--num-tasks NUM_TASKS]
+                [--max-steps MAX_STEPS] [--max-errors MAX_ERRORS]
+                [--timeout TIMEOUT] [--save-to SAVE_TO]
+                [--max-concurrency MAX_CONCURRENCY] [--workers WORKERS]
+                [--provider-limit PROVIDER_LIMIT] [--seed SEED]
+                [--log-level LOG_LEVEL] [--verbose-logs] [--audio-debug]
+                [--audio-taps] [--llm-log-mode {all,latest}]
+                [--max-retries MAX_RETRIES] [--retry-delay RETRY_DELAY]
+                [--enforce-communication-protocol]
+                [--user-persona USER_PERSONA] [--audio-native]
+                [--audio-native-provider {openai,openai_live,gemini,xai,nova,qwen,avartha_pipecat,phonic,livekit,launa}]
+                [--cascaded-config CASCADED_CONFIG]
+                [--audio-native-model AUDIO_NATIVE_MODEL]
+                [--avartha-base-url AVARTHA_BASE_URL]
+                [--live-config LIVE_CONFIG]
+                [--realtime-generation | --no-realtime-generation]
+                [--reasoning-effort {minimal,low,medium,high,xhigh}]
+                [--tick-duration TICK_DURATION]
+                [--max-steps-seconds MAX_STEPS_SECONDS]
+                [--speech-complexity {control,regular,control_audio,control_accents,control_behavior,control_audio_accents,control_audio_behavior,control_accents_behavior}]
+                [--channel-effects-mode {light,regular,heavy}]
+                [--speech-effects-mode {light,regular,heavy}]
+                [--pcm-sample-rate PCM_SAMPLE_RATE]
+                [--telephony-rate TELEPHONY_RATE]
+                [--wait-to-respond-other WAIT_TO_RESPOND_OTHER]
+                [--wait-to-respond-self WAIT_TO_RESPOND_SELF]
+                [--yield-when-interrupted YIELD_WHEN_INTERRUPTED]
+                [--yield-when-interrupting YIELD_WHEN_INTERRUPTING]
+                [--interruption-check-interval INTERRUPTION_CHECK_INTERVAL]
+                [--integration-duration INTEGRATION_DURATION]
+                [--silence-annotation-threshold SILENCE_ANNOTATION_THRESHOLD]
+                [--xml-prompt | --no-xml-prompt]
+                [--elicitation-strategy {agent_directed,scaffolded}]
+                [--complication-rate COMPLICATION_RATE]
+                [--retrieval-config {alltools,alltools-qwen,bm25,bm25_grep,bm25_reranker,bm25_reranker_grep,full_kb,golden_retrieval,grep_only,no_knowledge,openai_embeddings,openai_embeddings_grep,openai_embeddings_reranker,openai_embeddings_reranker_grep,qwen_embeddings,qwen_embeddings_grep,qwen_embeddings_reranker,qwen_embeddings_reranker_grep,terminal_use,terminal_use_write}]
+                [--retrieval-config-kwargs RETRIEVAL_CONFIG_KWARGS]
+                [--auto-resume] [--auto-review] [--review-mode {full,user}]
+                [--review-model REVIEW_MODEL]
+                [--hallucination-retries HALLUCINATION_RETRIES]
+
+options:
+  -h, --help            show this help message and exit
+  --communicate-scorer {semantic,substring}
+                        Communicate-info scorer: the pinned semantic LLM judge
+                        (default) or the original substring matching (custom
+                        runs only).
+  --communicate-judge JSON
+                        Semantic judge overrides, e.g. {"model": "...",
+                        "model_args": {...}}.
+  --no-localize-db      Keep canonical databases, tasks and policies while
+                        speaking the selected language; voice runs require
+                        --benchmark none.
+  --language LANGUAGE   Language pack (default: English). Repeatable for
+                        released voice runs; omit there to run all released
+                        languages.
+  --benchmark BENCHMARK
+                        Released benchmark manifest: voice runs default to
+                        'voice' (τ-i18n, V2); use 'voice-v1' for the English
+                        current-leaderboard frame. Text runs are custom
+                        single-domain runs unless you select 'text'. Use
+                        'none' for a custom single-domain run.
+  --dry-run             Resolve and display the run without provider calls or
+                        output writes.
+  --json                Released benchmarks: print the full resolved plan
+                        (with --dry-run) and the full score summary as JSON
+                        instead of compact tables.
+  --global-limit GLOBAL_LIMIT
+                        Total concurrent calls across the benchmark worker
+                        fleet.
+  --voice VOICE         OpenAI Realtime agent voice override; the released
+                        default is marin.
+  --domain {mock,airline,retail,telecom,telecom-workflow,banking_knowledge,intake}, -d {mock,airline,retail,telecom,telecom-workflow,banking_knowledge,intake}
+                        Domain filter; repeatable for released voice runs.
+                        Omit to run all released voice domains.
+  --num-trials NUM_TRIALS
+                        The number of times each task is run. Default is 1.
+  --agent {llm_agent,llm_agent_gt,llm_agent_solo,discrete_time_audio_native_agent}
+                        The agent implementation to use. Default is llm_agent.
+  --agent-llm AGENT_LLM
+                        The LLM to use for the agent. Default is
+                        gpt-4.1-2025-04-14.
+  --agent-llm-args AGENT_LLM_ARGS
+                        The arguments to pass to the LLM for the agent.
+                        Default is '{"temperature": 0.0}'.
+  --user {user_simulator,dummy_user}
+                        The user implementation to use. Default is
+                        user_simulator.
+  --user-llm USER_LLM   The LLM to use for the user. Default is
+                        gpt-4.1-2025-04-14; τ-Entity uses gpt-5.5.
+  --user-llm-args USER_LLM_ARGS
+                        The arguments to pass to the LLM for the user. Default
+                        is '{"temperature": 0.0}'; the default τ-Entity caller
+                        uses {"temperature": 0.0, "reasoning_effort": "low"}.
+  --task-set-name {mock,airline,retail,telecom_full,telecom_small,telecom,telecom-workflow,banking_knowledge,intake}
+                        The task set to run the simulation on. If not
+                        provided, will load default task set for the domain.
+  --task-split-name TASK_SPLIT_NAME
+                        The task split to run the simulation on. If not
+                        provided, will load 'base' split.
+  --task-ids TASK_IDS [TASK_IDS ...]
+                        Explicit task IDs. Released voice runs accept
+                        canonical IDs from exactly one domain; custom/text
+                        runs use ordinary task IDs.
+  --num-tasks NUM_TASKS
+                        Tasks per domain: released voice runs select from each
+                        frozen subset, consistently across languages;
+                        custom/text runs use ordinary task selection.
+  --max-steps MAX_STEPS
+                        The maximum number of steps to run the simulation.
+                        Default is 200.
+  --max-errors MAX_ERRORS
+                        The maximum number of tool errors allowed in a row in
+                        the simulation. Default is 10.
+  --timeout TIMEOUT     Maximum wallclock time in seconds for each simulation.
+                        No timeout by default.
+  --save-to SAVE_TO, --output SAVE_TO
+                        The path to save the simulation results. Will be saved
+                        to data/simulations/<save_to>/results.json. If not
+                        provided, will save to
+                        <timestamp>_<domain>_<agent>_<user>. If the file
+                        already exists, it will try to resume the run.
+  --max-concurrency MAX_CONCURRENCY
+                        The maximum number of concurrent simulations to run.
+                        Default is 3. With --workers, this is the number of
+                        simulations each worker process holds.
+  --workers WORKERS     Number of worker processes to spawn. Omitted or 0 runs
+                        custom runs in this process; released benchmarks
+                        default to one worker and override 0 to one. N > 0
+                        makes this process a controller that schedules and
+                        checkpoints while N worker processes execute (N x
+                        --max-concurrency simulations in flight); use when
+                        scaling beyond the single-process concurrency ceiling.
+  --provider-limit PROVIDER_LIMIT
+                        Per-provider concurrency caps in controller mode, e.g.
+                        "openai=40,gemini=20". Requires --workers.
+  --seed SEED           The seed to use for the simulation. Default is 300.
+  --log-level LOG_LEVEL
+                        The log level to use for the simulation. Default is
+                        ERROR.
+  --verbose-logs        Enable verbose logging: saves LLM call logs, audio
+                        files, per-task logs, and ticks (for audio-native).
+                        Files are saved to the save directory (auto-generated
+                        if --save-to not specified).
+  --audio-debug         Enable audio debugging for audio-native mode. Saves
+                        per-tick audio files and timing analysis report for
+                        diagnosing alignment issues. Requires --audio-native.
+  --audio-taps          Enable audio tap recording for audio-native mode.
+                        Saves WAV files at each pipeline stage (pre-effects,
+                        post-noise, post-telephony, final, agent-input) for
+                        diagnosing signal property differences. Requires
+                        --audio-native.
+  --llm-log-mode {all,latest}
+                        LLM debug logging mode. Only takes effect when
+                        --verbose-logs is enabled. 'all' saves every LLM call
+                        (can generate many files), 'latest' keeps only the
+                        most recent call of each type (saves space). Default
+                        is 'latest'. Ignored if --verbose-logs is not
+                        specified.
+  --max-retries MAX_RETRIES
+                        Maximum number of retries for failed tasks. Default is
+                        3.
+  --retry-delay RETRY_DELAY
+                        Delay in seconds between retries. Default is 1.0.
+  --enforce-communication-protocol
+                        Enforce communication protocol rules (e.g., no mixed
+                        messages with text and tool calls). Default is False.
+  --user-persona USER_PERSONA
+                        User persona config as JSON dict. Supports explicit
+                        values or weighted probabilities. Examples:
+                        '{"verbosity": "minimal"}', '{"verbosity": {"minimal":
+                        0.8, "standard": 0.2}}'. If not provided, uses default
+                        behavior (standard verbosity).
+  --audio-native        Enable audio-native mode using
+                        DiscreteTimeAudioNativeAgent with
+                        VoiceStreamingUserSimulator. This enables full-duplex
+                        voice simulation using audio native APIs.
+  --audio-native-provider {openai,openai_live,gemini,xai,nova,qwen,avartha_pipecat,phonic,livekit,launa}
+                        Audio native API provider. Default is 'openai'.
+  --cascaded-config CASCADED_CONFIG
+                        Cascaded config preset name for livekit provider.
+                        Available presets: 'default', 'openai-thinking'. See
+                        tau2.data_model.cascaded for details.
+  --audio-native-model AUDIO_NATIVE_MODEL
+                        Audio native model to use. If not specified, uses the
+                        default model for the selected provider. For
+                        avartha_pipecat, it is only a label, since --avartha-
+                        base-url selects the agent.
+  --avartha-base-url AVARTHA_BASE_URL
+                        URL of the hosted Avartha agent the avartha_pipecat
+                        provider calls, https://<host>/inference/serverless/pi
+                        pecat/v1/public/<agent_id>. Required for that
+                        provider, which also needs the live extra and
+                        AVARTHA_API_KEY.
+  --live-config LIVE_CONFIG
+                        JSON config for openai_live: backend_model (required),
+                        voice, and optional frontend_prompt/backend_prompt
+                        overrides.
+  --realtime-generation, --no-realtime-generation
+                        Run user LLM/TTS generation without blocking audio
+                        ticks. Defaults to enabled for openai_live and
+                        avartha_pipecat and disabled for other providers. Use
+                        --no-realtime-generation to disable.
+  --reasoning-effort {minimal,low,medium,high,xhigh}
+                        Reasoning effort for thinking models. Only applies to
+                        providers that support it (e.g. OpenAI).
+  --tick-duration TICK_DURATION
+                        Tick duration in seconds for audio-native mode.
+                        Default is 0.2.
+  --max-steps-seconds MAX_STEPS_SECONDS
+                        Maximum conversation duration in seconds. Default is
+                        1200; τ-Entity uses 240.
+  --speech-complexity {control,regular,control_audio,control_accents,control_behavior,control_audio_accents,control_audio_behavior,control_accents_behavior}
+                        Speech complexity level for audio effects. Default is
+                        'regular'.
+  --channel-effects-mode {light,regular,heavy}
+                        Caller channel overlay for voice runs; regular keeps
+                        existing acoustics.
+  --speech-effects-mode {light,regular,heavy}
+                        Caller speech-behavior overlay for voice runs; regular
+                        keeps existing behavior.
+  --pcm-sample-rate PCM_SAMPLE_RATE
+                        User simulator PCM synthesis sample rate. Default is
+                        16000.
+  --telephony-rate TELEPHONY_RATE
+                        API/agent telephony sample rate (OpenAI Realtime API).
+                        Default is 8000.
+  --wait-to-respond-other WAIT_TO_RESPOND_OTHER
+                        Min time since OTHER (agent) spoke before user
+                        responds (seconds). Default is 1.0.
+  --wait-to-respond-self WAIT_TO_RESPOND_SELF
+                        Min time since SELF (user) spoke before responding
+                        (seconds). Default is 5.0.
+  --yield-when-interrupted YIELD_WHEN_INTERRUPTED
+                        How long user keeps speaking when agent interrupts
+                        (seconds). Default is 1.0.
+  --yield-when-interrupting YIELD_WHEN_INTERRUPTING
+                        How long user keeps speaking when user interrupts
+                        agent (seconds). Default is 5.0.
+  --interruption-check-interval INTERRUPTION_CHECK_INTERVAL
+                        Interval for checking interruptions (seconds). Default
+                        is 2.0.
+  --integration-duration INTEGRATION_DURATION
+                        Integration duration for linearization (seconds).
+                        Default is 0.5.
+  --silence-annotation-threshold SILENCE_ANNOTATION_THRESHOLD
+                        Silence threshold for adding annotations to
+                        conversation history (seconds). Default is 4.0.
+  --xml-prompt          Use XML tags in system prompt (overrides auto-
+                        detection).
+  --no-xml-prompt       Use plain text system prompt without XML tags
+                        (overrides auto-detection).
+  --retrieval-config {alltools,alltools-qwen,bm25,bm25_grep,bm25_reranker,bm25_reranker_grep,full_kb,golden_retrieval,grep_only,no_knowledge,openai_embeddings,openai_embeddings_grep,openai_embeddings_reranker,openai_embeddings_reranker_grep,qwen_embeddings,qwen_embeddings_grep,qwen_embeddings_reranker,qwen_embeddings_reranker_grep,terminal_use,terminal_use_write}
+                        Knowledge retrieval config name (banking_knowledge
+                        domain). Offline: no_knowledge, full_kb,
+                        golden_retrieval, bm25, bm25_grep, grep_only. Requires
+                        OPENAI_API_KEY: openai_embeddings*, alltools. Requires
+                        OPENROUTER_API_KEY: qwen_embeddings*, alltools-qwen.
+                        Requires sandbox-runtime: terminal_use*, alltools,
+                        alltools-qwen. Default for banking_knowledge: alltools
+                        (BM25 + dense + shell).
+  --retrieval-config-kwargs RETRIEVAL_CONFIG_KWARGS
+                        Arguments to pass to the retrieval config constructor
+                        as JSON (e.g., '{"top_k": 10}').
+  --auto-resume         Automatically resume from existing save file without
+                        prompting (for non-interactive runs).
+  --auto-review         Automatically run LLM conversation review after each
+                        simulation.
+  --review-mode {full,user}
+                        Review mode when --auto-review is enabled: 'full'
+                        (agent+user errors, default) or 'user' (user simulator
+                        only).
+  --review-model REVIEW_MODEL
+                        LLM model to use for review calls. Default is claude-
+                        opus-4-5.
+  --hallucination-retries HALLUCINATION_RETRIES
+                        Max retries when a user simulator hallucination is
+                        detected (full-duplex only). Set to 0 to disable.
+
+τ-entity (formerly elicitation; intake only):
+  --elicitation-strategy {agent_directed,scaffolded}
+                        Collection strategy. Default: agent_directed;
+                        scaffolded selects the prescribed-protocol ablation.
+  --complication-rate COMPLICATION_RATE
+                        Complication trigger scaling in [0, 1]; 0 disables
+                        complications. Default: 1 for both strategies.
+                        Inapplicable kinds retain their no-complication
+                        probability.
+```
+
+### 1.4 judge patch 记录（供 M0-4 `frozen.json` 引用）
+
+**为什么必须打 patch**：Retail 的 112/114 条任务含 `NL_ASSERTION`，判分走 `src/tau2/evaluator/evaluator_nl_assertions.py:118` 的 `generate(model=DEFAULT_LLM_NL_ASSERTIONS, ...)`；该模型是**模块常量**，上游没有 CLI 开关（`src/tau2/cli.py` 无 `--judge-model` 之类参数，`grep -n "nl-assert" src/tau2/cli.py` 无输出），只能用 patch 换模型。
+
+- patch 文件：`configs/patches/0001-judge-glm5.patch`
+- patch sha256：`9838658deaa4670307a9f714b35c72a315021712e15497dadd088b8b9219e48f`
+- 目标文件/行号：`upstream/tau2-bench/src/tau2/config.py:49-50`
+- `git apply --check`（在 `upstream/tau2-bench` 下指向该 patch）→ 通过（exit 0）
+- `is_upstream_default=false` 依据：上游默认 `DEFAULT_LLM_NL_ASSERTIONS = "gpt-5.4-mini-2026-03-17"`（`src/tau2/config.py:49`），我们改成 `openai/zai.glm-5` + `api_base=http://127.0.0.1:8787/v1`。
+
+patch 全文：
+
+```diff
+--- a/src/tau2/config.py
++++ b/src/tau2/config.py
+@@ -46,8 +46,14 @@
+ DEFAULT_ELICITATION_LLM_ARGS_USER = {"temperature": 0.0, "reasoning_effort": "low"}
+ DEFAULT_INTAKE_TASK_SEED = 20260824
+ 
+-DEFAULT_LLM_NL_ASSERTIONS = "gpt-5.4-mini-2026-03-17"
+-DEFAULT_LLM_NL_ASSERTIONS_ARGS = {"reasoning_effort": "low"}
++# [retail-agent-evolution-lab] judge switched to the Bedrock GLM-5 gateway
++# (upstream default: gpt-5.4-mini-2026-03-17). Keep temperature fixed for
++# reproducibility; credentials come from the environment, never from this file.
++DEFAULT_LLM_NL_ASSERTIONS = "openai/zai.glm-5"
++DEFAULT_LLM_NL_ASSERTIONS_ARGS = {
++    "api_base": "http://127.0.0.1:8787/v1",
++    "temperature": 0.0,
++}
+ 
+ DEFAULT_LLM_ENV_INTERFACE = "gpt-4.1-2025-04-14"
+ DEFAULT_LLM_ENV_INTERFACE_TEMPERATURE = 0.0
+```
+
+关键设计取舍：
+
+1. **换成 GLM-5 是为了公平对照**（PC-008：被测 agent 与 judge 同一网关；judge 仍与 agent/user simulator 分角色记账）。
+2. **`reasoning_effort: low` 被去掉**：那是 GPT-5 系参数，GLM-5 网关不保证接受；改为 `temperature: 0.0` 固定确定性。**代价**：judge 行为与原论文设置不同，M1 报告必须写明「judge=GLM-5，非上游默认」，且不与官方分数直接横比。
+3. **凭据不进 patch**：`api_key` 由环境变量注入（litellm 的 `openai/` provider 读 `OPENAI_API_KEY`）；patch 里只有 `api_base`。
+4. **未测（零模型调用纪律）**：patch 只做了静态校验，judge 真实调用未跑，留给 M1-1 冒烟时验证；若 GLM-5 不返回上游要求的 JSON 结构，`evaluator_nl_assertions.py` 的 `json.loads` 会直接失败，届时走 PLAN_CHANGES 报备再改。
+
+## 2. Retail 数据事实（M0-1）
+
+### 2.1 任务数与划分
+
+命令（在 `upstream/tau2-bench` 下）：
+
+```bash
+python3 - <<'EOF'
+import json
+tasks=json.load(open('data/tau2/domains/retail/tasks.json'))
+sp=json.load(open('data/tau2/domains/retail/split_tasks.json'))
+r50=json.load(open('data/tau2/task_subsets/retail_50.json'))
+print(len(tasks), {k:len(v) for k,v in sp.items()}, len(r50['task_ids']))
+EOF
+```
+
+输出：
+
+```
+114 {'train': 74, 'test': 40, 'base': 114} 50
+```
+
+| 集合 | n | 说明 |
+|---|---|---|
+| `tasks.json` 全量 | 114 | id 为字符串 `"0".."113"`，114 个 unique |
+| `split_tasks.json` → `base` | 114 | 全量 |
+| `split_tasks.json` → `train` | 74 | 与 test 无交集 |
+| `split_tasks.json` → `test` | 40 | **官方冻结测试划分** |
+| `task_subsets/retail_50.json` → `task_ids` | 50 | 分层抽样，`seed=42`；与 test 交 22、与 train 交 28 |
+
+`retail_50.json` 头部字段：`name=retail_50`、`domain=retail`、`strategy=stratified`、`stratifier=write_profile`、`seed=42`、`created=2026-07-27`、`strata`=19 组、`git_commit=null`（生成时未记录 commit）。`frame` 记录 `task_set=retail`、`task_split=base`、`size=114`、`digest=f05763b3fe863611f18a82c95cb3cf72c3243b3e95d8e40e88c046861fa88213`。
+
+三份关键文件 sha256：
+
+| 文件 | sha256 |
+|---|---|
+| `data/tau2/domains/retail/tasks.json` | `8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8` |
+| `data/tau2/domains/retail/split_tasks.json` | `ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20` |
+| `data/tau2/task_subsets/retail_50.json` | `dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be` |
+
+与我们 `data/splits/retail50/manifest.json` 中记录的三份 sha256 一致（见 `data/splits/verify_splits.py` 输出）。
+
+### 2.2 任务数据结构
+
+`tasks.json` 每条任务字段：`id`、`description`、`user_scenario`（`persona` + `instructions`）、`initial_state`、`evaluation_criteria`。
+
+- `initial_state`：**114 条全部为 `null`**，任务不携带初始 DB，DB 由 `db.json` 统一加载后按 task 复制。
+- `evaluation_criteria` 字段：`actions`、`communicate_info`、`nl_assertions`、`reward_basis`。
+- `actions` 非空 112 条；`communicate_info` 非空 36 条；`nl_assertions` 非空 40 条。
+
+### 2.3 reward_basis 实测分布
+
+```
+{('DB', 'NL_ASSERTION'): 112, ('DB',): 2}
+```
+
+即 Retail **没有任何任务把 `COMMUNICATE` 计入 reward**。这与 M0-5a 的指标口径一致：Communication 只能作诊断指标，不能当作官方结果指标。
+
+### 2.4 数据文件清单（retail 域 + task_subsets）
+
+`data/tau2/domains/retail/`（33 MB）：
+
+| 文件 | 字节 | 用途 |
+|---|---|---|
+| `tasks.json` | 345,982 | 114 条任务定义 |
+| `split_tasks.json` | 3,263 | base/train/test 划分 |
+| `db.json` | 2,811,616 | Retail 业务数据库初始状态 |
+| `policy.md` | 6,699（136 行） | 业务政策全文，注入 system prompt |
+| `audio_difficulty.json` | 2,083,968 | 语音难度标注（本实验不用） |
+| `tasks_voice.json` | 3,088,442 | 语音任务（本实验不用） |
+| `task_issues/task_4_issue_2b74ee61.json` | 5,257,159 | 已知 issue 任务 4 |
+| `task_issues/task_5_issue_770466c1.json` | 13,002,644 | 已知 issue 任务 5 |
+| `task_issues/task_7_issue_9a37c151.json` | 8,043,615 | 已知 issue 任务 7 |
+
+`data/tau2/task_subsets/`（48 KB）：`airline_50`、`banking_knowledge_97`、`intake_200`、`retail_114`、`retail_50`、`telecom_114`、`telecom_50`。本实验只用 `retail_50`。
+
+> issue 任务 4/5/7 保留在 dev，不剔除；报告按 M0-6 要求单列「含/不含」。
+
+## 3. 关键源码位置（file:line，锁定 768f3d8）
+
+以下行号均为 `upstream/tau2-bench/` 下的实际行号。
+
+| 模块 | 位置 | 说明 |
+|---|---|---|
+| 原生 Agent | `src/tau2/agent/llm_agent.py:54` | `class LLMAgent`，Retail 默认 agent |
+| 原生 Agent 主循环 | `src/tau2/agent/llm_agent.py:115` | `generate_next_message()`：一次只产出一条 `AssistantMessage` |
+| Agent 协议基类 | `src/tau2/agent/base_agent.py:52` | `class HalfDuplexAgent`：`__init__(tools, domain_policy)` |
+| Agent 消息约束 | `src/tau2/agent/AGENTS.md:36-39` | 一条消息只能有 `content` 或 `tool_calls` 之一，工具调用不可分块 |
+| Agent 注册 | `src/tau2/registry.py:112` | `register_agent_factory(factory, name, task_filter, metadata)` |
+| CLI agent 候选固化 | `src/tau2/cli.py:79-83` | `--agent` 的 `choices=get_options().agents` 在构建 parser 时求值 → 外部 agent 必须先注册再构造 parser |
+| Orchestrator | `src/tau2/orchestrator/orchestrator.py:364` | `class Orchestrator(BaseOrchestrator[...])` |
+| Orchestrator 主循环 | `src/tau2/orchestrator/orchestrator.py:274` | `run() -> SimulationRun`；`:168` `step()` |
+| Retail Environment | `src/tau2/domains/retail/environment.py:18` | `get_environment(db=None, solo_mode=False, ...) -> Environment` |
+| Retail 任务加载 | `src/tau2/domains/retail/environment.py:41` | `get_tasks(task_split_name="base")`；`:55` `get_tasks_split()` |
+| Retail 路径常量 | `src/tau2/domains/retail/utils.py:4-6` | `RETAIL_DB_PATH`、`RETAIL_TASK_SET_PATH`（包内相对路径，不可搬移官方数据） |
+| 官方 Evaluator | `src/tau2/evaluator/evaluator.py:89` | `evaluate_simulation(...)` 统一入口 |
+| DB reward 计算 | `src/tau2/evaluator/evaluator_env.py:152` / `:309` | 仅当 `reward_basis` 含 `DB` 时计算并相乘 |
+| 最低层运行入口 | `src/tau2/runner/simulation.py:20` | `run_simulation(orchestrator, *, evaluation_type=ALL, ...)`，不依赖 registry |
+| 批量入口 | `src/tau2/runner/batch.py:1010` | `run_tasks(...)`，支持 `--workers` |
+| pass^k 实现 | `src/tau2/metrics/agent_metrics.py:113` | `pass_hat_k(num_trials, success_count, k)`，官方口径 |
+| 自定义 Agent 示例 | `examples/agents/custom_agent_eval.py` | 手工搭 env/agent/user/orchestrator 的「power user」路径 |
+
+## 4. 假设核实表（计划 → 实际 → 差异 → 影响）
+
+| # | 计划假设 | 实际（锁定 commit 实测） | 差异 | 影响 | 是否走 PLAN_CHANGES |
+|---|---|---|---|---|---|
+| A1 | Retail 官方冻结测试集为 50 任务（§8.1、§8.2「600 条轨迹」） | 官方 test=40；`retail_50` 是 114 条里的分层抽样（test 22 + train 28） | 数量来源与「官方冻结」措辞不符，但 **Test 50 本身成立** | Test 口径按 `retail_50` 冻结；报告不得写「等于官方 test」 | 已由 PC-006/PC-007 记录，无需再来 |
+| A2 | 冒烟 `--num-tasks 5`（§4.2 示例命令） | `--num-tasks` 存在，但为随机取样，不可复现 | 冒烟不可复现 | M1-1 必须用 `--task-ids 3,46,67,76,99` | 已由 PC-007 记录 |
+| A3 | §4.3 把 Communication Accuracy 列为结果指标 | Retail 114 条里 `COMMUNICATE` 从未进入 `reward_basis`（112 条 DB+NL_ASSERTION、2 条 DB） | Communication 不是结果层 | 只能作诊断，按是否非空分层给分母 | 已由 M0-5a 口径吸收 |
+| A4 | 自定义 Agent 可直接 `--agent enhanced` | `--agent` 的 choices 在 parser 构造时固化（`src/tau2/cli.py:82`），注册晚于 parser 即 invalid choice | 必须「先注册再构造 parser」 | M0-3b 提供 `scripts/run_tau2.py` 包装入口 | 否（设计层解决，写 ADR） |
+| A5 | 运行结果直接落到 `experiments/` | `--save-to` 实际写 `data/simulations/<save_to>/results.json`（`src/tau2/cli.py:160-164`） | 输出位置与目录规范不符 | M0-4 入口改为「直调 `run_simulation` + 自己写 trace」，不搬官方输出 | 否（设计层解决，写 ADR） |
+| A6 | Retail 可用 solo mode | `src/tau2/domains/retail/environment.py:25-26` 直接抛 `ValueError("Retail domain does not support solo mode")` | 不支持 | 评估不能走 solo 轨迹对比 | 否 |
+| A7 | 多进程并发可直接用 | 默认 `workers=0` 本进程执行；`--workers N` 为独立 worker 进程（`src/tau2/cli.py:171-183`） | 进程内 MCP/DB 不跨进程共享 | M3 默认 `--workers 0`，多进程需先证明 per-task DB 路由 | 否（M3 约束已写入） |
+| A8 | DSH Python SDK 为普通 Python 包 | 本机 DSH 是 `.app/Contents/Resources/app.asar` 打包应用，不能直接 `import` | 需单独安装 SDK 包 | M0-2 单列安装前提与降级方案 | 否（M0-2 处理） |
+| A9 | 任务自身携带 `initial_state` 作为 DB 初值 | 114 条任务 `initial_state` 全为 `null`；DB 由 `db.json` 统一加载、按 task `model_copy(deep=True)` | 初值来源不同 | 每任务 DB 必须 deep copy，禁止复用同一实例 | 否 |
+| A10 | 离线复算只靠最终 DB | `reward_basis` 含 `NL_ASSERTION`（112/114 条），需 judge verdict | 离线复算需保存 judge 判定 | M0-4 trace 必须存 judge verdict 与版本 | 已由 M0-4 验收项覆盖 |
+
+## 5. 未测 / 遗留
+
+- `uv sync` 到官方默认 `.venv`：**未完成**（被 4 个并发 uv 进程持锁，见 §1.2）；已用 `.venv-dev` 完成等价安装，`uv run --no-sync tau2 run --help` exit 0（§1.3）。
+- 未跑任何模型调用（全程零付费）；judge patch 只做静态 `git apply --check`，judge 真实调用未测。
+- 已知 issue 任务 4/5/7 的具体问题内容未细读，只记录文件与体积；M1 报告时按 M0-6 单列。
+- 语音/多语言相关（`tasks_voice.json`、`--benchmark voice`）不在本实验范围，未核实。

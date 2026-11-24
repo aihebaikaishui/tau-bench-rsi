@@ -1,0 +1,68 @@
+# 单价表（唯一事实来源）— 成本计算不得在代码里硬编码单价
+#
+# 用法：
+#   1. 每个 run 把本文件整体（含 version）哈希后写入 experiments/<id>/frozen.json，
+#      trace 里每条 agent / user_simulator / judge 调用事件记 price_table_version。
+#   2. cost = tokens_in / 1e6 * price_in_per_1m + tokens_out / 1e6 * price_out_per_1m
+#      按角色分别汇总到 run 与配置，再相加；judge 单列，避免与 agent/user 重复计数。
+#   3. 网关实际账单与本文不一致时，以账单为准，并在 run 目录留 prices_reconciliation
+#      记录（差额、以哪份为准、日期），不得悄悄改口径。
+#
+# 价格来源要求：每条单价必须有 source.url + source.queried_at（查询日期），
+# 改价即升 version，旧 run 继续引用旧 version。
+
+version: "2026-11-24.1"
+effective_date: "2026-11-24"
+currency: USD
+unit: per_1m_tokens
+
+source:
+  name: "Amazon Bedrock 定价（GLM-5, us-west-2）"
+  url: "https://aws.amazon.com/bedrock/pricing/"
+  queried_at: "2026-11-24"
+  query_method: "2026-11-24 web_search 交叉核对多家第三方价目聚合（portkey / futureagi / dvarahq / modelavailability），均报 $1.00 in / $3.20 out per 1M；AWS 官方价目页（us-west-2）尚未逐项人工核对，首次付费前补一次，差异按 reconciliation 规则处理"
+  cross_check:
+    - url: "https://portkey.ai/models/bedrock/zai.glm-5"
+      input_per_1m: 1.00
+      output_per_1m: 3.20
+    - url: "https://futureagi.com/llm-cost-calculator/bedrock/zai-glm-5/"
+      input_per_1m: 1.00
+      output_per_1m: 3.20
+      verified_at: "2026-10-22"
+    - url: "https://dvarahq.com/models/bedrock/zai-glm-5"
+      input_per_1m: 1.00
+      output_per_1m: 3.20
+      verified_at: "2026-10-25"
+
+models:
+  zai.glm-5:
+    provider: bedrock
+    region: us-west-2
+    endpoint: "http://127.0.0.1:8787"
+    input_per_1m: 1.00
+    output_per_1m: 3.20
+    context_window_tokens: 200000
+    max_output_tokens: 128000
+    sources:
+      - "https://aws.amazon.com/bedrock/pricing/"
+      - "https://portkey.ai/models/bedrock/zai.glm-5"
+    note: "本地网关只暴露该一个模型（GET /v1/models 实测 2026-11-24）；batch 价不适用"
+
+# 角色 → 模型映射；换模型必须同时改这里并升 version
+roles:
+  agent:
+    model: zai.glm-5
+  user_simulator:
+    model: zai.glm-5
+  judge:
+    model: zai.glm-5
+    note: "上游默认 judge 为 gpt-5.4-mini-2026-03-17（src/tau2/config.py:49-50），改用 GLM-5 属 patched upstream，frozen.json 须记 is_upstream_default=false"
+
+# 成本口径（与 docs/DECISIONS.md ADR-0005 一致，改口径必须改 ADR 并升 version）
+formula:
+  per_call: "tokens_in/1e6*input_per_1m + tokens_out/1e6*output_per_1m"
+  run_total: "sum(agent.cost) + sum(user_simulator.cost) + sum(judge.cost)"
+  official_get_cost_covers: ["agent", "user_simulator"]
+  judge_accounting: "官方 SimulationRun 不落 judge token/调用，必须由本仓 trace 逐次补记"
+  rounding: "不在中间步骤取整，只在报告展示时保留 4 位小数"
+  missing_data: "任一角色 token 缺失则该项记 N/A，不得补 0、不得估算"
