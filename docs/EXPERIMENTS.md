@@ -85,7 +85,8 @@ ALL CHECKS PASSED
 
 - 主结论 = **效应量（ΔTSR 及其 95% CI）+ 任务级配对 Bootstrap（10,000 次、固定 seed=20261124、按 task_id 配对）+ 下界是否 > 0**。
 - 5pp 只作方向性期望、**不作验收目标**。CI 分两类，不得混用：
-  - **单臂比例**（一个配置、一个集合的 TSR / pass^k）：95% **Wilson** 区间；n=50、p≈0.5 时半宽 ±13.4pp（Reviewer 复核值，非正态近似）。
+  - **单臂比例**（一个配置、一个集合的 TSR）＝95% **Wilson** 区间；n=50、p≈0.5 时半宽 ±13.4pp（Reviewer 复核值，非正态近似）。当每任务 trials=1 时 `pass_hat_1` 每任务即 0/1，Wilson 同样适用。
+  - **单臂 `pass^k`（k≥2）**：每任务的 `pass_hat_k = C(s,k)/C(n,k)` 是取值在 [0,1] 的**估计值**、不是 0/1，任务间不等方差，Bernoulli/Wilson 假设不成立 ⇒ 主区间用**任务级非配对 Bootstrap**（按 `task_id` 有放回重采样任务、重算 macro、10,000 次、`seed=20261124`、percentile 2.5/97.5）。Wilson 仅可作**近似**并在表注写「近似」。
   - **组间差 Δ**（A vs B、B vs C、C vs D 等）：**任务级配对 Bootstrap**，10,000 次、固定 `seed=20261124`、按 `task_id` 配对，percentile 法取 2.5/97.5 分位。
   - 单臂没有配对对象，禁止对单臂自行「配对自举」（CI 会退化为 0）。
 - 预注册主比较为 **A vs D**；6 个两两比较只作探索性，多重比较须在报告中声明。
@@ -165,7 +166,7 @@ ALL CHECKS PASSED
 
 - 指标行：Task Success Rate（官方 `pass_hat_1`，任务 macro）、avg_reward、DB 分量通过数（诊断，不单列为 accuracy）、NL_ASSERTION 通过数（诊断）、`pass^k`（k=1、k=3，另注 `excluded_tasks`）、`avg turns`、`judge_flip_rate`、Regression 16 与 Holdout 18 两行（Holdout 仅最终报告）。
 - 表头须带 judge 三元组摘要（provider/model/version + `prompt_sha256` 短码），因为 TSR 在 114 条中有 112 条依赖 NL judge。
-- CI 分两类：**单臂比例**（TSR、pass^k、各诊断比例）用 95% **Wilson**；**组间差 Δ** 用**任务级配对 Bootstrap**（10,000 次、固定 `seed=20261124`、按 `task_id` 配对，同一任务在两个配置下成对重采样，不是独立两样本），percentile 法取 2.5/97.5 分位、`numpy.percentile` 默认线性插值。单臂禁止自配对自举；10k 次的蒙特卡洛误差约 ±0.2pp，报告可忽略但不得与解析 Wilson 混用。
+- CI 分三类（不得混用）：①**单臂 TSR / 各诊断比例**（每任务 1 trial 时即 0/1）用 95% **Wilson**；②**单臂 `pass^k`（k≥2）**用**任务级非配对 Bootstrap**（按 `task_id` 重采样任务、重算 macro、10k、`seed=20261124`），Wilson 若给只标「近似」；③**组间差 Δ** 用**任务级配对 Bootstrap**（10,000 次、固定 `seed=20261124`、按 `task_id` 配对，同一任务在两个配置下成对重采样，不是独立两样本），percentile 法取 2.5/97.5 分位、`numpy.percentile` 默认线性插值。单臂禁止自配对自举（配对 bootstrap 只用于 ③ 的组间差）；10k 次的蒙特卡洛误差约 ±0.2pp，报告可忽略但不得与解析 Wilson 混用。
 - 主结论写法固定为：`ΔTSR = x.x pp（95% CI [a, b]）；配对 bootstrap 下界 > 0 / ≤ 0`。不得写「显著提升 5pp」。
 
 ### 3. 百分位与聚合方法（写死在表注）
@@ -247,7 +248,7 @@ ALL CHECKS PASSED
 ### 五、附录 A 问题回答（Evaluator 视角）
 
 1. **Q1（64=30+16+18，Smoke 是否必须 ⊂ Dev）**：可行，已落地并核实——Test 50 + Dev 30（含 Smoke 5）+ Regression 16 + Holdout 18 = 114，除 dev∩smoke=5 外两两不交，sha256 与 task_ids 见 `data/splits/retail50/manifest.json` 与 `data/splits/README.md`。Smoke ⊂ Dev 的代价是 Dev 有效分析基数 25，需在报告分母里声明；若用户更想要「Dev 净 30」，则需把 Smoke 移到别处或缩小 Holdout，属划分变更，须走 PLAN_CHANGES。
-2. **Q2（Holdout 18 功效）**：n=18 只能作**方向一致性**判断：TSR 的 95% CI 半宽约 ±23pp（Wilson，p≈0.5），检出 10pp 差异的把握度极低。规则（只在最终报告启用一次、不参与门禁）已写清；缺一句「Holdout 结果不做显著性检验，只报点估计 + CI + 是否与 Test 方向一致」。建议补进 §7.7/§8.4。
+2. **Q2（Holdout 18 功效）**：n=18 只能作**方向一致性**判断：TSR 的 95% CI 半宽约 ±21.0pp（Wilson，p≈0.5；20.97 取一位小数。此前本文附录曾误写 ±23pp，已订正，以 21.0 为准），检出 10pp 差异的把握度极低。规则（只在最终报告启用一次、不参与门禁）已写清；缺一句「Holdout 结果不做显著性检验，只报点估计 + CI + 是否与 Test 方向一致」。建议补进 §7.7/§8.4。
 3. **Q3（过程层哪些机械可算）**：见上表——机械可算：tool call 次数、调用是否报错、token、duration、cost、DB/action/env 断言；必须等 M4 judge：工具语义正确性、违规、虚假承诺、过度拒绝、响应质量。M1 报告只出前者，后者写「未测」。
 4. **Q4（Bedrock 网关工具调用等价性）**：不是我职责范围，交 Reviewer / Dev，证据应是 M0-2 spike 的两套 Runtime 参数对照表 + 至少 1 条工具调用往返的真实 trace；我只看评测侧：C 组若工具执行归属不同，过程指标口径必须提前在 `frozen.json` 标注，否则 C 组过程数字不可比。
 5. **Q5（缓存 verdict 的 0 差异如何证明）**：三步可证：① `frozen.json` 记录首轮 verdict 缓存文件的 sha256；② 重放脚本进入「禁网/stub LLM」模式，任何模型调用即 fail；③ 逐任务 diff 重放结果与首轮，差异必须 0，cache miss 记 `cache_missing` 单列。另：确定性档要证明 0 差异，还需冻结 τ²-bench commit + DB 初始快照 + 随机种子，三者缺一都只能算「未验证」。
