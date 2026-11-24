@@ -130,3 +130,14 @@
 - **V2 §8.2**：新增「上游默认 → 本实验取值」表，12 行写实：seed 300→20261124、max_steps 200、max_errors 10、max_concurrency 3、workers 0、language en、agent/user `gpt-4.1-2025-04-14`→GLM-5、communicate judge `gpt-5.5`(low)、review_model `claude-opus-4-5` 不启用、NL judge `gpt-5.4-mini-2026-03-17`(low)→GLM-5 patch、num_trials 1→3。
 - **V2 §4.2**：两条命令模板补 `--domain retail --language en --seed 20261124`，并写明不写 domain/language 会展开成 9 语言×3 domain=450 槽位。
 - **TASKS M0-3b**：验收加第 ⑥ 条落盘约束——`save_to` 默认落 `upstream/tau2-bench/data/simulations/`（clone 不入库），`scripts/run_tau2.py` 必须显式 `TAU2_DATA_DIR` 或 run 后拷进 `experiments/`。
+
+## 2026-11-24 PLAN-003 通过，V2 计划层收口（PM）
+
+- 依据：`docs/REVIEW.md`「PLAN-003」（Reviewer，2026-11-24，审 HEAD `742e46e` 的 429 行版）**通过（0 BLOCKER / 0 MAJOR / 8 MINOR）**。
+- 判定：B1（judge 溯源）已关闭；M2（Agent 注册入口）/ M3（benchmark 模式）已关闭；M4 分母口径已定稿。V2 作为修订版生效，`docs/DEVELOPMENT_PLAN.md` 原件继续保留。
+- 开工前必须处理的 MINOR 已改（本轮提交）：
+  1. TASKS M1-4 删掉与 22/27 矛盾的「有效基数 25」，改为「分母变化逐一声明」。
+  2. TASKS M0-4 ⑤ 的 `frozen.json` 改为 judge 块（`provider`/`model`/`revision`/`temperature` 或 `reasoning_effort`/`prompt_sha256`/`is_upstream_default`/`code_commit` + patch sha256）；M0-1 增加 ⑥ judge patch 记录。
+- 顺带登记：M3 预置节把 C 组隔离写成硬约束（只挂 Retail MCP、禁 shell/file、负向测试「读 `data/` 必须失败」），V2 §6.4 的对应措辞与 §7.2 的 M4→M3 时点归 MINOR，按 M3 前清理。
+- 事实更正记录：commit `8138257` 给 `smoke.json` 补 `status` 导致其 sha256 变为 `ec1fc9aa…`，Test/Dev/Regression/Holdout 四个 payload 未变（test 仍 `f12fcb92…`），`verify_splits.py` 复跑 PASS（Reviewer 已在 REVIEW.md 记明）。
+- 状态：M0-6 DONE；M0-4 解除「B1 前不开工」冻结（依赖 M0-1/M0-3b）；M0 计划层收口，剩余 M0 任务按 TASKS 推进。
