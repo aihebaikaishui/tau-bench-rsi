@@ -102,7 +102,7 @@ ALL CHECKS PASSED
 | 指标 | 操作定义 | 数据来源字段 | 计算方式 | gate? | 当前状态 |
 |---|---|---|---|---|---|
 | Tool Calls | 一次轨迹内 agent 发起的工具调用总数（含失败调用） | `trace.jsonl` 每步 `tool_calls`（官方 `AssistantMessage.tool_calls`） | 逐轨迹计数 → 报 avg / P50 / P90；按工具名另给分布 | 否 | M1 可算 |
-| Tool Execution Success | 工具调用**未抛异常且未返回错误码**的比例 | trace 中工具回执（官方 `ToolMessage` 的错误标记 / 自研 trace 的 `tool_result.status`） | 成功调用数 / 总调用数；只报「执行层成功」，不判「工具选得对不对」。`execution_status="rejected"`（终止类工具捆绑调用被 orchestrator 拒绝，`orchestrator.py:905`、`message.py:582-584`）**单列**，不混入「执行失败」 | 否 | M1 可算（口径限定为执行层） |
+| Tool Execution Success | 工具调用**未抛异常且未返回错误码**的比例 | trace 中工具回执（官方 `ToolMessage` 的错误标记 / 自研 trace 的 `tool_result.status`） | **分母 = `execution_status="executed"` 的调用数**（成功调用数 / executed 数）；`rejected` 不计入分母、单列；只报「执行层成功」，不判「工具选得对不对」。`execution_status="rejected"`（终止类工具捆绑调用被 orchestrator 拒绝，`orchestrator.py:905`、`message.py:582-584`）**单列**，不混入「执行失败」 | 否 | M1 可算（口径限定为执行层） |
 | Token Usage | 提示 + 生成 token 总量，按角色分账 | **逐条 `message.usage`**（与官方 `get_token_usage` 同口径，`llm_utils.py:807-820`）；judge 调用 usage 需 M0-4 插桩。**不要用 `SimulationRun.agent_usage`**：该字段只在音频全双工 run 赋值（`full_duplex_orchestrator.py:644`、`simulation.py:1123-1127`），文本 run 为 `None` | 按 agent / user sim / judge 三栏累加；缺失 usage 记 `null`，不得补 0 | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
 | Latency | 单条轨迹耗时（秒） | `SimulationRun.duration`（对话结束时即固定，`orchestrator.py:809/828`，**不含 judge**）；分角色用时用 `message.generation_time_seconds` | avg / P50 / P90，百分位用**线性插值**（`numpy.percentile` 默认 method='linear'）。n=50 时 P95 的线性插值位置 = 0.95×49 = 46.55，落在第 **47/48** 个次序统计量之间、接近最大值无分辨力，**n≥100 才补报 P95；n<100 一律写「样本不足，未报」**（不写近似、不省略）。judge 时延须 M0-4 插桩后才能单列，当前写「未测」 | 否 | agent/user 侧 M1 可算；judge 侧未测 |
 | Cost（实验消耗） | 按角色分账的 API 花费 | **逐条 `message.usage` 的 token × 自建价格表 `price_table_version`**；judge 调用按次数×单价另记。**不要用 `agent_cost`/`user_cost` 作为主来源**：网关模型（如 `zai.glm-5`）不在 LiteLLM 价目表时 `get_response_cost` 捕获异常后 `return 0.0`（`llm_utils.py:126-159`），`get_cost` 会把 0.0 当有效成本（`llm_utils.py:778-805`），成本被静默记成 0；`agent_cost/user_cost` 只作交叉校验 | `cost_total = Σ(角色 token × 单价) + judge`；`per_scored = cost_total / scored_trials`，`per_success = cost_total / successes`，Bootstrap 时分子分母同时重算；`successes = 0` 记 **N/A**；价格表无该模型时成本记 `null`，**禁止写 0** | 否 | agent/user 侧 M1 可算；judge 侧依赖 M0-4 记账 |
@@ -328,6 +328,42 @@ ALL CHECKS PASSED
   3. **价目表口径相同但模型不同**：锚点用同一 `pricing.yaml` 的 GLM-5 价格换算 gpt-4.1 的 token 估计，gpt-4.1 与 GLM-5 的分词/系统提示长度不同，这部分不可分离。
   4. **max_steps=200 与上游默认一致**（`tau2/config.py:4 DEFAULT_MAX_STEPS = 200`），所以差异**不是**步数上限放宽造成的；本批 5 条均 `user_stop` 正常终止，未触及步数上限。
 - 结论：$0.035 只能当作「同量级下限参考」，M1 预算应按实测 $0.0941/任务报批。
+
+## M1-1 首冒烟执行方案（2026-11-24，未执行、未花钱）
+
+目的：验证 M1 首条真实链路（A 组 Baseline）能产出可校验 trace、成本与逐条判定可解释；不是正式结果。执行前须冻结 commit/模型/种子/任务/预算，并由 Chief 批准后才跑。
+
+**任务（5 条，全部属于冻结 Dev 集 `data/splits/retail50/dev.json`，不碰 Test 50 与 Holdout 18）**
+
+| task_id | 行为族 | 金标动作数 | nl_assertions | 选择理由 |
+|---|---|---|---|---|
+| 3 | modify_items_only | 12 | 1 | 最高复杂度（12 个金标动作），成本上界与长轨迹压力 |
+| 46 | return_only | 7 | 2 | 退货 + 双断言，验 judge 多次调用记账 |
+| 67 | no_write | 5 | 1 | 只读路径，验无写操作时 DB 判定 |
+| 76 | cancel_only | 2 | 1 | 最短金标；M0 标定中该题失败（user_stop、reward 0），作复现对照 |
+| 99 | exchange_only | 2 | 0 | 无 `nl_assertions` ⇒ judge 0 次调用是预期，专门验 judge 空调用边界 |
+
+与 M0 成本标定同一组（3/46/67/76/99），便于逐条对照；5 条覆盖 modify_items / return / no_write / cancel / exchange 五族。
+
+**命令模板（`scripts/run_trace.py` 真实参数；`--benchmark/--domain/--language/--workers` 不是本脚本参数——脚本只跑 retail、英文、in-process）**
+
+```bash
+.venv/bin/python scripts/run_trace.py \
+  --exp-id m1-smoke-a --group M1 --mode experiment \
+  --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 \
+  --seed 20261124 --agent llm_agent \
+  --llm-agent anthropic/zai.glm-5 --llm-user anthropic/zai.glm-5 \
+  --api-base http://127.0.0.1:8787 \
+  --subset dev --allow-partial \
+  --budget-cap-cny 10 --budget-approved-by user \
+  --budget-approved-at <批准时间 ISO8601> --budget-scope "M1-1 5-task smoke"
+```
+
+- 产物：`experiments/m1-smoke-a/frozen.json`（入库）、`trace.jsonl`（ADR-0009 不入库）；自检失败写 `VALIDATION_FAILED.txt` 且 rc=1。
+- **成本检查点**：5 × $0.0941 = **$0.4705**；×1.3 安全系数 = **$0.6117（≈ ¥4.4**，7.25）。`--budget-cap-cny 10` 为硬上限；实际合计或单条超 **¥10** 立即停并报 Chief。
+- **失败判定（任一即失败）**：`validate_trace` rc ≠ 0；出现 `infrastructure_error`；4 条有断言任务的 `judge_call` 为空（task 99 无断言、0 次调用属预期）；实际成本超 ¥10。
+- **验收**：5 条 trace 全过 `validate_trace`；TSR 与逐条 reward 可解释（对照 M0 标定 3/46/67/99 成功、76 失败，差异须归因）；`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供）。
+
 
 ## 证据索引（M0，供 M0-8 报告直接引用）
 
