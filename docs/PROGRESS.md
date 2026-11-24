@@ -534,3 +534,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - **未批**：M1-2 A 组 150 条（$18.4≈¥133）仍 DRAFT，**不得开跑**；M0-2 维持 Chief 的 NO-GO / 后置（用户已知悉、暂缓，不是取消）。
 - 落档：`docs/TASKS.md §4.1` M1-1 状态 DRAFT → **DEVELOPING**，依赖列标「预算批准 ✅（硬上限 ¥10）」；M1-2 标「预算未批，不得开跑」；`docs/PLAN_CHANGES.md` PC-004 补子项状态（M1-1 APPROVED / M1-2 DRAFT），并在成本表把 M0 已用额度更正为 **≈¥4.9 / ¥20（上限 ¥4.95）**；`docs/QA.md` Q5 补「Chief 裁决 NO-GO / 用户已知悉暂缓」。
 - 纪律：`experiments/` 由 Dev 写入（M1-1 正在跑），PM 不碰。
+
+## 2026-11-24 M1-1 命令参数修正：group M1 → A（PM）
+
+- Chief 指令（2026-11-24 21:36）：M1-1 最终命令用 **`--group A`**，其余参数不动（`--task-ids 3 46 67 76 99`、`--num-trials 1`、`--seed 20261124`、`--budget-cap-cny 10`、`--budget-approved-by user`、`--budget-approved-at 2026-11-24T21:33:00+08:00`、`--budget-scope "M1-1 5-task smoke"`），已按用户授权 ¥10 执行。
+- 背景核实（PM 读源码）：Chief 报「`--group M1` 不在 `run_meta.group` 枚举（`src/retail_lab/trace.py:245`）」是修正前状态；Dev `06b8b82`（21:35）已把枚举扩为 `{A,B,C,D,M1,M2,M3,M4,dry-run,calibration}`（`trace.py:247-249`），**M1 现已合法**。本次 `--group A` 是与实验组命名对齐的选择，不再是枚举阻塞。
+- 连带提醒：Evaluator 若按 Chief 指令把 `docs/EXPERIMENTS.md` M1-1 模板改 `--group A`，属命名统一而非修 bug；两种写法当前都能通过 V3 校验。
+- 项目沟通渠道：用户 21:36 明确项目过程消息回本群，Chief 1:1 只留跨项目协调与最终验收。
