@@ -137,6 +137,11 @@ ALL CHECKS PASSED
 - ② 缓存键必须完整：`run_id` 或 `trace_sha256` × `task_id` × `trial` × `assertion_index`（或断言文本 sha256）× judge 三元组（provider/model/version）× `prompt_sha256`；缺任一项都不得命中（跨 run 命中会制造「假 0 差异」，见 `docs/RISKS.md` R15）。其中 `assertion_index` 与 `trace_sha256` 必须由 M0-4 trace schema 逐条落盘，**M0-4 验收须包含这两个字段**，否则 M1-3 的档②不可复算。比较用 canonical JSON（键排序 + 相对误差 `1e-6`）。
 - ③ 的 judge 版本必须冻结并记录：模型名、推理参数（`reasoning_effort`；上游默认不传 temperature）、system prompt sha256、采样日期。judge 换版本后旧口径的翻转率不可与新口径混算。
 - ③ 需要付费调用，计入实验预算；未获批准时该层写「未测」。
+
+> **M1-3 ③ judge 重评报价（M1-2 的 150 条 trace，未执行、未调模型）**：实付 **≈ $0.216（≈ ¥1.57）**；按「每条 trace 都调 judge」的保守上限 **≈ $0.54（≈ ¥3.92）**。
+> - 假设①：调用次数 = 有 `nl_assertions` 的任务数 × trials。M0 标定 5 条中 4 条有断言、共 4 次调用、16,347 in / 520 out、$0.018011 ⇒ 单次 **$0.004503**、4,087 in / 130 out；每次调用判该题全部断言，不按 assertion 条数单独计费。
+> - 假设②：A 组 50 题 × 3 trials = 150 条 trace；Test 50 中仅 **16 题**有断言 ⇒ 16 × 3 = **48 次**调用，token ≈ 196k in / 6.2k out；`48 × $0.004503 = $0.2161`，×7.25 = ¥1.57。
+> - 假设③：「只重评有断言的任务」与全量重评**等价**（judge 本来就只在有断言的轨迹触发，省 0），差异只在分母口径（全量 150 条含 102 条无断言轨迹，只重评 48 条）。误差来源：Test 断言密度 32% 远低于标定 smoke 的 80%、每题断言数 1–4 与对话长度、judge 版本/重试、无 prompt cache。
 - 三层都只做审计，均不替换官方评分；过程指标（工具成功率、违规、虚假承诺、过度拒绝等）属诊断层，定义见 M0-5a，不 gate 官方 reward。
 
 ## 记录规则
