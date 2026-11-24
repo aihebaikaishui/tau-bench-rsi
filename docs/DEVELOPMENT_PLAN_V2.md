@@ -10,7 +10,7 @@
 
 | 原章节 | 变更摘要 | 变更卡 | 审批 |
 |---|---|---|---|
-| §一 目标 | 补「不要求正向结果，但要求真实可信可复现」 | PC-011 | 用户 |
+| §一 目标 | 补「不要求正向结果，但要求真实可信可复现」 | 用户 2026-11-24 启动报告决定（无对应 PC） | 用户 |
 | §三 3.2 选型 | 模型后端定为 Bedrock GLM-5 网关；实验/团队消耗分账 | PC-008 / PC-010 | 用户 |
 | §四 4.2 | 冒烟命令改为 `--task-ids` 显式指定，禁用 `--num-tasks` | PC-003 | 用户 |
 | §四 4.3 | 指标改三层，结果主口径对齐官方实现 | PC-009 | 用户 |
@@ -21,7 +21,7 @@
 | §八 8.1 | Test = retail_50；Dev 30 / Regression 16 / Holdout 18 | PC-003 / PC-007 | 用户 |
 | §八 8.2 | 控制变量补齐；规模表按 PC-004 口径 | PC-004 | 用户 |
 | §八 8.3 | 结果表重做（去掉单列 DB / Communication，增 CI 与成本） | PC-009 | 用户 |
-| §八 8.5 | 新增：judge 溯源、统计参数、成本算式、M1 可算清单、Holdout tripwire | PC-009 / PC-010 | V2-Evaluator B1–B3 / M1–M5 |
+| §八 8.5 | 新增：judge 溯源、统计参数、成本算式、M1 可算清单、Holdout tripwire | PC-009 / PC-010 | Chief 指派 + V2-Evaluator B1–B3 / M1–M5 |
 | §九 目录 | 增 V2 文档、评估三档目录、Holdout 说明 | PC-011 | 用户 |
 | §十 里程碑 | M0 加出口条件；M3 后端写定 | PC-007 / PC-008 | 用户 |
 | §十一 开发要求 | 增成本分账、三层复算、Test/Holdout 禁用规则 | PC-009 / PC-010 | 用户 |
@@ -86,8 +86,25 @@
 **【变更：命令口径】**
 
 - 拉取并锁定 commit（M0-1 记录 40 位 commit 与 sha256）。
-- 冒烟 5 条必须用 **`--task-ids` 显式指定**，禁止 `--num-tasks 5`（原命令取 base 前 5 条 `0–4`，含 open issue task 4；若改 `--benchmark text` 取到 `6/8/11/13/14` 则落在 retail_50 测试集与官方 train）。
-- 运行形态：默认单进程（`--workers 0`）锁定，M3 前不启用多进程（工具/DB 进程内共享约束）。
+
+**命令模板（必须照抄，V2-Reviewer M1）**：
+
+```bash
+# 冒烟（5 条显式 task_ids，全部来自 Dev，不在 retail_50 冻结子集内 → 必须 benchmark none）
+tau2 run --benchmark none --domain retail \
+  --task-ids 3 46 67 76 99 \
+  --user-llm <网关模型名> --agent-llm <网关模型名> \
+  --workers 0
+
+# Test（完整 50 条，不给 task-ids；retail_50 冻结子集）
+tau2 run --benchmark text --domain retail --language en \
+  --user-llm <网关模型名> --agent-llm <网关模型名>
+```
+
+- **模式口径写死**：冒烟用 `--benchmark none`；Test 用 `--benchmark text`。`--benchmark text` 下 `--task-ids` 必须 ⊂ 冻结子集，否则报 `Requested task IDs are outside the frozen subset; use --benchmark none for custom tasks`（`src/tau2/runner/presets.py:288-294`）。冒烟 5 条不在 retail_50 内，**套 text 必失败**。
+- **两种模式默认 User Simulator 不同**（custom 默认 `gpt-4.1-2025-04-14`，released 默认 `gpt-5.5`），所以命令**必须显式 `--user-llm`**，并把该参数记入 §8.2 控制变量；漏写即不可比。
+- **`--workers 0` 语义**：released（`--benchmark text`）下 0 会被提升为 1 个 worker 进程；只有 custom（`--benchmark none`）才是真正 in-process（`src/tau2/runner/cli.py:284-296`）。报告里必须写明该 run 用的是哪种形态。
+- 禁止 `--num-tasks 5`（会取到 Test / 含 issue 任务）。
 
 - 为什么：任务集必须可审计；冒烟不得触碰 Test/Holdout。
 - 影响：任何「冒烟」结果只在显式 task_id 列表下有效；换列表即换实验，需记录。
@@ -106,7 +123,7 @@
 | 质量 | Response Quality | LLM Judge + Rubric，记录 judge 版本与 prompt hash | 否 |
 | 效率 | Tool Calls / Token / Latency / Cost | 按角色分账；Latency 用 simulation duration，报 **avg + P50 + P90**（`numpy.percentile` 线性插值，写进表注）；P95 只在 n≥100 时报告（n=50 不给 P95） | 否 |
 
-**成本记账的硬依赖（PC-010）**：官方 `SimulationRun` 的 `reward_info` 只含 reward / db_check / env_assertions / action_checks / nl_assertions，**不含 judge 的 token 与调用信息**，且官方 `get_cost` 只汇总 agent + user 两侧（`src/tau2/utils/llm_utils.py:599-627`）。所以 judge 调用级记账必须由我方 trace schema 补：每条 judge 调用记 模型 / prompt hash / tokens / 单价版本，否则成本分账不可执行。这是 **M0-4 的硬依赖**。
+**成本记账的硬依赖（PC-010）**：官方 `SimulationRun` 的 `reward_info` 只含 reward / db_check / env_assertions / action_checks / nl_assertions，**不含 judge 的 token 与调用信息**，且官方 `get_cost` 只汇总 agent + user 两侧（`src/tau2/utils/llm_utils.py:778`）。所以 judge 调用级记账必须由我方 trace schema 补：每条 judge 调用记 模型 / prompt hash / tokens / 单价版本，否则成本分账不可执行。这是 **M0-4 的硬依赖**。
 
 **明确删除**：`Communication Accuracy`（Retail 114 条 COMMUNICATE 出现 0 次，算不出来）；`DB Accuracy` 不再单列（它是 reward 乘积因子）。
 
@@ -115,11 +132,11 @@
 
 ### 4.3.1 judge 溯源与自我偏好（**BLOCKER B1**）
 
-**事实（Evaluator 2026-11-24 实测）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:209` 调 `generate`）；上游默认 judge 是 `gpt-4.1-2025-04-14`、temperature 0（`src/tau2/config.py:24`），且可用环境变量 `TAU2_NL_ASSERTIONS_LLM` 覆盖。**所以「TSR」不是纯确定性量**。
+**事实（V2-Reviewer 2026-11-24 校正，已对照 `main@768f3d8` 源码）**：Retail 112/114 条 `reward_basis` 含 `NL_ASSERTION`，其判定走 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:118-121`）。上游默认 **NL-assertion judge 是 `gpt-5.4-mini-2026-03-17`、`reasoning_effort=low`**（`src/tau2/config.py:49-50`）；`gpt-4.1-2025-04-14` 是 **agent/user 默认**（`config.py:28-29`），别混。该版本**没有** `TAU2_NL_ASSERTIONS_LLM` 之类的环境变量（全仓 grep 为空），**换判分模型只能 patch 上游 `config.py`** 或在进程内注入常量。**所以「TSR」不是纯确定性量**。
 
 **写死规则**：
 
-1. `frozen.json` 必须有 `judge` 块：`provider` / `model` / `version`（或可 pin 的 revision）/ `temperature` / `max_tokens` / `prompt_sha256` / `is_upstream_default`（是否偏离上游默认 judge）。缺任一项该 run 不可复核，不进主表。
+1. `frozen.json` 必须有 `judge` 块：`provider` / `model` / `version`（或可 pin 的 revision）/ `temperature` / `reasoning_effort` / `prompt_sha256` / `is_upstream_default`。用 GLM-5 当 judge 属**patched upstream**：M0-1 必须记录补丁 diff 与 sha256，`frozen.json` 记 `is_upstream_default=false`。缺任一项该 run 不可复核，不进主表。
 2. 结果表把 **DB 分量（确定性）与 NL_ASSERTION 分量（judge）分列**；TSR 的离线复算必须依赖**缓存 verdict**（见 §4.4 档②），不允许重跑 judge 后声称「复算一致」。
 3. **换 judge 即换口径**：judge 不是上游默认值时，不得声称与上游公开榜单（或任何引用上游数字的对比）可比；只能与本项目内同 judge 的 run 横比。
 4. **自我偏好风险**：本计划让 judge 与 agent 同为 Bedrock GLM-5（§3.2），LLM-as-judge 存在对同族模型的自我偏好。报告必须显式标注该风险，并至少做一次**敏感性检查**：在 Dev 上抽子集换用另一后端判分，报翻转率与 TSR 差值，作为附录，不替换主口径。
@@ -131,7 +148,7 @@
 
 - 原生 Agent 可通过统一命令运行（显式 task_ids、单进程、后端固定）。
 - 结果可从 trace 离线复算，判定分三档：
-  1. **确定性评估**（DB 状态、工具回执等）：逐任务完全一致；浮点比较统一 `1e-6` 容差（与官方 `is_successful` 一致）；
+  1. **确定性评估**（**只含 DB 分量 + action/env 断言**，`action_checks` 仅诊断、不 gate）：逐任务全等；DB 快照先做规范化（canonical JSON：键排序、数值统一格式）再比，浮点统一 `1e-6` 容差（与官方 `is_successful` 一致）。**完整 `reward` 的比对属于档②**（NL 分量依赖 judge），档①不得声称「reward 差异=0」；
   2. **缓存评分复算**（复用首轮 judge verdict）：差异必须为 0。cache key = `task_id × trial × judge 三元组 × prompt_sha256`，并校验 cache 文件 sha256；空缓存不得算「0 差异」，记 `cache_missing` 单列；重放时离线、只读缓存；
   3. **LLM Judge 重评**：只报翻转率 + judge 模型/版本/prompt hash，不作为一致证据；翻转率需分方向（对→错 / 错→对）。
 - judge 差异校准：在 Dev 上构造校准集量化 judge 影响（报 flip rate），结论只作诊断。
@@ -205,6 +222,7 @@
 
 - Learning / Transfer / Adaptation / Retention / Efficiency 保留。
 - 新增：进化结论必须附 **Regression 门禁结果**；**Holdout 按「预注册 tripwire」使用，不是第二主口径**（见 §8.5）：n=18 的 Wilson 95% CI 约 ±21pp、配对 MDE ≈29.5pp，撑不起「泛化/保持/提升」这类结论。结论句式只允许「Holdout 未发现退化」；阈值 X 在 M5 Release Gate 前写死并预注册，事后不得调。
+- **越线后果写死**：Holdout 越线只记负结果并在报告中列出，**不改变已发布的版本**、不触发自动回滚；**M6 验收不以 Holdout 为门**（门是 Regression + 官方 Test）。
 - Test 集不参与门禁（原文保留）；Test 与 Holdout 的金标、失败轨迹都不得进入任何优化环节。
 - 3 轮迭代不变；每轮记录补丁、实验、接受/拒绝原因与成本分账。
 
@@ -219,7 +237,7 @@
 | 集合 | 规模 | 规则 |
 |---|---|---|
 | Test | 50（`retail_50.json`，FROZEN） | 封存，仅最终评估；不得用于 Prompt/Skill/Harness 优化；与官方 train 重叠 28、与官方 test 重叠 22，须在报告声明 |
-| Dev | 30 | 失败分析与优化唯一来源（Smoke 5 若与 Dev 冲突，须落在 Dev 内或作其子集，M0-6 核实） |
+| Dev | 30 | 失败分析与优化唯一来源；**Smoke 5 是其子集，不另占额**（已核实，`bc3134d`） |
 | Regression | 16 | 回归验证与候选版本选择 |
 | Holdout | 18 | 任何阶段不得用于开发/调参/优化，只在最终报告启用 |
 | Smoke | 5（⊂ Dev，不独立占额） | 冒烟与成本标定，显式 `--task-ids`（`3,46,67,76,99`），禁用 `--num-tasks` |
@@ -246,6 +264,9 @@
 | `max_steps` 与超时 | 写具体整数（M0-1 以锁定 commit 的默认值为基线，改则记录理由） |
 | 每 trial 种子 | 列表写死，主实验 seed=`20261124`；同 run 内每任务每 trial 独立记录 |
 | 价格表 | 版本号 + 生效日期 + 单价（输入/输出分列），随 `frozen.json` 冻结 |
+| 运行模式 | 冒烟 `--benchmark none`；Test `--benchmark text`（见 §4.2）；**同一次比较内不得混用** |
+| `--user-llm` | 必须显式指定（两模式默认值不同：custom `gpt-4.1-2025-04-14` / released `gpt-5.5`）；写入 `frozen.json` |
+| `--workers` | `0`；released 下等价 1 个 worker 进程、custom 为 in-process，报告需注明 |
 | 工具重试 | 最大重试次数与退避策略写死；重试计入 tool calls |
 | `error_trials` | 定义：`INFRASTRUCTURE_ERROR`（网关/超时/环境崩溃，非模型决策）→ 单列、不计入 TSR 分母；模型自身放弃/拒答**算失败**，不算 error |
 | `k` 与 trials | `pass_hat_k` 的 k=3 必须配每任务 trials≥3；trials<3 记 N/A，不写 0 |
@@ -301,13 +322,14 @@
 #### 8.5.2 成本算式（BLOCKER B3）
 
 ```text
-cost_total      = Σ_roles (tokens_in × price_in + tokens_out × price_out) + judge_cost
+cost_total      = Σ_{roles = agent + user} (tokens_in × price_in + tokens_out × price_out) + judge_cost
 judge_cost      = Σ_judge_calls (tokens_in × price_in + tokens_out × price_out)
 per_scored      = cost_total / scored_tasks        # scored = 成功 + 失败（不含 error_trials）
 per_success     = cost_total / successes
 ```
 
-- 官方 `get_cost` 只覆盖 agent + user 两侧（`src/tau2/utils/llm_utils.py:599-627`），**不得直接当总成本**；judge 成本由我方 trace 补录。
+- 官方 `get_cost` 只覆盖 agent + user 两侧（`src/tau2/utils/llm_utils.py:778`），**不得直接当总成本**；judge 成本由我方 trace 补录。
+- 求和口径：`Σ_roles` 中 **roles 只含 agent + user**，judge 单独一项，**禁止把 judge 同时算进 roles 再另加一次**（会重复计数）。
 - 价格表版本 + 生效日期随 `frozen.json` 冻结。
 - 单任务成本与 per-success 的 CI：**任务级配对 Bootstrap 同时重算分子与分母**（不是对已有比率再重采样）。
 - `successes = 0` → per-success 记 **N/A**；`scored_tasks = 0` → per-scored 记 N/A。不得记 0 或 ∞。
@@ -337,7 +359,7 @@ per_success     = cost_total / successes
 
 - `docs/` 增 `DEVELOPMENT_PLAN_V2.md`（本文件）、`PLAN_CHANGES.md`、`REVIEW.md`、`EXPERIMENTS.md`、`QA.md`、`RISKS.md`、`STARTUP_REPORT.md`。
 - `src/evaluation/` 下明确三档复算：确定性复算 / 缓存 verdict 重放 / judge 重评（分别脚本与测试）。
-- `data/splits/` 增 `retail50/holdout.json` 与 `official40/`（ARCHIVED-BACKUP）。
+- `data/splits/` 增 `retail50/holdout.json` 与 `official40/`（**`BACKUP-ALTERNATIVE`**，与 §8.1/manifest 统一）。
 - `experiments/<id>/` 必含 `trace.jsonl` 与 `frozen.json`；`trace.jsonl` 必含 judge 调用级记账（模型/prompt hash/tokens/单价版本），`frozen.json` 必含缓存 verdict 的 sha256（M1-3 缓存 0 差异的重放依据）。
 
 其余目录树、上游引用方式（submodule 或锁定依赖）**不变**。
@@ -378,7 +400,7 @@ M0 出口：M0-1…M0-7 验收 + Reviewer 通过 + QA 无阻塞项 + 用户确�
 只执行 M0 与 M1。当前：
 
 1. M0-3a 环境与 M0-1 上游锁定（关键路径起点）。
-2. M0-6 划分定版：Test 50 FROZEN、Dev 30 / Regression 16 / Holdout 18、Smoke 5 显式 task_ids；Evaluator 核实可行性并重建，产物入库。
+2. ✅ M0-6 划分**已完成并 DONE**（`bc3134d`）：Test 50 FROZEN、Dev 30 / Regression 16 / Holdout 18、Smoke 5 显式 task_ids；Reviewer 复核 PASS；Test 无已知 issue。
 3. M0-4 Trace schema（含分角色 token/cost；**必须补 judge 调用级记账**，官方 `reward_info` 不含；`frozen.json` 记缓存 sha256）。
 4. M0-5a 指标口径（三层，删除 COMMUNICATION/DB Accuracy 单列）。
 5. M0-2 DSH spike（不阻塞 M0；预算上限 ¥20）。

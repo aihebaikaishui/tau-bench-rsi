@@ -75,6 +75,17 @@
 - 入库状态：`data/splits/**` 已入库，冻结提交 **`bc3134d`「feat(M0-6): freeze retail_50 splits (50/30/16/18), smoke⊂dev, three-layer eval caliber」**（15 个文件，含两套 manifest 与生成/校验脚本）；同时新增 `.gitignore` 排除 `/upstream/` 与 `/data/raw|datasets|tau2|upstream`。证据 = commit `bc3134d` + 各集合文件 sha256（manifest 内）。
 - 状态：**RESOLVED**（2026-11-24）
 
+## Q10 Reviewer 对 data/splits 与 EXPERIMENTS 的遗留项（归 Evaluator）
+
+- 来源：`docs/REVIEW.md`「V2 审核」MINOR 4 与「独立复核补充」（2026-11-24）。PM 不改这些文件，只登记跟踪。
+- 待办（Owner: Evaluator）：
+  1. `data/splits/*/manifest.json` 的 `source` 仍指向 `/tmp/...` 与另一 Bot 工作区（`split_tasks_json` 指 `/Users/ghhe/Projects/my_github/tau2-bench/...`），仓库自身不可重建；应改为上游相对路径 + sha256。
+  2. `official40` 不是「干净备选」：其 test 40 条中有 18 条会在 retail50 开发中被接触（dev 8：`5,27,61,90,94,101,108,111`；regression 3：`9,12,55`；holdout 7：`33,45,51,60,62,77,100`），且含 issue task `5`。`data/splits/README.md` §3 需补「若改口径到 official40，这 18 条已被开发接触，不能当未接触 Test」。
+  3. `docs/EXPERIMENTS.md` 三层表 ① 仍写「复算 reward 与在线逐条比对，差异=0」不可执行：应改为「① 比对 DB 分量 + action_checks（诊断），完整 reward 比对归 ②」。
+  4. `smoke.json` 无 `status` 字段，五份集合文件状态字段不一致。
+  5. `verify_splits.py` 汇总行的 `disjoint=yes` 是打印常量，检出重叠时仍打印，应改为按校验结果输出。
+- 状态：OPEN（不阻塞 M0 验收，但第 1、3 项须在 M1-3 前关闭）
+
 ## 定版指标口径（2026-11-24，随 Q4/Q6 一并生效）
 
 - 结果主口径只用官方 Reward 及其分量，**不单列 DB Accuracy**（DB 是 reward 乘积因子，不是独立 accuracy）。

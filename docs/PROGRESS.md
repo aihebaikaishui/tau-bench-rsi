@@ -103,3 +103,11 @@
 - 同步口径：Test 无已知 issue（4/5/7 全在 Dev）→ 删除「含/不含 issue 两版 TSR」的说法，TASKS M0-6 ⑧、M1-4、M6 报告行三处已改。
 - MINOR 1（README/EXPERIMENTS 缺「禁用 `--num-tasks 5`」字面）：核对当前 `README.md:50`、`docs/EXPERIMENTS.md:28`、`data/README.md:39` 都已写明；`AGENTS.md` 全文无 `--num-tasks` 表述，**不存在相反表述**。结论：无冲突，无需改动。
 
+## 2026-11-24 V2 二次修订：按 Reviewer 的 2 MAJOR + 8 MINOR（PM）
+
+- 依据：`docs/REVIEW.md`「V2 审核」（Reviewer，2026-11-24，结论 0 BLOCKER / 2 MAJOR / 8 MINOR，不通过）。
+- **M1 §4.2 benchmark 模式**：写死两条命令模板——冒烟 `--benchmark none --task-ids 3 46 67 76 99 --user-llm … --workers 0`；Test `--benchmark text`（完整 50 条、不给 task-ids）。说明 `--benchmark text` 的 task-ids 必须 ⊂ 冻结子集（`presets.py:288-294`），冒烟套 text 必报 "outside the frozen subset"；两模式 User Simulator 默认不同（custom `gpt-4.1-2025-04-14` / released `gpt-5.5`），命令必须显式 `--user-llm` 并记入 §8.2；`--workers 0` 在 released 下等价 1 个 worker 进程（`runner/cli.py:284-296`）。
+- **M2 judge 证据链更正**：上游 NL-assertion judge 实为 `gpt-5.4-mini-2026-03-17` + `reasoning_effort=low`（`config.py:49-50`、`evaluator_nl_assertions.py:118-121`），`gpt-4.1` 是 agent/user 默认（`config.py:28-29`）；无 `TAU2_NL_ASSERTIONS_LLM` 环境变量，换 GLM-5 只能 patch `config.py`。写死：M0-1 记补丁 diff + sha256、`frozen.json` 记 `is_upstream_default=false`。
+- MINOR：§8.1 Dev 行删旧条件句；§九 official40 改 `BACKUP-ALTERNATIVE`；§十二 M0-6 改已完成（`bc3134d`，Reviewer PASS）；§4.4 档① 改为「只比 DB 分量 + action/env 断言、canonical JSON（键排序）+ `1e-6`，完整 reward 归 ②」；§7.7 写死 tripwire 越线后果（只记负结果、不改已发布版本、M6 不以 Holdout 为门）；`get_cost` 行号改 `llm_utils.py:778`；成本式注明 roles 只含 agent+user（judge 单列，防重复计数）；变更索引 §一/§8.5 的审批列改正。
+- 未闭环（归 Evaluator，已登记 QA Q10）：manifest `source` 仍带 `/tmp` 绝对路径；official40 有 18 条会被 retail50 开发接触未写明；EXPERIMENTS 三层表 ① 口径待改；smoke.json 缺 status 字段；verify_splits 的 `disjoint=yes` 是打印常量。
+
