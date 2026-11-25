@@ -684,3 +684,20 @@ KARE_GATEWAY_KEY=… .venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a1 
 - 延迟 n=5：wall mean 46.50s、P50 48.21、P90 59.22（P95 按口径 n<100 不报）。
 - 成本对账：随附 `experiments/m1-smoke-a1/prices_reconciliation.json`。按 `pricing 2026-11-26.1` 的官方 K3 价（in $3.00 / out $15.00 / cache read $0.30 / cache write $3.75 per 1M）重算：agent 未缓存 input 29,660×$3 + cached 414,820×$0.30 + output 8,179×$15 = **$0.336111**；user+judge GLM = $0.0616846；**缓存感知合计 $0.3977956**。现行 `message_cost` 把 cached token 按 input 全价计，**无缓存折扣上界 $1.5178096**。两者均 < $2，故预算合规判 **WITHIN_CAP_UNDER_BOTH_ESTIMATES**；账单未回，实际支付额仍记 null。代理价 $0.5323374 仅作历史对照。
 - 产物：`experiments/m1-smoke-a1/frozen.json`（入库）；`trace.jsonl` 按 ADR-0009 不入库。
+
+## M1-6 复审证据：结构化探针 + 1 条 smoke（2026-11-26，n=1）
+
+目的：补 Reviewer 两条 MAJOR 的证据——结构化输出、`run_trace` 链路的 gateway wire 头与 frozen 的 region/max_tokens。预算：Chief 批 ≤$0.20（①≤$0.05、②≤$0.15，硬上限），不重试。
+
+### ① 结构化输出探针（`experiments/m1-model-probe/structured_output.json`）
+- 命令：`KARE_GATEWAY_KEY=… .venv/bin/python scripts/probe_structured_output.py --model openai/global.moonshotai.kimi-k3 --api-base http://127.0.0.1:8787 --max-tokens 256 --out experiments/m1-model-probe/structured_output.json`
+- 结果：exit 0，`parsed.valid=true`，payload `{"status":"ok","task_id":"6","confidence":90}`，无校验错误；usage 158/23；头 `x-kare-model=global.moonshotai.kimi-k3`、`x-kare-reasoning-effort=none`、`x-kare-wire-sha256=8487e6a7…b702e5`。
+- 成本：`upstream_cost_usd=null`；按官方 K3 价估算 158×$3 + 23×$15 = **$0.000819**。
+
+### ② 1 条 smoke（`experiments/m1-smoke-a2/`，task 3，1 trial）
+- 命令与 Dev 给的参数一致，仅把 `--subset retail_50` 改为 `--subset dev`：task 3 属 Dev 集，用 retail_50 会在启动前被拒（首次调用 exit 2、$0、未建目录）。
+- 结果：`validate_trace OK`，38 records，run_id `20261125T213118Z-m1-smoke-a2-9c49b6d6`，trace_sha256 `c21ba14c…da8ff8`，error=0/infra=0；reward=0.0（DB 未过）。
+- frozen：agent `region=us-west-2 (source=/health)`、`max_tokens=4096 (cli)`、`reasoning_effort=none`；user `max_tokens=1024`；**judge 块的 model/region/max_tokens 全为 null**。
+- gateway：15 条 agent 模型消息全部带 `x-kare-wire-sha256`/`x-kare-model`/`x-kare-reasoning-effort=none`；**唯一 1 条 `judge_call.gateway` 为 null**（MAJOR-2 的 judge 侧证据未闭环）。
+- 成本（按计价器，cache 全按 input 全价）：**$0.356680**，超过本次硬上限 $0.15；CLI 在任务结束后报「¥2.59 > ¥1.08」并写 `BUDGET_EXCEEDED.txt`、随即停止，**未重跑**。按 K3 官方缓存价重算（agent 未缓存 5,456×$3 + cached 101,470×$0.30 + output 1,480×$15；user GLM $0.008221；judge $0.005481）≈ **$0.082711**，低于上限。两者差异来自现行 `message_cost` 不做缓存折扣；**以账单为准**。
+- 合计（探针+smoke，估算）：缓存感知 ≈ $0.0835，计价器上界 ≈ $0.3575。**按计价器口径本轮已超批的 $0.20**，后续不再跑付费，等 Chief/Reviewer 定夺。
