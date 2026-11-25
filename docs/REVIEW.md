@@ -1483,3 +1483,24 @@ M1-6 代码复核通过；**放行** Chief 已批的 1 条 task 3 smoke（`--sub
 ### 结论
 
 M1-6 仍 DEVELOPING；MAJOR 未关闭前不能置 DONE，M1-9 预算不提交。user/judge 的 null 已定位到 LiteLLM Anthropic 非流式路径丢头，修复点明确；task 3 reward=0 单独记为 judge 校准问题，不与路由缺陷混算。
+
+## M1-6 复核 10（4f4702f，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 3 MINOR）
+
+审核对象：`4f4702f`（包 `AnthropicConfig.transform_response`，非流式响应头补回 `_response_headers`；5 files +206/−2）。零付费；`pytest -o addopts='' -q tests` rc=0 **155 passed**；另用本地假网关独立跑真实 `judge.install_generate_hook → evaluator.generate` 路径，未付费。
+
+### 已验证
+
+- `scripts/run_trace.py:1159-1184` 在 `_GatewayHeaderCapture.install()` 里同时替换 `AnthropicConfig.transform_response`；原实现返回后，若 `reply._response_headers` 为空且 `raw_response.headers` 存在，则 `dict(headers)` 补回。Anthropic 非流式调用（user/judge）因此能拿到原名 `x-kare-*` 头；`_gateway_headers` 同时认原名和 `llm_provider-` 前缀。
+- OpenAI 路由不受影响：只包 Anthropic 配置，agent 的 `litellm.completion`/`llm_utils.completion` 包装未变；新增 agent 测试仍是真实 HTTP `/v1/chat/completions`。
+- 测试不是只塞假头：三个新测试都起本地 `HTTPServer`、走真实 `litellm.completion` 非流式路径，分别覆盖 agent（openai）、user（anthropic）、judge（anthropic）；user 测试断言 `reply._response_headers["x-kare-wire-sha256"]` 有名，judge 测试断言 `judge_call.gateway` 有 wire。
+- 我独立验证真实 judge 路径：`judge.install_generate_hook()` 后调 `evaluator_nl_assertions.generate`，返回的是 `AssistantMessage`（自身无 `_response_headers`），`judge_call.gateway` 仍经 `_GatewayHeaderCapture.last_gateway` fallback 得到 `x-kare-wire-sha256=judge-wire`。即修复对真实 `AssistantMessage` 路径有效，不是只对直接 `ModelResponse` 有效。
+
+### MINOR
+
+1. **`uninstall()` 没有恢复 `AnthropicConfig.transform_response`**：`scripts/run_trace.py:1200-1210` 只恢复 `litellm.completion`/`llm_utils.completion`，未把 `_original_transform` 写回、也未清空。实测：`install→uninstall` 后类方法仍是 wrapper（`changed_after_uninstall True`）；再次 `install` 会在旧 wrapper 上再套一层（`nested_second_install True`，`original_restored False`）。当前 CLI 只在结束时 uninstall 一次，不影响本次 smoke；但测试/同进程多次运行会累积包装。建议 `uninstall` 恢复并置 `None`，补一条 install→uninstall→install 的测试。
+2. **judge 新测试直接传 `ModelResponse`，不是真实 hook 路径**：`tests/test_run_trace.py:1558-1609` 用 `litellm.completion` 的返回值直接调 `_record_call`，而真实路径传的是 `AssistantMessage`（我在上面独立复现）。现有 `test_judge_record_call_uses_gateway_lookup`（`:1360`）覆盖 fallback，两者合起来行为有覆盖，但缺一条“fake HTTP → generate → hook → judge_call.gateway”的端到端测试；建议补上，避免以后只改 wrapper 而 fallback 失效时测试仍绿。
+3. **补头条件偏窄**：`if headers and not getattr(reply, "_response_headers", None)` 只在 `_response_headers` 完全为空时补；若未来 LiteLLM 版本先塞了限流头但漏网关头，仍会缺 wire。建议按 allowlist 合并缺失的 `GATEWAY_HEADER_KEYS`，而不是要求整个 dict 为空。
+
+### 结论
+
+0 BLOCKER / 0 MAJOR，**放行**最后 1 条 task 3 smoke（$0.36，已包含在 $60 目标内，不重试）。跑完请交：user 4/4、judge 1/1 的 wire 头，以及 agent 仍 9/9 的对照；task 3 reward=0 如仍是 judge 语义误判，按 M1-4 校准问题记录，不作为 M1-6 路由失败。3 个 MINOR 建议在 M1-6 置 DONE 前至少修 1（uninstall 恢复），另两条可随 M1-7 补。
