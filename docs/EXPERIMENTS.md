@@ -6,7 +6,8 @@
 
 | exp-id | 日期 | 组 | 配置摘要 | 任务集 | n | 状态 | 报告 |
 |---|---|---|---|---|---|---|---|
-| （待 M1 填写） | | A | | Smoke 5 | 5 | | |
+| m1-smoke-a | 2026-11-24 | A | GLM-5 网关、max_steps=200、1 trial、Dev 5 条冒烟 | Smoke 5（Dev：3/46/67/76/99） | 5 | 已执行（冒烟，不进正式指标） | 本节 M1-1 |
+| m1-A-001 | 2026-11-25 | A | GLM-5 网关、max_steps=200、3 trials、Test retail_50 | Test 50 | 150 | **复核 PASS（Evaluator 指标侧 + Reviewer 轨迹侧；待 Chief 置 DONE）** | 本节 M1-2 |
 | m0-calib | 2026-11-24 | calibration | GLM-5 网关、max_steps=200、1 trial | Smoke 5（3/46/67/76/99） | 5 | 实测（成本标定，不进指标） | 本节 |
 
 ## 数据划分（M0-6，FROZEN 2026-11-24）
@@ -334,7 +335,7 @@ ALL CHECKS PASSED
   4. **max_steps=200 与上游默认一致**（`tau2/config.py:4 DEFAULT_MAX_STEPS = 200`），所以差异**不是**步数上限放宽造成的；本批 5 条均 `user_stop` 正常终止，未触及步数上限。
 - 结论：$0.035 只能当作「同量级下限参考」，M1 预算应按实测 $0.0941/任务报批。
 
-## M1-1 首冒烟执行方案（2026-11-24，未执行、未花钱）
+## M1-1 首冒烟执行方案与结果（2026-11-24，已执行 n=5）
 
 目的：验证 A 组 Baseline 首条链路能产出可校验 trace、成本与逐条判定可解释；不是正式结果。执行前冻结 commit/模型/种子/任务/预算，经 Chief 批准后才跑。
 
@@ -352,8 +353,10 @@ ALL CHECKS PASSED
 
 **命令模板（`scripts/run_trace.py` 真实参数；`--benchmark/--domain/--language/--workers` 不是本脚本参数——只跑 retail、英文、in-process）**
 
+> 2026-11-25 修正：`--group` 是**实验组**（A/B/C/D），里程碑写 `--exp-id`/`--budget-scope`；原模板误写 `--group M1`。当前 `trace.py` 枚举也接受 M1–M4（`06b8b82`），但新实验一律用 A/B/C/D，避免两套命名。
+
 ```bash
-.venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a --group M1 --mode experiment \
+.venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a --group A --mode experiment \
   --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent \
   --llm-agent anthropic/zai.glm-5 --llm-user anthropic/zai.glm-5 --api-base http://127.0.0.1:8787 \
   --subset dev --allow-partial --budget-cap-cny 10 --budget-approved-by user \
@@ -364,6 +367,98 @@ ALL CHECKS PASSED
 - **成本检查点**：5 × $0.0941 = $0.4705，×1.3 = **$0.6117（≈ ¥4.4**，7.25）；`--budget-cap-cny 10` 为硬上限，实际合计或单条超 **¥10** 立即停并报 Chief。
 - **失败判定（任一即失败）**：`validate_trace` rc≠0；出现 `infrastructure_error`；4 条有断言任务的 `judge_call` 为空（task 99 无断言、0 次调用属预期）；实际成本超 ¥10。
 - **验收**：5 条 trace 全过 `validate_trace`；TSR 与逐条 reward 可解释（对照 M0：3/46/67/99 成功、76 失败，差异须归因）；`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供）。
+
+## M1-1 冒烟执行结果（m1-smoke-a，2026-11-24，n=5）
+
+| 项 | 值 |
+|---|---|
+| 集合 / n | Dev 5 条（3/46/67/76/99），1 trial，n=5 |
+| TSR（官方 pass_hat_1，任务 macro） | **4/5 = 80.0%**；失败任务 46 |
+| 成本 | **$0.4470**（agent $0.3850 / user_sim $0.0448 / judge $0.0172）≈ ¥3.24；硬上限 ¥10 内 |
+| trace | `trace_sha256=e83dbbef…`；`validate_trace --frozen` rc=0；5/5 scored、0 error、0 infra |
+| 与 M0 标定对照 | M0 单 trial 时 task 76 失败、本次成功；task 46 本次失败。单 trial 下任务级结果存在随机性，**不能**把单次翻转归因于代码变化 |
+
+产物：`experiments/m1-smoke-a/frozen.json`（`trace.jsonl` 按 ADR-0009 不入库）。
+
+## M1-2 A 组 Baseline 实验结果（m1-A-001，2026-11-25，n=150）
+
+**结论：指标侧独立复核 PASS（0 差异）。** 我从 `trace.jsonl` 重算的 TSR、分 trial、任务级全过数、成本分账、token、延迟、工具成功率与 Dev 自报**逐项一致**；`validate_trace --frozen` rc=0。Reviewer 已独立完成轨迹侧抽查（`6dd01fe`，0 BLOCKER/0 MAJOR/5 MINOR），两侧一致，M1-2 具备 DONE 条件。
+
+### 1. 运行条件与冻结字段（实测读自 frozen.json + run_meta）
+
+| 字段 | 值 |
+|---|---|
+| 实验 / 组 | `m1-A-001` / A（Baseline）；`mode=experiment`、`group=A` |
+| 集合 / n | **Test `retail_50`（FROZEN），50 任务 × 3 trials = 150 条**，150/150 scored |
+| 项目 commit | `ded5314691857e9700958130eb32876c485ee161`；`project_dirty=false` |
+| 上游 | `tau2-bench 768f3d8fe8528b4f32a5096f9ed008ae50f48ead`（2.0.0） |
+| agent | `llm_agent` + `anthropic/zai.glm-5`；temperature 沿用上游 0.0（frozen 记 `null`，`upstream_original.args.temperature=0.0`） |
+| judge | `anthropic/zai.glm-5`、`reasoning_effort=low`、`is_upstream_default=false`（上游默认 `gpt-5.4-mini-2026-03-17`） |
+| 控制变量 | `seed=20261124`、`max_steps=200`、`workers=0`（in-process sequential）、`num_trials=3`、`max_errors=10`、`language=en` |
+| 价格 / 汇率 | `pricing=2026-11-24.1`；`1 USD=7.25 CNY`（`fx=2026-11-24.1`） |
+| 预算 | `cap_usd=18.4`（¥133.4），`approved_by=user`，scope「M1-2 A 组全量 150 条」 |
+| 哈希 | `trace_sha256=a9220740e9ac8e0d42c2d3c98c3aa8109083fdfdda97dbd4f3887b6e918a8381`；`frozen_sha256=f2f7f009…12f1`（`frozen` 块规范化 sha256，文件整文件 sha256 为 `5a771439…`，两者口径不同） |
+| run_id | `20261125T004340Z-m1-A-001-28cf4ae3`；起止 `2026-11-25T00:43:40Z → 02:42:43Z`（wall ≈1h59m） |
+
+复核命令（我实跑，rc=0）：
+
+```bash
+.venv/bin/python scripts/validate_trace.py experiments/m1-A-001/trace.jsonl --frozen experiments/m1-A-001/frozen.json
+.venv/bin/python scripts/metrics.py experiments/m1-A-001/trace.jsonl --json
+```
+
+### 2. 主结果（官方 reward，不改判定逻辑）
+
+| 指标 | 值 | n | 95% CI | 口径/计算 |
+|---|---|---|---|---|
+| **TSR（pass_hat_1，任务 macro）** | **76.67%**（115/150） | 50 任务×3 trials | **[66.67, 85.33]** | 任务级**非配对** Bootstrap（按 task 重采样 50 个任务、重算 macro，B=10,000、seed=20261124、percentile 2.5/97.5、线性插值） |
+| TSR（朴素 Wilson 对照） | 76.67% | 150 条 | [69.28, 82.72] | 轨迹级二项近似；**同任务 3 次重复不独立，会低估方差，仅作对照** |
+| avg_reward / pooled 成功率 | 0.7667 | 150 | — | 与 TSR 同值（本批每任务 trials 相等），pooled 不得单独当 TSR 报 |
+| **pass^3（官方 pass_hat_3）** | **60.0%**（30/50） | 50 | **[46.0, 74.0]** | 任务级非配对 Bootstrap；Wilson 对照 [46.18, 72.39] |
+| DB 分量通过（诊断） | 116/150 = 77.33% | 150 | — | reward_basis 全为 `[DB, NL_ASSERTION]`；DB 为哈希等价二值 |
+| NL_ASSERTION 通过（诊断） | 144/150 = 96.0% | 150 | — | 仅 16/50 任务有断言；其余 34 个任务 AND 空集自动为 1.0，**该分量对多数任务无判别力**；且已发现至少 1 例**假阳性**（59 t1，见 §5.6），96% 不得当准确率 |
+| 0 error / 0 infra | 150/150 scored | 150 | — | `n_infra_error=0`，无 error_trials |
+
+**分 trial（各 n=50，任务独立；Wilson 95%）**：t0 **80.0%**（40/50）[66.96, 88.76]；t1 **68.0%**（34/50）[54.19, 79.24]；t2 **82.0%**（41/50）[69.20, 90.23]。**极差 14pp**，单 trial 结果波动明显，正式结论必须用任务级配对 Bootstrap，不得拿某一 trial 当结论。
+
+**任务级分布（50 个任务）**：3/3 全过 **30**；2/3 过 **10**；1/3 过 **5**；0/3 **5**（`18, 36, 59, 74, 105`）。3/3 全过率即 pass^3 = 60%。
+
+### 3. 失败归因（35 条失败轨迹）
+
+- **34 条 DB=0**（终态哈希不等）：其中 **29 条 NL 断言仍为 1**（「话说对了、库没改对」是主要失败形态），5 条 DB/NL 同时失败（59 t0/t2、105 t0/t2、104 t1）；**1 条 DB=1 但 NL=0**（task 19, trial 2）。完整列联：115 条双通过、29 条 DB 失败 NL 通过、5 条双失败、1 条 DB 通过 NL 失败；NL 失败共 6 条（59 t0/t2、105 t0/t2、104 t1、19 t2）。
+- 150/150 `termination_reason=user_stop`，**无 max_steps、无 infra error、无预算中断**。
+- 失败集中于 5 个 0/0/0 任务：18/36/59/74/105（DB 三次全不等）。Reviewer 已逐条对照金标：**15 个失败 trial 中 14 个是 agent 动作与金标不一致**（换错 item、订单号/动作错配、支付方式不符、未完成两件），**task 18 t1 是 user-simulator 在「Okay, yes…###STOP###」后提前终止**、agent 无下一轮执行机会，属非 agent 决策失败（1/150≈0.67pp）。这 5 条是重点，但**任何用于 B/C/D 优化的归因都不得使用 Test 失败轨迹**（见 §5）。
+- 工具执行层：1,140 次调用，23 次 `tool_error=true`（11 次在失败轨迹、12 次在通过轨迹），执行成功 1,117/1,140=**97.98%**；`rejected=0`。工具错误只说明执行层报错，不代表工具选错（语义正确性 M4 前未测）。
+
+### 4. 成本、token、延迟（实测，逐条 message.usage 与 judge_call 累加）
+
+| 项 | 值 |
+|---|---|
+| **总成本** | **$14.921782**（≈¥108.18）；预算 $18.4 的 **81.10%**，未触发预算停跑 |
+| per scored trial | **$0.099479** |
+| per successful trial | **$0.129755** |
+| 角色分账 | agent $12.957408（86.83%）/ user_sim $1.713606（11.48%）/ judge $0.250768（1.68%） |
+| 与预算估算对照 | 预算按 $0.1223/任务×150=$18.4；实测 $0.09948/条，比估算低 **18.7%** |
+| Token（in/out） | agent 12,312,202 / 201,627；user_sim 1,558,092 / 48,598；judge 225,590 / 7,868；cached 全 0 |
+| 延迟（n=150，秒） | mean **45.76**；P50 **44.14**；P90 **67.57**；P95 **72.10**；max 90.37；min 16.48。`duration_seconds` 线性插值；n=150≥100 故按口径补报 P95（`metrics.py` CLI 未实现 P95 输出，此值由我手工复算） |
+| 每轨迹均值 | 12.84 个 assistant 轮次、7.6 次工具调用、P50 8 次、P90 10.1 次 |
+| 并发 | `workers=0`（等价 1 worker）；150 条总计算时 6,864s（1h54m），wall 1h59m |
+
+### 5. 风险与口径偏差（必须随数字一起引用）
+
+1. **judge 被替换**：官方默认 judge 为 `gpt-5.4-mini-2026-03-17`，本批用 `anthropic/zai.glm-5`（与 agent 同模型）。因此 76.67% 是「**官方 reward 公式 + 替换 judge**」的结果，**不能与上游公开榜单直接横比**；同源 judge 存在自我偏好风险，NL 96% 可能偏高。报告引用时必须写 judge 三元组。
+2. **Test 集使用边界**：本批是 Baseline 在 FROZEN Test 上的**测量**，合规；但这 150 条（尤其 5 个 0/0/0）**不得用于 B/C/D 的 prompt、算法或门禁调参**，失败归因只能用于报告分类。Reviewer 抽查亦须遵守。
+3. **judge 元数据缺口（阻塞 M1-3 档③）**：`frozen.json.judges.nl_assertions.prompt_sha256=null`，`finish.verdicts_sha256=null`；逐次 `judge_call.prompt_sha256` 有值（如 `ea3761d8…`），但**冻结模板 sha 与 verdict 总哈希缺失**。M1-3 缓存复算前必须补：judge 模板/版本 sha、verdicts 规范化 sha，否则无法证明「同一 judge 口径」。
+4. **单次运行、3 trials**：分 trial 68–82%，TSR 的 cluster CI [66.67, 85.33] 宽 18.7pp；pass^3 仅 3 trials，估计粗糙（CI [46,74]）。**任何「提升 Xpp」结论都必须用任务级配对 Bootstrap**，不得用单臂 CI 的重叠判断显著。
+5. **DB 为二值全有全无**：34/50 任务只有 DB 分量；一个字段错即 0，失败原因不可从 reward 分辨，需 Reviewer 读轨迹。
+6. **NL judge 假阳性**：task 59 t1 的断言「应告诉用户退款 $164.28」实际未取消对应订单，但 `assertion_eval.met=true`，justification 明写「if order #W8268610 … is cancelled, the refund would be…」——judge 把条件句当事实。该条不改变 reward（DB=0），但说明 96% 的 NL 通过率混有假阳性；M1-3③ 除翻转率外须对条件句/假设句做人工抽检。
+7. **过程指标未测**：Tool Semantic Accuracy / Policy Violation / False Promise / Over-refusal / Response Quality / judge_flip_rate 均「M4 前未测」，不得用本批数字推断。
+
+### 6. 复核判定
+
+- **指标侧：PASS（0 差异）**。TSR、pass^k、分 trial、成本、token、延迟、工具执行成功率、失败任务集合与 Dev 自报一致；`validate_trace` 通过。
+- **未测**：judge 翻转率（M1-3③）、人工 κ 校准、B/C/D 任何对照。
+- **建议**：M1-2 由 Chief 置 **DONE**（两侧均 PASS）；M1-3 开工前先补 §5.3 的 judge 元数据，并按 Reviewer MINOR 3–5 补 `frozen.agent.effective_args`、trace 外部归档路径/哈希、预算批准日期口径。
 
 ## 证据索引（M0，供 M0-8 报告直接引用）
 

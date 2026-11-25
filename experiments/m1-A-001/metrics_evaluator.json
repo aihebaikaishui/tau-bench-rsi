@@ -1,0 +1,201 @@
+{
+  "exp_id": "m1-A-001",
+  "evaluator": "Evaluator",
+  "computed_at": "2026-11-25T12:35:00+08:00",
+  "source_trace": "experiments/m1-A-001/trace.jsonl",
+  "source_trace_sha256": "a9220740e9ac8e0d42c2d3c98c3aa8109083fdfdda97dbd4f3887b6e918a8381",
+  "frozen_sha256": "f2f7f0091f7eeb66755930b86e2721894dfa1673e77f8dc696462e78fe1f12f1",
+  "validate_trace": {
+    "command": ".venv/bin/python scripts/validate_trace.py experiments/m1-A-001/trace.jsonl --frozen experiments/m1-A-001/frozen.json",
+    "rc": 0,
+    "output": "OK: 1 run, 4594 records, run_id=20261125T004340Z-m1-A-001-28cf4ae3"
+  },
+  "metrics_cli": {
+    "command": ".venv/bin/python scripts/metrics.py experiments/m1-A-001/trace.jsonl --json",
+    "tsr": 0.7666666666666667,
+    "pass_hat_k": {
+      "pass^1": 0.7666666666666667,
+      "pass^3": 0.6
+    },
+    "n_valid_trials": 150,
+    "n_tasks": 50
+  },
+  "tsr": {
+    "value": 0.7666666666666667,
+    "successes": 115,
+    "n_trials": 150,
+    "n_tasks": 50,
+    "ci_task_cluster_bootstrap_95": [
+      0.6666666666666665,
+      0.8533333333333334
+    ],
+    "ci_wilson_trajectory_naive_95": [
+      0.6928421847843321,
+      0.827173684886027
+    ],
+    "method": "task-level non-paired bootstrap over 50 tasks, B=10000, seed=20261124, percentile 2.5/97.5, linear"
+  },
+  "pass_hat_3": {
+    "value": 0.6,
+    "tasks_all_pass": 30,
+    "n_tasks": 50,
+    "ci_task_cluster_bootstrap_95": [
+      0.46,
+      0.74
+    ],
+    "ci_wilson_naive_95": [
+      0.4618143774758936,
+      0.7239161026974346
+    ]
+  },
+  "per_trial": {
+    "t0": {
+      "n": 50,
+      "successes": 40,
+      "tsr": 0.8,
+      "ci_wilson_95": [
+        0.6696289406777459,
+        0.887562499842239
+      ]
+    },
+    "t1": {
+      "n": 50,
+      "successes": 34,
+      "tsr": 0.68,
+      "ci_wilson_95": [
+        0.5418970269185592,
+        0.7924178373934316
+      ]
+    },
+    "t2": {
+      "n": 50,
+      "successes": 41,
+      "tsr": 0.82,
+      "ci_wilson_95": [
+        0.6920394632569922,
+        0.9022980732976582
+      ]
+    }
+  },
+  "task_level_distribution": {
+    "all_3_pass": 30,
+    "fail_once": 10,
+    "fail_twice": 5,
+    "fail_all_3": 5,
+    "zero_tasks": [
+      "18",
+      "36",
+      "59",
+      "74",
+      "105"
+    ]
+  },
+  "components": {
+    "db_pass": 116,
+    "db_n": 150,
+    "nl_pass": 144,
+    "nl_n": 150,
+    "contingency": {
+      "both_pass": 115,
+      "db_fail_nl_pass": 29,
+      "both_fail": 5,
+      "db_pass_nl_fail": 1
+    },
+    "nl_fail_trials": [
+      [
+        "59",
+        0
+      ],
+      [
+        "59",
+        2
+      ],
+      [
+        "105",
+        0
+      ],
+      [
+        "105",
+        2
+      ],
+      [
+        "104",
+        1
+      ],
+      [
+        "19",
+        2
+      ]
+    ],
+    "tasks_with_nl_assertions": 16,
+    "assertion_evals": 81,
+    "judge_calls": 48,
+    "assertions_not_met": 6
+  },
+  "cost": {
+    "total_usd": 14.9217816,
+    "agent_usd": 12.9574084,
+    "user_simulator_usd": 1.7136056,
+    "judge_usd": 0.2507676,
+    "per_scored_trial_usd": 0.09947854399999999,
+    "per_success_usd": 0.12975462260869564,
+    "cny_at_7_25": 108.1829166,
+    "budget_cap_usd": 18.4,
+    "budget_used_fraction": 0.8109663913043479
+  },
+  "tokens": {
+    "agent": {
+      "input": 12312202,
+      "output": 201627
+    },
+    "user_simulator": {
+      "input": 1558092,
+      "output": 48598
+    },
+    "judge": {
+      "input": 225590,
+      "output": 7868
+    },
+    "cached": 0
+  },
+  "latency_s": {
+    "n": 150,
+    "mean": 45.76121909638557,
+    "p50": 44.14291033358313,
+    "p90": 67.56822713748552,
+    "p95": 72.10130008723353,
+    "max": 90.36840120889246,
+    "min": 16.47839850001037,
+    "sum": 6864.1828644578345,
+    "method": "numpy.percentile linear on reward.duration_seconds"
+  },
+  "tool": {
+    "calls": 1140,
+    "errors": 23,
+    "ok": 1117,
+    "success_rate": 0.9798245614035088,
+    "rejected": 0,
+    "errors_on_failed_traj": 11,
+    "errors_on_passed_traj": 12
+  },
+  "turns": {
+    "assistant_mean": 12.84,
+    "tool_calls_mean": 7.6,
+    "tool_calls_p50": 8.0,
+    "tool_calls_p90": 10.099999999999994
+  },
+  "unmeasured": [
+    "judge_flip_rate",
+    "tool_semantic_accuracy",
+    "policy_violation_rate",
+    "false_promise_rate",
+    "over_refusal_rate",
+    "response_quality"
+  ],
+  "caveats": [
+    "judge substituted to anthropic/zai.glm-5 (official default gpt-5.4-mini-2026-03-17), not leaderboard-comparable",
+    "TSR measured on FROZEN Test retail_50; failure traces must not be used for B/C/D optimization",
+    "frozen judge prompt_sha256 and verdicts_sha256 are null; M1-3 needs them",
+    "single run 3 trials; per-trial TSR 68-82%"
+  ]
+}
