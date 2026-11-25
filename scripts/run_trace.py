@@ -1134,6 +1134,7 @@ class _GatewayHeaderCapture:
         self.last_gateway: dict | None = None
         self._original_completion: Any = None
         self._original_upstream: Any = None
+        self._original_transform: Any = None
 
     def install(self) -> None:
         if self._original_completion is not None:
@@ -1155,6 +1156,33 @@ class _GatewayHeaderCapture:
         llm_utils.completion = wrapped  # type: ignore[assignment]
         self._original_completion = original
         self._original_upstream = original_upstream
+
+        # Reviewer MAJOR（m01569）：LiteLLM Anthropic 非流式分支只把响应头放进
+        # `_hidden_params["additional_headers"]`（还改名为 llm_provider-*），从不写
+        # `_response_headers`，所以 `/v1/messages`（user_simulator/judge）永远取不到
+        # wire 证据。在 transform_response 返回处把 raw headers 原样补回。
+        from litellm.llms.anthropic.chat.transformation import AnthropicConfig
+
+        original_transform = AnthropicConfig.transform_response
+
+        def wrapped_transform(
+            inner_self: Any,
+            model: str,
+            raw_response: Any,
+            model_response: Any,
+            *args: Any,
+            **kwargs: Any,
+        ) -> Any:
+            reply = original_transform(
+                inner_self, model, raw_response, model_response, *args, **kwargs
+            )
+            headers = getattr(raw_response, "headers", None)
+            if headers and not getattr(reply, "_response_headers", None):
+                reply._response_headers = dict(headers)
+            return reply
+
+        AnthropicConfig.transform_response = wrapped_transform  # type: ignore[assignment]
+        self._original_transform = original_transform
 
     def drain(self) -> list[dict]:
         calls, self.calls = self.calls, []

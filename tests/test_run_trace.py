@@ -1438,6 +1438,180 @@ def test_missing_cache_price_falls_back_to_max_known_price(rt):
     assert rt.message_cost(pricing, "agent", 1000, 0, 200, 300) == pytest.approx(expected)
 
 
+def _serve_once(handler_cls):
+    server = HTTPServer(("127.0.0.1", 0), handler_cls)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, thread
+
+
+def _stop(server, thread):
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=2)
+
+
+def test_gateway_capture_agent_openai_nonstreaming_real_http(rt, monkeypatch):
+    """agent 走 openai 路由：真实 HTTP 非流式响应头必须进 capture。"""
+    import litellm
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "chatcmpl-1",
+                    "object": "chat.completion",
+                    "model": "global.moonshotai.kimi-k3",
+                    "choices": [
+                        {"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}
+                    ],
+                    "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-model", "global.moonshotai.kimi-k3")
+            self.send_header("x-kare-wire-sha256", "agent-wire")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server, thread = _serve_once(Handler)
+    capture = rt._GatewayHeaderCapture()
+    capture.install()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        args = rt._agent_llm_args(
+            "openai/global.moonshotai.kimi-k3", base, reasoning_effort="none"
+        )
+        litellm.completion(
+            model="openai/global.moonshotai.kimi-k3",
+            messages=[{"role": "user", "content": "hi"}],
+            max_tokens=8,
+            **args,
+        )
+        calls = capture.drain()
+    finally:
+        capture.uninstall()
+        _stop(server, thread)
+    assert calls and calls[0]["gateway"]["x-kare-wire-sha256"] == "agent-wire"
+
+
+def test_gateway_capture_user_anthropic_nonstreaming_real_http(rt):
+    """user_simulator 走 anthropic 路由：transform_response 补回 raw headers。"""
+    import litellm
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "zai.glm-5",
+                    "content": [{"type": "text", "text": "ok"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 3, "output_tokens": 1},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-model", "zai.glm-5")
+            self.send_header("x-kare-wire-sha256", "user-wire")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server, thread = _serve_once(Handler)
+    capture = rt._GatewayHeaderCapture()
+    capture.install()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        reply = litellm.completion(
+            model="anthropic/zai.glm-5",
+            messages=[{"role": "user", "content": "hi"}],
+            api_base=base,
+            api_key="k",
+            max_tokens=8,
+        )
+        calls = capture.drain()
+        assert reply._response_headers["x-kare-wire-sha256"] == "user-wire"
+    finally:
+        capture.uninstall()
+        _stop(server, thread)
+    assert calls and calls[0]["gateway"]["x-kare-wire-sha256"] == "user-wire"
+
+
+def test_gateway_capture_judge_anthropic_nonstreaming_real_http(rt):
+    """judge 真实非流式调用：_record_call 从 reply._response_headers 取到网关 4 头。"""
+    import litellm
+    from retail_lab import judge as judge_mod
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "msg_2",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "zai.glm-5",
+                    "content": [{"type": "text", "text": "{\"met\": true}"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 5, "output_tokens": 2},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-model", "zai.glm-5")
+            self.send_header("x-kare-wire-sha256", "judge-wire")
+            self.send_header("x-kare-reasoning-effort", "low")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server, thread = _serve_once(Handler)
+    capture = rt._GatewayHeaderCapture()
+    capture.install()
+    judge_mod.reset_calls()
+    judge_mod.set_gateway_lookup(None)
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        kwargs = {
+            "model": "anthropic/zai.glm-5",
+            "messages": [{"role": "user", "content": "judge"}],
+            "api_base": base,
+            "api_key": "k",
+            "max_tokens": 8,
+            "call_name": "nl_assertions",
+        }
+        reply = litellm.completion(**kwargs)
+        judge_mod._record_call(kwargs, reply)
+        call = judge_mod.judge_calls()[-1]
+    finally:
+        capture.uninstall()
+        judge_mod.reset_calls()
+        _stop(server, thread)
+    assert call["gateway"]["x-kare-wire-sha256"] == "judge-wire"
+    assert call["gateway"]["x-kare-reasoning-effort"] == "low"
+
+
 def test_gateway_headers_accept_anthropic_llm_provider_prefix(rt):
     reply = SimpleNamespace(
         _response_headers={
