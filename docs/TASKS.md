@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-25（V2 变更提案落 TASKS：M1-2 标 legacy、M1-3 历史、M1-4/5 重设、M1-6…M1-10 DRAFT；依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`，版本 V2.1 待用户确认）。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-25（V2.1 已由用户确认；M1-6 转 DEVELOPING，K3 探针未过、K3.1 仅文本通过；M1-2 保持 legacy、M1-3 历史 BLOCKED；依据 `docs/V2_CHANGE_REPORT.md` `b358e7c` 与 `experiments/m1-model-probe/` `453e22c`）。
 
 ## 0. 状态口径与更新规则
 
@@ -108,13 +108,13 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M1-3 | **离线复算三档（历史，暂停）** | Evaluator | ← M1-2（历史） | **BLOCKED（历史）**：2026-11-25 缺 `KARE_GATEWAY_KEY`，8787 网关 401；预检 48/48 已过；**0 判定/$0**；不再恢复 GLM-5 judge 重跑，新 Judge 复评见 M1-9、预算另批 | **历史验收保留在 git `d9eddf8`，本任务不再执行；** 档①确定性、档②缓存重放、档③旧 GLM-5 judge 重评均不由本任务续跑。 |
 | M1-4 | **新基线报告 + 基础失败分类** | Evaluator | ← M1-8/9/10 | **DRAFT** | ① 新 K3 基线指标表：原生 TSR/reward/pass^k 与 D1–D9 分栏，旧 `legacy-glm5` 只作附录；② 失败分类区分 Agent/环境/User Sim/Evaluator，不把现象当根因；③ 汇总脚本按 `group` 过滤，calibration 不进指标；④ 成本按角色分账，缺测标 N/A；⑤ 不碰 Test/Holdout 调参。 |
 | M1-5 | **M1 V2 审核与验收** | Reviewer | ← M1-4 | **DRAFT** | ① `docs/REVIEW.md` 0 BLOCKER，MAJOR/MINOR 逐条处置；② 新 K3 基线已冻结，旧 M1-2 只作历史；③ 任何数字可由 `frozen.json` + trace 独立复算；④ 预算、版本、D7 组别与 Q7 状态均有书面结论。 |
-| M1-6 | **Model Profile + 三角色兼容性** | Dev | ← 用户批准 | **DRAFT** | ① 三角色实际请求带 model/provider/region/api/reasoning/temperature/max_tokens；② `reasoning_effort=none` 到达最终 wire，并有 wire 哈希；③ 无静默删参/fallback；④ 多轮、工具、结构化输出、usage/cache 逐项取证；⑤ 先做零成本检查，付费探针另批。 |
+| M1-6 | **Model Profile + 三角色兼容性** | Dev | ← 用户批准 | **DEVELOPING（2026-11-25）**：K3 三次尝试（1×400 temperature；2×200 但 text 空，含 effort=none）；K3.1 单次 200/PROBE_OK；Kimi 成本 null；零成本网关排查中 | ① 三角色实际请求带 model/provider/region/api/reasoning/temperature/max_tokens；② `reasoning_effort=none` 到达最终 wire，并有 wire 哈希；③ 无静默删参/fallback；④ 多轮、工具、结构化输出、usage/cache 逐项取证；⑤ 先做零成本检查，付费探针另批。 |
 | M1-7 | **Trace v2 + 九维契约** | Dev | ← M1-6 | **DRAFT** | ① 覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation；② 每维带 evidence_refs 与哈希；③ 不存内部推理；④ 旧 trace 只读兼容，不覆盖 frozen；⑤ 新字段过 `validate_trace`。 |
-| M1-8 | **九维协议 + 小标定集** | Evaluator | ← M1-7；D7 组别待 Chief 钉死 | **DRAFT** | ① D1–D9、任务类型、Gate 规则、PASS/FAIL/UNKNOWN/N/A 完整；② 人工金标、κ/P/R/F1、低置信复核；③ D7 无在线纠正的组记 N/A；④ 只用 Dev/Regression，不碰 Test/Holdout；⑤ 不替换原生指标/分母。 |
+| M1-8 | **九维协议 + 小标定集** | Evaluator | ← M1-7；D7 已定：B 计分，A/D N/A，C 到 M3 再核 | **DRAFT** | ① D1–D9、任务类型、Gate 规则、PASS/FAIL/UNKNOWN/N/A 完整；② 人工金标、κ/P/R/F1、低置信复核；③ D7 无在线纠正的组记 N/A；④ 只用 Dev/Regression，不碰 Test/Holdout；⑤ 不替换原生指标/分母。 |
 | M1-9 | **Judge 配对复评（K3.1）** | Evaluator | ← M1-6、M1-2 | **DRAFT** | ① 复用 48 calls/81 assertions 与旧 trace；② 报告实际调用、翻转数/率、CI、FP/FN 抽检、一致性、人工复核、成本；③ 标为“模型+effort 组合敏感性”，不叫纯模型消融；④ 不改 M1-2 的 76.67%/60.0%；⑤ 新预算另批。 |
 | M1-10 | **K3 新 Baseline 50×3** | Dev | ← M1-6/7、预算批准 | **DRAFT** | ① 独立 run_id，50 题 × 3 trials；② TSR/pass³/CI/成本/异常完整；③ 与旧 `legacy-glm5` 分开存档，不混合；④ 只跑 A 组，frozen/split 不变；⑤ 新 A 基线冻结前不得启动 B/C/D 正式对比。 |
 
-> **V2 变更待确认**：版本建议 V2.1；M1-1/M1-2 标 `legacy-glm5`；M1-3 仅历史；M1-6…M1-10 仅 DRAFT，未派单开跑；旧 ≤$21/≤$0.54 不继承；D7 适用组别冲突（PM 写 A/C、Evaluator 写 A/B）须在 M1-8 前由 Chief 钉死。依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`。
+> **V2.1 已确认（2026-11-25）**：保留已批 V2 原件，增量修订；M1-1/M1-2 标 `legacy-glm5`；M1-3 仅历史；M1-6 已转 DEVELOPING，M1-7…M1-10 仍 DRAFT；旧 ≤$21/≤$0.54 不继承；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 不启动。依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`、用户 2026-11-25 确认。
 
 ### 4.2 M0 复核遗留 MINOR（计入 M1 跟踪，不阻塞 M0-8）
 

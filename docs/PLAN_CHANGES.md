@@ -254,15 +254,16 @@
 - 影响：`docs/TASKS.md` M1-3 状态与 Q7 跟踪、`docs/QA.md` Q7、`docs/DASHBOARD.md`；不改 `docs/DEVELOPMENT_PLAN.md`，不触发 M1 预算外的实验。
 - 状态：**范围 APPROVED（Chief，2026-11-25）；预算 DEFERRED（需用户单独批准，未启动）**
 
-## PC-018 V2 变更提案：V2.1 待确认、legacy 基线与预算不继承
+## PC-018 V2.1 变更批准：legacy 基线、网关扩展与预算不继承
 
 - 日期：2026-11-25
 - 提出人：PM（记录 Chief 2026-11-25 V2 变更报告；依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`、四份 `docs/reviews/V2-*.md`）
-- 版本：保留已过 PLAN-004 的 `docs/DEVELOPMENT_PLAN_V2.md` 原件，新增变更建议升 **V2.1**；若用户认为模型栈变更足够大，可改 V3。版本名、批准人与是否重走 Full Review **待用户确认**；确认前不覆盖计划原件。
+- 版本：保留已过 PLAN-004 的 `docs/DEVELOPMENT_PLAN_V2.md` 原件，变更升 **V2.1**，只修改变更节并做定向复核；用户 2026-11-25 已确认，不覆盖计划原件。
 - 基线：M1-1/M1-2 保留 DONE，冻结为 `legacy-glm5`，只作历史、不重验收、不横比；M1-3 保留 BLOCKED 历史（0 判定/$0），不再恢复 GLM-5 judge 重跑；新 K3 栈另立 run_id，见 M1-10。
-- 任务：M1-4 改为“新基线报告+基础失败分类”，M1-5 改为“M1 V2 审核与验收”；新增 M1-6 Model Profile/兼容性、M1-7 Trace v2/九维契约、M1-8 九维协议/标定、M1-9 Judge 配对复评、M1-10 K3 新 Baseline，均 **DRAFT**。关键路径 M1-6→M1-7→M1-10→M1-4→M1-5；M1-8/9 可并行。
-- 预算：旧 M1 ≤$21、M1-3 ≤$0.54 **不继承**。M1-6 付费探针、M1-9 Judge 复评、M1-10 Baseline、M1-8 人工标定分别报批；Q7 12 配置保留但按新模型重估价、本轮不启动。
-- 未决冲突：D7 适用组别 PM 写 A/C（无在线质检→N/A），Evaluator 写 A/B；须在 M1-8 前由 Chief/用户钉死，否则九维分母不可比。
+- 任务：M1-4 改为“新基线报告+基础失败分类”，M1-5 改为“M1 V2 审核与验收”；新增 M1-6 Model Profile/兼容性、M1-7 Trace v2/九维契约、M1-8 九维协议/标定、M1-9 Judge 配对复评、M1-10 K3 新 Baseline。M1-6 已转 **DEVELOPING**，其余 DRAFT。关键路径 M1-6→M1-7→M1-10→M1-4→M1-5；M1-8/9 可并行。
+- D7：用户 2026-11-25 确认只 B 组计分；A/D 记 N/A，C 到 M3 再核，写入 M1-8 协议。
+- 预算：旧 M1 ≤$21、M1-3 ≤$0.54 **不继承**；用户已批 **≤$2 wire 探针 + 5 条 smoke**；M1-9 Judge 复评、M1-10 Baseline、M1-8 人工标定分别报批。Q7 12 配置保留但按新模型重估价、本轮不启动。
+- 探针：K3 三次尝试（1×400 temperature；2×200 但 text 空，含 effort=none）不能写可用；K3.1 单次 200/PROBE_OK 仅文本通过；Kimi 单价未确认，成本 `null`；证据 `experiments/m1-model-probe/` `4514280`、`453e22c`。
 - 影响：`docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/QA.md`、`docs/RISKS.md`、`docs/EXPERIMENTS.md`；不改 `docs/DEVELOPMENT_PLAN.md`/V2 原件，不启动付费实验。
-- 状态：**PROPOSED（2026-11-25，待用户确认）**；本轮 0 付费调用。
+- 状态：**APPROVED（用户，2026-11-25）**；M1-6 零成本排查中，K3 未过。
 
