@@ -1,0 +1,192 @@
+{
+  "endpoint": "http://127.0.0.1:8787",
+  "note": "count_tokens only; no generation",
+  "cases": [
+    {
+      "name": "effort=none",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "none"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "6c03de4decc1d2eec8971c2d305594edb8506214a64689c5e203dd08e1631009",
+        "x-kare-reasoning-effort": "none"
+      }
+    },
+    {
+      "name": "effort=none",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "none"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "6c03de4decc1d2eec8971c2d305594edb8506214a64689c5e203dd08e1631009",
+        "x-kare-reasoning-effort": "none"
+      }
+    },
+    {
+      "name": "effort=low",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "low"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "9fda413bff4ec01a628dc24d114cad6cec6c64300b87948d50408a3d792ad194",
+        "x-kare-reasoning-effort": "low"
+      }
+    },
+    {
+      "name": "effort=medium",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "medium"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "3f7643fd5be49395016dd6e564abbe8e03fd2c7c166db738b1b2c8a65bb5f7e6",
+        "x-kare-reasoning-effort": "medium"
+      }
+    },
+    {
+      "name": "effort=high",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "high"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "9effd30a43aa712a2817208a985ae9b555d5ba7eb4594a9e93ee93c5603c01f2",
+        "x-kare-reasoning-effort": "high"
+      }
+    },
+    {
+      "name": "tau2-tools effort=none",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "none",
+        "tools": [
+          {
+            "name": "get_order_details",
+            "description": "Get order details by order id.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "order_id"
+              ]
+            }
+          }
+        ]
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 85}",
+      "headers": {
+        "x-kare-wire-sha256": "d1ab9d407a99c26d3615624c50d9f5be6ff0c76acd65b83f1d0025d66dceffe7",
+        "x-kare-reasoning-effort": "none"
+      }
+    },
+    {
+      "name": "dsh-style-tools effort=none",
+      "request": {
+        "model": "global.moonshotai.kimi-k3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "none",
+        "tools": [
+          {
+            "name": "read_file",
+            "description": "Read a UTF-8 text file.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          }
+        ]
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 79}",
+      "headers": {
+        "x-kare-wire-sha256": "a6313b47609348159334a3622a26cc8e12e9211d23afca2a65cd16147e8471b1",
+        "x-kare-reasoning-effort": "none"
+      }
+    },
+    {
+      "name": "k3.1 effort=none",
+      "request": {
+        "model": "global.moonshotai.kimi-k3.1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly: PROBE_OK"
+          }
+        ],
+        "reasoning_effort": "none"
+      },
+      "http_status": 200,
+      "response": "{\"input_tokens\": 35}",
+      "headers": {
+        "x-kare-wire-sha256": "6c03de4decc1d2eec8971c2d305594edb8506214a64689c5e203dd08e1631009",
+        "x-kare-reasoning-effort": "none"
+      }
+    }
+  ]
+}
