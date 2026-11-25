@@ -571,3 +571,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 口径警告：judge 为 `anthropic/zai.glm-5`，与 agent 同源（官方默认 judge 为 `gpt-5.4-mini`），**不得与上游榜单横比**；34/50 任务无 NL 断言自动为 1，NL 96% 不得当准确率；task18 t1 是 user-sim 提前终止（1/150≈0.67pp），task59 t1 有 judge 条件句假阳性，二者保留原 reward/分母，M1-4 失败分类单列。
 - 状态：`docs/TASKS.md` M1-2 → **DONE**；M1-3 置 **DRAFT / HOLD**，因 `judges.nl_assertions.prompt_sha256` 与 `finish.verdicts_sha256` 为 null，需 Dev 先补旁证，不得改写已验收 frozen/trace，更不得擅自重跑；M1-3 仅做零成本准备，付费 judge 暂不开。
 - 计数：M0 9/10 DONE（M0-2 后置）；M1 3/6 DONE（M1-0、M1-1、M1-2）；合计 12/16。
+
+## 2026-11-25 M1-3 档③获批并置 DEVELOPING；Q7 范围定、预算暂缓（PM）
+
+- Chief 2026-11-25 批准 M1-3 档③在已批额度内开跑：**硬上限 ¥3.92（$0.54）**，只重跑 judge、不重跑 agent；开跑前必须把 `apply_judge_override` 补到 GLM-5，并 dry-run 复核 system prompt sha 仍为 `d657f9a8…`、48/48 匹配。验收：`judge_calls=48`、assertions=81、error=0、实际成本 ≤¥3.92；报告翻转数、翻转率（分母 81）和逐条变化；若翻转 >0 只作敏感性，不改 M1-2 的 76.67%/60.0%。Reviewer 复核后进 REVIEW。
+- 状态：`docs/TASKS.md:108` M1-3 由 **DRAFT/HOLD → DEVELOPING**；`docs/QA.md` Q7 补结论并转 ANSWERED；`docs/PLAN_CHANGES.md` 新增 **PC-017**；Dashboard 同步 M1-3 进行中、档③上限与 Q7 预算暂缓。
+- Q7：Chief 同意 12 配置全部进最终报告；confirmatory 1800 条估价 **$232.78（≈¥1688）不在 M1 的 $21 内，不启动**；待 M1-3 完成后单独向用户报预算，建议先批 B 组 **$96.99（≈¥703）**。
+- 计数：M0 9/10 DONE（M0-2 后置）；M1 3/6 DONE（M1-0、M1-1、M1-2），M1-3 进行中；合计 12/16 DONE + 1 进行中。M1-3 尚无付费运行结果，不得预写翻转率。
