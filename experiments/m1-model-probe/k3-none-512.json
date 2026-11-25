@@ -1,0 +1,61 @@
+{
+  "probe_id": "45dbce6c-d662-4c5d-9f98-ec94be92f50f",
+  "started_at": "2026-11-25T14:29:55Z",
+  "endpoint": "http://127.0.0.1:8787/v1/messages",
+  "request": {
+    "model": "global.moonshotai.kimi-k3",
+    "max_tokens": 512,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with exactly: PROBE_OK"
+      }
+    ],
+    "reasoning_effort": "none"
+  },
+  "request_sha256_body": null,
+  "http_status": 200,
+  "response_headers": {
+    "request-id": null,
+    "x-request-id": null,
+    "kare": {
+      "x-kare-wire-sha256": "329155b3a1fb9e9ea1cec2ef8037ac164010b20574993ebe7cdd49bfa07dd813",
+      "x-kare-reasoning-effort": "none"
+    }
+  },
+  "response_text": "{\"id\": \"msg_7ad2419a5644486d8b2caff8\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"global.moonshotai.kimi-k3\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"The user is asking me to reply with exactly \\\"PROBE_OK\\\". This is a simple, harmless request - likely a system check or connectivity test. There's nothing harmful about this. The instruction says to reply with exactly that string.\\n\\nI should just respond with exactly \\\"PROBE_OK\\\" - nothing more, nothing less.\"}, {\"type\": \"text\", \"text\": \"PROBE_OK\"}], \"stop_reason\": \"end_turn\", \"stop_sequence\": null, \"usage\": {\"input_tokens\": 92, \"output_tokens\": 79, \"cache_read_input_tokens\": 0, \"cache_write_input_tokens\": 0}}",
+  "response": {
+    "id": "msg_7ad2419a5644486d8b2caff8",
+    "type": "message",
+    "role": "assistant",
+    "model": "global.moonshotai.kimi-k3",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The user is asking me to reply with exactly \"PROBE_OK\". This is a simple, harmless request - likely a system check or connectivity test. There's nothing harmful about this. The instruction says to reply with exactly that string.\n\nI should just respond with exactly \"PROBE_OK\" - nothing more, nothing less."
+      },
+      {
+        "type": "text",
+        "text": "PROBE_OK"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 92,
+      "output_tokens": 79,
+      "cache_read_input_tokens": 0,
+      "cache_write_input_tokens": 0
+    }
+  },
+  "elapsed_seconds": 3.292,
+  "response_id": "msg_7ad2419a5644486d8b2caff8",
+  "usage": {
+    "input_tokens": 92,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 0,
+    "cache_write_input_tokens": 0
+  },
+  "stop_reason": "end_turn",
+  "cost_usd": null
+}

@@ -11,9 +11,13 @@ if not key:
 model, out_name = sys.argv[1], sys.argv[2]
 flags = set(sys.argv[3:])
 omit_temperature = "no-temperature" in flags
+max_tokens = 32
+for f in flags:
+    if f.startswith("max-tokens="):
+        max_tokens = int(f.split("=", 1)[1])
 body = {
     "model": model,
-    "max_tokens": 32,
+    "max_tokens": max_tokens,
     "messages": [{"role": "user", "content": "Reply with exactly: PROBE_OK"}],
 }
 if not omit_temperature:

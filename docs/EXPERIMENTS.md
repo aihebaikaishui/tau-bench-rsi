@@ -609,7 +609,7 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 
 - 共 **4 次 HTTP 尝试**，其中 3 次产生 usage；第 1 次 400 无 usage、$0。请求 body 已落盘，第 3 次确认 `reasoning_effort:"none"` 确实出现在最终请求里。
 - **Kimi 单价未确认**，成本一律记 `null`，不补 0；总额在已批 ≤$2 探针额度内。
-- 结论：**K3 不能写「可用」**（200 但只返回空 text，无 reasoning 块，疑似网关侧解析/路由问题）；**K3.1 仅文本探针通过**，多轮、工具调用、结构化输出、缓存与 usage 口径均**未测**。
+- 结论（32-token 预算下）：K3 返回 200 但只有空 text、无 reasoning 块（旧网关）；**K3.1 仅文本探针通过**，多轮、工具调用、结构化输出、缓存与 usage 口径均**未测**。
 - 已确认的模型差异：K3 / K3.1 **必须省略 `temperature`**，不能沿用 GLM-5 的 `temperature=0`；K3 即使显式 `reasoning_effort="none"` 仍空，转 M1-6 网关扩展排查，未修好前不再加探针。
 - 证据：`experiments/m1-model-probe/k3-probe.json`、`k3-probe-2.json`、`k3-probe-reasoning-none.json`、`k31-probe.json`；提交 `a27b1de`、`4514280`、`453e22c`。M1-3 仍为历史 BLOCKED（0 判定 / $0）。
 
@@ -627,3 +627,16 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - 成本：usage 92/32 已记录；Kimi 单价仍未确认，`cost_usd` 记 `null`，不补 0；本次在已批 ≤$2 探针额度内。
 - 结论：网关修复在 wire/响应解析两侧生效，但 **K3 仍不满足「text 非空」**，不能作为 Agent 候选；K3.1 仍是唯一文本探针通过的模型（多轮/工具/结构化未测）。
 - 证据：`experiments/m1-model-probe/k3-none-paid.json`（含完整响应头）；脚本 `experiments/m1-model-probe/probe_once.py`。
+
+### 修复后诊断复测：K3 `none` + `max_tokens=512`（2026-11-25，单次）
+
+目的：区分「32-token 预算被 thinking 吃光」与「K3 不能出文本」。同条件（K3、`reasoning_effort:"none"`、无工具、不传 temperature），仅把 `max_tokens` 从 32 提到 512，**只调用 1 次，不重试**。
+
+| # | 模型 | HTTP | response_id | usage in/out | stop_reason | content | 文本 |
+|---:|---|---:|---|---:|---|---|---|
+| 6 | kimi-k3 | 200 | `msg_7ad2419a5644486d8b2caff8` | 92 / 79 | end_turn | `thinking`(305 chars) + `text` | `PROBE_OK` |
+
+- 响应头 `x-kare-reasoning-effort: none`、`x-kare-wire-sha256=329155b3…`；响应 `model` 回显 `global.moonshotai.kimi-k3`。
+- **结论修正**：K3 在 `none` 下仍会思考（thinking 305 字符、output 79 tokens 含 thinking），但 512 预算下能正常出文本，`stop_reason=end_turn`。此前 32-token 空文本是**探针预算不足 + `none` 未抑制 thinking** 的叠加，不是 K3 不能出文本。K3 可作为 Agent 候选（多轮/工具/结构化仍未测）；`reasoning_effort=none` 在 K3 上**不等于关闭思考**，正式实验的 token/成本估算必须按「含 thinking」计。
+- 成本：usage 92/79；Kimi 单价未确认，`cost_usd` 记 `null`，不补 0；仍在 ≤$2 探针额度内。
+- 证据：`experiments/m1-model-probe/k3-none-512.json`。
