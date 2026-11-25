@@ -1435,3 +1435,25 @@ M1-6 保持 **DEVELOPING**，不通过。先修 judge gateway 捕获与成本缓
 ### 结论
 
 M1-6 仍 **DEVELOPING**。本次不授权 smoke；先补 `cache_write_tokens` 的计价与单测（本 run 已证 write=0，不需要重跑付费）。修完我立即复审，通过后再放行那 1 条 task 3。
+
+## M1-6 复核 8（1b96d1e，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 3 MINOR），放行 1 条 smoke
+
+审核对象：`1b96d1e`（cache_write 三段计价、recompute 校验 frozen sha、judge cached_tokens 落盘）+ `de8d4e0` 的遗留项。未跑付费模型；`pytest -o addopts="" -q` rc=0（151 passed）；三条旧 trace 的 `validate` 均 rc=0；`recompute_costs` 默认价目与旧快照两条路径均实测。
+
+### 已验证通过
+
+- `message_cost` 已按 `(input−cached−write)×input + cached×cache_read + write×cache_write + output×output` 计算；`cached+write>input` 时先保 cached、write 截断，uncached 不为负。非零 write 单测：K3 1000 in / 200 read / 300 write / 10 out = `$0.002835`，算术独立复核一致。
+- `_usage_of` 从 `usage_raw.prompt_tokens_details` 同时取 `cached_tokens` 与 `cache_write_tokens`；`message` 记录的 `cache_write_input_tokens` 已接入 `message_cost` 与 `tokens_by_role` 汇总；`judge._record_call` 同时写 `cached_tokens`/`cache_write_tokens`，`judge_call_records` 用上这两个字段。
+- `recompute_costs.py` 默认读当前 `configs/pricing.yaml` 时，对 `m1-smoke-a2` 因 `frozen.pricing.file_sha256` 不一致而 **exit 1** 拒绝；用 `git show 62bc63c:configs/pricing.yaml > /tmp/pricing-62bc63c.yaml` + `--pricing-file` 复算，`pricing_sha256_match=true`，仍得 `$0.3566796 → $0.0827106`、`4.3124×`。该 run `cache_write=0`，所以旧结论不变。
+- `pricing.yaml` 升 `2026-11-26.4`；K3/K3.1 单价未变；`test_kimi_prices_match_aws_model_cards` 随版本更新。
+- 三条旧 trace 在新 schema 下仍 `validate` rc=0（`message` 的新字段是可选，旧记录不因缺字段失败）。
+
+### MINOR
+
+1. `docs/M1-6-OPENAI-ROUTE.md:78` 与 `docs/DECISIONS.md:187` 仍写 `python scripts/recompute_costs.py --exp-id m1-smoke-a2` 可直接得 `$0.0827106`；实际现在会因 frozen sha 不一致而拒绝，必须加 `--pricing-file`（或说明先取快照）。文档命令与代码现状不一致，建议同批修。
+2. 三段公式假设 `prompt_tokens` 已包含 `cache_write_tokens`；`m1-smoke-a2` 的 write=0，真实 K3 `cache_write>0` 尚未出现，单测只验证了假设。建议在 trace 里显式记 `usage_raw.prompt_tokens`/两个 cache 字段，并在首个 write>0 的 run 上核对 `cached+write ≤ input` 与账单；若网关的 `prompt_tokens` 不含 write，需改成加法而非减法。
+3. `_usage_of` 里 `cached = None` 重复赋值一次（无功能影响，清理即可）；`price_of` 对缺 `cache_write_per_1m` 的模型退回 input 全价，注释称“上界”，但当 write 官方价高于 input 时并非上界，建议改注释或按角色显式 fail-closed。
+
+### 结论
+
+M1-6 代码复核通过；**放行** Chief 已批的 1 条 task 3 smoke（`--subset dev --allow-partial --judge-max-tokens 1024`，$0.36 上界，不重试）。跑完请交：`judge_call.gateway` 的 `x-kare-wire-sha256`、frozen judge `max_tokens=1024`/来源、user_simulator 真实消息 gateway、分角色成本；若 `cache_write>0`，一并交三段计价与 `cached+write ≤ input` 的证据。M1-6 在 smoke 证据复核前仍不置 DONE，M1-9 预算不提交。
