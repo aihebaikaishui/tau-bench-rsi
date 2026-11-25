@@ -36,6 +36,6 @@
 ## R19 Anthropic 非流式响应头未进 trace
 
 - 发现：2026-11-26 smoke-a3 时 user 4 条、judge 1 条 `gateway` 为 null；Reviewer `2f22afe` 定根因为 LiteLLM Anthropic 非流式分支未挂响应头。`4f4702f` 包 `AnthropicConfig.transform_response` 修复；smoke-a4 已达 agent 11/11、user 6/6、judge 1/1 有 wire 头。
-- 影响：原阻塞已解除；但 Reviewer `be890e7` 仍有 3 MINOR：`uninstall()` 未恢复类方法、judge 测试未走真实 `AssistantMessage`、补头只在全空时生效（未来限流头会漏 wire）。这些不挡本次 smoke，但 M1-6 不能 DONE。
-- 缓解：Dev 修 `uninstall` 恢复 + 嵌套测试、judge 端到端真实 HTTP/`AssistantMessage`、补头按 allowlist 合并；Reviewer 终审 0 BLOCKER 后，PM 才置 DONE；本次 frozen commit 保持 `4f4702f`，不重跑 smoke。
-- 状态：MITIGATING（smoke-a4 通过；3 MINOR open），owner Dev。
+- 影响：原阻塞已解除；但 Reviewer `be890e7` 仍有 3 code MINOR：`uninstall()` 未恢复类方法、judge 测试未走真实 `AssistantMessage`、补头只在全空时生效（未来限流头会漏 wire）。Reviewer `9d95708` 另有 2 记录 MINOR：frozen commit 应记 `be890e7`（不是 `4f4702f`）；`budget.approved_at=07:45:00+08` 晚于 `finish 07:44:14+08` 46 秒。这些不挡本次 smoke，但 M1-6 不能 DONE。
+- 缓解：Dev 修 `uninstall` 恢复 + 嵌套测试、judge 端到端真实 HTTP/`AssistantMessage`、补头按 allowlist 合并；PM 按真实 frozen 字段修记录；Reviewer 终审 0 BLOCKER 后，PM 才置 DONE；本次 frozen commit 保持 `be890e7`，不重跑 smoke。
+- 状态：MITIGATING（smoke-a4 通过；3 code MINOR + 2 记录 MINOR open），owner Dev/PM。
