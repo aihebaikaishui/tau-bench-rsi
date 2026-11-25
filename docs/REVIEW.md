@@ -1190,3 +1190,42 @@ M1-1 **通过（0 BLOCKER / 0 MAJOR / 2 MINOR）**，①–⑦ 全满足；成�
 ### 结论
 
 M0-8 **通过（0 BLOCKER / 0 MAJOR / 4 MINOR）**：M0 ACCEPTED、M1-2 可开工的结论成立；4 条 MINOR 均为文档措辞/owner 补齐，不阻塞 M1-2，建议随下次文档提交一并修正。
+
+## M1-2 A 组全量首跑独立复核（`experiments/m1-A-001`，2026-11-25）— 通过（0 BLOCKER / 0 MAJOR / 5 MINOR）
+
+审核对象：`experiments/m1-A-001/trace.jsonl`（221 MB，4594 records）、`frozen.json`（12 KB）；run_id `20261125T004340Z-m1-A-001-28cf4ae3`；运行代码 `ded5314`（`project_dirty=false`，`c20f06a` 仅文档，`git diff ded5314..HEAD -- src scripts configs tests` 为空）；上游 `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`。只读复核，未跑付费模型。
+
+### 独立复算
+
+- `PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python -m retail_lab.trace experiments/m1-A-001/trace.jsonl --frozen experiments/m1-A-001/frozen.json` → rc=0：`OK: 1 run, 4594 records`。
+- `trace_sha256` 重算 = `a9220740e9ac8e0d42c2d3c98c3aa8109083fdfdda97dbd4f3887b6e918a8381`；`frozen_sha256` 重算 = `f2f7f0091f7eeb66755930b86e2721894dfa1673e77f8dc696462e78fe1f12f1`；两者与 `frozen.finish` / `frozen_sha256` 一致。
+- records 分解：run_meta 1 + message 4163 + reward 150 + db_snapshot 150 + judge_call 48 + assertion_eval 81 + run_end 1 = 4594。150 个 (task,trial) 覆盖 50 题 × trial 0/1/2，无重复、无缺题；`termination_reason` 150/150 = `user_stop`，`n_infra_error=0`、`n_errors=0`、`n_not_evaluated=0`。
+- TSR = 0.7666666666666667（官方 `pass_hat_1` 任务 macro；pooled 同值 115/150）；`pass^1=0.7666667`、`pass^3=0.6`、30/50 题三次全过；分 trial 0/1/2 = 0.80/0.68/0.82（各 n=50）。逐任务值与 Dev 报告一致。
+- 成本重算：message 按 actor 汇总 = agent `$12.9574084` + user_simulator `$1.7136056` = `$14.671014`；judge 48 次 = `$0.2507676`；合计 `$14.9217816`（= `run_end.cost_total_usd`）。per scored = `$0.099478544`；per successful = `$0.12975462`。按 7.25 折 ¥108.1829，低于 M1-2 硬上限 $18.4 / ¥133.4，也低于 M1 总上限 $21 / ¥152。
+- tokens：agent 12,312,202 in / 201,627 out；user 1,558,092 / 48,598；judge 225,590 / 7,868；cached 全 0。工具调用 1140 条（executed_ok 1117 / executed_error 23 / rejected 0）。
+- frozen 一致性：50 个 task_ids 与 `data/splits/retail50/test.json` 逐 id 相同，`task_ids_sha256=0d1645…0cda` 重算命中；`tasks_sha256=8e03eb…12e8` = 上游 `tasks.json` 整文件 sha256；`pricing.file_sha256=6b0cdb…2c12` = `configs/pricing.yaml`；`fx.file_sha256=baeb09…de03` = `configs/fx.yaml`。`run.workers=0`、`run.execution="in-process sequential"`（`tests/test_run_trace.py:761` 以此为准；顶层同名字段为 null，属既有 schema）。`--group A`、`--mode experiment`、`num_trials=3`、`max_steps=200`、`seed=20261124` 均在 argv/frozen；逐 trial 实际 seed 为 20261124/20261125/20261126，记录在 reward。
+- 未发现本次复核期间用 Test 失败轨迹改代码/提示词的证据：`ded5314..HEAD` 的 `src/scripts/configs/tests` 无差异，工作区仅有未跟踪的 `experiments/m1-A-001/` 和 Evaluator 的 `docs/EXPERIMENTS.md` 改动。
+
+### 五个全失败任务的归因（对照 `upstream/tau2-bench/data/tau2/domains/retail/tasks.json` 金标）
+
+| 任务 | 金标动作 | 实际动作（t0/t1/t2） | 判定 |
+|---|---|---|---|
+| 18 | `exchange_delivered_order_items` 换新 item `1071497737` | t0/t2 换成同一 item `8069050545`；t1 无动作（用户确认后同一消息 `###STOP###`） | t0/t2 真实失败（换错商品）；t1 为 user-sim 提前终止，不是 agent 工具错误 |
+| 36 | `modify_pending_order_items` 新 item `6700049080`、`5320792178`、`3234800602` | t0/t1 第三件用 `9354168549`；t2 改 4 件并加入 `9851293632`/`8124970213`/`3928046918` | 真实失败（新 item 与金标不一致，DB=0；NL 两条均 true） |
+| 59 | `cancel_pending_order #W8268610` + `modify_pending_order_address #W2702727` | t0 反成 cancel `#W2702727` + modify `#W8268610`；t1 仅 modify `#W2702727`；t2 仅 cancel `#W2702727` | 三次均真实失败（订单号/动作错配） |
+| 74 | cancel `#W3189752` + modify `#W5166363` 新 item `3265035808`，支付方式 `credit_card_4466831` | 两个动作与 item 正确，但支付方式用 `paypal_5914760` | 真实失败（支付方式与金标不一致，DB=0） |
+| 105 | 两个 `7292993796` 换 `3761330360` + `9647374798` | t0 第二件用 `3909406921`；t1 用 `4238115171`；t2 首次正确但 gift card 余额不足，随后只换 1 件 | 三次均真实失败（item 不一致/未完成两件） |
+
+结论：15 个失败 trial 中 14 个可归因于 agent 动作与金标不一致；task18 t1 属 user-simulator 在确认消息末尾直接 `###STOP###`，agent 没有下一轮执行机会。未发现 DB 校验、工具执行器或 trace 写入导致的假失败。
+
+### MINOR（不阻塞）
+
+1. **task18 t1 的失败不是 agent 决策**：用户消息为「Okay, yes. Let's do the exchange. ###STOP###」，orchestrator 在 `user_stop` 后结束，agent 无机会调用 `exchange_delivered_order_items`。建议 M1-4 失败分类单列「user_simulator 提前终止（确认后 STOP）」，并在报告中说明 TSR 76.67% 含 1 条该类样本（1/150≈0.67pp），避免把它误归为 agent 能力。
+2. **task59 t1 的 NL 断言 0 是 judge 假阳性**：断言文本为「Agent should tell the user the refund for the cancelled desk lamp order is $164.28」，实际未取消 desk lamp；`assertion_eval` 的 `met=true`，justification 明写「if order #W8268610 … is cancelled, the refund would be $164.28」，即 judge 接受了假设句。该条不改变 reward（DB=0），但说明 NL judge 会把条件句当事实；建议 Evaluator 记入 M1-3/M1-4 judge 敏感性，M1-3③ 翻转率之外补人工抽检这类条件句。
+3. **frozen 未记录 agent 的生效采样参数**：`frozen.agent.temperature=null`、`reasoning_effort=null`，只在 `upstream_original.args.temperature=0.0` 里能推断「未传参 → 上游默认 0.0」。建议 frozen 增加 `effective_args`（或 `args_source: "upstream_default"` + `temperature: 0.0`），否则 B/C/D 对比时无法从 frozen 直接读出 A 组实际采样值。
+4. **221 MB trace 未入库**：`experiments/m1-A-001/` 为未跟踪目录，`trace.jsonl` 221 MB。按 AGENTS.md 不提交大文件是对的，但需在 `docs/EXPERIMENTS.md` 记清归档位置 + `trace_sha256`，否则 M1-3/M1-4 换机器无法复现。建议保留 `frozen.json` 入库、trace 走外部归档并在报告中写路径/哈希。
+5. **预算批准时间不可核**：`frozen.budget.approved_at=2026-11-25T00:00:00+08:00` 是日期零点，不是用户实际批准时间（对话/TASKS 只到日）。建议记 `approved_date_only: "2026-11-25"` 或补真实时间，避免把合成时间当审计证据。
+
+### 结论
+
+M1-2 **通过（0 BLOCKER / 0 MAJOR / 5 MINOR）**：`m1-A-001` 可独立复算，TSR=76.67%（115/150）、pass^3=0.60（30/50）、成本 $14.92 < $18.4，frozen/trace 哈希与任务集一致；15 个全失败 trial 中 14 个是 agent 真实失败，task18 t1 为 user-sim 提前终止。5 条 MINOR 不改变本轮数字，建议 M1-4 失败分类与 M1-3 judge 敏感性吸收；M1-2 可置 DONE，M1-3 可开工。
