@@ -1213,7 +1213,7 @@ def _merge_gateway_headers(reply: Any, headers: Any) -> None:
     if not headers:
         return
     incoming = {
-        key: value
+        key.lower(): value
         for key, value in dict(headers).items()
         if key.lower() in GATEWAY_HEADER_KEYS
     }

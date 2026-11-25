@@ -1704,12 +1704,14 @@ def test_merge_gateway_headers_keeps_existing_headers(rt):
             "x-ratelimit-remaining": "9",
             "x-kare-wire-sha256": "new",
             "x-kare-model": "m",
+            "X-Kare-Reasoning-Effort": "low",
             "content-type": "application/json",
         },
     )
     assert reply._response_headers["x-kare-wire-sha256"] == "new"
     assert reply._response_headers["x-kare-model"] == "m"
     assert reply._response_headers["x-ratelimit-remaining"] == "9"
+    assert reply._response_headers["x-kare-reasoning-effort"] == "low"
     assert "content-type" not in reply._response_headers
 
 
