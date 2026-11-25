@@ -1548,3 +1548,18 @@ smoke-a4 通过，M1-6 ④（多轮/工具/结构化/usage/cache 取证）与 �
 ### 结论
 
 3 个 code MINOR 全部关闭，2 个记录 MINOR 已由 `ebce4b4` 修正，零付费、未动 frozen、未重跑 smoke。**0 BLOCKER / 0 MAJOR**：M1-6 可置 **DONE**（建议顺手改 MINOR-1 那一行文档）。M1-6 收口后按 goal 进入 M1-7；M1-8/9/10 仍等 M1-7/预算分项，未获批准前不启动。
+
+## M1-6 复核 13（67717fd，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 0 MINOR），M1-6 收口
+
+审核对象：`67717fd`（3 files，+4/−2），关闭复核 12 的 2 个 MINOR。零付费；未重跑 smoke、未改 frozen、未动 `experiments/`。
+
+### 已验证
+
+- **MINOR-1 已关闭**：`docs/M1-6-OPENAI-ROUTE.md:85` 改为“`m1-smoke-a4` 的 frozen commit 是 `be890e7`（代码修复 commit 为 `4f4702f`）”，与 `experiments/m1-smoke-a4/frozen.json` 的 `code.project_commit=be890e72a5be…` 一致；`4f4702f` 仅作代码修复 commit 的表述准确（两 commit 运行时点不同，不构成口径冲突）。
+- **MINOR-2 已关闭**：`scripts/run_trace.py:1213-1217` 的 `_merge_gateway_headers` 写回时改 `key.lower()`，与 `_gateway_headers`（`scripts/run_trace.py:1113-1118`，全小写 + `llm_provider-` 前缀回退）的取值口径统一；`GATEWAY_HEADER_KEYS`（`:1096-1101`）本身为小写元组，匹配无遗漏。回归断言 `X-Kare-Reasoning-Effort → x-kare-reasoning-effort` 已覆盖混合大小写来源。
+- **无功能回归**：diff 仅 1 行文档、1 行键归一化、1 条测试断言；未改 `install()/uninstall()`、未改 `litellm.completion` 包装、未改任何 frozen 数据或 smoke 产物。`git show --stat` 确认 3 files/+4/−2。
+- **测试**：`.venv/bin/pytest -p no:warnings tests` → **158 passed in 24.13s**（与 Dev 报的 22.40s 同一结果集）；工作树 clean，HEAD 复核时为 `9ea768b`（Chief 的 REPORT_STATE 同步，不含业务代码）。
+
+### 结论
+
+复核 12 的 2 个 MINOR 全部关闭，M1-6 代码、smoke ④、文档口径三者一致。**通过：0 BLOCKER / 0 MAJOR / 0 MINOR**。M1-6 按 `e20e250` 置 DONE 成立，本轮 smoke 不再重跑。后续按 goal 进入 M1-7（Trace v2 + 九维契约）；M1-8/9（合计 ≤$16）与 M1-10（≤$42）未获分项启动前不动。
