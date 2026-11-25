@@ -14,7 +14,7 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 
 | 角色 | 负责文件 |
 |---|---|
-| Chief | `README.md`、`AGENTS.md`、阶段汇总与启动报告（README「运行方式」节可委托 Dev 维护） |
+| Chief | `README.md`、`AGENTS.md`、`docs/REPORT_STATE.json`、阶段汇总与启动报告（README「运行方式」节可委托 Dev 维护） |
 | PM | `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/PLAN_CHANGES.md`、`docs/QA.md`、`docs/LEARNING_NOTES.md`、`docs/RISKS.md` |
 | Dev | `src/**`、`tests/**`、`configs/**`、`docs/DESIGN.md`、`docs/DECISIONS.md` |
 | Reviewer | `docs/REVIEW.md`（只写审核结论，不改业务代码） |
@@ -69,7 +69,39 @@ Git 仓库里的文档是唯一共享事实来源；Bot 的私有记忆不能作
 
 对话式查询：Chief/PM 应支持「项目总览、当前进度、最新变化、关键问题、技术决策、实验进展、下一步、待我决策」。默认回精简版，用户要求展开时才给细节；日常聊天汇报 ≤300 字。
 
-## 9. 安全与权限
+## 9. 按需汇报（查询路由与固定输出）
+
+用户在项目群发「项目总览 / 当前进度 / 最新变化 / 关键问题 / 技术决策 / 实验进展 / 计划对照 / 下一步 / 待我决策 / 技术答疑」或语义相近问题时，Chief 识别意图并回答；需要细节时委派 PM（进度、计划、风险）或 Evaluator（实验、指标），其余由 Chief 直接答。
+
+读取顺序：先 `docs/DASHBOARD.md`，再按下表只读必要文档，不全量扫仓库。
+
+| 查询指令 | 优先读取 |
+|---|---|
+| 项目总览 | `docs/DASHBOARD.md` |
+| 当前进度 | `docs/DASHBOARD.md`、`docs/TASKS.md` |
+| 最新变化 | `docs/PROGRESS.md`、`docs/REPORT_STATE.json` |
+| 关键问题 | `docs/RISKS.md`、`docs/REVIEW.md` |
+| 技术决策 | `docs/DECISIONS.md` |
+| 实验进展 | `docs/EXPERIMENTS.md` |
+| 计划对照 | `docs/DEVELOPMENT_PLAN.md`、`docs/TASKS.md` |
+| 下一步 | `docs/TASKS.md`、`docs/DASHBOARD.md` |
+| 待我决策 | `docs/RISKS.md`、`docs/PLAN_CHANGES.md` |
+| 技术答疑 | `docs/QA.md` |
+
+固定输出：
+- **当前进度**：当前里程碑；已完成任务数 / 总任务数；进行中任务；当前阻塞；下一步。
+- **关键问题**：表格「问题｜根因｜解决方案｜验证结果｜状态」。
+- **最新变化**：只列自上次汇报以来的新完成、新发现/已解决问题、新实验结论、计划变化、待用户处理事项；无变化就写「无」。
+- **实验进展**：表格「实验组｜核心指标｜相对变化｜结论」，明确区分真实结果、预期目标、待测指标。
+- **计划对照**：原计划｜实际进展｜偏差原因｜是否调整｜建议。
+- **下一步**：只列优先级最高的 3 个任务，含负责人与验收标准。
+- **待我决策**：决策事项｜可选方案｜推荐方案｜推荐理由｜影响。
+
+通用约束：直接在群聊回复，不默认新建 Markdown；默认 ≤300 中文字，复杂问题可扩展；优先表格/状态标记/短结论；不重复未变化的信息；重要结论附任务 ID、实验 ID 或文档路径；信息过期或冲突先核实；不确定明确标注，不推测进度；普通查询不触发实验、不改代码、不改计划；用户说「展开」才给详细技术内容。
+
+增量状态：`docs/REPORT_STATE.json` 记录最近一次成功交付的时间、Git commit、任务状态快照和重要问题 ID；只在汇报成功后更新，不存长文。首次查询无历史时明确标「首次汇报」。
+
+## 10. 安全与权限
 
 - API Key 只用环境变量注入，不写入代码、文档、日志或记忆。
 - 破坏性操作（删数据、改权限、重写 git 历史）先问用户。
