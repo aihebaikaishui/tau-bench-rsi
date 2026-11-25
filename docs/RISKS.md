@@ -5,7 +5,7 @@
 | R1 | τ²-bench 演进快，计划里的 CLI/参数与当前版本不一致 | 高 | 中 | M0-1 以锁定 commit 为准，实测输出入库，差异写 PLAN_CHANGES | Dev | OPEN |
 | R2 | Retail 官方测试集不足 50 条或与计划假设不符 | 中 | 高 | M0-1 核实任务数；不足则调整划分并走 PLAN_CHANGES，不硬凑 | Evaluator | OPEN |
 | R3 | DSH SDK 的多轮/工具/hook 能力与 Adapter 需求不匹配 | 中 | 高 | M0-2 最小 demo 先验证；缺口给降级方案（如桥接层） | Dev | OPEN |
-| R4 | 成本失控：四组 × 50 任务 × ≥3 次，双模型调用 | 高 | 高 | 先 5 任务标定单任务成本 → 报预算 → 分批跑 | Evaluator | OPEN |
+| R4 | 成本失控：四组 × 50 任务 × ≥3 次，双模型调用 | 高 | 高 | 先 5 任务标定单任务成本 → 报预算 → 分批跑；M1 全额 ≤$21 已批 | Evaluator | MITIGATING（2026-11-25 M1 预算已批；M1-2 硬上限 $18.4） |
 | R5 | 过程指标与官方 Reward 口径冲突，结论失真 | 中 | 中 | 官方 Reward 主口径，过程指标只诊断；离线复算与在线一致（M1-3） | Evaluator | OPEN |
 | R6 | 多 Bot 并发改同一文件、结论不一致 | 中 | 中 | 文件所有权表 + 单一负责人 + 每周对齐 | PM | OPEN |
 | R7 | 模型/网络/密钥不可用（DeepSeek、Bedrock、MCP） | 中 | 中 | M0 阶段做连通性检查，记录可用后端与降级路径 | Dev | OPEN |
@@ -13,7 +13,7 @@
 | R9 | 单点瓶颈：Dev 独占 M0-1/2/3/4/7，其中 4 项在关键路径上，Dev 阻塞即 M0 停摆 | 中 | 高 | M0-2（DSH 调研）可后置或移交；M0-1 出结果后立即解除 M0-3/4 的锁依赖；PM 按依赖顺序派单，不把 5 项同时压给 Dev | PM | OPEN |
 | R10 | 数据口径三套分母（114/74/40/50）混用：冒烟 5 条落在官方 test 内，50 与 40 不可比 | 高 | 高 | M0-6 先拍板唯一口径（Q4）；splits 附 sha256 与互斥校验；口径未定不接受任何 SR 数字 | Evaluator / PM | OPEN |
 | R11 | 指标口径与官方实现不符（Retail 无 COMMUNICATE、DB 为乘积分量、pass^k 非自定义），实现出不存在的量 | 高 | 高 | M0-5a 先出官方字段 ← 分母 ← 是否 gate 的三列表，Dev 再实现；官方 Reward 零修改 | Evaluator / Dev | OPEN |
-| R12 | 预算规模低估 3–5 倍（漏消融与 D 组迭代），且单轨迹含 agent+user+judge 三次计费；**已证实部分**：单任务实测 $0.0941 vs 计划估算 $0.0445 = **2.1×**（n=5，`experiments/m0-calib/`） | 高 | 高 | 报批单价改用实测 $0.0941×1.3（PC-004 草案）；三档规模表由 Evaluator 出；先批后跑 | PM / Evaluator | OPEN（单价已修正，总量待报批） |
+| R12 | 预算规模低估 3–5 倍（漏消融与 D 组迭代），且单轨迹含 agent+user+judge 三次计费；**已证实部分**：单任务实测 $0.0941 vs 计划估算 $0.0445 = **2.1×**（n=5，`experiments/m0-calib/`） | 高 | 高 | 报批单价改用实测 $0.0941×1.3（PC-004 草案）；三档规模表由 Evaluator 出；先批后跑；M1 已按 ≤$21 批准，四组全量仍未批 | PM / Evaluator | MITIGATING（2026-11-25 M1 预算已批；四组全量 $73.5 未启动/未批） |
 | R13 | ~~AGENTS §7 承诺了 Holdout 集但无划分~~ **不成立**：holdout 18 已在 `data/splits/retail50/`（test 之外 64 条池中划出，manifest `frozen=true`） | — | — | 已核查：PM 复算 union=114、除 dev∩smoke=5 外两两不交 | PM | RESOLVED（2026-11-24） |
 | R14 | ~~文档与制品 status 不一致~~ **已关闭**：manifest 为 FROZEN（retail50）/ BACKUP-ALTERNATIVE（official40），`docs/EXPERIMENTS.md` 划分节已在 `bc3134d` 改为 FROZEN 口径 | — | — | 无需再改 | Evaluator | RESOLVED（2026-11-24） |
 | R15 | Tier② 缓存键粒度不足（只有 `task_id×trial×judge×prompt_sha256`，缺 `assertion_index` 与 `run_id`/`trace_sha256`）→ 一题多断言无法定位、跨 run 命中 → **假 0 差异**，M1-3 结论失真 | 中 | 高 | M1-3 验收写死缓存键组成（TASKS M1-3 ②）；M0-4 trace schema 必须记 `assertion_index` 与 `trace_sha256`；**M1-3 前必须修** | Dev（实现）/ Evaluator（验收） | OPEN（依据 `docs/REVIEW.md:336` MINOR 5） |

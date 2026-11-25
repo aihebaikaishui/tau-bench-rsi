@@ -549,3 +549,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - **M0-4 全项收口 → DONE**（`docs/REVIEW.md:1163`）；QA Q14（真实落盘验证）关闭；M0-2 不构成 M0 出口阻塞（`:1167`）。
 - 新登记 **QA Q16 / RISKS R17**：上游 task 46 金标算术错误（$1,125.04 正确 vs 期望 $1,126.04），处置=保留真实失败、不改金标/不剔分母、报告带敏感性说明。
 - 流程警示：M0↔M1 两次 run seed 与 commit 均不同且单 trial，双向翻转（76 成功、46 失败）只能记为单次轨迹差异，不得写成能力变化。
+
+## 2026-11-25 M0 验收通过、M1 全额预算批准（PM）
+
+- 用户决定：**M0 验收通过；M1 全额批准，总上限 ≤$21（≈¥152）**。批准构成：A 组全量 150 条 $18.4（≈¥133.4）、M1-1 Smoke 硬顶 ¥10、M1-3③ judge 复算 ≤$0.54（≈¥3.92）；M1-2 单项超 $18.4 即停并报。`approved_by=user`，日期 `2026-11-25`。
+- 落档：`1cb54c7` 启动报告 v3 记 M0=ACCEPTED、M0-8 DONE、M0-2 后置；PM 同步 `docs/TASKS.md`（M0 ACCEPTED 行、M0-8 DONE、M0-2 用户接受后置、M1-2 DEVELOPING、M1-3③ 预算已批）、`docs/QA.md` Q1、`docs/PLAN_CHANGES.md` PC-004、`docs/RISKS.md` R4/R12、`docs/DASHBOARD.md`、本节。
+- 当前任务计数：M0 9/10 DONE（M0-2 唯一后置）；M1 2/6 DONE（M1-0、M1-1），M1-2 DEVELOPING，M1-3/M1-4/M1-5 DRAFT；合计 11/16。
+- 下一步：M1-2 由 Dev 跑 A 组 150 条并逐条校验；M1-3、M1-4 由 Evaluator 接续；M1-5 由 Reviewer 审核。M1-2 未产出前不写效果结论。

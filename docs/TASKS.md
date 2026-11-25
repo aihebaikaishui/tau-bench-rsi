@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-24（依据：`docs/reviews/` 四份计划审查 + 上游 main@768f3d8 实测）。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-25（M0 验收 + M1 全额预算批准，依据用户 2026-11-25 决定与 `docs/STARTUP_REPORT.md` v3 `1cb54c7`）。
 
 ## 0. 状态口径与更新规则
 
@@ -22,6 +22,8 @@
 ## 1. M0 任务看板（调研与初始化）
 
 依赖列 `←` 表示前置任务。产出一律落在仓库内，禁止只留在 Bot 私有记忆或会话里。
+
+**M0 里程碑：ACCEPTED（2026-11-25，用户确认）。M0-2 按后置接受、不进 M1；M0-8 已收口。**
 
 ### 1.1 环境与上游锁定
 
@@ -48,9 +50,9 @@
 
 | ID | 任务 | 负责人 | 依赖 | 状态 | 产出路径 | 验收标准（可核对） |
 |---|---|---|---|---|---|---|
-| M0-2 | DSH 能力核实 + 工具执行归属 spike + 后端连通性（demo 付费上限 **¥20**，Q5 已批；不阻塞 M1） | Dev | —（不阻塞 M1） | **NO-GO / 后置**（2026-11-24 Chief 裁决，**需用户追认**）：不进 M1；**C/D 组方案前（最迟 M2-1）由用户重新决定**，预算仍限 ¥20 内；不是取消，是后置 | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出（¥20 内**划一次单任务 judge 真实调用**作证据，成本记**实验消耗**、不算团队消耗，PC-010）；成本预算按实测 **$0.0941/任务**（非计划估算 $0.0445，见 QA Q15）；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 付费调用 ≤¥20（超限先报批），否则只做静态核实并如实标「未跑 demo」；⑥ **用 Bedrock GLM-5 网关（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`）验证 DSH 侧模型接入 + 工具调用**，输出与 τ²-bench 侧参数对照表（温度/top_p/max_tokens/停止条件/工具调用格式）；不满足公平对照就提替代方案，不静默换模型（PC-008） |
+| M0-2 | DSH 能力核实 + 工具执行归属 spike + 后端连通性（demo 付费上限 **¥20**，Q5 已批；不阻塞 M1） | Dev | —（不阻塞 M1） | **NO-GO / 后置**（Chief 2026-11-24 裁决；**用户 2026-11-25 确认 M0 验收时接受**）：不进 M1；**C/D 组方案前（最迟 M2-1）由用户重新决定**，预算仍限 ¥20 内；不是取消，是后置 | `docs/M0-DSH.md`、`experiments/m0-dsh-spike/` | ① 环境准备、SDK 安装前提、一条可复现命令与真实输出（¥20 内**划一次单任务 judge 真实调用**作证据，成本记**实验消耗**、不算团队消耗，PC-010）；成本预算按实测 **$0.0941/任务**（非计划估算 $0.0445，见 QA Q15）；② SDK/MCP/hook 接口以 DSH 源码 `file:line` 为证；③ 给出「工具由 DSH 执行、Adapter 只回文本」或「拦截交 Orchestrator」的 go/no-go 结论与证据；④ 与计划假设的差异清单；⑤ 付费调用 ≤¥20（超限先报批），否则只做静态核实并如实标「未跑 demo」；⑥ **用 Bedrock GLM-5 网关（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`）验证 DSH 侧模型接入 + 工具调用**，输出与 τ²-bench 侧参数对照表（温度/top_p/max_tokens/停止条件/工具调用格式）；不满足公平对照就提替代方案，不静默换模型（PC-008） |
 | M0-7 | 架构文档与首批 ADR | Dev | ← M0-1、M0-4 | **DONE**（2026-11-24，`docs/REVIEW.md:1007`，`7e83ba9`；0 BLOCKER / 0 MAJOR / 4 MINOR，MINOR 见 §4.2） | `docs/DESIGN.md`、`docs/DECISIONS.md` | ① 架构图 + 模块边界（负责/不负责）+ Adapter 接口签名；② 新增 ADR ≥3 条，含背景/备选/理由/影响；③ 所有接口以锁定版本源码为准；④ DSH 相关部分如 M0-2 未完成，标为「待验证假设」，不写成事实 |
-| M0-8 | M0 汇总审查 + 启动报告 | Chief（唯一负责人；PM 提供汇总输入） | ← M0-1…M0-7 | **DEVELOPING**（2026-11-24 起，Chief；输入为 `docs/PROGRESS.md` 附录 A） | 启动报告、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② `docs/REVIEW.md` 只由 Reviewer 写结论，PM 与 Chief 只引用，不代写；③ 风险与待确认问题逐条有负责人；④ 启动报告提交用户；⑤ 用户确认后才进 M1 |
+| M0-8 | M0 汇总审查 + 启动报告 | Chief（唯一负责人；PM 提供汇总输入） | ← M0-1…M0-7 | **DONE（2026-11-25，`1cb54c7`；用户确认 M0 验收）** | 启动报告、`docs/RISKS.md`、`docs/QA.md` | ① 四份审查意见汇总成文（`docs/reviews/` 为一次性产物，汇总后归档）；② `docs/REVIEW.md` 只由 Reviewer 写结论，PM 与 Chief 只引用，不代写；③ 风险与待确认问题逐条有负责人；④ 启动报告提交用户；⑤ 用户确认后才进 M1 |
 
 ## 2. M0 关键路径与并行
 
@@ -76,7 +78,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
-> **状态：M1-1 已获批准（2026-11-24T21:33+08:00，用户，硬上限 ¥10）→ DEVELOPING；M1-2 起仍未批（DRAFT）。** 2026-11-24 PM 排版，依据 PC-004「阶段预算」与 `docs/EXPERIMENTS.md §3`、`docs/EXPERIMENTS.md:332`（M1-1 方案）。
+> **状态：M0 已验收（2026-11-25，用户）；M1 预算全额批准 ≤$21≈¥152（2026-11-25，用户）→ M1-2 DEVELOPING。** 2026-11-24 PM 排版，依据 PC-004「阶段预算」与 `docs/EXPERIMENTS.md §3`、`docs/EXPERIMENTS.md:332`（M1-1 方案）。
 > **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
 
 ### 4.0 M1 预算拆分（按 A 组，单价 $0.0941 × 1.3 = $0.1223/任务，汇率 7.25）
@@ -93,6 +95,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 - **报批口径（定稿，2026-11-24）**：**M1 报批 ≤ $21（≈¥152） = A 组全量 $18.4（≈¥133）+ 冒烟 5 条 ≤$1.4（¥10 硬顶）+ judge 重评 ≤$0.54（≈¥3.92）**。拆分依据：$18.4 见 `docs/EXPERIMENTS.md §3` 单阶段 M1；冒烟按 ¥10 硬顶折 $1.4（汇率 7.25）；③ 按 Evaluator 报价 `docs/EXPERIMENTS.md:141`（实付 ≈$0.216、保守上限 ≈$0.54）。
 - **③ 超限即重新报批**：M1-3 ③ 若实际超过 $0.54，须停下重新报批，不得在已批上限内挪用其他项额度。
 - 报批时按 **≤$21** 这个总数说，不要只报 $18.4。
+- **批准（2026-11-25，用户）：M1 全额 ≤$21（≈¥152）**，用于 A 组全量 150 条、Smoke 5 条硬顶 ¥10、M1-3③ judge 复算 ≤$0.54；M1-2 单项硬上限 $18.4，超出即停并报。`approved_by=user`，批准日期 `2026-11-25`。
 - 硬约束：未获用户批准不得开跑（PC-004 原文）；M1-1 实际成本超 ¥10 立即停并报 Chief。
 
 ### 4.1 M1 任务板
@@ -101,8 +104,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 |---|---|---|---|---|---|
 | M1-0 | M1 前置项：frozen 字段语义与可审计性 | Dev | ← M0-5b | **DONE**（`docs/REVIEW.md:1065`；`fc3b0de` 复审 0/0/2 MINOR，见 §4.2） | 已完成，历史验收条件保留在 git 历史（`fc3b0de`） |
 | M1-1 | **首冒烟**：5 条 Dev 集任务跑通 A 组链路 + 成本标定 | Dev | ← M0-4、M0-6、M0-7、预算批准 ✅ | **DONE**（2026-11-24 22:27 Reviewer 复核通过 0/0/2 MINOR，`docs/REVIEW.md:1124`；产物 `6e07fd5`） | ① 按 `docs/EXPERIMENTS.md:332` 方案跑 `3 46 67 76 99`（全部 ⊂ Dev，不碰 Test/Holdout），经 `scripts/run_trace.py` 单入口（PC-015/PC-016）；② 5 条 trace 全过 `validate_trace`（rc=0）；③ 每条按角色记 token/工具轮/时延/重试与 cost，`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供，task 99 为 0 次属预期）；④ TSR 与逐条 reward 可解释（对照 M0 标定 3/46/67/99 成功、76 失败，差异须归因）；⑤ 无 `infrastructure_error`；⑥ 实际成本 ≤ ¥10，`frozen.budget` 记 `approved_by`/`cap_cny`/`scope`；⑦ 落盘路径真实可用（关闭 QA Q14） |
-| M1-2 | **A 组全量**：Baseline 50 题 × 3 trials = 150 条 | Dev | ← M1-1 | **DRAFT（预算未批，不得开跑）**（用户 2026-11-24 只批 M1-1） | ① 规模/trials/`max_steps`/种子/`--workers 0`/单价表版本全部写入 `frozen.json`；② 只跑 A 组（`--group A`），B/C/D 不得混入；③ trace 完整、无人工干预、`--mode experiment`；④ 成本 ≤ **$18.4**，超限即停并报；⑤ 每条 trace 过 `validate_trace` |
-| M1-3 | **离线复算三档**：确定性全等 / 缓存 verdict 0 差异 / judge 重评翻转率 | Evaluator | ← M1-2 | **DRAFT** | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`），不做在线重算；② 缓存 verdict 重放：禁网 + stub，逐条 diff=0，cache miss 记 `cache_missing`（**不得重调模型**）；**缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`**；canonical JSON（键排序 + `1e-6`）；③ judge 重评只报翻转率 + judge 版本/prompt hash，**翻转率分母按 assertion 数**；④ `pass_hat_k` 在 trials<3 记 N/A，不写 0；⑤ **③ 的成本已计入 §4.0 报批 ≤$21（③ 上限 $0.54）**，实际超 $0.54 须停下重新报批 |
+| M1-2 | **A 组全量**：Baseline 50 题 × 3 trials = 150 条 | Dev | ← M1-1、M1 预算批准 ✅ | **DEVELOPING（2026-11-25，用户批准 $18.4；硬上限 $18.4）** | ① 规模/trials/`max_steps`/种子/`--workers 0`/单价表版本全部写入 `frozen.json`；② 只跑 A 组（`--group A`），B/C/D 不得混入；③ trace 完整、无人工干预、`--mode experiment`；④ 成本 ≤ **$18.4**，超限即停并报；⑤ 每条 trace 过 `validate_trace` |
+| M1-3 | **离线复算三档**：确定性全等 / 缓存 verdict 0 差异 / judge 重评翻转率 | Evaluator | ← M1-2 | **DRAFT**（M1-3③ 预算上限 ≤$0.54 已随 M1 全额批准；待 M1-2 产物） | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`），不做在线重算；② 缓存 verdict 重放：禁网 + stub，逐条 diff=0，cache miss 记 `cache_missing`（**不得重调模型**）；**缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`**；canonical JSON（键排序 + `1e-6`）；③ judge 重评只报翻转率 + judge 版本/prompt hash，**翻转率分母按 assertion 数**；④ `pass_hat_k` 在 trials<3 记 N/A，不写 0；⑤ **③ 的成本已计入 §4.0 报批 ≤$21（③ 上限 $0.54）**，实际超 $0.54 须停下重新报批 |
 | M1-4 | **Baseline 报告 + 失败分类** | Evaluator | ← M1-2、M1-3 | **DRAFT** | ① `reports/baseline.md` 指标表：点估计 + n + 配对 Bootstrap CI（单臂 Wilson；Δ 才 bootstrap）、Latency avg+P50+P90（P95 仅 n≥100）、失败分析基数 22（30−Smoke 5−issue 3）与剔 issue 敏感性 n=27、分母变化逐项声明；② **汇总脚本必须按 `group` 过滤，`m0-calib`/calibration 的 run 一律不进指标**（验收句：给定 calibration 与 experiment 混合 run 列表，输出里 calibration 计数为 0）；③ 失败分类为 M2 输入；④ 成本分账表（实验侧按角色；团队侧不可测标 N/A）；⑤ 工具成功率分母按 Evaluator 钉死口径（§4.2 ①） |
 | M1-5 | **M1 审核与验收** | Reviewer | ← M1-1…M1-4 | **DRAFT** | ① `docs/REVIEW.md` 出通过结论（0 BLOCKER；MAJOR/MINOR 逐条给处置）；② PM 更新 `docs/PROGRESS.md` 里程碑状态并出阶段总结；③ 任何数字须能由 `frozen.json` + trace 独立复算 |
 
