@@ -640,3 +640,10 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - **结论修正**：K3 在 `none` 下仍会思考（thinking 305 字符、output 79 tokens 含 thinking），但 512 预算下能正常出文本，`stop_reason=end_turn`。此前 32-token 空文本是**探针预算不足 + `none` 未抑制 thinking** 的叠加，不是 K3 不能出文本。K3 可作为 Agent 候选（多轮/工具/结构化仍未测）；`reasoning_effort=none` 在 K3 上**不等于关闭思考**，正式实验的 token/成本估算必须按「含 thinking」计。
 - 成本：usage 92/79；Kimi 单价未确认，`cost_usd` 记 `null`，不补 0；仍在 ≤$2 探针额度内。
 - 证据：`experiments/m1-model-probe/k3-none-512.json`。
+
+### pid 1776 重核（2026-11-26，$0）
+
+- `lsof`：pid **1776** 监听 127.0.0.1:8787；`/health` 200 `{"ok":true,"region":"us-west-2","model":"zai.glm-5"}`。
+- `count_tokens` 用真 key → 200 `{"input_tokens":35}`，**401 已消失**；effort 四档 wire hash 与本次重启前完全一致（`6c03de4d…` / `9fda413b…` / `3f7643fd…` / `9effd30a…`），工具 schema 两例仍 200。
+- `POST /v1/chat/completions` 故意发非法 model → **400** Bedrock 原文 `The provided model identifier is invalid.`，响应头 `x-kare-model`、`x-kare-wire-sha256=b72ea56c…`，无生成、$0；证明 A1 路由与 Bearer 上游均已生效。
+- 原 Converse 路线的 K3 探针（32/512）已结束，见上；A1 路线确定后不再新增 Converse 探针。
