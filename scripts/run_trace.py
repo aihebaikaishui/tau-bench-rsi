@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import shlex
 import os
+import re
+import shlex
 import subprocess
 import sys
 import uuid
@@ -822,49 +823,66 @@ def write_trace(path: Path, records: list[dict]) -> None:
 
 
 # 8787 网关同时提供 Anthropic Messages 与 OpenAI Chat Completions 路由（M1-6 A1）：
-# - anthropic/* 只补 api_base；
+# - 两条路由的 base 语义不同：LiteLLM 的 openai 路由拼 `/chat/completions`（base 必须以 /v1 结尾），
+#   anthropic 路由拼 `/v1/messages`（base 不能带 /v1）。同一个 run 可能 GLM-5 作 user、K3 作 agent，
+#   因此 base 必须**按角色分别规整**，不能共用一个字符串（Reviewer MAJOR-1）。
 # - openai/* 还要显式 allow `reasoning_effort`，否则 LiteLLM 会抛
 #   `UnsupportedParamsError: openai does not support parameters: ['reasoning_effort']`。
 # 禁用 drop_params：它会把 effort 静默删掉，等于没传（TASKS M1-6 验收 ⑥）。
 GATEWAY_OPENAI_ALLOWED_PARAMS = ("reasoning_effort",)
-GATEWAY_CREDENTIAL_ENVS = ("KARE_GATEWAY_KEY", "RETAIL_LAB_JUDGE_API_KEY")
+GATEWAY_KEY_ENV = "KARE_GATEWAY_KEY"
+_OPENAI_BASE_SUFFIX = "/v1"
+# 事故复盘（Reviewer MAJOR-2）：占位符 `[secret:...]` 曾被当真 key 发出去导致 401。
+_PLACEHOLDER_KEY_RE = re.compile(r"^\[secret:[^\]]+\]$")
 
 
-def _uses_openai_gateway(llm_agent: str, llm_user: str) -> bool:
-    return any(model.startswith("openai/") for model in (llm_agent, llm_user))
+def _uses_openai_gateway(*models: str) -> bool:
+    return any(model.startswith("openai/") for model in models)
 
 
-def _gateway_args(llm_agent: str, llm_user: str, api_base: str | None) -> dict:
-    """网关模型补 `api_base`；openai/* 另加 `allowed_openai_params`。"""
-    if not api_base:
+def _gateway_api_base(model: str, api_base: str | None) -> str | None:
+    """按 provider 规整 base：openai 补 `/v1`，anthropic 去 `/v1`，其它 provider 不用网关。"""
+    if not api_base or not model.startswith(("anthropic/", "openai/")):
+        return None
+    base = api_base.strip().rstrip("/")
+    if model.startswith("openai/"):
+        return base if base.endswith(_OPENAI_BASE_SUFFIX) else base + _OPENAI_BASE_SUFFIX
+    if base.endswith(_OPENAI_BASE_SUFFIX):
+        return base[: -len(_OPENAI_BASE_SUFFIX)]
+    return base
+
+
+def _gateway_args(model: str, api_base: str | None) -> dict:
+    """单个角色的网关参数：规整后的 `api_base`；openai/* 另加 `allowed_openai_params`。"""
+    base = _gateway_api_base(model, api_base)
+    if base is None:
         return {}
-    models = (llm_agent, llm_user)
-    args: dict = {}
-    if any(model.startswith(("anthropic/", "openai/")) for model in models):
-        args["api_base"] = api_base
-    if _uses_openai_gateway(llm_agent, llm_user):
+    args: dict = {"api_base": base}
+    if model.startswith("openai/"):
         args["allowed_openai_params"] = list(GATEWAY_OPENAI_ALLOWED_PARAMS)
     return args
 
 
 def _ensure_openai_route_key(llm_agent: str, llm_user: str) -> str | None:
-    """openai/* 网关路由：把客户端口令导出为 `OPENAI_API_KEY`，返回来源描述。
+    """openai/* 网关路由：只认 `KARE_GATEWAY_KEY`，导出为 `OPENAI_API_KEY`，fail-closed。
 
-    **不把 `api_key` 放进 llm_args**：上游 `llm_utils.py` 会把 kwargs 写进 LLM 日志，
-    密钥会落盘。这里只导出环境变量，LiteLLM 自己读；返回值只记变量名，不回显值。
+    - **不把 `api_key` 放进 llm_args**：上游 `llm_utils.py` 会把 kwargs 写进 LLM 日志，
+      密钥会落盘。这里只导出环境变量，LiteLLM 自己读；返回值只记变量名，不回显值。
+    - **不回退 stale `OPENAI_API_KEY`**，也不接受未展开的 `[secret:...]` 占位符：
+      这两个都会复现 8787 的 401 事故（Reviewer MAJOR-2），缺失即拒绝运行。
     """
     if not _uses_openai_gateway(llm_agent, llm_user):
         return None
-    if os.environ.get("OPENAI_API_KEY"):
-        return "env:OPENAI_API_KEY"
-    for name in GATEWAY_CREDENTIAL_ENVS:
-        value = (os.environ.get(name) or "").strip()
-        if value:
-            os.environ["OPENAI_API_KEY"] = value
-            return f"env:{name}"
-    raise SystemExit(
-        "openai/* 网关路由需要客户端口令：设置 KARE_GATEWAY_KEY 或 OPENAI_API_KEY"
-    )
+    value = (os.environ.get(GATEWAY_KEY_ENV) or "").strip()
+    if not value:
+        raise SystemExit(
+            f"openai/* 网关路由需要 {GATEWAY_KEY_ENV}；"
+            "不回退 OPENAI_API_KEY/RETAIL_LAB_JUDGE_API_KEY"
+        )
+    if _PLACEHOLDER_KEY_RE.fullmatch(value):
+        raise SystemExit(f"{GATEWAY_KEY_ENV} 是未展开的占位符 [secret:...]，拒绝发出请求")
+    os.environ["OPENAI_API_KEY"] = value
+    return f"env:{GATEWAY_KEY_ENV}"
 
 
 def spent_cny(costs_by_role: dict, fx_cny_per_usd: float) -> float:
@@ -875,7 +893,6 @@ def spent_cny(costs_by_role: dict, fx_cny_per_usd: float) -> float:
 
 def _agent_llm_args(
     llm_agent: str,
-    llm_user: str,
     api_base: str | None,
     *,
     temperature: float | None = None,
@@ -885,9 +902,9 @@ def _agent_llm_args(
 
     上游 `LLMAgent` 把 `llm_args` 原样透传给 `generate()`（`llm_agent.py:143`），
     `reasoning_effort` 由 `utils/llm_utils.py:535` 处理；因此这里是**唯一**注入点，
-    不另建一套参数体系。
+    不另建一套参数体系。`api_base` 按 agent 自己的 provider 规整（per-role base）。
     """
-    args = _gateway_args(llm_agent, llm_user, api_base)
+    args = _gateway_args(llm_agent, api_base)
     if temperature is not None:
         args["temperature"] = temperature
     if reasoning_effort is not None:
@@ -1097,10 +1114,11 @@ def main(argv: list[str] | None = None) -> int:
     from tau2.runner.simulation import run_simulation
 
     tasks = _load_tasks(args.task_ids)
-    llm_args = _gateway_args(args.llm_agent, args.llm_user, args.api_base)
+    # per-role base（Reviewer MAJOR-1）：user 走 anthropic 时 base 不带 /v1，
+    # agent 走 openai 时 base 必须以 /v1 结尾；两者用同一个 --api-base 但分别规整。
+    llm_args = _gateway_args(args.llm_user, args.api_base)
     llm_args_agent = _agent_llm_args(
         args.llm_agent,
-        args.llm_user,
         args.api_base,
         temperature=args.agent_temperature,
         reasoning_effort=args.agent_reasoning_effort,

@@ -725,11 +725,10 @@ def test_parser_exposes_agent_sampling_overrides(rt):
 
 
 def test_agent_llm_args_override_only_when_given(rt):
-    base = rt._agent_llm_args("anthropic/zai.glm-5", "anthropic/zai.glm-5", "http://gw")
+    base = rt._agent_llm_args("anthropic/zai.glm-5", "http://gw")
     assert base == {"api_base": "http://gw"}  # 未显式传 ⇒ 不加 temperature/effort
 
     overridden = rt._agent_llm_args(
-        "anthropic/zai.glm-5",
         "anthropic/zai.glm-5",
         "http://gw",
         temperature=0.2,
@@ -737,64 +736,95 @@ def test_agent_llm_args_override_only_when_given(rt):
     )
     assert overridden == {"api_base": "http://gw", "temperature": 0.2, "reasoning_effort": "high"}
 
-    # 非 anthropic 网关模型：openai/* 走 A1 路由，补 api_base + allow effort
-    other = rt._agent_llm_args("openai/gpt-x", "openai/gpt-x", "http://gw", temperature=0.0)
+    # openai/* 走 A1 路由：base 补 /v1 + allow effort
+    other = rt._agent_llm_args("openai/gpt-x", "http://gw", temperature=0.0)
     assert other == {
-        "api_base": "http://gw",
+        "api_base": "http://gw/v1",
         "allowed_openai_params": ["reasoning_effort"],
         "temperature": 0.0,
     }
 
 
+def test_gateway_api_base_is_per_provider(rt):
+    # openai 路由：LiteLLM 拼 /chat/completions ⇒ base 必须以 /v1 结尾
+    assert rt._gateway_api_base("openai/x", "http://gw") == "http://gw/v1"
+    assert rt._gateway_api_base("openai/x", "http://gw/v1") == "http://gw/v1"
+    assert rt._gateway_api_base("openai/x", "http://gw/v1/") == "http://gw/v1"
+    # anthropic 路由：LiteLLM 拼 /v1/messages ⇒ base 不能带 /v1
+    assert rt._gateway_api_base("anthropic/x", "http://gw/v1") == "http://gw"
+    assert rt._gateway_api_base("anthropic/x", "http://gw") == "http://gw"
+    # 非网关 provider / 无 base
+    assert rt._gateway_api_base("gpt-4.1", "http://gw") is None
+    assert rt._gateway_api_base("openai/x", None) is None
+
+
 def test_gateway_args_openai_route_allows_reasoning_effort(rt):
-    openai_args = rt._gateway_args(
-        "openai/global.moonshotai.kimi-k3",
-        "openai/global.moonshotai.kimi-k3",
-        "http://gw",
-    )
+    openai_args = rt._gateway_args("openai/global.moonshotai.kimi-k3", "http://gw")
     assert openai_args == {
-        "api_base": "http://gw",
+        "api_base": "http://gw/v1",
         "allowed_openai_params": ["reasoning_effort"],
     }
     assert "drop_params" not in openai_args
 
     # anthropic 路由保持原样，不被 openai 的 allow 参数污染
-    assert rt._gateway_args("anthropic/zai.glm-5", "anthropic/zai.glm-5", "http://gw") == {
-        "api_base": "http://gw"
-    }
+    assert rt._gateway_args("anthropic/zai.glm-5", "http://gw/v1") == {"api_base": "http://gw"}
     # 无网关地址时什么都不加
-    assert rt._gateway_args("openai/global.moonshotai.kimi-k3", "openai/x", None) == {}
+    assert rt._gateway_args("openai/global.moonshotai.kimi-k3", None) == {}
+
+
+def test_mixed_roles_share_api_base_but_get_provider_specific_paths(rt):
+    """V2 场景：user=GLM-5(anthropic)、agent=K3(openai)，同一个 --api-base 两边都要对。"""
+    api_base = "http://127.0.0.1:8787"
+    user_args = rt._gateway_args("anthropic/zai.glm-5", api_base)
+    agent_args = rt._agent_llm_args(
+        "openai/global.moonshotai.kimi-k3", api_base, reasoning_effort="none"
+    )
+    assert user_args == {"api_base": "http://127.0.0.1:8787"}
+    assert agent_args == {
+        "api_base": "http://127.0.0.1:8787/v1",
+        "allowed_openai_params": ["reasoning_effort"],
+        "reasoning_effort": "none",
+    }
 
 
 def test_agent_llm_args_openai_route_forwards_effort_none(rt):
     args = rt._agent_llm_args(
-        "openai/global.moonshotai.kimi-k3",
         "openai/global.moonshotai.kimi-k3",
         "http://gw",
         reasoning_effort="none",
     )
     assert args["reasoning_effort"] == "none"
     assert args["allowed_openai_params"] == ["reasoning_effort"]
-    assert args["api_base"] == "http://gw"
+    assert args["api_base"] == "http://gw/v1"
 
 
-def test_openai_route_key_exported_from_gateway_env(rt, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.setenv("KARE_GATEWAY_KEY", "test-key-value")
+def test_openai_route_key_only_uses_kare_gateway_key(rt, monkeypatch):
+    # stale OPENAI_API_KEY + 正确 KARE_GATEWAY_KEY：必须用后者，覆盖前者（401 事故复盘）
+    monkeypatch.setenv("OPENAI_API_KEY", "stale-key")
+    monkeypatch.setenv("KARE_GATEWAY_KEY", "good-gateway-key")
     assert rt._ensure_openai_route_key("openai/x", "openai/x") == "env:KARE_GATEWAY_KEY"
-    # 只导出到进程环境，key 不进 llm_args
-    assert rt.os.environ["OPENAI_API_KEY"] == "test-key-value"
-    assert "api_key" not in rt._gateway_args("openai/x", "openai/x", "http://gw")
+    assert rt.os.environ["OPENAI_API_KEY"] == "good-gateway-key"
+    # key 不进 llm_args
+    assert "api_key" not in rt._gateway_args("openai/x", "http://gw")
+    assert "api_key" not in rt._agent_llm_args("openai/x", "http://gw")
 
     # anthropic 路由不需要该 key
     assert rt._ensure_openai_route_key("anthropic/zai.glm-5", "anthropic/zai.glm-5") is None
 
 
-def test_openai_route_without_key_refuses_before_run(rt, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+def test_openai_route_rejects_missing_key_without_fallback(rt, monkeypatch):
+    # 只有 stale/openai 或 judge 专用 key 时也必须拒绝，不回退
+    monkeypatch.setenv("OPENAI_API_KEY", "stale-key")
+    monkeypatch.setenv("RETAIL_LAB_JUDGE_API_KEY", "judge-key")
     monkeypatch.delenv("KARE_GATEWAY_KEY", raising=False)
-    monkeypatch.delenv("RETAIL_LAB_JUDGE_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="KARE_GATEWAY_KEY"):
+        rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x")
+
+
+def test_openai_route_rejects_unexpanded_placeholder(rt, monkeypatch):
+    # Reviewer MAJOR-2：8787 401 事故就是把 [secret:...] 占位符当真 key 发出去
+    monkeypatch.setenv("KARE_GATEWAY_KEY", "[secret:KARE_GATEWAY_KEY]")
+    with pytest.raises(SystemExit, match="占位符"):
         rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x")
 
 
