@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-25（M0 验收 + M1 全额预算批准，依据用户 2026-11-25 决定与 `docs/STARTUP_REPORT.md` v3 `1cb54c7`）。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-25（V2 变更提案落 TASKS：M1-2 标 legacy、M1-3 历史、M1-4/5 重设、M1-6…M1-10 DRAFT；依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`，版本 V2.1 待用户确认）。
 
 ## 0. 状态口径与更新规则
 
@@ -78,8 +78,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
-> **状态：M0 已验收（2026-11-25，用户）；M1 预算全额批准 ≤$21≈¥152（2026-11-25，用户）→ M1-2 DEVELOPING。** 2026-11-24 PM 排版，依据 PC-004「阶段预算」与 `docs/EXPERIMENTS.md §3`、`docs/EXPERIMENTS.md:332`（M1-1 方案）。
-> **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
+> **状态：M0 已验收（2026-11-25，用户）；M1 基础预算曾全额批准 ≤$21≈¥152，但旧额度不继承 V2 新模型栈；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 保留 BLOCKED 历史；M1-4/5 重设；M1-6…M1-10 DRAFT，仅提案、未开跑。** 2026-11-25 PM 依 `docs/V2_CHANGE_REPORT.md` `b358e7c` 更新；版本 V2.1 待用户确认。
+> **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；新 K3 基线另立 run_id，旧 M1-A-001 仅作历史附录。B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
 
 ### 4.0 M1 预算拆分（按 A 组，单价 $0.0941 × 1.3 = $0.1223/任务，汇率 7.25）
 
@@ -104,10 +104,17 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 |---|---|---|---|---|---|
 | M1-0 | M1 前置项：frozen 字段语义与可审计性 | Dev | ← M0-5b | **DONE**（`docs/REVIEW.md:1065`；`fc3b0de` 复审 0/0/2 MINOR，见 §4.2） | 已完成，历史验收条件保留在 git 历史（`fc3b0de`） |
 | M1-1 | **首冒烟**：5 条 Dev 集任务跑通 A 组链路 + 成本标定 | Dev | ← M0-4、M0-6、M0-7、预算批准 ✅ | **DONE**（2026-11-24 22:27 Reviewer 复核通过 0/0/2 MINOR，`docs/REVIEW.md:1124`；产物 `6e07fd5`） | ① 按 `docs/EXPERIMENTS.md:332` 方案跑 `3 46 67 76 99`（全部 ⊂ Dev，不碰 Test/Holdout），经 `scripts/run_trace.py` 单入口（PC-015/PC-016）；② 5 条 trace 全过 `validate_trace`（rc=0）；③ 每条按角色记 token/工具轮/时延/重试与 cost，`cost_by_role_usd` 三项非 null（judge 由 4 条有断言任务提供，task 99 为 0 次属预期）；④ TSR 与逐条 reward 可解释（对照 M0 标定 3/46/67/99 成功、76 失败，差异须归因）；⑤ 无 `infrastructure_error`；⑥ 实际成本 ≤ ¥10，`frozen.budget` 记 `approved_by`/`cap_cny`/`scope`；⑦ 落盘路径真实可用（关闭 QA Q14） |
-| M1-2 | **A 组全量**：Baseline 50 题 × 3 trials = 150 条 | Dev | ← M1-1、M1 预算批准 ✅ | **DONE（2026-11-25，Reviewer `6dd01fe` 0/0/5 MINOR；Evaluator `13ae473` PASS 0 差异；产物 `m1-A-001`，221MB trace 不入库）** | ① 规模/trials/`max_steps`/种子/`--workers 0`/单价表版本全部写入 `frozen.json`；② 只跑 A 组（`--group A`），B/C/D 不得混入；③ trace 完整、无人工干预、`--mode experiment`；④ 成本 ≤ **$18.4**，超限即停并报；⑤ 每条 trace 过 `validate_trace` |
-| M1-3 | **离线复算三档**：确定性全等 / 缓存 verdict 0 差异 / judge 重评翻转率 | Evaluator | ← M1-2 ✅ | **BLOCKED（2026-11-25：缺 `KARE_GATEWAY_KEY`，8787 网关 401；预检 48/48 已过；0 判定/$0，M1-2 数字未动；key 到位恢复 DEVELOPING，上限仍 ¥3.92，只重跑 judge）** | ① 确定性分量（DB/action/env 断言）逐任务全等，不等即失败；只重放已存 trace + DB 快照规范化（行主键排序、浮点 `1e-6`），不做在线重算；② 缓存 verdict 重放：禁网 + stub，逐条 diff=0，cache miss 记 `cache_missing`（**不得重调模型**）；**缓存键含 `assertion_index`（或断言文本 sha256）+ `run_id`/`trace_sha256`**；canonical JSON（键排序 + `1e-6`）；③ judge 重评只报翻转率 + judge 版本/prompt hash，**翻转率分母按 assertion 数**；④ `pass_hat_k` 在 trials<3 记 N/A，不写 0；⑤ **③ 的成本已计入 §4.0 报批 ≤$21（③ 上限 $0.54）**，实际超 $0.54 须停下重新报批 |
-| M1-4 | **Baseline 报告 + 失败分类** | Evaluator | ← M1-2、M1-3 | **DRAFT** | ① `reports/baseline.md` 指标表：点估计 + n + 配对 Bootstrap CI（单臂 Wilson；Δ 才 bootstrap）、Latency avg+P50+P90（P95 仅 n≥100）、失败分析基数 22（30−Smoke 5−issue 3）与剔 issue 敏感性 n=27、分母变化逐项声明；② **汇总脚本必须按 `group` 过滤，`m0-calib`/calibration 的 run 一律不进指标**（验收句：给定 calibration 与 experiment 混合 run 列表，输出里 calibration 计数为 0）；③ 失败分类为 M2 输入；④ 成本分账表（实验侧按角色；团队侧不可测标 N/A）；⑤ 工具成功率分母按 Evaluator 钉死口径（§4.2 ①） |
-| M1-5 | **M1 审核与验收** | Reviewer | ← M1-1…M1-4 | **DRAFT** | ① `docs/REVIEW.md` 出通过结论（0 BLOCKER；MAJOR/MINOR 逐条给处置）；② PM 更新 `docs/PROGRESS.md` 里程碑状态并出阶段总结；③ 任何数字须能由 `frozen.json` + trace 独立复算 |
+| M1-2 | **A 组全量 Baseline（legacy）**：50 题 × 3 trials = 150 条 | Dev | ← M1-1、旧 M1 预算批准（历史） | **DONE（2026-11-25，Reviewer `6dd01fe` 0/0/5 MINOR；Evaluator `13ae473` PASS 0 差异；产物 `m1-A-001`，221MB trace 不入库）；冻结为 `legacy-glm5`，不重验收、不横比** | 历史验收保留：① 规模/trials/`max_steps`/种子/`--workers 0`/单价表版本全部写入 `frozen.json`；② 只跑 A 组（`--group A`），B/C/D 不得混入；③ trace 完整、无人工干预、`--mode experiment`；④ 成本 ≤ **$18.4**，超限即停并报；⑤ 每条 trace 过 `validate_trace`。新 K3 基线见 M1-10。 |
+| M1-3 | **离线复算三档（历史，暂停）** | Evaluator | ← M1-2（历史） | **BLOCKED（历史）**：2026-11-25 缺 `KARE_GATEWAY_KEY`，8787 网关 401；预检 48/48 已过；**0 判定/$0**；不再恢复 GLM-5 judge 重跑，新 Judge 复评见 M1-9、预算另批 | **历史验收保留在 git `d9eddf8`，本任务不再执行；** 档①确定性、档②缓存重放、档③旧 GLM-5 judge 重评均不由本任务续跑。 |
+| M1-4 | **新基线报告 + 基础失败分类** | Evaluator | ← M1-8/9/10 | **DRAFT** | ① 新 K3 基线指标表：原生 TSR/reward/pass^k 与 D1–D9 分栏，旧 `legacy-glm5` 只作附录；② 失败分类区分 Agent/环境/User Sim/Evaluator，不把现象当根因；③ 汇总脚本按 `group` 过滤，calibration 不进指标；④ 成本按角色分账，缺测标 N/A；⑤ 不碰 Test/Holdout 调参。 |
+| M1-5 | **M1 V2 审核与验收** | Reviewer | ← M1-4 | **DRAFT** | ① `docs/REVIEW.md` 0 BLOCKER，MAJOR/MINOR 逐条处置；② 新 K3 基线已冻结，旧 M1-2 只作历史；③ 任何数字可由 `frozen.json` + trace 独立复算；④ 预算、版本、D7 组别与 Q7 状态均有书面结论。 |
+| M1-6 | **Model Profile + 三角色兼容性** | Dev | ← 用户批准 | **DRAFT** | ① 三角色实际请求带 model/provider/region/api/reasoning/temperature/max_tokens；② `reasoning_effort=none` 到达最终 wire，并有 wire 哈希；③ 无静默删参/fallback；④ 多轮、工具、结构化输出、usage/cache 逐项取证；⑤ 先做零成本检查，付费探针另批。 |
+| M1-7 | **Trace v2 + 九维契约** | Dev | ← M1-6 | **DRAFT** | ① 覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation；② 每维带 evidence_refs 与哈希；③ 不存内部推理；④ 旧 trace 只读兼容，不覆盖 frozen；⑤ 新字段过 `validate_trace`。 |
+| M1-8 | **九维协议 + 小标定集** | Evaluator | ← M1-7；D7 组别待 Chief 钉死 | **DRAFT** | ① D1–D9、任务类型、Gate 规则、PASS/FAIL/UNKNOWN/N/A 完整；② 人工金标、κ/P/R/F1、低置信复核；③ D7 无在线纠正的组记 N/A；④ 只用 Dev/Regression，不碰 Test/Holdout；⑤ 不替换原生指标/分母。 |
+| M1-9 | **Judge 配对复评（K3.1）** | Evaluator | ← M1-6、M1-2 | **DRAFT** | ① 复用 48 calls/81 assertions 与旧 trace；② 报告实际调用、翻转数/率、CI、FP/FN 抽检、一致性、人工复核、成本；③ 标为“模型+effort 组合敏感性”，不叫纯模型消融；④ 不改 M1-2 的 76.67%/60.0%；⑤ 新预算另批。 |
+| M1-10 | **K3 新 Baseline 50×3** | Dev | ← M1-6/7、预算批准 | **DRAFT** | ① 独立 run_id，50 题 × 3 trials；② TSR/pass³/CI/成本/异常完整；③ 与旧 `legacy-glm5` 分开存档，不混合；④ 只跑 A 组，frozen/split 不变；⑤ 新 A 基线冻结前不得启动 B/C/D 正式对比。 |
+
+> **V2 变更待确认**：版本建议 V2.1；M1-1/M1-2 标 `legacy-glm5`；M1-3 仅历史；M1-6…M1-10 仅 DRAFT，未派单开跑；旧 ≤$21/≤$0.54 不继承；D7 适用组别冲突（PM 写 A/C、Evaluator 写 A/B）须在 M1-8 前由 Chief 钉死。依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`。
 
 ### 4.2 M0 复核遗留 MINOR（计入 M1 跟踪，不阻塞 M0-8）
 
