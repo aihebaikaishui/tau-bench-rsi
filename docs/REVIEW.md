@@ -1527,3 +1527,24 @@ M1-6 仍 DEVELOPING；MAJOR 未关闭前不能置 DONE，M1-9 预算不提交。
 ### 结论
 
 smoke-a4 通过，M1-6 ④（多轮/工具/结构化/usage/cache 取证）与 ⑧（judge/user wire、judge max_tokens）闭环；M1-6 **仍不能置 DONE**：等 Dev 修完 3 个 MINOR 并复审后再判整体。无需重跑 smoke。
+
+## M1-6 复核 12（07562ef，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 2 MINOR），M1-6 可置 DONE
+
+审核对象：`07562ef`（关闭复核 10 的 3 个 code MINOR，5 files +131/−5），并核对 `ebce4b4` 对 2 个记录 MINOR 的修正。零付费；未重跑 smoke、未改 frozen。`pytest -p no:warnings tests -o addopts=""` → **158 passed in 23.38s**（155+3）。另做三项独立实测：install→uninstall→install 的类方法恒等、`_merge_gateway_headers` 的保留/覆盖行为、`m1-smoke-a4/frozen.json` 的 `code.project_commit`。
+
+### 已验证
+
+- **MINOR-1 已关闭**：`scripts/run_trace.py:1196-1201` 在 `uninstall()` 中把 `self._original_transform` 写回 `AnthropicConfig.transform_response` 并置 `None`；`install()` 的 `_original_completion is not None` 守卫保证重复 install 不会嵌套。独立实测：install 后是 wrapper、uninstall 后 `is original`、二次 install/uninstall 后仍 `is original`。回归测试 `test_gateway_capture_uninstall_restores_anthropic_transform` 覆盖同一序列。
+- **MINOR-2 已关闭**：`tests/test_run_trace.py` 新增 `test_gateway_capture_judge_assistant_message_end_to_end_real_http`，起本地 HTTP 假网关走真实 `litellm.completion`（anthropic 非流式），取 `AssistantMessage`（显式断言无 `_response_headers`）后调 `judge._record_call`，经 main 同款 `judge.set_gateway_lookup(lambda: capture.last_gateway)` 断言 `judge_call.gateway["x-kare-wire-sha256"] == "judge-e2e-wire"`。即真实 `AssistantMessage` 路径被覆盖，不再只测 `ModelResponse`。
+- **MINOR-3 已关闭**：补头抽成 `scripts/run_trace.py:1211-1227` 的 `_merge_gateway_headers()`，按 `GATEWAY_HEADER_KEYS` allowlist 合并进已有 `_response_headers`，不再要求整 dict 为空。独立实测：已有 `x-ratelimit-remaining` 保留、旧 `x-kare-wire-sha256` 被新值覆盖、`content-type` 不入库。`test_merge_gateway_headers_keeps_existing_headers` 覆盖四种头。
+- **头捕获语义未变、OpenAI 路由未受影响**：改动仍只包 `AnthropicConfig.transform_response`（agent 的 `/v1/chat/completions` 路径不经过它）；`litellm.completion`/`llm_utils.completion` 包装与 `_gateway_headers` 读取逻辑未改。因此 `m1-smoke-a4` 的 wire 结论不需要重跑验证。
+- **记录口径已修正**：`ebce4b4` 把 DASHBOARD/TASKS/RISKS 的 frozen commit 改为 `be890e7`，并写明 `budget.approved_at` 晚 46 秒是记账瑕疵；与 `experiments/m1-smoke-a4/frozen.json` 的 `code.project_commit=be890e72a5be…` 一致。
+
+### MINOR
+
+1. `docs/M1-6-OPENAI-ROUTE.md:85`（本 commit 新增行）仍写“`m1-smoke-a4` 的 frozen commit 仍为 `4f4702f`”，与 frozen 实际记录的 `be890e7` 不符；PM 已在 DASHBOARD/TASKS/RISKS 更正，但 Dev 的这份文档没同步。属 1 行文档订正，建议随 M1-6 DONE 一起改，不影响代码与 smoke 结论。
+2. `_merge_gateway_headers` 按 `key.lower()` 匹配 allowlist，但写回时保留 header 原名；`_gateway_headers` 用全小写 key 取值。真实链路 `httpx.Headers` 会把名字规范成小写，故本次 smoke 不受影响；若未来 header 来源大小写混合，会出现“已合并但取不到”。建议合并时统一 `key.lower()`。
+
+### 结论
+
+3 个 code MINOR 全部关闭，2 个记录 MINOR 已由 `ebce4b4` 修正，零付费、未动 frozen、未重跑 smoke。**0 BLOCKER / 0 MAJOR**：M1-6 可置 **DONE**（建议顺手改 MINOR-1 那一行文档）。M1-6 收口后按 goal 进入 M1-7；M1-8/9/10 仍等 M1-7/预算分项，未获批准前不启动。
