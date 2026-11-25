@@ -140,3 +140,12 @@
 - 备选：① 自己重写 `is_successful`/`pass_hat_k`（被否：两份公式必然漂移，且官方口径改动时我们不会知道）；② 直接调 `compute_metrics` 并把 trace 转成上游 `Results`（被否：要为 trace→Results 写一层易错的适配，且官方管线会替我们决定缺失值与 infra 处理方式，违背「不可测记 null 不记 0」）；③ 只报过程指标、不报 TSR（被否：TSR 是官方 gate）。
 - 影响：`src/retail_lab/metrics.py` 的入参固定为已校验的 trace 记录；官方 `pass_hat_k` 升级导致签名变化时，`tests/test_metrics.py` 的对拍用例立即失败（这是有意设计）；报告里引用官方榜单数字时必须声明「我们用 trace 复算，口径见 M0-5a」。
 - 状态：ACCEPTED
+
+## ADR-0014：M1-2 两个 judge 哈希用「旁证文件 + 零成本复算」补齐，不重跑、不改 frozen
+
+- 日期：2026-11-25（M1-2 收口）
+- 背景：M1-2 验收时发现 `experiments/m1-A-001/frozen.json` 的 `judges.nl_assertions.prompt_sha256` 与 `finish.verdicts_sha256` 都是 `null`，而 M1-3 档③（缓存复算 0 差异、judge 翻转率）需要能证明「同一 judge 口径」。查代码：`judge_record()` 的 `prompt_sha256` 取**第一次 judge 调用**的 system prompt 摘要（`src/retail_lab/judge.py:319`），frozen 在首次调用前写；`finish.verdicts_sha256` 按 DESIGN §5.5.1 只有复用 verdict 缓存时才有缓存文件身份，本 run 无缓存。两者都是**时序使然，不是算错**。M1-2 已验收、已花钱（$14.9218），重跑会破坏不可变证据且未经批准。
+- 决策：① **不重跑、不改 frozen/trace**；② 从已有 trace 零成本复算旁证 `experiments/<id>/judge_evidence.json`（`scripts/derive_judge_evidence.py`），并注明「旁证、非 frozen 字段」；③ judge 模板 hash 用 system-only 口径，把锁定上游 `evaluator_nl_assertions.py` 的 `generate` 换成捕获器、用真实轨迹与断言走一遍构造，取 system 段摘要（与 `_prompt_digest(system_only=True)` 同口径）；并用**同一重建**对 48 次 `judge_call` 的完整 prompt 对拍 trace 记录的 `prompt_sha256`（M1-2：48/48 命中），以此证明模板与轨迹重建可信，而不是只跑一次「看起来一样」；④ 新增 `retail_lab.trace.verdicts_sha256()` 定义判定内容索引：只含判定事实（task/trial/assertion 序号/断言原文 sha/met/verdict_source/prompt_sha/judge 三元组），排除 `justification` 与 `call_id`/`run_id`，排序后逐行 canonical JSON、末尾补 `\n`。
+- 备选：① 用 `--resume` 重跑到首次 judge 调用只为拿 hash（被否：破坏已验收产物、再花钱、且与「同一份证据」相悖）；② 直接把 hash patch 进 `frozen.json`（被否：篡改已验收证据，`frozen_sha256` 立刻对不上）；③ 只把 48 个 `judge_call.prompt_sha256` 列出来（被否：那是含轨迹与断言的**完整 prompt**，48 次互不相同，无法证明「同一个 judge 模板」）；④ 凭源码常量手写 hash（被否：手抄模板字符串容易差一个缩进，且没有证据链）。
+- 影响：M1-3 的缓存复算比对 `judge_evidence.verdicts.canonical_sha256`，不得与 `finish.verdicts_sha256` 混用；M2+ 若做 verdict 缓存 replay，须在阶段一就把缓存文件 sha 写进 `frozen.finish.verdicts_sha256`（DESIGN §5.5.1 的 M0-4 ⑧ 本意），不要再产生 null；M1-2 的旁证文件由 Evaluator 在 `docs/EXPERIMENTS.md` 引用（`experiments/**` 归 Evaluator，trace 不入库，见 ADR-0009）。
+- 状态：ACCEPTED

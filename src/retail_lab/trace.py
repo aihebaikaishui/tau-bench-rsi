@@ -93,6 +93,62 @@ def compute_trace_sha256(records: Iterable[dict]) -> str:
     return sha256_text("\n".join(lines))
 
 
+def verdicts_sha256(records: Iterable[dict]) -> str:
+    """判定内容索引 hash（ADR-0014），用于「同一 judge 口径 0 差异」比对。
+
+    只取判定事实：task_id / trial / assertion_index / assertion_text_sha256 /
+    met / verdict_source / prompt_sha256 / judge 三元组；**排除** justification
+    （自由文本，措辞不同不代表判定不同）与 call_id/run_id（编号/批次不同不代表
+    判定不同）。排序 (task_id 数值, trial, assertion_index)，每行 canonical JSON，
+    `\n` 连接后末尾补一个 `\n`（行序稳定，便于逐行复算）。
+
+    注意：这与 `frozen.finish.verdicts_sha256`（缓存 verdict 文件身份）不是同一
+    个东西，不得混用（见 ADR-0014）。
+    """
+    entries = []
+    for record in records:
+        if record.get("record_kind") != "assertion_eval":
+            continue
+        judge = record.get("judge") or {}
+        entries.append(
+            {
+                "task_id": str(record.get("task_id")),
+                "trial": record.get("trial"),
+                "assertion_index": record.get("assertion_index"),
+                "assertion_text_sha256": record.get("assertion_text_sha256"),
+                "met": record.get("met"),
+                "verdict_source": record.get("verdict_source"),
+                "prompt_sha256": record.get("prompt_sha256"),
+                "judge": {
+                    "provider": judge.get("provider"),
+                    "model": judge.get("model"),
+                    "revision": judge.get("revision"),
+                },
+            }
+        )
+
+    def _key(entry: dict) -> tuple:
+        task_id = entry["task_id"]
+        try:
+            task_num = int(task_id)
+        except (TypeError, ValueError):
+            task_num = 1 << 62
+        trial = entry["trial"]
+        index = entry["assertion_index"]
+        return (
+            task_num,
+            task_id,
+            trial if isinstance(trial, int) else -1,
+            index if isinstance(index, int) else -1,
+        )
+
+    entries.sort(key=_key)
+    lines = [canonical_json(entry) for entry in entries]
+    if not lines:
+        return sha256_text("")
+    return sha256_text("\n".join(lines) + "\n")
+
+
 def compute_frozen_sha256(frozen_block: dict) -> str:
     """`frozen.json.frozen` 块的规范化 sha256（§5.5.1 `frozen_sha256`）。"""
     return sha256_canonical(frozen_block)

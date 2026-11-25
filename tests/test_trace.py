@@ -414,3 +414,43 @@ def test_v14_allows_reasoning_effort_only():
     assert call["temperature"] is None
     assert call["reasoning_effort"] == "low"
     trace.validate_records(records)  # 不抛
+
+
+def test_verdicts_sha256_ignores_justification_and_order():
+    base = [
+        {
+            "record_kind": "assertion_eval",
+            "task_id": "8",
+            "trial": 1,
+            "assertion_index": 0,
+            "assertion_text_sha256": "a1",
+            "met": True,
+            "verdict_source": "judge",
+            "prompt_sha256": "p1",
+            "judge": {"provider": "anthropic", "model": "m", "revision": "unknown"},
+            "justification": "第一种措辞",
+        },
+        {
+            "record_kind": "assertion_eval",
+            "task_id": "3",
+            "trial": 0,
+            "assertion_index": 1,
+            "assertion_text_sha256": "a2",
+            "met": False,
+            "verdict_source": "judge",
+            "prompt_sha256": "p2",
+            "judge": {"provider": "anthropic", "model": "m", "revision": "unknown"},
+            "justification": "理由",
+        },
+    ]
+    from retail_lab.trace import verdicts_sha256
+
+    first = verdicts_sha256(base)
+    shuffled = base[::-1]
+    different_justification = [dict(r, justification="换一种说法") for r in base]
+    flipped = [dict(base[0], met=False), base[1]]
+
+    assert verdicts_sha256(shuffled) == first
+    assert verdicts_sha256(different_justification) == first
+    assert verdicts_sha256(flipped) != first
+    assert verdicts_sha256([{"record_kind": "message"}]) == verdicts_sha256([])
