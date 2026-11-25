@@ -737,9 +737,65 @@ def test_agent_llm_args_override_only_when_given(rt):
     )
     assert overridden == {"api_base": "http://gw", "temperature": 0.2, "reasoning_effort": "high"}
 
-    # 非 anthropic 网关模型不补 api_base，但采样覆盖照样生效
+    # 非 anthropic 网关模型：openai/* 走 A1 路由，补 api_base + allow effort
     other = rt._agent_llm_args("openai/gpt-x", "openai/gpt-x", "http://gw", temperature=0.0)
-    assert other == {"temperature": 0.0}
+    assert other == {
+        "api_base": "http://gw",
+        "allowed_openai_params": ["reasoning_effort"],
+        "temperature": 0.0,
+    }
+
+
+def test_gateway_args_openai_route_allows_reasoning_effort(rt):
+    openai_args = rt._gateway_args(
+        "openai/global.moonshotai.kimi-k3",
+        "openai/global.moonshotai.kimi-k3",
+        "http://gw",
+    )
+    assert openai_args == {
+        "api_base": "http://gw",
+        "allowed_openai_params": ["reasoning_effort"],
+    }
+    assert "drop_params" not in openai_args
+
+    # anthropic 路由保持原样，不被 openai 的 allow 参数污染
+    assert rt._gateway_args("anthropic/zai.glm-5", "anthropic/zai.glm-5", "http://gw") == {
+        "api_base": "http://gw"
+    }
+    # 无网关地址时什么都不加
+    assert rt._gateway_args("openai/global.moonshotai.kimi-k3", "openai/x", None) == {}
+
+
+def test_agent_llm_args_openai_route_forwards_effort_none(rt):
+    args = rt._agent_llm_args(
+        "openai/global.moonshotai.kimi-k3",
+        "openai/global.moonshotai.kimi-k3",
+        "http://gw",
+        reasoning_effort="none",
+    )
+    assert args["reasoning_effort"] == "none"
+    assert args["allowed_openai_params"] == ["reasoning_effort"]
+    assert args["api_base"] == "http://gw"
+
+
+def test_openai_route_key_exported_from_gateway_env(rt, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("KARE_GATEWAY_KEY", "test-key-value")
+    assert rt._ensure_openai_route_key("openai/x", "openai/x") == "env:KARE_GATEWAY_KEY"
+    # 只导出到进程环境，key 不进 llm_args
+    assert rt.os.environ["OPENAI_API_KEY"] == "test-key-value"
+    assert "api_key" not in rt._gateway_args("openai/x", "openai/x", "http://gw")
+
+    # anthropic 路由不需要该 key
+    assert rt._ensure_openai_route_key("anthropic/zai.glm-5", "anthropic/zai.glm-5") is None
+
+
+def test_openai_route_without_key_refuses_before_run(rt, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("KARE_GATEWAY_KEY", raising=False)
+    monkeypatch.delenv("RETAIL_LAB_JUDGE_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="KARE_GATEWAY_KEY"):
+        rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x")
 
 
 def test_frozen_records_agent_sampling_and_workers(rt, pricing, judge_on):

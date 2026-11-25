@@ -821,14 +821,50 @@ def write_trace(path: Path, records: list[dict]) -> None:
 # --------------------------------------------------------------------------- #
 
 
+# 8787 网关同时提供 Anthropic Messages 与 OpenAI Chat Completions 路由（M1-6 A1）：
+# - anthropic/* 只补 api_base；
+# - openai/* 还要显式 allow `reasoning_effort`，否则 LiteLLM 会抛
+#   `UnsupportedParamsError: openai does not support parameters: ['reasoning_effort']`。
+# 禁用 drop_params：它会把 effort 静默删掉，等于没传（TASKS M1-6 验收 ⑥）。
+GATEWAY_OPENAI_ALLOWED_PARAMS = ("reasoning_effort",)
+GATEWAY_CREDENTIAL_ENVS = ("KARE_GATEWAY_KEY", "RETAIL_LAB_JUDGE_API_KEY")
+
+
+def _uses_openai_gateway(llm_agent: str, llm_user: str) -> bool:
+    return any(model.startswith("openai/") for model in (llm_agent, llm_user))
+
+
 def _gateway_args(llm_agent: str, llm_user: str, api_base: str | None) -> dict:
-    """anthropic/* 模型走本地网关时补 `api_base`；其它 provider 原样不动。"""
+    """网关模型补 `api_base`；openai/* 另加 `allowed_openai_params`。"""
     if not api_base:
         return {}
     models = (llm_agent, llm_user)
-    if any(model.startswith("anthropic/") for model in models):
-        return {"api_base": api_base}
-    return {}
+    args: dict = {}
+    if any(model.startswith(("anthropic/", "openai/")) for model in models):
+        args["api_base"] = api_base
+    if _uses_openai_gateway(llm_agent, llm_user):
+        args["allowed_openai_params"] = list(GATEWAY_OPENAI_ALLOWED_PARAMS)
+    return args
+
+
+def _ensure_openai_route_key(llm_agent: str, llm_user: str) -> str | None:
+    """openai/* 网关路由：把客户端口令导出为 `OPENAI_API_KEY`，返回来源描述。
+
+    **不把 `api_key` 放进 llm_args**：上游 `llm_utils.py` 会把 kwargs 写进 LLM 日志，
+    密钥会落盘。这里只导出环境变量，LiteLLM 自己读；返回值只记变量名，不回显值。
+    """
+    if not _uses_openai_gateway(llm_agent, llm_user):
+        return None
+    if os.environ.get("OPENAI_API_KEY"):
+        return "env:OPENAI_API_KEY"
+    for name in GATEWAY_CREDENTIAL_ENVS:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            os.environ["OPENAI_API_KEY"] = value
+            return f"env:{name}"
+    raise SystemExit(
+        "openai/* 网关路由需要客户端口令：设置 KARE_GATEWAY_KEY 或 OPENAI_API_KEY"
+    )
 
 
 def spent_cny(costs_by_role: dict, fx_cny_per_usd: float) -> float:
@@ -1025,6 +1061,9 @@ def main(argv: list[str] | None = None) -> int:
     pricing = load_pricing()
     judge_mod.apply_judge_override()
     judge_mod.require_judge_override()
+    key_source = _ensure_openai_route_key(args.llm_agent, args.llm_user)
+    if key_source:
+        print(f"openai 网关路由鉴权：{key_source}（密钥值不落日志）", file=sys.stderr)
 
     frozen = build_frozen(
         exp_id=args.exp_id,
