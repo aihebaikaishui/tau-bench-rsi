@@ -1286,3 +1286,23 @@ V2 目标是 user=GLM-5(anthropic)、agent=K3(openai)，一个共享 base 必有
 ### 结论
 
 `f8e8127` 已正确关闭 `ee0de73` 的 M1、M2；但新发现 M3（空 base → 公网 OpenAI + 口令外发）属于同一验收③的静默 fallback，故复审 **不通过（0/1/3）**。M3 修掉并补测试后可放行 5 条 smoke；3 条 MINOR 不阻塞。
+
+## M1-6 复审 2（6e9244f，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 2 MINOR）
+
+审核对象：`6e9244f`（`docs/DESIGN.md`、`docs/M1-6-OPENAI-ROUTE.md`、`scripts/run_trace.py`、`tests/test_run_trace.py`，+61/−11）。范围是 M3 与 3 条 MINOR。
+
+### 已验证关闭
+
+- **M3 空 base**：`_ensure_openai_route_key` 在导出 key 前检查 `(api_base or "").strip()`；独立实测 `None`/`""`/`"   "` 三种形态均 `SystemExit("openai/* 网关路由必须给 --api-base；拒绝静默回退到公网 api.openai.com")`，不会导出 `OPENAI_API_KEY`。主流程在 `build_frozen` 前调用，符合“不留半截 run”。
+- **占位符**：正则改为 `^\[secret:.*\]$`，`[secret:KARE_GATEWAY_KEY]` 与 `[secret:]` 均被拒绝。
+- **frozen 生效值**：`build_frozen` 新增 `agent.api_base`、`user_simulator.api_base`、`run.gateway_key_source`；`gateway_key_source` 只记 `env:KARE_GATEWAY_KEY`，不落值。单测 `test_frozen_records_effective_bases_and_key_source` 覆盖。
+- **per-role base / key 行为未回退**：单测 rc=0（43 项）；全量 `pytest -q` rc=0；此前 fake server 实测 `['/v1/messages','/v1/chat/completions']` 仍由同一 `_gateway_api_base` 逻辑保证。
+
+### MINOR
+
+1. 文档仍写“全量 122 passed”，本轮实际是 124；`docs/M1-6-OPENAI-ROUTE.md` 的“单测 8 条”也容易被误读为全量。建议同步数字（不阻塞）。
+2. 真实 URL 仍只靠 $0 干跑证据，没有自动化集成测试；`test_gateway_api_base_is_per_provider` 只断言参数字符串。建议下次触碰该模块时用 fake server 固化两条 URL，防 LiteLLM 升级改变拼接。
+
+### 结论
+
+`6e9244f` 关闭 M3 与 3 条 MINOR；2 条 MINOR 只涉及文档数字与回归测试形态，不影响 5 条 smoke 的正确性。**通过（0/0/2）**，可放行 smoke。
