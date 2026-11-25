@@ -8,7 +8,7 @@
 | R4 | 成本失控：四组 × 50 任务 × ≥3 次，双模型调用 | 高 | 高 | 先 5 任务标定单任务成本 → 报预算 → 分批跑；M1 全额 ≤$21 已批 | Evaluator | MITIGATING（2026-11-25 M1 预算已批；M1-2 硬上限 $18.4） |
 | R5 | 过程指标与官方 Reward 口径冲突，结论失真 | 中 | 中 | 官方 Reward 主口径，过程指标只诊断；离线复算与在线一致（M1-3） | Evaluator | OPEN |
 | R6 | 多 Bot 并发改同一文件、结论不一致 | 中 | 中 | 文件所有权表 + 单一负责人 + 每周对齐 | PM | OPEN |
-| R7 | 模型/网络/密钥不可用（含 8787 网关凭据） | 中 | 高 | M1-3 历史 401 已解除；M1-6 探针鉴权 200；K3 512-token 出文本但 `none` 未抑制 thinking，Converse 不执行 effort 且多轮 reasoning 有崩溃风险；已选 A1 OpenAI-compatible 路由，Kare 实现+8 单测，复核前不重启、不付费 | Dev（M1-6）/ Evaluator（验证） | OPEN（2026-11-25 A1 待验证，M1-6 DEVELOPING） |
+| R7 | 模型/网络/密钥不可用（含 8787 网关凭据） | 中 | 高 | M1-3 历史 401 已解除；A1 路由已由 5 条 smoke 验证（5/5），K3 `none` 在 A1 下 `reasoning_tokens=0`；K3.1 全项未测；K3 价目/成本另见 R18 | Dev（M1-6）/ Evaluator（验证） | MITIGATING（2026-11-26 A1 smoke 5/5；K3.1 待全项） |
 | R8 | 沙箱权限：项目目录不在会话可写区 | 高 | 低 | 项目 Bot 工作目录设为项目根，Chief 需要时走审批写文件 | Chief | MITIGATING |
 | R9 | 单点瓶颈：Dev 独占 M0-1/2/3/4/7，其中 4 项在关键路径上，Dev 阻塞即 M0 停摆 | 中 | 高 | M0-2（DSH 调研）可后置或移交；M0-1 出结果后立即解除 M0-3/4 的锁依赖；PM 按依赖顺序派单，不把 5 项同时压给 Dev | PM | OPEN |
 | R10 | 数据口径三套分母（114/74/40/50）混用：冒烟 5 条落在官方 test 内，50 与 40 不可比 | 高 | 高 | M0-6 先拍板唯一口径（Q4）；splits 附 sha256 与互斥校验；口径未定不接受任何 SR 数字 | Evaluator / PM | OPEN |
@@ -25,3 +25,10 @@
 - 影响：该题 reward=0 可能由金标错误而非 agent 能力造成；Test 50 中 task 46 在列，M1-2 全量 TSR 会被拉低约 1/50 量级。
 - 缓解：不改金标/不改 reward/不剔分母（实验纪律）；M1-4 报告带敏感性说明；如发现更多同类，汇总报上游 issue。
 - 状态：OPEN，owner Evaluator（M1-4 报告前）。
+
+## R18 K3 价目缺失导致成本与预算失真
+
+- 发现：2026-11-26 M1-6 A1 smoke；`configs/pricing.yaml` 的 `roles.agent.model` 仍为 `zai.glm-5`，`price_of()` 按角色取价、不校验实际模型，K3 token 被 GLM 单价代理计价。
+- 影响：trace 记 $0.5323374 不是 K3 真实成本；K3 实际成本 `null`，预算合规为 `PENDING_RECONCILIATION`；M1-9/M1-10 不能用该数当单价，也不能声称 smoke 在 ≤$2 内。
+- 缓解：按 AWS Bedrock 官方 pricing 补 K3/K3.1 input/output/cache，升 pricing version；启动时对“角色映射模型≠实际模型”或“实际模型无价目”fail-closed；本次 smoke 不重跑、不改 frozen，已留 `experiments/m1-smoke-a1/prices_reconciliation.json`。
+- 状态：OPEN，owner Dev（M1-6 实现）/ Evaluator（对账）；M1-9/M1-10 启动前必须关闭。
