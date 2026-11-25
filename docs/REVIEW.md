@@ -1365,3 +1365,21 @@ calls = [agent(GLM), user(GLM)]
 ### 结论
 
 `87c3f10` 的“恒 null”已修，但同模型消息归属仍有错位，**不通过（0/1/2）**。先修 MAJOR 并补测试，再跑第②条付费 smoke；第①条结构化探针不受影响。
+
+## M1-6 复核 5（da04668，2026-11-26）— 代码路径通过（0/0/1），M1-6 仍待两条付费证据
+
+审核对象：`da04668`（只让带 `usage` 的模型消息消费 gateway 头）。未跑付费模型；`tests/test_run_trace.py` 本机 rc=0。
+
+### 验证
+
+- `message_records` 现以 `has_usage = any(value is not None for value in usage.values())` 作为消费条件；tau2 的静态开场 user 与静态 assistant 问候（`orchestrator.py:49`，`cost=0.0`，无 usage）都不再消费 gateway。
+- 同模型复现（静态 user + 静态 assistant greeting + 真实 agent + 真实 user，两个 GLM 头）结果为 `None → None → AGENT-CALL → USER-CALL`，旧的错位已消失。
+- 实际 M1-2 trace 统计：1776 条 agent 模型消息、1097 条 user 模型消息带 usage；150 条 agent 静态问候、1140 条 tool 消息无 usage，符合“静态消息不消费”的预期。
+
+### MINOR
+
+1. 新增单测仍是在 `message_records` 层构造，没有走完整 `run_simulation`；当前用真实 `LLMAgent.generate_next_message` 的集成测试只覆盖单条 assistant。建议 M1-6 证据跑完后，用这次 smoke trace 的 `message.gateway` 非 null 做一次实际回归。
+
+### 结论
+
+`da04668` 修复了 `8b34bbd` 的同模型错位，代码路径 **0 BLOCKER / 0 MAJOR**，可放行第②条 smoke。M1-6 是否 DONE 仍取决于：① 结构化探针产出 `parsed.valid=true` + wire 头；② 1 条 smoke 的 frozen region/max_tokens 与 trace `message.gateway`/`judge_call.gateway` 齐全。
