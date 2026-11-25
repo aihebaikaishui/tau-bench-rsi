@@ -2,10 +2,10 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-26T07:48:00+08:00",
-    "kind": "M1-6：smoke-a4 通过；3 个 code MINOR 待 Reviewer 终判",
-    "git_commit": "ebce4b4",
-    "data_cutoff": "2026-11-26T07:48:00+08:00",
+    "delivered_at": "2026-11-26T07:50:00+08:00",
+    "kind": "M1-6 DONE：13/21；smoke-a4 通过，Reviewer 终判 0/0/2",
+    "git_commit": "67717fd",
+    "data_cutoff": "2026-11-26T07:50:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "V2.1 执行中"
@@ -27,7 +27,7 @@
       "M1-3": "BLOCKED",
       "M1-4": "DRAFT",
       "M1-5": "DRAFT",
-      "M1-6": "DEVELOPING",
+      "M1-6": "DONE",
       "M1-7": "DRAFT",
       "M1-8": "DRAFT",
       "M1-9": "DRAFT",
@@ -35,25 +35,24 @@
     },
     "counts": {
       "total": 21,
-      "done": 12,
-      "in_progress": 1,
+      "done": 13,
+      "in_progress": 0,
       "blocked_or_deferred": 2,
       "draft": 6
     },
     "open_items": [
-      "M1-6 smoke-a4 通过：agent 11/11、user 6/6、judge 1/1 均有 x-kare-wire-sha256；34 records、reward=1.0、0 error/infra；成本 $0.0909326（agent $0.0754686 / user $0.0097288 / judge $0.0057352），低于 $0.36，无 cap",
+      "M1-6 已 DONE：Dev 07562ef 修 3 个 code MINOR（158 passed），Reviewer af8d073 终判 0 BLOCKER/0 MAJOR/2 MINOR，PM e20e250 置 DONE；Dev 67717fd 补 doc frozen commit 与 key.lower，Reviewer 快速确认中",
+      "M1-6 smoke-a4：agent 11/11、user 6/6、judge 1/1 均有 x-kare-wire-sha256；34 records、reward=1.0、0 error/infra；成本 $0.0909326（agent $0.0754686 / user $0.0097288 / judge $0.0057352），低于 $0.36，无 cap",
       "M1-6 frozen 口径：experiments/m1-smoke-a4/frozen.json 的 code.project_commit=be890e7（project_dirty=false），不是 4f4702f；4f4702f 只是代码修复 commit；budget.approved_at=07:45:00 晚于 finish=07:44:14 46 秒，属记录 MINOR，不影响花费与验收",
-      "M1-6 code MINOR：Dev 07562ef（5 files，+131/−5，158 passed）修 uninstall 恢复、judge 真实 AssistantMessage 端到端、allowlist 合并；未重跑 smoke、未改 frozen；Reviewer 正在终审，通过后 M1-6 才 DONE",
-      "M1-6 头修复链条：Dev 4f4702f 包 AnthropicConfig.transform_response，把 raw_response.headers 补回 _response_headers；Reviewer be890e7 判 0 BLOCKER/0 MAJOR/3 MINOR 并放行 smoke；agent 走 OpenAI 路由不受影响",
-      "M1-6 下一条 smoke 无：a4 已用独立 $0.36 额度；M1-6 累计 smoke 成本 $0.0647（a3）+ $0.0909326（a4）=$0.1556",
-      "M1-9/M1-10 已纳入 $60 目标：M1-10 ≤$42，M1-8/M1-9 合计 ≤$16；分项不挪用，超限停并报",
-      "Test 九维不做：M1-4 只用 Dev30/Regression16 做九维诊断，Test 只报原生指标；新 K3 A 基线冻结前不做 B/C/D 对比",
-      "M1-7…M1-10 仍 DRAFT；M1-10 新 K3 Baseline 50×3 未跑，M1-9 48 calls/81 assertions 未跑",
+      "M1-6 累计 smoke 成本：a3 $0.0647 + a4 $0.0909326 = $0.1556；总预算 $60，未超",
+      "M1-7 为下一项：Trace v2 与九维契约，Dev 负责；M1-8/M1-9/M1-10 仍 DRAFT，分别受九维标定、$16 上限、$42 上限约束",
+      "M1-9/M1-10：M1-10 独立 run_id 50×3=150 条，M1-9 48 calls/81 assertions；新 K3 A 基线冻结前不做 B/C/D 正式对比",
+      "Test 九维不做：M1-4 只用 Dev30/Regression16 做九维诊断，Test 只报原生指标；九维不替换原生 TSR/pass^k",
       "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
       "M1-3 档③仍为历史 BLOCKED：0 判定/$0；2026-11-25 缺 KARE_GATEWAY_KEY 401，key 后续已生效但历史 run 不恢复",
       "V2.1 已确认：保留已批 V2 原件、只改变更节；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 本轮不启动",
       "M0-2 DSH 能力未实测：NO-GO 后置，C/D 组前最迟 M2-1 重新决策"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；PM 看板 ebce4b4，M1-6 仍 DEVELOPING；smoke-a4 frozen=be890e7、代码修复=4f4702f、MINOR 修复=07562ef；总预算 $60，M1-6 已花 $0.1556；旧 M1 ≤$21 与 ≤$0.54 不继承。"
+    "notes": "任务状态以 docs/TASKS.md 为准；PM 看板 e20e250 已置 M1-6 DONE，Dev 67717fd 补两个非阻塞 MINOR；当前 13/21 DONE、0 进行中、6 DRAFT；总预算 $60，M1-6 已花 $0.1556；旧 M1 ≤$21 与 ≤$0.54 不继承。"
   }
 }
