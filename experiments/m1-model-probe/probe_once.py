@@ -9,12 +9,14 @@ if not key:
     sys.exit("KEY_MISSING")
 
 model, out_name = sys.argv[1], sys.argv[2]
+omit_temperature = len(sys.argv) > 3 and sys.argv[3] == "no-temperature"
 body = {
     "model": model,
     "max_tokens": 32,
-    "temperature": 0,
     "messages": [{"role": "user", "content": "Reply with exactly: PROBE_OK"}],
 }
+if not omit_temperature:
+    body["temperature"] = 0
 raw = json.dumps(body).encode()
 req = urllib.request.Request(BASE, data=raw, method="POST", headers={
     "Content-Type": "application/json",
