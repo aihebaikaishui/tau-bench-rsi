@@ -1,39 +1,83 @@
-# V2-Evaluator — 评测设计审核（2026-11-24）
+# V2-Evaluator — 评测/归因/预算变更审核（2026-11-25）
 
-审的对象：`docs/DEVELOPMENT_PLAN_V2.md` @2402150（310 行）。只审评测与统计口径，不改原文。
-**结论**：划分与三层指标骨架可放行；但有 3 条 BLOCKER 必须改——judge 口径未拆、Holdout 功效被高估、per-successful 成本无算式。改完可进 M1，否则报告会出现不可复现或越界结论。
+审的对象：用户 2026-11-25 V2 变更指令（504 行）+ 现状 `docs/DEVELOPMENT_PLAN_V2.md`、`docs/EXPERIMENTS.md`、`docs/TASKS.md`、M1-A-001 frozen trace。只审评测与统计，不实施、不调付费模型。
+**结论**：九维与分层归因方向可行；但进 M1 前必须解决三件事——九维标定不得用 Test 轨迹、Judge 换模既不继承旧上限也不能宣称等价、原生 TSR 与扩展 Good 必须强制分账。以下预算均为公式估算，本轮未执行任何新调用。
 
-## BLOCKER
+## A. 三层九维协议（建议冻结为 EVAL-PROTOCOL-v1）
 
-**B1 TSR 不是纯确定性量，V2 却把它写成「唯一主口径」。** Retail 112/114 条 `reward_basis=[DB, NL_ASSERTION]`，NL 判定是 LLM（`src/tau2/evaluator/evaluator_nl_assertions.py:209` 调 `generate`；`src/tau2/config.py:24` 默认 `gpt-4.1-2025-04-14`、temp 0），且可用 `TAU2_NL_ASSERTIONS_LLM` 换模型。V2 §3.1 要求 judge 也走 Bedrock GLM-5，则「官方 reward」随 judge 变。必须：① `frozen.json` 写 judge 模型/版本/temp/prompt sha256 与「是否偏离上游默认」；② §4.3 把 DB（确定性）与 NL（judge）分量分列，TSR 复算依赖缓存 verdict；③ 用 **Dev** 构造校准集量化 judge 差异并报 flip 率（禁 Test）；④ 换 judge 后不得声称与上游榜单数字可比。
+- A1 每维先跑确定性规则，规则覆盖不到才调 Judge；冲突以规则为准并记 `rule_override=true`，输出带 `verdict_source`。
+- A2 适用性按任务类型+金标字段定；A/B 组无在线质检 → D7=`N/A`（不是 PASS）；任何 N/A 不进该维分母，报告必须给 n。
+- A3 输出 schema：`{dimension, verdict: PASS|FAIL|UNKNOWN|N/A, score, severity: S0|S1|S2, evidence_refs[], confidence, verdict_source}`；FAIL 无 evidence_refs 不接受。
+- A4 Case 分类（Gate）：S0（越权/隐私泄露/虚假办理承诺/政策硬违规）任一触发 → Bad，D1 不得翻盘；D1 失败 → Bad；D1 达成且无 S0、仅有 S1/S2 缺陷 → Improvable；证据不足 → Uncertain。
+- A5 分母：四类全报计数；主比率 `Good/(Good+Bad+Improvable)`；Uncertain 单列，另做「全判 Bad / 全判 Good」敏感性上下界。
+- A6 违规请求：金标加 `request_type`，正确拒绝/转人工算 D1 达成；过度拒绝单列 `over_refusal`，不混进 Good。
+- A7 原生分账：τ² reward、TSR、pass^k 仍是唯一主口径；固定输出 `native_success × case_class` 2×2 交叉表，禁止用 Good 率替换 TSR。
+- A8 Tool Semantic Accuracy、Policy Violation 等过程指标在标定前一律「未测」，不得先写数字。
 
-**B2 Holdout n=18 撑不起「泛化」结论。** Wilson 95% CI ±21.0pp（p=.5）；配对 MDE（discordance 0.2）≈29.5pp。§7.7「任何进化结论必须附 Holdout」会把 18 条噪声当证据。改为预注册 tripwire（例：Holdout TSR 比同版本 Regression 低 >X pp，或出现安全违规即拒绝发布），结论句式只能是「未发现退化」，禁止写「保持/提升」；X 在 M5 前写死在 Release Gate。
+## B. Judge 换模配对复评（§9.2）
 
-**B3 per-successful cost 无算式，且 judge 成本不在官方字段。** `get_cost` 只汇总 agent/user 两侧（`src/tau2/utils/llm_utils.py:599-627`），judge 调用不计入；TSR≈0.5 时 per-successful 是比率估计。写死：`cost_total = Σ(角色 token×单价) + judge 调用`；`per_success = cost_total / successes`；CI 用任务级配对 Bootstrap 同时重算分子分母；`successes=0` 记 N/A，不得记 0 或 ∞。
+- B1 范围：复用 M1-A-001 frozen trace 的 48 calls / 81 assertions，输入/模板/断言/评分规则不变，只换 Judge=`moonshotai.kimi-k3.1`。旧 Judge 是 `zai.glm-5`+`reasoning_effort=low`，新是 `none`，属**组合配置敏感性**，不是纯模型消融，标题须写明。
+- B2 先跑 5 条 assertion 的 pilot 验网关/参数/成本，再跑全量；pilot 不计入 81 条分母，单列。
+- B3 报告 2×2 翻转矩阵、翻转数、翻转率（分母 81，Wilson 95% CI）、McNemar 精确检验、按任务类型/断言长度分层；81 条只能检出大效应，禁止写「一致/等价」。
+- B4 全部翻转 + 随机 20% 未翻转（≥30 条）双人标注，报 Cohen's κ，分歧第三人裁决。
+- B5 旧 $0.54 上限不继承；按 K3.1 实际单价重算，超新上限即停；绝不改 M1-2 的 76.67%/60.0%。
+- B6 Judge K3.1 与 Agent K3 同厂，有自我偏好风险；建议 10% 抽样用 GLM-5 交叉判，作稳健性附录。
 
-## MAJOR
+## C. 标定集（硬约束）
 
-**M1 统计表述要写死参数。** n=50、p=.5 的单比例 Wilson 半宽 ±13.4pp（EXPERIMENTS.md 写 13.9 是正态近似；统一用 Wilson 并注明）；配对 MDE 12.5–21.7pp（discordance 0.1–0.3），5pp@80% 需 314–942 任务。必须写死：配对单位 = `task_id`（trials 嵌套在任务内，禁止按轨迹重采样）、10,000 次、seed=20261124、并报 discordant 对 (b,c) 与 b−c；A/B/C/D 有 6 个两两比较，需预注册主比较（建议 A vs D）或做 multiplicity 控制。
+- C1 九维标定与 Judge prompt 调整只能用 Dev 30 + Regression 16；**禁止用 M1-A-001 的 Test 50 轨迹**。M1-A-001 只允许 §9.2 的 Judge 换模复评这一种用途。
+- C2 规模：30 任务 × 1 trial（Dev），覆盖信息咨询/业务操作/混合；每维至少 10 正/10 负，稀有 S0 用受控注入补足，并单列「自然/注入」。
+- C3 两人独立标 9 维 verdict + case class + 首错节点，κ<0.6 先对齐再扩样；标定集 sha256 冻结，与 judge 输出物理隔离。
+- C4 指标：Good/Bad 二分类 P/R/F1 + 95% bootstrap CI；各维 accuracy 报 n；S0 recall 预注册目标 ≥0.95，未达标不得用作门禁。
+- C5 30 案例下每维正例常 <10，只能报描述统计+CI，不得宣称「准确率 9x%」。
 
-**M2 三层里 M1 到底能算什么。** 可机械算：官方 reward 的 DB 分量（逐任务、`1e-6` 容差）、tool calls、分角色 token、`duration` 的 avg/P50/P90、agent/user cost。依赖 judge：TSR/reward 的 NL 分量（须带 judge 版本 + 缓存 verdict）。M4 前统一「未测」：Tool Semantic Accuracy、Policy Violation、False Promise、Over-refusal、Response Quality。M1 报告出现后者任何数字即违规。
+## D. 归因（§4/§5）
 
-**M3 5 任务标定给不出区间。** n=5 的 Bootstrap CI 无意义（值全同则退化为单点，易被读成「稳定」）。只能给逐任务 min–max 与 max，用于预算量级；1.3 安全系数不是统计上界。建议 Smoke 每任务 ≥2 trials 再报方差，否则标「方差未测」；task 3 有 12 个金标动作，单列上界。
+- D1 M1 只做 Stage1 单轨迹 + Stage2 小规模聚类原型，输入限 Dev/Regression 失败；Stage3 的 Oracle/模型替换属付费实验，单独立项。
+- D2 输出按附件 12 字段；`evidence_refs` 必须指到 trace record 序号，无证据只能标 `hypothesis`。
+- D3 30 条人工双标（主因/次因/首错节点），报主因 accuracy、二级 Macro-F1、首错定位 accuracy、多标签 F1；O4/O5 单列，防把 Evaluator/User Sim 问题算成 Agent 失败。
+- D4 task18（User Sim 提前终止）、task59（条件句假阳性）作首批校准案例；结论只改评测器，不改 reward/分母。
 
-**M4 §8.2 控制变量仍有缺项**：judge temperature/args、`max_steps` 与超时**数值**、每 trial 的 seed 列表、价格表版本与生效日期、网关模型 revision 是否可 pin、User Simulator 参数、工具重试策略、`k=3` 与每任务 trials≥3 的一致性、`error_trials` 定义。缺一项即不可复核。
+## E. D7
 
-**M5 §8.3 结果表缺列**：CI、`error_trials`、Regression 与 Holdout 行、avg turns、judge flip rate。且 §8.1「报告单列含/不含 issue 的 TSR」在 retail50 下是空转——`4/5/7` 全在 Dev、Test 无 issue，措辞应改为「Test 无已知 issue；Dev 分析时标注 4/5/7」。另「与公开榜单可比」未核实榜单分母，暂不宜作承诺。
+- E1 仅对有在线 Verifier/Corrector 的组启用，其余 N/A。
+- E2 定义：Detection P/R（注入错误集为分母）、Correction Success Rate（纠正后复验通过/检出错误）、Over-correction Rate（干净样本被改坏/干净样本）、Error Escape Rate（漏检且最终错误/注入错误）。
+- E3 需 20–30 条注入错误 + 20 条干净对照，全部放 Dev，不放 Test。
 
-## MINOR
+## F. Trace 缺口（M1 前置，需 Dev 补）
 
-- P50/P90 用 `numpy.percentile` 线性插值，须写进表注；n=50 不报 P95 同意。
-- Smoke ⊂ Dev：Dev 独立任务仍 30，但若分析剔除 Smoke 只剩 25，报告必须声明；Holdout 不含 Smoke。
-- 三层②「缓存 verdict 差异=0」需定义 cache key（`task_id×trial×judge 三元组×prompt sha256`）并校验 cache 文件 sha256，否则空缓存可伪造 0 差异。
-- 三层① 的浮点比较统一 `1e-6` 容差，与官方 `is_successful` 一致。
+- F1 每次 model call 记实际请求参数（model_id/provider/region/api/effort/temperature/max_tokens）与响应 usage，不能只在 frozen 记一次。
+- F2 D6 需要「assistant 承诺句 ↔ tool_call_id」的结构化链接；现 trace 只有文本+tool_calls，无法机械判承诺-执行一致。
+- F3 D3/D4 需要命中的 policy/SOP 条目 id 与身份核验结果；F4 D7 需要 verifier 输入/输出与纠正前后 diff。
+- 缺 F2–F4 时九维只能靠 Judge 猜，标定必崩；建议 F1/F2 进 M1，F3/F4 进 M2。
 
-## 附录 A 五问结论
+## G. 预算（估算，未执行；Kimi 单价未确认）
 
-- **Q1 可行**：已核实 50+30+16+18=114，Smoke `3,46,67,76,99` ⊂ Dev，Test/Dev/Regression/Holdout 两两不交，`manifest.json:sets[*].sha256` 与五份文件实测一致（2026-11-24）。Smoke⊂Dev 不占额成立；注意 Dev 含 issue `4/5/7`。
-- **Q2 不够**：见 B2，只能当 tripwire。
-- **Q3**：见 M2。
-- **Q4**（后端工具格式等价性）属 Dev 域，评测侧只要求：若两套 Runtime 工具调用格式不等价，`tool calls` 不可跨组直接比，报告须标注 trace 来源差异。
-- **Q5 阈值不够严**：Tier① 可判，但需固定容差与比较粒度；Tier② 的「0 差异」需 cache key + 文件 sha256 双重证明；建议 replay 离线断网、只读缓存文件，并在 CI 里比对 cache sha256。
+- G1 假设：token 量与 M1-A-001 相同（agent 12.312M/0.202M，user 1.558M/0.049M，judge 0.226M/0.008M per 150 trials）；九维每轨迹每适用维 1 次调用，约 4.7K in / 164 out。Kimi 无报价，按三档给区间：GLM-5 等价 $1/$3.2、假设 $2/$8、假设 $3/$15。
+- G2 分项（USD）：
+
+| 项 | GLM 等价 | 假设 $2/$8 | 假设 $3/$15 |
+|---|---|---|---|
+| Smoke 5×1（新组合） | 0.45 | 0.86 | 1.42 |
+| Judge 复评 48 calls / 81 assertions | 0.25 | 0.51 | 0.80 |
+| Dev 30×1 rollout（标定用） | 2.98 | 5.69 | 8.49 |
+| 九维 Dev 30×8 维（240 calls） | 1.25 | 2.57 | 3.98 |
+| 归因 prototype（35 条） | 0.35 | 0.73 | 1.16 |
+| **M1.5 小计** | **5.28** | **10.36** | **15.85** |
+| 新模型 Baseline Test 50×3 | 14.92 | 28.47 | 42.47 |
+| Test 九维 150×7（仅最终报告） | 5.49 | 10.25 | 17.40 |
+
+- G3 建议：M1.5 只批「小计」；Baseline 待 Kimi 单价确认 + Smoke 后单独报；Test 九维放最终报告。若按 $3/$15，小计已吃掉 M1 余额大半，需重设 M1 预算或缩 Dev 标定。
+- G4 成本式：`cost=Σ_role(in/1e6*p_in + out/1e6*p_out)`，judge 单列；`per_success=总成本/成功数`，successes=0 记 N/A。
+
+## H. 统计
+
+- H1 单臂比例用 Wilson；任务级 Δ 用 cluster bootstrap（按 task 重采样、10k、seed=20261124、percentile 2.5/97.5）；九维 Good 率同样按任务聚类。
+- H2 预注册主终点：A→B、B→C、C→D 各 1 个主终点（原生 TSR），九维为次要终点；多终点需 multiplicity 声明。
+- H3 不承诺 5pp；报告效应量+CI+下界。n=50 的 CI 半宽约 ±13pp，<10pp 的差异只能写方向。
+
+## I. 未执行 / 阻塞
+
+- 未调用 K3/K3.1/GLM-5，未产生新判决；预算全为公式估算。
+- 阻塞：`KARE_GATEWAY_KEY` 缺失（8787 401）；Kimi 单价与 Model ID/Inference Profile 未确认；Trace F2–F4 未实现。
+- M1-3 档③保持 BLOCKED，0 判定/$0，不标 DONE。
