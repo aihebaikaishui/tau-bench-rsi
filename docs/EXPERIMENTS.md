@@ -612,3 +612,18 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - 结论：**K3 不能写「可用」**（200 但只返回空 text，无 reasoning 块，疑似网关侧解析/路由问题）；**K3.1 仅文本探针通过**，多轮、工具调用、结构化输出、缓存与 usage 口径均**未测**。
 - 已确认的模型差异：K3 / K3.1 **必须省略 `temperature`**，不能沿用 GLM-5 的 `temperature=0`；K3 即使显式 `reasoning_effort="none"` 仍空，转 M1-6 网关扩展排查，未修好前不再加探针。
 - 证据：`experiments/m1-model-probe/k3-probe.json`、`k3-probe-2.json`、`k3-probe-reasoning-none.json`、`k31-probe.json`；提交 `a27b1de`、`4514280`、`453e22c`。M1-3 仍为历史 BLOCKED（0 判定 / $0）。
+
+### 修复后复测：K3 `reasoning_effort="none"` 单次付费探针（2026-11-25，commit b56a21d 网关）
+
+条件：pid 85093 / `b56a21d` 已确认（`lsof` 显示 85093 监听 8787，`/health` 200）；先跑一次 `count_tokens`（35 tokens，`x-kare-wire-sha256=6c03de4d…`、`x-kare-reasoning-effort: none`）；随后 `POST /v1/messages`，model `global.moonshotai.kimi-k3`、`max_tokens=32`、无工具、**不传 temperature**、`reasoning_effort:"none"`。**只调用 1 次，未重试。**
+
+| # | 模型 | HTTP | response_id | usage in/out | stop_reason | 文本 | 响应头 |
+|---:|---|---:|---|---:|---|---|---|
+| 5 | kimi-k3 | 200 | `msg_90c38ecbd7e84a309d2fcbfd` | 92 / 32 | max_tokens | `""`（空；content 仅 `thinking` 块，32 tokens 全为 reasoning） | `x-kare-wire-sha256=475e2609…`、`x-kare-reasoning-effort=none` |
+
+- 响应 `model` 字段回显 `global.moonshotai.kimi-k3`，请求 body 的 model 同值；`x-kare-reasoning-effort: none` 证明字段已转发；`content=[{"type":"thinking",…}]` 证明网关响应侧已能解析 `reasoningContent`（旧版 bug 已修）。
+- 但**非空文本验收不通过**：K3 在 effort=none 下仍在 32 tokens 内只输出 thinking，无 text block。按派单规则「空文本立即停、不重试」已停手。
+- **Caveat（wire hash 不含 model id）**：同一 payload 下 K3 与 K3.1 的 `x-kare-wire-sha256` 相同，因此该哈希只能证明 effort/工具等 payload 差异，**不能证明路由到哪个 model**；本次 model 身份只由请求体与响应 `model` 字段互证。
+- 成本：usage 92/32 已记录；Kimi 单价仍未确认，`cost_usd` 记 `null`，不补 0；本次在已批 ≤$2 探针额度内。
+- 结论：网关修复在 wire/响应解析两侧生效，但 **K3 仍不满足「text 非空」**，不能作为 Agent 候选；K3.1 仍是唯一文本探针通过的模型（多轮/工具/结构化未测）。
+- 证据：`experiments/m1-model-probe/k3-none-paid.json`（含完整响应头）；脚本 `experiments/m1-model-probe/probe_once.py`。

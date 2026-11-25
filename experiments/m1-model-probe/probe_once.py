@@ -33,7 +33,8 @@ try:
     with urllib.request.urlopen(req, timeout=120) as r:
         txt = r.read().decode()
         out.update(http_status=r.status, response_headers={"request-id": r.headers.get("request-id"),
-                     "x-request-id": r.headers.get("x-request-id")}, response_text=txt)
+                     "x-request-id": r.headers.get("x-request-id"),
+                     "kare": {k.lower(): v for k, v in r.headers.items() if k.lower().startswith("x-kare")}}, response_text=txt)
         try: out["response"] = json.loads(txt)
         except Exception: pass
 except urllib.error.HTTPError as e:
