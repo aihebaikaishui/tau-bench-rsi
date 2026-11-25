@@ -578,3 +578,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 状态：`docs/TASKS.md:108` M1-3 由 **DRAFT/HOLD → DEVELOPING**；`docs/QA.md` Q7 补结论并转 ANSWERED；`docs/PLAN_CHANGES.md` 新增 **PC-017**；Dashboard 同步 M1-3 进行中、档③上限与 Q7 预算暂缓。
 - Q7：Chief 同意 12 配置全部进最终报告；confirmatory 1800 条估价 **$232.78（≈¥1688）不在 M1 的 $21 内，不启动**；待 M1-3 完成后单独向用户报预算，建议先批 B 组 **$96.99（≈¥703）**。
 - 计数：M0 9/10 DONE（M0-2 后置）；M1 3/6 DONE（M1-0、M1-1、M1-2），M1-3 进行中；合计 12/16 DONE + 1 进行中。M1-3 尚无付费运行结果，不得预写翻转率。
+
+## 2026-11-25 M1-3 档③因网关凭据 BLOCKED（PM）
+
+- Evaluator `3d0f0df` 已补 judge override、48/48 prompt sha 预检、逐条成本上限与 canonical trace sha 校验；预检通过后，首次真实调用（task16 t0）被 8787 网关拒绝：环境缺 `KARE_GATEWAY_KEY`，已存的 `OPENAI_API_KEY` 请求网关返回 **401**，不能复用。
+- 实际结果：**0 次判定、成本 $0**，未产生翻转数据，M1-2 的 76.67%/60.0% 未动；失败产物未入库，仓库未被污染。Evaluator 停止重试，等 key。
+- 状态：`docs/TASKS.md:108` M1-3 由 **DEVELOPING → BLOCKED（缺 KARE_GATEWAY_KEY）**；`docs/RISKS.md` R7 记该阻塞；Dashboard 同步。**不是预算或口径问题**；key 到位后恢复 DEVELOPING，上限仍 ¥3.92。
+- 计数：12/16 DONE + 1 BLOCKED + 2 DRAFT（M1-4、M1-5）；下一步只等 key，不重试、不重跑 agent。
