@@ -1306,3 +1306,31 @@ V2 目标是 user=GLM-5(anthropic)、agent=K3(openai)，一个共享 base 必有
 ### 结论
 
 `6e9244f` 关闭 M3 与 3 条 MINOR；2 条 MINOR 只涉及文档数字与回归测试形态，不影响 5 条 smoke 的正确性。**通过（0/0/2）**，可放行 smoke。
+
+## M1-6 复核 3（ae48d54 + bb37a39 + 62bc63c + m1-smoke-a1，2026-11-26）— 不通过（0 BLOCKER / 2 MAJOR / 4 MINOR）
+
+审核对象：`ae48d54`（effort=none）、`bb37a39`（价目 + fail-closed）、`62bc63c`（roles 对齐）、`experiments/m1-smoke-a1/{frozen.json,trace.jsonl}`、`experiments/m1-smoke-a1/prices_reconciliation.json`（`d2506ff`）。未跑付费模型；只读代码/产物并按 $0 路径复现。
+
+### 已验证
+
+- **AWS 官方价目**：用 Dev 给出的两张 model card 逐项核对，K3 Global CRIS `$3.00/$15.00/cache read $0.30/cache write $3.75`、K3.1 Pro Highspeed `$4.00/$20.00/$0.20/$5.00` 均一致；US/IN CRIS 是另一套价，`pricing.yaml` 未录入、切 profile 会被 guard 拒绝，符合“只录 Global”的声明。
+- **guard 位置与行为**：`scripts/run_trace.py:1137-1144` 在 `out_dir.mkdir` 前调用 `enforce_pricing_coverage`；`roles.agent.model=global.moonshotai.kimi-k3`，user/judge 仍 `zai.glm-5`。M1-6 三角色配置通过价目检查，随后停在缺 key；错配/缺价两条拒绝路径有单测。
+- **客户端参数**：`--agent-reasoning-effort` 已含 `none`；假网关测试断言 `POST /v1/chat/completions`、`reasoning_effort=none`、无 `temperature`、Bearer 口令，API key 不进 `llm_args`、无 `drop_params`。
+- **smoke 产物**：`validate` rc=0（167 records），5/5 reward=1.0，error/infra=0；`trace_sha256=10edb8f6…`；agent base 带 `/v1`、user base 不带，K3 `reasoning_tokens=0`。成本对账按 token 重算：K3 缓存感知 `$0.336111`、无缓存上界 `$1.456125`；加 user/judge `$0.0616846` 为 `$0.3977956 / $1.5178096`，两者均 <$2；真实账单仍 pending。
+- **旧 run 重放**：`m1-A-001` 与 `m1-smoke-a1` 的 trace 均能 `validate` rc=0；`scripts/metrics.py` 读 trace 已存成本，不按当前 pricing 重算，role 变更不改变历史指标。
+
+### MAJOR
+
+1. **验收④“结构化输出”未取证**：仓库内没有任何 `response_format`/`json_schema` 实现或测试；smoke 只覆盖文本与工具调用。M1-6 验收明确要求“多轮、工具、结构化输出、usage/cache 逐项取证”，当前缺结构化输出一项，不能据此判 DONE。建议补一条 $0 假网关的结构化输出测试；若确定不在 M1-6 范围，需 Owner 改验收文本并留痕。
+2. **验收①/②的字段与 wire 证据不完整**：`m1-smoke-a1/frozen.json` 里 agent/user 的 `region`、`max_tokens` 均为 `null`，trace 中无 `x-kare-wire-sha256`；只有 `experiments/m1-model-probe/k3-a1-none-paid.json` 这条**直连 HTTP** 探针带 wire hash 与 `max_tokens=512`，不是 `run_trace` 链路。因此“三角色实际请求带 model/provider/region/api/reasoning/temperature/max_tokens”无法从一次 run 的证据闭环。需在 trace/frozen 记生效 region/max_tokens（不适用写原因），并在一次 `run_trace` smoke 中采到 wire hash；或经审批收窄验收。
+
+### MINOR
+
+1. `docs/M1-6-OPENAI-ROUTE.md:71` 仍写“全量 125 passed”；本机收集为 130（6+17+21+49+37），且该行还保留“单测 8 条”的旧说法。改数字即可。
+2. ADR-0015（`docs/DECISIONS.md:159`）称“旧 run 的 frozen.json 内嵌当时的 pricing 快照（含 roles）”；实际 `frozen.pricing` 只有 `version`/`effective_date`/`file_sha256`，没有 roles 或单价。旧 run 重放不受影响（成本已存 trace），但“从 token 独立重算”需要 git 历史里的旧 `pricing.yaml`。建议改表述，或按版本归档 price 文件。
+3. 缺 key 的 fail-closed 发生在 `out_dir.mkdir` 之后：我按 M1-6 配置实测，价目检查通过后停在缺 key，但留下了空目录 `experiments/m1-6-guard-check`（已手工清理）。Dev 在群里说“仍未创建运行目录”不成立。建议把 key 检查移到 mkdir 前，或失败时清理空目录。
+4. `--agent-reasoning-effort` 的 choices 保留了 `minimal`，而 AWS model card 明确 K3/K3.1 不支持 `minimal`；当前默认 `none` 不受影响，但允许该值会让用户得到上游 400。建议按 provider/模型校验。
+
+### 结论
+
+`bb37a39`/`62bc63c` 的价目与 guard 主体正确，官方价与对账算术均核过；但 M1-6 验收④缺结构化输出取证、验收①/②缺 run_trace 级 region/max_tokens/wire 证据，**不通过（0/2/4）**，M1-6 仍应保持 DEVELOPING。补齐两条 MAJOR 后可再审；4 条 MINOR 不阻塞但建议同批修。
