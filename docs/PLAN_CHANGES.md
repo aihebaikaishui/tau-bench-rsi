@@ -267,3 +267,15 @@
 - 影响：`docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/QA.md`、`docs/RISKS.md`、`docs/EXPERIMENTS.md`；不改 `docs/DEVELOPMENT_PLAN.md`/V2 原件，不启动付费实验。
 - 状态：**APPROVED（用户，2026-11-25）**；M1-6 零成本排查中，K3 未过。
 
+## PC-019 M1-6 改走 OpenAI-compatible A1 路由
+
+- 日期：2026-11-25
+- 提出人：PM（记录用户选 A、Chief 设计复核与 Dev 零成本实测）
+- 背景：K3 512-token 探针返回 200/`PROBE_OK`，但 `reasoning_effort=none` 未抑制 thinking；Converse 不校验/执行该参数，且多轮 reasoning content 有 `InternalServerException` 风险，不适合正式多轮 Agent。
+- 决定：用户 2026-11-25 选 **A1**——网关新增 OpenAI-compatible `/v1/chat/completions`，透传 Bedrock `POST /openai/v1/chat/completions`；保留 `/v1/messages` 给 GLM-5/K3.1；不做 schema 翻译。
+- 客户端约束：litellm 必须显式 `allowed_openai_params=["reasoning_effort"]`，禁用 `drop_params`，请求 body 可见 `reasoning_effort`；K3/K3.1 省略 `temperature`，网关防御性剥离并回显。
+- 实施边界：Kare 先做路由 + 8 条 mock 单测，复核前不重启、不付费；通过后仅 1 次 K3/512-token 探针；不跑 Baseline，不动 frozen/M1-2/M1-3。
+- 证据：`docs/M1-6-OPENAI-ROUTE.md`（`8320191`/`9736bd4`）；`docs/EXPERIMENTS.md` 512 诊断（`f6d02f8`）；`experiments/m1-model-probe/k3-none-512.json`。
+- 影响：`docs/TASKS.md` M1-6 验收加第⑥条；`docs/DASHBOARD.md`；`docs/RISKS.md` R7；不改 V2 原件，不改 `docs/DEVELOPMENT_PLAN.md`。
+- 状态：**APPROVED（用户，2026-11-25）**；M1-6 保持 DEVELOPING，等 Kare diff + 8 条单测再改状态。
+
