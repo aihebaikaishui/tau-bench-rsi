@@ -449,7 +449,7 @@ def replay_cached_reward(trace_path: Path, tier1: dict | None) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def judge_prompt_plan(trace_path: Path, frozen: dict | None, execute: bool) -> dict:
+def judge_prompt_plan(trace_path: Path, frozen: dict | None, execute: bool, cap_usd: float = 0.54) -> dict:
     from tau2.domains.retail.environment import get_tasks
     from tau2.evaluator.evaluator_nl_assertions import NLAssertionsEvaluator
 
@@ -518,10 +518,21 @@ def judge_prompt_plan(trace_path: Path, frozen: dict | None, execute: bool) -> d
     finally:
         nl_eval.generate = original
 
+    return tier3_plan_report(plans, grouped["judge_call"], frozen, cap_usd, execute)
+
+
+def tier3_plan_report(
+    plans: list[dict],
+    judge_records: Iterable[dict],
+    frozen: dict | None,
+    cap_usd: float,
+    execute: bool,
+) -> dict:
+    """汇总 Tier③ dry-run 计划；预算护栏必须使用调用方传入的 cap_usd。"""
     calls = len(plans)
     assertions = sum(p.get("n_assertions", 0) for p in plans)
-    actual_cost = sum(float(r.get("cost_usd") or 0.0) for r in grouped["judge_call"])
-    cap = 0.54
+    actual_cost = sum(float(r.get("cost_usd") or 0.0) for r in judge_records)
+    cap = cap_usd
     judge_block = (frozen or {}).get("judges", {}).get("nl_assertions", {})
     frozen_prompt_sha = judge_block.get("prompt_sha256")
     system_shas = {p.get("system_prompt_sha256") for p in plans if p.get("system_prompt_sha256")}
@@ -835,7 +846,7 @@ def main() -> int:
                 base_url=(jf.get("args") or {}).get("api_base") or "http://127.0.0.1:8787",
                 revision=jf.get("revision") or "unknown",
             )
-            pre = judge_prompt_plan(args.trace, frozen, False)
+            pre = judge_prompt_plan(args.trace, frozen, False, args.cap_usd)
             expected_system = (
                 (evidence or {}).get("judge_template", {}).get("prompt_sha256_expected_value")
                 or jf.get("prompt_sha256")
@@ -874,7 +885,7 @@ def main() -> int:
                 args.trace, frozen, args.cap_usd, out_path=out, evidence_path=ev
             )
         else:
-            report["tier3"] = judge_prompt_plan(args.trace, frozen, False)
+            report["tier3"] = judge_prompt_plan(args.trace, frozen, False, args.cap_usd)
 
     if evidence and "tier2" in report:
         expected = (evidence.get("verdicts") or {}).get("canonical_sha256")
