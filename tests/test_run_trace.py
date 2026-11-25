@@ -1402,7 +1402,7 @@ def test_message_cost_accounts_cache_write_tokens(rt, pricing):
     assert rt.message_cost(pricing, "agent", 1000, 1, 700, 500) == pytest.approx(
         expected_clamped
     )
-    # 无 cache_write 单价时退回 input 全价（上界）
+    # 无 cache_write 单价时退回已知单价最大值（GLM-5 只有 input=1.00）
     assert rt.message_cost(pricing, "judge", 1000, 1, 0, 300) == pytest.approx(
         700 / 1e6 * 1.00 + 300 / 1e6 * 1.00 + 1 / 1e6 * 3.20
     )
@@ -1419,6 +1419,23 @@ def test_message_cost_accounts_cached_tokens_at_cache_read_price(rt, pricing):
     assert rt.message_cost(pricing, "agent", 100, 1, 500) == pytest.approx(
         100 / 1e6 * 0.30 + 1 / 1e6 * 15.00
     )
+
+
+def test_missing_cache_price_falls_back_to_max_known_price(rt):
+    pricing = {
+        "version": "test",
+        "roles": {"agent": {"model": "m"}},
+        "models": {
+            "m": {
+                "input_per_1m": 1.0,
+                "output_per_1m": 2.0,
+                "cache_read_per_1m": 5.0,
+            }
+        },
+    }
+    # write 单价缺失 → 退回已知最大值 5.0（不是 input 1.0，因为 read 更贵）
+    expected = 500 / 1e6 * 1.0 + 200 / 1e6 * 5.0 + 300 / 1e6 * 5.0
+    assert rt.message_cost(pricing, "agent", 1000, 0, 200, 300) == pytest.approx(expected)
 
 
 def test_gateway_headers_accept_anthropic_llm_provider_prefix(rt):

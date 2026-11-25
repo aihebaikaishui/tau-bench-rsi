@@ -7,7 +7,8 @@
 #             + cached / 1e6 * cache_read_per_1m
 #             + cache_write / 1e6 * cache_write_per_1m
 #             + output / 1e6 * price_out_per_1m
-#      （模型无对应 cache 单价时该项退回 input 全价，即上界；ADR-0017）
+#      （模型无对应 cache 单价时该项退回该模型已知单价的最大值：保守近似，
+#        不是严格上界；真实 write 单价更高时会低估，须先补价目；ADR-0017）
 #      按角色分别汇总到 run 与配置，再相加；judge 单列，避免与 agent/user 重复计数。
 #   3. 网关实际账单与本文不一致时，以账单为准，并在 run 目录留 prices_reconciliation
 #      记录（差额、以哪份为准、日期），不得悄悄改口径。
@@ -21,7 +22,8 @@
 # 2026-11-26.3（ADR-0017）：缓存分账接入——cached input 按 cache_read 单价，
 # 其余按 input 单价；无 cache 单价时退回 input 全价（上界）。
 # 2026-11-26.4（ADR-0017）：补 cache_write 分账——input 拆成 uncached / cache read /
-# cache write 三段；write 按 cache_write 单价，无该单价时退回 input 全价（上界）。
+# cache write 三段；write 按 cache_write 单价，无该单价时退回已知单价最大值
+# （保守近似，不保证上界）。
 
 version: "2026-11-26.4"
 effective_date: "2026-11-26"

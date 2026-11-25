@@ -174,12 +174,24 @@ def message_cost(
     write = 0 if cache_write_input_tokens is None else max(int(cache_write_input_tokens), 0)
     write = min(write, total_input - cached)
     uncached = total_input - cached - write
+    # 缺对应 cache 单价时退回「该模型已知单价的最大值」：保守近似，但不是严格上界
+    # （若真实 write 单价更高，仍会低估）。缺价目的模型必须先补 pricing 再跑。
+    known_prices = [
+        value
+        for value in (
+            price["input_per_1m"],
+            price.get("cache_read_per_1m"),
+            price.get("cache_write_per_1m"),
+        )
+        if value is not None
+    ]
+    fallback_price = max(known_prices)
     cache_read_price = price.get("cache_read_per_1m")
     if cache_read_price is None:
-        cache_read_price = price["input_per_1m"]
+        cache_read_price = fallback_price
     cache_write_price = price.get("cache_write_per_1m")
     if cache_write_price is None:
-        cache_write_price = price["input_per_1m"]
+        cache_write_price = fallback_price
     return (
         uncached / 1e6 * price["input_per_1m"]
         + cached / 1e6 * cache_read_price
@@ -599,7 +611,6 @@ def finish_frozen(path: Path, *, trace_sha256: str, n_records: int, counters: di
 
 def _usage_of(message: Any) -> dict:
     raw = getattr(message, "usage", None) or {}
-    cached = None
     raw_data = getattr(message, "raw_data", None) or {}
     details = (raw_data.get("usage") or {}).get("prompt_tokens_details") or {}
     cached = None
