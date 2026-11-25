@@ -1,6 +1,6 @@
 # Human Dashboard
 
-> 数据截止：2026-11-25 19:24；代码基线 `39bd0ac`（本文件提交前）。M1-2 冻结为 `legacy-glm5`；M1-3 仅保留历史 BLOCKED；V2.1 已确认；M1-6 进入 DEVELOPING。证据：`docs/V2_CHANGE_REPORT.md`（`b358e7c`）、`experiments/m1-model-probe/`（`453e22c`）、`docs/EXPERIMENTS.md:597`（`39bd0ac`）。
+> 数据截止：2026-11-25 19:24；代码基线 `4012f4b`（本文件提交前）。M1-2 冻结为 `legacy-glm5`；M1-3 仅保留历史 BLOCKED；V2.1 已确认；M1-6 进入 DEVELOPING。证据：`docs/V2_CHANGE_REPORT.md`（`b358e7c`）、`experiments/m1-model-probe/`（`453e22c`）、`docs/EXPERIMENTS.md:597`（`39bd0ac`）。
 
 ## 1. 整体进度
 
