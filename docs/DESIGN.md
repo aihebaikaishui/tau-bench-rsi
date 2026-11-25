@@ -596,6 +596,19 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - 结论：**M1 规模估算用 mean $0.094/任务、p90 $0.106**；`scripts/cost_anchor.py` 保留为「不花 API 的粗估工具」，与实测对照使用，**不得**作为预算依据。
 
 
+## 5.13 Trace v2（M1-7，ADR-0018）
+
+- **形态**：additive sidecar。v1 `trace.jsonl` 与 `frozen.json` 不改；v2 记录写在 `trace_v2.jsonl`，
+  `run_meta.schema_version="m1-7/2"`，`validate_trace` 按版本分支（旧 trace 仍走 V1–V14）。
+- **七类**：`model_call` / `context` / `tool_event` / `environment` / `verification` /
+  `correction` / `evaluation`；字段表见 `trace.py:FIELD_TABLE_V2` 与 `docs/M1-7-TRACE-V2.md`。
+- **哈希**：`record_sha256 = sha256(canonical_json(record 去掉 record_sha256))`；
+  `evidence_refs=[{record_sha256, record_kind, locator}]`，只允许后向引用（E-V15）。
+- **推理正文**：只存 `reasoning_sha256`/`reasoning_chars`；出现 `reasoning`/`thinking` 等正文报 E-V16。
+- **覆盖**：每 `task_id×trial` 至少 context/model_call/environment/verification/evaluation，
+  全 run 至少 1 条 tool_event（E-V17）；`correction` 无真实事件可缺省。
+- **导出**：`scripts/export_trace_v2.py --trace … --frozen … --out …`，只读、拒绝覆盖输入。
+
 ## 6. judge 运行时覆盖（M0-3b ⑧，ADR-0008）
 
 为什么不打文件 patch：`ensure_locked()` 要求上游工作树干净（ADR-0006），「patch 登记后豁免脏树」会自己削掉门禁。上游调用点允许纯运行时替换：`src/tau2/evaluator/evaluator_nl_assertions.py:3` 按值导入常量，但 `:118`/`:121` 是调用时查模块全局，所以覆盖模块属性即生效（`tau2.config` 同名常量同步改）。

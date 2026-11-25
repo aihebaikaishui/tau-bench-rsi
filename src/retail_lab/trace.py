@@ -24,6 +24,23 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 SCHEMA_VERSION = "m0-4/1"
+TRACE_V2_SCHEMA_VERSION = "m1-7/2"
+RECORD_HASH_SPEC = "sha256-canonical-record-v1"
+V2_RECORD_KINDS = (
+    "model_call",
+    "context",
+    "tool_event",
+    "environment",
+    "verification",
+    "correction",
+    "evaluation",
+)
+DIMENSIONS = tuple(f"D{i}" for i in range(1, 10))
+VERDICTS = frozenset({"PASS", "FAIL", "UNKNOWN", "N/A"})
+CASE_LABELS = frozenset({"Good", "Bad", "Improvable", "Uncertain"})
+FORBIDDEN_REASONING_KEYS = frozenset(
+    {"reasoning", "reasoning_text", "thinking", "chain_of_thought", "scratchpad"}
+)
 HASH_SPEC = "sha256-canonical-lines-v1"
 RECORD_KINDS = (
     "run_meta",
@@ -298,6 +315,116 @@ FIELD_TABLE: dict[str, dict[str, str]] = {
     },
 }
 
+FIELD_TABLE_V2: dict[str, dict[str, str]] = {
+    "model_call": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "call_id": "str",
+        "actor": "str",
+        "model": "str",
+        "provider": "str",
+        "messages_sha256": "str",
+        "response_sha256": "str",
+        "response_content_sha256": "str?",
+        "usage": "obj?",
+        "cost_usd": "num?",
+        "latency_ms": "int?",
+        "gateway": "obj?",
+        "reasoning_sha256": "str?",
+        "reasoning_chars": "int?",
+        "context_ref": "obj?",
+        "evidence_refs": "arr",
+    },
+    "context": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "context_id": "str",
+        "system_prompt_sha256": "str?",
+        "history_sha256": "str?",
+        "retrieved_refs": "arr",
+        "skill_refs": "arr",
+        "policy_version": "str?",
+        "evidence_refs": "arr",
+    },
+    "tool_event": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "call_id": "str",
+        "tool_name": "str",
+        "candidates": "arr",
+        "selected": "str?",
+        "schema_sha256": "str?",
+        "arguments": "obj?",
+        "arguments_sha256": "str",
+        "result": "obj?",
+        "result_sha256": "str?",
+        "error": "obj?",
+        "duration_ms": "int?",
+        "evidence_refs": "arr",
+    },
+    "environment": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "environment_id": "str",
+        "phase": "str",
+        "db_sha256": "str?",
+        "db": "obj?",
+        "task_sha256": "str?",
+        "upstream_db_hash": "str?",
+        "env_sha256": "str?",
+        "evidence_refs": "arr",
+    },
+    "verification": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "verification_id": "str",
+        "object": "str",
+        "dimension": "str",
+        "verdict": "str",
+        "score": "num?",
+        "severity": "str?",
+        "confidence": "num?",
+        "note": "str?",
+        "evidence_refs": "arr",
+    },
+    "correction": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "correction_id": "str",
+        "before_sha256": "str",
+        "after_sha256": "str",
+        "reason": "str?",
+        "made_by": "str?",
+        "evidence_refs": "arr",
+    },
+    "evaluation": {
+        **_COMMON,
+        "record_sha256": "str",
+        "task_id": "str",
+        "trial": "int",
+        "case_label": "str",
+        "gate": "obj",
+        "dimensions": "obj",
+        "native": "obj",
+        "evaluator": "str?",
+        "model": "str?",
+        "created_at": "str?",
+        "evidence_refs": "arr",
+    },
+}
+
 # 枚举约束（MINOR：拼错枚举值会静默漏算 V11，故在 V3 里拦住）
 ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
     # `A`/`B`/`C`/`D` 是实验组；`M1`–`M4` 是同一件事的里程碑写法（`docs/EXPERIMENTS.md`
@@ -319,6 +446,9 @@ ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
             "schema_error",
         }
     ),
+    ("model_call", "actor"): frozenset({"agent", "user_simulator", "judge"}),
+    ("verification", "verdict"): VERDICTS,
+    ("evaluation", "case_label"): CASE_LABELS,
 }
 
 
@@ -368,9 +498,13 @@ def _loc(record: dict, index: int) -> str:
 def check_fields(record: dict, index: int) -> None:
     """V3：必填字段缺失或类型错（`null` 合法取决于该字段是否可空）。"""
     kind = record.get("record_kind")
-    if kind not in FIELD_TABLE:
+    if kind in FIELD_TABLE_V2:
+        table = FIELD_TABLE_V2
+    elif kind in FIELD_TABLE:
+        table = FIELD_TABLE
+    else:
         raise TraceValidationError("E-V3", _loc(record, index), f"未知 record_kind={kind!r}")
-    spec = FIELD_TABLE[kind]
+    spec = table[kind]
     optional = OPTIONAL_FIELDS.get(kind, frozenset())
     for field, type_spec in spec.items():
         path = f"{_loc(record, index)}.{field}"
@@ -760,8 +894,145 @@ def check_v13(records: list[dict]) -> None:
             )
 
 
+def compute_record_sha256(record: dict) -> str:
+    """单条 v2 记录的内容 hash（排除 `record_sha256` 自身）。"""
+    body = {key: value for key, value in record.items() if key != "record_sha256"}
+    return sha256_canonical(body)
+
+
+def _iter_forbidden_reasoning(obj: Any, prefix: str = "") -> Iterator[str]:
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}.{key}" if prefix else key
+            if (
+                key.lower() in FORBIDDEN_REASONING_KEYS
+                and isinstance(value, str)
+                and value.strip()
+            ):
+                yield path
+            yield from _iter_forbidden_reasoning(value, path)
+    elif isinstance(obj, list):
+        for index, value in enumerate(obj):
+            yield from _iter_forbidden_reasoning(value, f"{prefix}[{index}]")
+
+
+def _check_refs(
+    refs: Any, known: dict[str, dict], index: int, path: str
+) -> None:
+    if not isinstance(refs, list):
+        raise TraceValidationError("E-V15", path, "evidence_refs 必须是数组")
+    for ref in refs:
+        if not isinstance(ref, dict):
+            raise TraceValidationError("E-V15", path, f"引用不是 object：{ref!r}")
+        target = ref.get("record_sha256")
+        kind = ref.get("record_kind")
+        if not isinstance(target, str) or target not in known:
+            raise TraceValidationError(
+                "E-V15", path, f"引用未指向更早记录：{target!r}（只允许后向引用）"
+            )
+        if kind != known[target].get("record_kind"):
+            raise TraceValidationError(
+                "E-V15", path, f"引用 kind={kind!r} 与目标 {known[target].get('record_kind')!r} 不符"
+            )
+        locator = ref.get("locator")
+        if isinstance(locator, dict):
+            for key, value in locator.items():
+                if known[target].get(key) != value:
+                    raise TraceValidationError(
+                        "E-V15", path, f"引用 locator.{key}={value!r} 与目标记录不符"
+                    )
+
+
+def check_v15(records: list[dict]) -> None:
+    """V15：v2 记录 hash 可复算、evidence_refs 后向可解、九维条目合法、不含推理正文。"""
+    known: dict[str, dict] = {}
+    for index, record in enumerate(records):
+        kind = record.get("record_kind")
+        if kind not in V2_RECORD_KINDS:
+            continue
+        loc = _loc(record, index)
+        declared = record.get("record_sha256")
+        actual = compute_record_sha256(record)
+        if declared != actual:
+            raise TraceValidationError(
+                "E-V15", f"{loc}.record_sha256", f"重算不符：{actual}，声明 {declared}"
+            )
+        for path in _iter_forbidden_reasoning(record):
+            raise TraceValidationError("E-V16", f"{loc}.{path}", "不得写入内部推理正文，只存哈希")
+        _check_refs(record.get("evidence_refs"), known, index, f"{loc}.evidence_refs")
+        if kind == "verification":
+            dimension = record.get("dimension")
+            if dimension not in DIMENSIONS and dimension != "native":
+                raise TraceValidationError(
+                    "E-V15", f"{loc}.dimension", f"未知维度 {dimension!r}"
+                )
+        if kind == "evaluation":
+            gate = record.get("gate")
+            if not isinstance(gate, dict) or not isinstance(gate.get("hard_gate_hit"), bool):
+                raise TraceValidationError(
+                    "E-V15", f"{loc}.gate", "gate 必须是 {hard_gate_hit: bool, reasons: [...]}"
+                )
+            dimensions = record.get("dimensions")
+            if not isinstance(dimensions, dict):
+                raise TraceValidationError("E-V15", f"{loc}.dimensions", "必须是 object")
+            for name, entry in dimensions.items():
+                if name not in DIMENSIONS:
+                    raise TraceValidationError(
+                        "E-V15", f"{loc}.dimensions.{name}", f"未知维度 {name!r}"
+                    )
+                if not isinstance(entry, dict):
+                    raise TraceValidationError(
+                        "E-V15", f"{loc}.dimensions.{name}", "维度条目必须是 object"
+                    )
+                if entry.get("verdict") not in VERDICTS:
+                    raise TraceValidationError(
+                        "E-V15", f"{loc}.dimensions.{name}.verdict", f"非法判定 {entry.get('verdict')!r}"
+                    )
+                confidence = entry.get("confidence")
+                if confidence is not None and not (0.0 <= float(confidence) <= 1.0):
+                    raise TraceValidationError(
+                        "E-V15", f"{loc}.dimensions.{name}.confidence", "confidence 必须在 [0,1]"
+                    )
+                _check_refs(
+                    entry.get("evidence_refs"),
+                    known,
+                    index,
+                    f"{loc}.dimensions.{name}.evidence_refs",
+                )
+        known[declared] = record
+
+
+def check_v16(records: list[dict]) -> None:
+    """V16：每个 task×trial 至少覆盖 Context/Model Call/Environment/Verification/Evaluation。"""
+    run_meta = records[0]
+    keys = {
+        (str(task_id), trial)
+        for task_id in run_meta["task_ids"]
+        for trial in range(run_meta["num_trials"])
+    }
+    seen: dict[tuple, set[str]] = defaultdict(set)
+    has_tool = False
+    for record in records:
+        kind = record.get("record_kind")
+        if kind in V2_RECORD_KINDS:
+            seen[(str(record.get("task_id")), record.get("trial"))].add(kind)
+            if kind == "tool_event":
+                has_tool = True
+    required = {"context", "model_call", "environment", "verification", "evaluation"}
+    for key in sorted(keys):
+        missing = required - seen.get(key, set())
+        if missing:
+            raise TraceValidationError(
+                "E-V17",
+                f"task_id={key[0]} trial={key[1]}",
+                f"缺少 {sorted(missing)} 的 v2 记录",
+            )
+    if not has_tool:
+        raise TraceValidationError("E-V17", "tool_event", "整个 run 没有任何 tool_event")
+
+
 def validate_records(records: list[dict], frozen: dict | None = None) -> dict:
-    """跑 V1–V13；通过则返回摘要，违反则抛 `TraceValidationError`。"""
+    """跑 V1–V16；通过则返回摘要，违反则抛 `TraceValidationError`。"""
     if not isinstance(records, list) or not records:
         raise TraceValidationError("E-V1", "trace", "没有任何记录")
     for index, record in enumerate(records):
@@ -770,6 +1041,17 @@ def validate_records(records: list[dict], frozen: dict | None = None) -> dict:
         check_fields(record, index)
     check_v1(records)
     check_v2(records, frozen)
+    if records[0].get("schema_version") == TRACE_V2_SCHEMA_VERSION:
+        check_v15(records)
+        check_v16(records)
+        run_meta = records[0]
+        return {
+            "n_records": len(records),
+            "run_id": run_meta["run_id"],
+            "trace_sha256": run_meta["trace_sha256"],
+            "n_simulations": len(run_meta["task_ids"]) * run_meta["num_trials"],
+            "schema_version": TRACE_V2_SCHEMA_VERSION,
+        }
     check_v10(records)
     check_v4(records)
     check_v5(records)

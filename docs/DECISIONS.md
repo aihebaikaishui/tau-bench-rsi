@@ -187,3 +187,16 @@
 - 影响：旧 trace 的 `cost_usd` 不重写（不可变证据），新增 `scripts/recompute_costs.py --exp-id <id> [--pricing-file <快照>]` 零成本按新公式重算并给出差额；脚本会校验 `frozen.pricing.file_sha256`，不一致即拒绝（用 `git show <commit>:configs/pricing.yaml` 取当时快照），避免「用新价目重算旧 run」；m1-smoke-a2 用 2026-11-26.2 快照复算仍为 $0.3566796 → $0.0827106，ratio 4.3124（该 run cache_write=0）。假设待验：`prompt_tokens` 是否含 `cache_write_tokens`（本 run write=0，未实测；首次 write>0 时须与真实账单对账，公式可能在 uncached 段重复计 write）。M1-9/M1-10 预算须按新公式（含 read/write 分账）报。`pricing.yaml` 版本升至 `2026-11-26.4`，旧 frozen 快照不受影响。
 - 状态：ACCEPTED
 
+
+## ADR-0018：Trace v2 采用 sidecar + 单记录哈希，不改写 v1 与 frozen
+
+- 日期：2026-11-26（M1-7）
+- 背景：M1-7 要求 Trace 覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation，带 evidence_refs 与哈希，同时旧 trace 必须仍可读、不得覆盖 frozen。
+- 备选：① 直接把 v1 记录原地扩字段（被否：已冻结的 trace 是不可变证据，改写会让 M1-2 的 `trace_sha256` 与对账全部失效）；② 另起一套完全独立的 trace 文件与校验器（被否：重复实现 V1–V14，且消费方要写两套读取逻辑）；③ 在 v1 上新增记录类型、用 `schema_version` 分支校验、以 sidecar 落盘（采用）。
+- 决策：
+  1. `trace.py` 增加 `TRACE_V2_SCHEMA_VERSION="m1-7/2"`、`V2_RECORD_KINDS` 七类、`FIELD_TABLE_V2`、`check_v15`/`check_v16`；`validate_records` 只看 `run_meta.schema_version` 选分支，旧 trace 走原 V1–V14。
+  2. 每条 v2 记录带 `record_sha256 = sha256(canonical_json(record−record_sha256))`；`evidence_refs` 只允许指向更早记录，引用含 hash/kind/locator，不含正文。
+  3. `trace_v2.py` 提供 `TraceV2Recorder`（一次性 finish/write，保证 trace_sha 覆盖全部记录）与 `export_from_v1`；`scripts/export_trace_v2.py` 只读导出，拒绝覆盖 trace/frozen。
+  4. 内部推理只落 `reasoning_sha256`/`reasoning_chars`；出现推理正文报 E-V16。
+- 影响：v1 与 frozen 不变；v2 是新增 sidecar，frozen 不记录其哈希（如需固定，由 Evaluator 在 EXPERIMENTS 引用其 sha）。导出物中 `context.system_prompt_sha256`、`correction`、`tool_event.candidates` 可能为 null/缺省，因为 v1 没有对应可观察字段——这是「只记可观察输入输出」的直接结果，不允许从记忆或推断补值。新增校验 E-V15/E-V16/E-V17；旧 trace 的 `metrics` 与 `validate_trace` 行为不变。
+- 状态：ACCEPTED
