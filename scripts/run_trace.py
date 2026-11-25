@@ -151,27 +151,39 @@ def message_cost(
     input_tokens: int | None,
     output_tokens: int | None,
     cached_input_tokens: int | None = None,
+    cache_write_input_tokens: int | None = None,
 ) -> float | None:
     """`tokens × 价目`；缺 token 或价目 ⇒ None（**不填 0**，DESIGN §5.8）。
 
-    缓存分账（Reviewer MAJOR-2）：`input_tokens` 含 cached 部分，cached 按
-    `cache_read_per_1m` 计价，其余按 `input_per_1m`。价目未给 cache 单价时退回
-    input 全价（即上界估计，不静默当 0）。
+    input 三段分账（ADR-0017）：`input_tokens` 含 cache read 与 cache write 部分：
+        (input − cached − write) × input
+        + cached × cache_read
+        + write × cache_write
+        + output × output
+    价目未给对应 cache 单价时退回 input 全价（上界估计，不静默当 0）。
+    若 cached + write 超过 input，先保 cached，再按剩余截断 write（不让负 uncached）。
     """
     if input_tokens is None or output_tokens is None:
         return None
     price = price_of(pricing, role)
     if price is None:
         return None
+    total_input = max(int(input_tokens), 0)
     cached = 0 if cached_input_tokens is None else max(int(cached_input_tokens), 0)
-    cached = min(cached, int(input_tokens))
-    uncached = int(input_tokens) - cached
-    cache_price = price.get("cache_read_per_1m")
-    if cache_price is None:
-        cache_price = price["input_per_1m"]
+    cached = min(cached, total_input)
+    write = 0 if cache_write_input_tokens is None else max(int(cache_write_input_tokens), 0)
+    write = min(write, total_input - cached)
+    uncached = total_input - cached - write
+    cache_read_price = price.get("cache_read_per_1m")
+    if cache_read_price is None:
+        cache_read_price = price["input_per_1m"]
+    cache_write_price = price.get("cache_write_per_1m")
+    if cache_write_price is None:
+        cache_write_price = price["input_per_1m"]
     return (
         uncached / 1e6 * price["input_per_1m"]
-        + cached / 1e6 * cache_price
+        + cached / 1e6 * cache_read_price
+        + write / 1e6 * cache_write_price
         + output_tokens / 1e6 * price["output_per_1m"]
     )
 
@@ -590,12 +602,16 @@ def _usage_of(message: Any) -> dict:
     cached = None
     raw_data = getattr(message, "raw_data", None) or {}
     details = (raw_data.get("usage") or {}).get("prompt_tokens_details") or {}
+    cached = None
+    cache_write = None
     if isinstance(details, dict):
         cached = details.get("cached_tokens")
+        cache_write = details.get("cache_write_tokens")
     return {
         "input_tokens": raw.get("prompt_tokens"),
         "output_tokens": raw.get("completion_tokens"),
         "cached_input_tokens": cached,
+        "cache_write_input_tokens": cache_write,
     }
 
 
@@ -668,6 +684,7 @@ def message_records(
                 usage["input_tokens"],
                 usage["output_tokens"],
                 usage["cached_input_tokens"],
+                usage["cache_write_input_tokens"],
             )
         gateway = None
         # Reviewer m01235：任务开场的 user 消息是静态注入、没有模型调用，不能消费
@@ -717,7 +734,12 @@ def judge_call_records(
         input_tokens = call.get("prompt_tokens")
         output_tokens = call.get("completion_tokens")
         cost = message_cost(
-            pricing, "judge", input_tokens, output_tokens, call.get("cached_tokens")
+            pricing,
+            "judge",
+            input_tokens,
+            output_tokens,
+            call.get("cached_tokens"),
+            call.get("cache_write_tokens"),
         )
         records.append(
             {
@@ -736,6 +758,7 @@ def judge_call_records(
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "cached_input_tokens": call.get("cached_tokens"),
+                "cache_write_input_tokens": call.get("cache_write_tokens"),
                 "cost_usd": cost,
                 "upstream_cost_usd": call.get("upstream_cost_usd"),
                 "price_table_version": pricing["version"] if cost is not None else None,
@@ -1620,9 +1643,14 @@ def _accumulate(
     for role, actor in (("agent", "agent"), ("user_simulator", "user_simulator")):
         usage = [m["usage"] for m in messages if m["actor"] == actor and m["usage"]]
         if usage:
-            agg = tokens_by_role[role] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0}
+            agg = tokens_by_role[role] or {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cached_input_tokens": 0,
+                "cache_write_input_tokens": 0,
+            }
             for item in usage:
-                for key in ("input_tokens", "output_tokens", "cached_input_tokens"):
+                for key in ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"):
                     if item.get(key) is not None:
                         agg[key] = (agg[key] or 0) + item[key]
             tokens_by_role[role] = agg
@@ -1630,9 +1658,14 @@ def _accumulate(
         if costs:
             costs_by_role[role] = (costs_by_role[role] or 0.0) + sum(costs)
     if calls:
-        agg = tokens_by_role["judge"] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0}
+        agg = tokens_by_role["judge"] or {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+        }
         for call in calls:
-            for key in ("input_tokens", "output_tokens", "cached_input_tokens"):
+            for key in ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"):
                 if call.get(key) is not None:
                     agg[key] = (agg[key] or 0) + call[key]
         tokens_by_role["judge"] = agg

@@ -179,11 +179,11 @@
 - 背景：Reviewer 指出 ① `message_cost` 只按 input/output 计价，`m1-smoke-a2` 的 agent input 106,926、cached 101,470，trace 记 $0.3567，按官方缓存价重算是 $0.0827（4.31× 高估），预算门禁会被计价口径误触发；② `judge_call.gateway` 与 user_simulator 的 6 条真实消息 `gateway` 全为 null；③ judge frozen `max_tokens` 为 null。
 - 调查：`litellm/llms/anthropic/common_utils.py:661-666` 的 `process_anthropic_headers` 把响应头改名为 `llm_provider-<name>`，而 OpenAI 兼容路由保留原名；`_gateway_headers` 只查原名，所以 `/v1/messages` 路由（user/judge）全部丢头——不是网关没发头（`kare_ai/llm_gateway.py:538` 对 `/v1/messages` 也设了 `x-kare-*`）。
 - 决策：
-  1. `message_cost(pricing, role, input, output, cached_input_tokens=None)` 按 `(input-cached)×input_per_1m + cached×cache_read_per_1m + output×output_per_1m` 计算；cached 缺失/超过 input 时按 0/截断处理，模型无 `cache_read_per_1m` 时 cached 退回 input 全价（上界，不静默当 0）。`price_of()` 保留 cache 单价字段；`pricing.yaml` 升 `2026-11-26.3`（只改公式说明与版本，单价数值未变）。
+  1. `message_cost(pricing, role, input, output, cached_input_tokens=None, cache_write_input_tokens=None)` 把 input 拆三段：`(input-cached-write)×input_per_1m + cached×cache_read_per_1m + write×cache_write_per_1m + output×output_per_1m`；cached+write 超过 input 时先保 cached、write 按剩余截断（不允许负 uncached）；对应 cache 单价缺失时该项退回 input 全价（上界，不静默当 0）。`_usage_of`/`judge._record_call` 从 `usage.prompt_tokens_details` 同时取 `cached_tokens` 与 `cache_write_tokens`。`price_of()` 保留两个 cache 单价字段；`pricing.yaml` 升 `2026-11-26.4`（公式说明与版本；单价数值未变）。
   2. `_gateway_headers()`（run_trace/judge/gateway_probe）同时接受原名与 `llm_provider-` 前缀；`judge` 仍保留 `set_gateway_lookup()` 兜底。
   3. judge 新增 `--judge-max-tokens`；传入时写进 `judge args`，frozen 记 `max_tokens` + `max_tokens_source="cli:--judge-max-tokens"`；不传仍记 `provider_default`（不猜值）。`judge_call` 记录 `max_tokens`。
   4. 结构化探针 artifact 增加 `request`（完整请求体，不含 key）与 `schema`/`schema_name`，`request_sha256` 可由 artifact 复算。
 - 备选：① 继续按 input 全价记、把差额留给对账（被否：预算门禁与成本表都会错，且 4.31× 不是小误差）；② 在网关侧给 Anthropic 路由复制一份原名头（被否：属 Kare 代码、且 LiteLLM 改名行为是客户端问题）；③ 用上游默认 max_tokens 并只记 null（被否：验收要求可核查的 max_tokens；显式上限对 judge 短判定无实质影响，但须在 frozen 标来源）。
-- 影响：旧 trace 的 `cost_usd` 不重写（不可变证据），新增 `scripts/recompute_costs.py --exp-id <id>` 零成本按新公式重算并给出差额（m1-smoke-a2：$0.3566796 → $0.0827106，ratio 4.3124）；M1-9/M1-10 预算须按新公式（含缓存分账）报；`pricing.yaml` 版本升至 `2026-11-26.3`，旧 frozen 快照不受影响。
+- 影响：旧 trace 的 `cost_usd` 不重写（不可变证据），新增 `scripts/recompute_costs.py --exp-id <id> [--pricing-file <快照>]` 零成本按新公式重算并给出差额；脚本会校验 `frozen.pricing.file_sha256`，不一致即拒绝（用 `git show <commit>:configs/pricing.yaml` 取当时快照），避免「用新价目重算旧 run」；m1-smoke-a2 用 2026-11-26.2 快照复算仍为 $0.3566796 → $0.0827106，ratio 4.3124（该 run cache_write=0）。M1-9/M1-10 预算须按新公式（含 read/write 分账）报。`pricing.yaml` 版本升至 `2026-11-26.4`，旧 frozen 快照不受影响。
 - 状态：ACCEPTED
 

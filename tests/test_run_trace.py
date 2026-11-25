@@ -158,7 +158,7 @@ def test_kimi_prices_match_aws_model_cards(rt, pricing):
     k31 = pricing["models"]["global.moonshotai.kimi-k3.1"]
     assert (k31["input_per_1m"], k31["output_per_1m"]) == (4.00, 20.00)
     assert (k31["cache_read_per_1m"], k31["cache_write_per_1m"]) == (0.20, 5.00)
-    assert pricing["version"] == "2026-11-26.3"
+    assert pricing["version"] == "2026-11-26.4"
 
 
 def test_missing_tokens_gives_none_not_zero(rt, pricing):
@@ -185,7 +185,11 @@ def test_message_records_map_roles_and_costs(rt, pricing):
             tool_calls=[_call()],
             usage={"prompt_tokens": 100, "completion_tokens": 20},
             cost=0.11,
-            raw_data={"usage": {"prompt_tokens_details": {"cached_tokens": 64}}},
+            raw_data={
+                "usage": {
+                    "prompt_tokens_details": {"cached_tokens": 64, "cache_write_tokens": 12}
+                }
+            },
         ),
         _message(
             "tool",
@@ -204,6 +208,7 @@ def test_message_records_map_roles_and_costs(rt, pricing):
         {"id": "call_1", "name": "get_order_details", "arguments": None, "requestor": "assistant"}
     ]
     assert records[1]["usage"]["cached_input_tokens"] == 64
+    assert records[1]["usage"]["cache_write_input_tokens"] == 12
     assert records[1]["upstream_cost_usd"] == 0.11
     assert records[1]["price_table_version"] == pricing["version"]
     assert records[2]["tool_call_id"] == "call_1"
@@ -1360,7 +1365,15 @@ def test_judge_record_call_uses_gateway_lookup(rt):
     judge_mod.set_gateway_lookup(lambda: {"x-kare-wire-sha256": "j1"})
     try:
         reply = SimpleNamespace(
-            raw_data={"model": "zai.glm-5"},
+            raw_data={
+                "model": "zai.glm-5",
+                "usage": {
+                    "prompt_tokens_details": {
+                        "cached_tokens": 2,
+                        "cache_write_tokens": 1,
+                    }
+                },
+            },
             usage={"prompt_tokens": 3, "completion_tokens": 1},
             cost=None,
             generation_time_seconds=None,
@@ -1370,9 +1383,29 @@ def test_judge_record_call_uses_gateway_lookup(rt):
             {"model": "anthropic/zai.glm-5", "messages": [], "call_name": "nl_assertions"},
             reply,
         )
-        assert judge_mod.judge_calls()[-1]["gateway"] == {"x-kare-wire-sha256": "j1"}
+        call = judge_mod.judge_calls()[-1]
+        assert call["gateway"] == {"x-kare-wire-sha256": "j1"}
+        assert call["cached_tokens"] == 2
+        assert call["cache_write_tokens"] == 1
     finally:
         judge_mod.set_gateway_lookup(None)
+
+
+def test_message_cost_accounts_cache_write_tokens(rt, pricing):
+    # agent=K3：1000 input 中 200 cache read、300 cache write、500 uncached
+    expected = (
+        500 / 1e6 * 3.00 + 200 / 1e6 * 0.30 + 300 / 1e6 * 3.75 + 10 / 1e6 * 15.00
+    )
+    assert rt.message_cost(pricing, "agent", 1000, 10, 200, 300) == pytest.approx(expected)
+    # cached + write 超过 input：先保 cached，write 截断，uncached 不为负
+    expected_clamped = 700 / 1e6 * 0.30 + 300 / 1e6 * 3.75 + 1 / 1e6 * 15.00
+    assert rt.message_cost(pricing, "agent", 1000, 1, 700, 500) == pytest.approx(
+        expected_clamped
+    )
+    # 无 cache_write 单价时退回 input 全价（上界）
+    assert rt.message_cost(pricing, "judge", 1000, 1, 0, 300) == pytest.approx(
+        700 / 1e6 * 1.00 + 300 / 1e6 * 1.00 + 1 / 1e6 * 3.20
+    )
 
 
 def test_message_cost_accounts_cached_tokens_at_cache_read_price(rt, pricing):

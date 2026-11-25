@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import sys
@@ -30,6 +31,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exp-id", required=True, help="experiments/<exp-id>/")
     parser.add_argument("--out", help="可选：把重算汇总写成 JSON")
+    parser.add_argument(
+        "--pricing-file",
+        type=Path,
+        help="与 frozen pricing.file_sha256 匹配的价目快照；默认 configs/pricing.yaml",
+    )
     args = parser.parse_args()
 
     rt = _load_run_trace()
@@ -39,9 +45,19 @@ def main() -> int:
     frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
     snap = frozen["frozen"]
     trace_pricing = snap["pricing"]
-    # frozen 只存价目版本/文件哈希，不存整表；用当前 configs/pricing.yaml 重算。
-    # 只有单价数值变化才会影响结果（版本号变化本身不改变数值）。
-    pricing = rt.load_pricing()
+    # frozen 只存价目版本/文件哈希，不存整表；必须用与 file_sha256 一致的那份价目，
+    # 否则重算结果无法声称与当时口径一致（Reviewer MINOR-1）。
+    pricing_path = args.pricing_file or rt.PRICING_PATH
+    current_sha = hashlib.sha256(pricing_path.read_bytes()).hexdigest()
+    frozen_sha = trace_pricing.get("file_sha256")
+    if frozen_sha and current_sha != frozen_sha:
+        raise SystemExit(
+            "价目文件与 frozen 不一致，拒绝重算：\n"
+            f"  frozen version={trace_pricing.get('version')} sha256={frozen_sha}\n"
+            f"  used     {pricing_path} sha256={current_sha}\n"
+            "  请用 --pricing-file 指向与 frozen 一致的快照（例如 git show <commit>:configs/pricing.yaml）。"
+        )
+    pricing = rt.load_pricing(pricing_path)
     records = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines() if line]
 
     role_of = {"agent": "agent", "user_simulator": "user_simulator"}
@@ -61,6 +77,7 @@ def main() -> int:
                 usage.get("input_tokens"),
                 usage.get("output_tokens"),
                 usage.get("cached_input_tokens"),
+                usage.get("cache_write_input_tokens"),
             )
             old = record.get("cost_usd")
         elif record.get("record_kind") == "judge_call":
@@ -71,6 +88,7 @@ def main() -> int:
                 record.get("input_tokens"),
                 record.get("output_tokens"),
                 record.get("cached_input_tokens"),
+                record.get("cache_write_input_tokens"),
             )
             old = record.get("cost_usd")
         if role is None or old is None or new is None:
@@ -83,6 +101,9 @@ def main() -> int:
     summary = {
         "exp_id": args.exp_id,
         "trace_pricing_version": trace_pricing.get("version"),
+        "trace_pricing_sha256": frozen_sha,
+        "pricing_file_used": str(pricing_path),
+        "pricing_sha256_match": (not frozen_sha) or current_sha == frozen_sha,
         "pricing_version_used": pricing.get("version"),
         "records_scanned": len(records),
         "records_changed": changed,

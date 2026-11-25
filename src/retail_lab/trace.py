@@ -217,12 +217,14 @@ FIELD_TABLE: dict[str, dict[str, str]] = {
         "input_tokens": "int?",
         "output_tokens": "int?",
         "cached_input_tokens": "int?",
+        "cache_write_input_tokens": "int?",
         "cost_usd": "num?",
         "upstream_cost_usd": "num?",
         "price_table_version": "str?",
         "latency_ms": "int?",
         "provider_request_id": "str?",  # 可选
         "response_sha256": "str?",
+        "gateway": "obj?",
     },
     "assertion_eval": {
         **_COMMON,
@@ -323,7 +325,9 @@ ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
 # 表格里标「否」（可选）的字段：缺失合法，存在则按类型校验。
 OPTIONAL_FIELDS: dict[str, frozenset[str]] = {
     "message": frozenset({"usage_raw"}),
-    "judge_call": frozenset({"provider_request_id"}),
+    "judge_call": frozenset(
+        {"provider_request_id", "cache_write_input_tokens", "gateway"}
+    ),
 }
 
 

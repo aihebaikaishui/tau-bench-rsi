@@ -198,6 +198,11 @@ def _record_call(kwargs: dict, reply) -> None:
     """记下一次 judge 调用的实际路由与用量（不含密钥）。"""
     raw = getattr(reply, "raw_data", None) or {}
     usage = getattr(reply, "usage", None) or {}
+    details = (raw.get("usage") or {}).get("prompt_tokens_details") or {}
+    cached_tokens = details.get("cached_tokens") if isinstance(details, dict) else None
+    cache_write_tokens = (
+        details.get("cache_write_tokens") if isinstance(details, dict) else None
+    )
     messages = kwargs.get("messages") or []
     gateway = _gateway_headers(reply)
     if gateway is None and _gateway_lookup is not None:
@@ -212,6 +217,8 @@ def _record_call(kwargs: dict, reply) -> None:
             "response_model": raw.get("model"),
             "prompt_tokens": usage.get("prompt_tokens"),
             "completion_tokens": usage.get("completion_tokens"),
+            "cached_tokens": cached_tokens,
+            "cache_write_tokens": cache_write_tokens,
             "temperature": kwargs.get("temperature"),
             "reasoning_effort": kwargs.get("reasoning_effort"),
             "max_tokens": kwargs.get("max_tokens"),
