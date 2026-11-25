@@ -1504,3 +1504,26 @@ M1-6 仍 DEVELOPING；MAJOR 未关闭前不能置 DONE，M1-9 预算不提交。
 ### 结论
 
 0 BLOCKER / 0 MAJOR，**放行**最后 1 条 task 3 smoke（$0.36，已包含在 $60 目标内，不重试）。跑完请交：user 4/4、judge 1/1 的 wire 头，以及 agent 仍 9/9 的对照；task 3 reward=0 如仍是 judge 语义误判，按 M1-4 校准问题记录，不作为 M1-6 路由失败。3 个 MINOR 建议在 M1-6 置 DONE 前至少修 1（uninstall 恢复），另两条可随 M1-7 补。
+
+## M1-6 复核 11（m1-smoke-a4，2026-11-26）— smoke ④ 闭环；M1-6 仍待 3 MINOR
+
+独立核验对象：`experiments/m1-smoke-a4/{trace.jsonl,frozen.json}`、`docs/EXPERIMENTS.md` 新增节、`7106c60`。未跑付费；只读 trace/frozen 并复算。
+
+### 已验证
+
+- `retail_lab.trace --frozen` rc=0：34 records、run_id `20261125T234330Z-m1-smoke-a4-9fd47fe8`、trace_sha256 `90bbb54e8e4bf7ef5ce401f72c5070e103d097dd43c7f08b86e6f721f99936e3`；`frozen_sha256` 重算 `768c92fd…c2cab`，与 run_meta 一致；`project_dirty=false`。
+- gateway 覆盖：agent 11/11 模型消息带 `x-kare-model`/`x-kare-reasoning-effort`/`x-kare-wire-sha256`；user_simulator 6/6 真实消息带 `x-kare-wire-sha256`；`judge_call.gateway` 1/1 带 `x-kare-wire-sha256`，judge `max_tokens=1024`。另有 1 条静态 assistant 问候无 gateway 属预期；10 条 tool 消息无模型调用。
+- frozen：agent `max_tokens=4096`（cli）、user `1024`（cli）、judge `1024`（cli:--judge-max-tokens）；三者 `region=us-west-2`、model/provider 正确；`pricing=2026-11-26.4`，`pricing.file_sha256` 与 `configs/pricing.yaml` 实测一致；`tasks.task_ids=[3]`、`split=dev`。
+- 成本复算：agent input 77,366 / cached 67,522 / output 1,712、cache_write 0 → `$0.0754686`；user `$0.0097288`、judge `$0.0057352`；合计 `$0.0909326` < `$0.36`，未触发 cap；三段相加与 metrics 一致。
+- reward：DB=1.0、NL=1.0、reward=1.0；`assertion_eval[0].met=true`；日志/产物中未出现 `KARE_GATEWAY_KEY`、`Bearer `、`sk-`、`authorization`。
+- 结构化输出证据仍在 `experiments/m1-model-probe/structured_output.json`：`response_format=json_schema`、`strict=true`、`parsed.valid=true`、wire `8487e6a7…`、成本 $0.000819；该探针与 smoke 是两条证据，均未使用 Test。
+
+### MINOR（沿用 + 新增）
+
+1. 复核 10 的 3 个 MINOR 仍未修：`uninstall()` 未恢复 `AnthropicConfig.transform_response`；judge 新测试直接传 `ModelResponse`（真实路径是 `AssistantMessage`）；补头只在 `_response_headers` 全空时生效。Dev 已承诺 smoke 后修，M1-6 置 DONE 前至少修 uninstall 并复审。
+2. `frozen.budget.approved_at=2026-11-26T07:45:00+08:00`，晚于 `created_at`（07:43:30）和 `finish.finished_at`（07:44:14）；真实审批在群聊早于 run，但 frozen 记录自相矛盾。建议记真实审批时间或 `approved_date_only`，不要用运行后的合成值。
+3. `frozen.code.project_commit=be890e7`，而 Chief 要求本次 frozen 保持 `4f4702f`；两者代码相同（`be890e7` 只多 `docs/REVIEW.md`），但口径不一致。建议在 EXPERIMENTS 说明“be890e7 含同代码”、或重跑时固定 4f4702f；不重跑不影响本次 trace 的可复算性。
+
+### 结论
+
+smoke-a4 通过，M1-6 ④（多轮/工具/结构化/usage/cache 取证）与 ⑧（judge/user wire、judge max_tokens）闭环；M1-6 **仍不能置 DONE**：等 Dev 修完 3 个 MINOR 并复审后再判整体。无需重跑 smoke。
