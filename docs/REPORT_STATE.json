@@ -2,13 +2,13 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-25T12:44:20+08:00",
-    "kind": "M1-2 DONE、M1-3 档③开跑批准后的状态更新",
-    "git_commit": "c5e2b1b",
-    "data_cutoff": "2026-11-25T12:44:20+08:00",
+    "delivered_at": "2026-11-25T18:06:00+08:00",
+    "kind": "V2 变更影响分析：四份评审 + V2_CHANGE_REPORT；M1-3 仍 BLOCKED",
+    "git_commit": "b358e7c",
+    "data_cutoff": "2026-11-25T18:04:48+08:00",
     "milestones": {
       "M0": "ACCEPTED",
-      "M1": "进行中"
+      "M1": "V2 变更待确认"
     },
     "tasks": {
       "M0-1": "DONE",
@@ -24,25 +24,26 @@
       "M1-0": "DONE",
       "M1-1": "DONE",
       "M1-2": "DONE",
-      "M1-3": "DEVELOPING",
+      "M1-3": "BLOCKED",
       "M1-4": "DRAFT",
       "M1-5": "DRAFT"
     },
     "counts": {
       "total": 16,
       "done": 12,
-      "in_progress": 1,
-      "blocked_or_deferred": 1,
+      "in_progress": 0,
+      "blocked_or_deferred": 2,
       "draft": 2
     },
     "open_items": [
-      "M1-3 档①/② 已完成且差异 0；档③ judge 重评已获 Chief 批准，硬上限 $0.54≈¥3.92，开跑前补 apply_judge_override 到 GLM-5",
-      "M1-4/M1-5 待 M1-3 完成后启动",
-      "Q7 消融范围：Evaluator 建议 12 配置全进报告，confirmatory 约 $232.78≈¥1688，超出 M1 预算，需用户另行批准",
+      "V2 变更待用户拍板：版本名 V2.1/V3、旧基线 legacy 定位、网关扩展路线、≤$2 wire 探针+5 条 smoke、D7 适用组别、Q7 是否保留 12 组",
+      "M1-3 档③仍 BLOCKED：缺 KARE_GATEWAY_KEY，8787 网关 401；0 判定/$0，不标 DONE",
+      "M1-6…M1-10 待 PM 以 DRAFT 写入 TASKS/Dashboard/PLAN_CHANGES",
+      "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
+      "Q7 范围 12 配置保留，confirmatory 约 $232.78 未批、本轮不启动",
       "M0-2 DSH 能力未实测：NO-GO 后置，C/D 组前最迟 M2-1 重新决策",
-      "R15 Tier② 缓存键：M1-3 档② 已复算 cache_missing=0，待 Reviewer 复核",
-      "Q16 task46 上游金标算术偏差：按数据问题登记，不改 reward"
+      "D7 适用组别冲突：PM 写 A/C→N/A，Evaluator 写 A/B→N/A，M1-8 前必须统一"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；M1 预算总上限 ≤$21≈¥152，M1-2 实际 $14.9218，M1-3 ③ 上限 $0.54≈¥3.92。"
+    "notes": "任务状态以 docs/TASKS.md 为准；本轮 0 次付费调用；旧 M1 ≤$21 与 M1-3 ≤$0.54 不自动继承到 V2 新栈。"
   }
 }
