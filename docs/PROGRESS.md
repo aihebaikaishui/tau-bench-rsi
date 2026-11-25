@@ -556,3 +556,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 落档：`1cb54c7` 启动报告 v3 记 M0=ACCEPTED、M0-8 DONE、M0-2 后置；PM 同步 `docs/TASKS.md`（M0 ACCEPTED 行、M0-8 DONE、M0-2 用户接受后置、M1-2 DEVELOPING、M1-3③ 预算已批）、`docs/QA.md` Q1、`docs/PLAN_CHANGES.md` PC-004、`docs/RISKS.md` R4/R12、`docs/DASHBOARD.md`、本节。
 - 当前任务计数：M0 9/10 DONE（M0-2 唯一后置）；M1 2/6 DONE（M1-0、M1-1），M1-2 DEVELOPING，M1-3/M1-4/M1-5 DRAFT；合计 11/16。
 - 下一步：M1-2 由 Dev 跑 A 组 150 条并逐条校验；M1-3、M1-4 由 Evaluator 接续；M1-5 由 Reviewer 审核。M1-2 未产出前不写效果结论。
+
+## 2026-11-25 M1-2 跑完，进入独立复核（PM）
+
+- Dev 报 `m1-A-001` 已跑完：150/150 scored、0 error、0 infra；TSR **76.67%（115/150）**；分 trial 80.0% / 68.0% / 82.0%（各 n=50）；三次全过 30/50；成本 **$14.92（≈¥108.2）**，未超 $18.4；`validate_trace --frozen` 返回 `OK: 1 run, 4594 records`。
+- 证据（Dev 报，待复算）：`experiments/m1-A-001/trace.jsonl` 4594 records、`frozen.json`；trace_sha256=`a9220740…a8381`、frozen_sha256=`f2f7f009…12f1`、run_id=`20261125T004340Z-m1-A-001-28cf4ae3`；frozen 记 project_commit=`ded5314`、upstream=`768f3d8`、pricing=`2026-11-24.1`、workers=0。产物当前在 Git 工作树，尚未提交。
+- 状态：`docs/TASKS.md` M1-2 由 DEVELOPING → **REVIEW**，不得直接记 DONE。待 Reviewer 抽查 frozen 一致性与失败轨迹（重点 18/36/59/74/105）、Evaluator 复核 TSR/分 trial/三次全过/成本/哈希并落 `docs/EXPERIMENTS.md`；复核通过后才转 DONE，再开 M1-3。
+- Dashboard 同步为“M1-2 复核中”；`REPORT_STATE` 按既定分工由 Chief 更新。
