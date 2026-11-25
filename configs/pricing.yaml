@@ -16,7 +16,7 @@
 # 新增 Kimi K3 / K3.1 的 Global CRIS 官方价（含 cache 单价字段；当前 formula
 # 仍按 input 单价计全部输入 token，属上界估计，缓存分账未接入前不得声称已折扣）。
 
-version: "2026-11-26.1"
+version: "2026-11-26.2"
 effective_date: "2026-11-26"
 currency: USD
 unit: per_1m_tokens
@@ -85,8 +85,10 @@ models:
 
 # 角色 → 模型映射；换模型必须同时改这里并升 version
 roles:
+  # 2026-11-26.2：与 M1-6/V2 三角色配置对齐——agent=Kimi K3，user/judge 保持 GLM-5。
+  # 换 judge 到 K3.1 时必须同步改这里并再升 version，否则 run 会被 fail-closed 拒绝。
   agent:
-    model: zai.glm-5
+    model: "global.moonshotai.kimi-k3"
   user_simulator:
     model: zai.glm-5
   judge:

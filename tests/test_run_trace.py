@@ -92,11 +92,11 @@ def _task(assertions):
 
 
 def test_pricing_cost_is_tokens_times_frozen_price(rt, pricing):
-    # zai.glm-5: 1.00 / 3.20 USD per 1M tokens
-    assert rt.message_cost(pricing, "agent", 1_000_000, 0) == pytest.approx(1.0)
+    # agent=Kimi K3: 3.00 / 15.00；judge=zai.glm-5: 1.00 / 3.20（USD per 1M tokens）
+    assert rt.message_cost(pricing, "agent", 1_000_000, 0) == pytest.approx(3.0)
     assert rt.message_cost(pricing, "judge", 0, 1_000_000) == pytest.approx(3.2)
     assert rt.message_cost(pricing, "agent", 257, 105) == pytest.approx(
-        257 / 1e6 * 1.00 + 105 / 1e6 * 3.20
+        257 / 1e6 * 3.00 + 105 / 1e6 * 15.00
     )
 
 
@@ -106,11 +106,12 @@ def test_pricing_model_id_strips_provider_prefix(rt):
     assert rt._model_id_for_pricing("zai.glm-5") == "zai.glm-5"
 
 
-def test_pricing_coverage_accepts_configured_roles(rt, pricing):
+def test_m1_6_tri_role_config_passes_guard(rt, pricing):
+    """M1-6 实际配置：agent=K3、user/judge=GLM-5，必须能通过 fail-closed。"""
     rt.enforce_pricing_coverage(
         pricing,
         {
-            "agent": "anthropic/zai.glm-5",
+            "agent": "openai/global.moonshotai.kimi-k3",
             "user_simulator": "anthropic/zai.glm-5",
             "judge": "anthropic/zai.glm-5",
         },
@@ -118,26 +119,25 @@ def test_pricing_coverage_accepts_configured_roles(rt, pricing):
 
 
 def test_pricing_coverage_rejects_actual_model_mismatch(rt, pricing):
-    """ADR-0015：K3 实际模型 + roles 仍映射 GLM-5 时必须拒跑，不得静默按 GLM 记账。"""
+    """ADR-0015：实际模型与 roles 映射不一致时必须拒跑，不得静默按别家单价记账。"""
     with pytest.raises(SystemExit) as exc:
         rt.enforce_pricing_coverage(
             pricing,
             {
-                "agent": "openai/global.moonshotai.kimi-k3",
+                "agent": "anthropic/zai.glm-5",
                 "user_simulator": "anthropic/zai.glm-5",
                 "judge": "anthropic/zai.glm-5",
             },
         )
     message = str(exc.value)
     assert "roles.agent.model" in message
-    assert "实际模型 global.moonshotai.kimi-k3" in message
+    assert "实际模型 zai.glm-5" in message
 
 
 def test_pricing_coverage_rejects_missing_model_entry(rt, pricing):
     import copy
 
     broken = copy.deepcopy(pricing)
-    broken["roles"]["agent"]["model"] = "global.moonshotai.kimi-k3"
     del broken["models"]["global.moonshotai.kimi-k3"]
     with pytest.raises(SystemExit, match="models 中缺 input_per_1m/output_per_1m"):
         rt.enforce_pricing_coverage(
@@ -158,7 +158,7 @@ def test_kimi_prices_match_aws_model_cards(rt, pricing):
     k31 = pricing["models"]["global.moonshotai.kimi-k3.1"]
     assert (k31["input_per_1m"], k31["output_per_1m"]) == (4.00, 20.00)
     assert (k31["cache_read_per_1m"], k31["cache_write_per_1m"]) == (0.20, 5.00)
-    assert pricing["version"] == "2026-11-26.1"
+    assert pricing["version"] == "2026-11-26.2"
 
 
 def test_missing_tokens_gives_none_not_zero(rt, pricing):
@@ -240,7 +240,7 @@ def test_reward_record_uses_upstream_reward_and_sums_costs(rt, pricing):
     assert reward["evaluated"] is True
     assert reward["reward"] == 0.75
     assert reward["nl_assertion_count"] == 0
-    assert reward["agent_cost_usd"] == pytest.approx(100 / 1e6 * 1.0 + 20 / 1e6 * 3.2)
+    assert reward["agent_cost_usd"] == pytest.approx(100 / 1e6 * 3.0 + 20 / 1e6 * 15.0)
     assert reward["upstream_agent_cost_usd"] == 0.11
     assert reward["termination_reason"] == "agent_stop"
 
