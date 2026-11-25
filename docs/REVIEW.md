@@ -1409,3 +1409,29 @@ calls = [agent(GLM), user(GLM)]
 ### 结论
 
 M1-6 保持 **DEVELOPING**，不通过。先修 judge gateway 捕获与成本缓存计价，用零成本假网关证明 judge 头能落盘，再由 Chief 批余量重跑一条 smoke；M1-9 不提交。
+
+## M1-6 复核 7（de8d4e0，2026-11-26）— 不通过（0 BLOCKER / 1 MAJOR / 2 MINOR）
+
+审核对象：`de8d4e0`（judge 头、`--judge-max-tokens`、缓存计价、结构化请求证据）、`experiments/m1-model-probe/structured_output_request.json`（`d29e7a3`）。未跑付费模型；`pytest` 全量 rc=0，`recompute_costs.py --exp-id m1-smoke-a2` 输出与独立重算一致。
+
+### 已验证通过
+
+- `judge._gateway_headers` 同时接受原名与 `llm_provider-` 前缀；`set_gateway_lookup(lambda: capture.last_gateway)` 已在 `run_trace` 注入，`judge_call` 有 fallback。单测 `test_judge_record_call_uses_gateway_lookup`、`test_gateway_headers_accept_anthropic_llm_provider_prefix` 通过。
+- `--judge-max-tokens 1024` 会进 `judge args`，`build_frozen` 写 `max_tokens=1024` + `max_tokens_source=cli:--judge-max-tokens`；`judge_call_records` 也带 `max_tokens`，单测通过。
+- 结构化证据 `structured_output_request.json` 含完整 `request`（`response_format=json_schema`、`strict=true`、`allowed_openai_params`）与 `schema`；`request_sha256=a0538969…` 与真实产物一致，无 key。
+- `message_cost` 对 `cached_input_tokens` 按 `cache_read_per_1m` 分账；`m1-smoke-a2` 旧 `$0.3566796` → 新 `$0.0827106`、ratio `4.3124`，与独立重算完全一致。
+- `--subset dev` 已写入 `docs/M1-6-OPENAI-ROUTE.md` 与 `docs/EXPERIMENTS.md`；`retail_50` 旧命令已清。
+
+### MAJOR
+
+1. **`cache_write_tokens` 仍未计价，验收 ⑦ 的“cache read/write”只做了一半。** K3 的 `usage_raw.prompt_tokens_details` 同时含 `cached_tokens` 与 `cache_write_tokens`（本 run 的样本可见该字段）；但 `_usage_of` 只取 `cached_tokens`，`message_cost` 也没有 `cache_write_input_tokens` 参数，`pricing.yaml` 的 `cache_write_per_1m`（K3 `$3.75`）从未被使用。本 run 全部 `cache_write_tokens=0`，所以 `$0.0827106` 对这条 trace 是正确的；但冷缓存一旦产生写 token，当前公式会把它按 input `$3.00` 计，低于官方 write `$3.75`，预算上界与 M1-9/M1-10 成本都会低估。TASKS:111 ⑦ 明确要求 read/write，两条对账脚本也只覆盖 read。
+   - 修复：`_usage_of` 增加 `cache_write_tokens`；`message_cost` 增加 `cache_write_input_tokens`，按 `(input - cached - write)×input + cached×cache_read + write×cache_write + output×output`，并对 `cached+write > input` 截断/拒绝；`recompute_costs` 与单测覆盖非零 write。
+
+### MINOR
+
+1. `scripts/recompute_costs.py` 用当前 `configs/pricing.yaml` 重算，未校验 `frozen.pricing.file_sha256`，也不在版本不一致时失败；本次数值相同所以结果对，但换成价后旧 trace 会静默算错。建议校验版本+file sha，或按 frozen 版本取价。
+2. `judge_call_records` 传 `call.get("cached_tokens")`，但 `judge._record_call` 从不写 `cached_tokens`，所以 judge 侧 cache 永远 null；本 run judge 无缓存，不影响，但字段名与上游 usage 不一致，建议统一为 `cached_tokens` 并补测试。
+
+### 结论
+
+M1-6 仍 **DEVELOPING**。本次不授权 smoke；先补 `cache_write_tokens` 的计价与单测（本 run 已证 write=0，不需要重跑付费）。修完我立即复审，通过后再放行那 1 条 task 3。
