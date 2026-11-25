@@ -373,6 +373,10 @@ def build_frozen(
             "command": run_command,
             "cwd": str(Path.cwd()),
             "python": sys.version.split()[0],
+            # M1-2 ①：本入口固定单进程串行（in-process），等价于 `--workers 0`；
+            # 显式落盘，便于事后核对「没有多进程 worker 分叉」。
+            "workers": 0,
+            "execution": "in-process sequential",
         },
         "seed": seed,
         "num_trials": num_trials,
@@ -827,6 +831,34 @@ def _gateway_args(llm_agent: str, llm_user: str, api_base: str | None) -> dict:
     return {}
 
 
+def spent_cny(costs_by_role: dict, fx_cny_per_usd: float) -> float:
+    """已发生成本折 CNY；任一分角色成本为 `None` 的项按 0 累加（缺失不臆造）。"""
+    total_usd = sum(v for v in costs_by_role.values() if v is not None)
+    return total_usd * fx_cny_per_usd
+
+
+def _agent_llm_args(
+    llm_agent: str,
+    llm_user: str,
+    api_base: str | None,
+    *,
+    temperature: float | None = None,
+    reasoning_effort: str | None = None,
+) -> dict:
+    """agent 侧 LLM 参数：网关参数 + 显式采样覆盖（M1-0 ②，`None` = 不覆盖）。
+
+    上游 `LLMAgent` 把 `llm_args` 原样透传给 `generate()`（`llm_agent.py:143`），
+    `reasoning_effort` 由 `utils/llm_utils.py:535` 处理；因此这里是**唯一**注入点，
+    不另建一套参数体系。
+    """
+    args = _gateway_args(llm_agent, llm_user, api_base)
+    if temperature is not None:
+        args["temperature"] = temperature
+    if reasoning_effort is not None:
+        args["reasoning_effort"] = reasoning_effort
+    return args
+
+
 def _load_tasks(task_ids: list[str]) -> list[Any]:
     from tau2.domains.retail.environment import get_tasks
 
@@ -925,6 +957,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--llm-agent", default="anthropic/zai.glm-5")
     parser.add_argument("--llm-user", default="anthropic/zai.glm-5")
     parser.add_argument(
+        "--agent-temperature",
+        type=float,
+        default=None,
+        help="agent 采样温度覆盖（不传=沿用上游默认 0.0；显式传入会改变 is_upstream_default）",
+    )
+    parser.add_argument(
+        "--agent-reasoning-effort",
+        default=None,
+        choices=["minimal", "low", "medium", "high", "xhigh", "max"],
+        help="agent reasoning effort（透传上游 llm_utils；不传=不注入该参数）",
+    )
+    parser.add_argument(
         "--api-base",
         default=os.environ.get("RETAIL_LAB_LLM_BASE_URL", judge_mod.JUDGE_BASE_URL_DEFAULT),
         help="agent / user simulator 走的网关 base URL（judge 用同一网关）",
@@ -1004,6 +1048,8 @@ def main(argv: list[str] | None = None) -> int:
             args.budget_scope
             or f"{args.group} 组 {args.exp_id} 的花费上限"
         ),
+        agent_temperature=args.agent_temperature,
+        agent_reasoning_effort=args.agent_reasoning_effort,
     )
     write_frozen(frozen_path, frozen)
 
@@ -1013,12 +1059,19 @@ def main(argv: list[str] | None = None) -> int:
 
     tasks = _load_tasks(args.task_ids)
     llm_args = _gateway_args(args.llm_agent, args.llm_user, args.api_base)
+    llm_args_agent = _agent_llm_args(
+        args.llm_agent,
+        args.llm_user,
+        args.api_base,
+        temperature=args.agent_temperature,
+        reasoning_effort=args.agent_reasoning_effort,
+    )
     config = TextRunConfig(
         domain="retail",
         agent=args.agent,
         llm_agent=args.llm_agent,
         llm_user=args.llm_user,
-        llm_args_agent=llm_args,
+        llm_args_agent=llm_args_agent,
         llm_args_user=dict(llm_args),
         max_steps=args.max_steps,
         max_errors=args.max_errors,
@@ -1030,6 +1083,9 @@ def main(argv: list[str] | None = None) -> int:
     tokens_by_role: dict[str, dict | None] = {r: None for r in ("agent", "user_simulator", "judge")}
     costs_by_role: dict[str, float | None] = {r: None for r in ("agent", "user_simulator", "judge")}
     judge_call_seq = 0
+    fx_cny_per_usd = float(load_fx()["fx_cny_per_usd"])
+    budget_hit = False
+    spent_at_stop: float | None = None
 
     for trial in range(args.num_trials):
         for task in tasks:
@@ -1090,6 +1146,22 @@ def main(argv: list[str] | None = None) -> int:
 
             _accumulate(tokens_by_role, costs_by_role, messages, call_records)
 
+            # M1-2 ④：硬上限在执行中生效（此前只写进 frozen、并不拦）。
+            # 每完成一条 simulation 结算一次；超限即不再开始下一条，最坏超支
+            # 上界是「单条 simulation 的成本」，而不是整批。
+            spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
+            if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
+                budget_hit = True
+                print(
+                    f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
+                    f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                break
+        if budget_hit:
+            break
+
     run_end = make_run_end(
         records=records, pricing=pricing, cost_by_role=costs_by_role, tokens_by_role=tokens_by_role
     )
@@ -1128,6 +1200,16 @@ def main(argv: list[str] | None = None) -> int:
         f"run_id={summary['run_id']}, trace_sha256={summary['trace_sha256']}",
         flush=True,
     )
+    if budget_hit:
+        marker = out_dir / "BUDGET_EXCEEDED.txt"
+        marker.write_text(
+            f"已花费 ¥{spent_at_stop:.2f}，超过本次上限 ¥{args.budget_cap_cny:.2f}\n"
+            f"run_id={summary['run_id']}\ntrace_sha256={summary['trace_sha256']}\n"
+            f"n_records={summary['n_records']}\n",
+            encoding="utf-8",
+        )
+        print(f"[run_trace] 因预算上限提前停止，标记写在 {marker}；trace 本身已通过校验", flush=True)
+        return 3
     return 0
 
 

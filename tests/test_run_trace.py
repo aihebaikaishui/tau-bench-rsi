@@ -704,3 +704,65 @@ def test_project_status_ignores_untracked_experiments_file(rt, tmp_path):
         assert after["project_status_sha256"] == before["project_status_sha256"]
     finally:
         probe.unlink(missing_ok=True)
+
+
+# --------------------------------------------------------------------------- #
+# M1-0 ② / M1-2 ①：采样参数 CLI 与 workers 落盘
+# --------------------------------------------------------------------------- #
+
+
+def test_parser_exposes_agent_sampling_overrides(rt):
+    parser = rt.build_parser()
+    base = ["--exp-id", "x", "--task-ids", "3"]
+    assert parser.parse_args(base).agent_temperature is None
+    assert parser.parse_args(base).agent_reasoning_effort is None
+
+    args = parser.parse_args(
+        base + ["--agent-temperature", "0.2", "--agent-reasoning-effort", "high"]
+    )
+    assert args.agent_temperature == 0.2
+    assert args.agent_reasoning_effort == "high"
+
+
+def test_agent_llm_args_override_only_when_given(rt):
+    base = rt._agent_llm_args("anthropic/zai.glm-5", "anthropic/zai.glm-5", "http://gw")
+    assert base == {"api_base": "http://gw"}  # 未显式传 ⇒ 不加 temperature/effort
+
+    overridden = rt._agent_llm_args(
+        "anthropic/zai.glm-5",
+        "anthropic/zai.glm-5",
+        "http://gw",
+        temperature=0.2,
+        reasoning_effort="high",
+    )
+    assert overridden == {"api_base": "http://gw", "temperature": 0.2, "reasoning_effort": "high"}
+
+    # 非 anthropic 网关模型不补 api_base，但采样覆盖照样生效
+    other = rt._agent_llm_args("openai/gpt-x", "openai/gpt-x", "http://gw", temperature=0.0)
+    assert other == {"temperature": 0.0}
+
+
+def test_frozen_records_agent_sampling_and_workers(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(
+        rt,
+        pricing,
+        task_set,
+        agent_impl="llm_agent",
+        llm_agent="gpt-4.1-2025-04-14",
+        agent_temperature=0.0,
+        agent_reasoning_effort="low",
+    )
+    assert frozen["agent"]["temperature"] == 0.0
+    assert frozen["agent"]["reasoning_effort"] == "low"
+    # 显式参数与上游默认集合不同（上游 agent 默认只有 temperature，没有 effort）⇒ 非默认
+    assert frozen["agent"]["is_upstream_default"] is False
+    assert frozen["run"]["workers"] == 0
+    assert frozen["run"]["execution"] == "in-process sequential"
+
+
+def test_spent_cny_ignores_missing_role_costs(rt):
+    assert rt.spent_cny({"agent": 1.0, "judge": 0.5, "user_simulator": None}, 7.25) == pytest.approx(
+        1.5 * 7.25
+    )
+    assert rt.spent_cny({"agent": None, "judge": None, "user_simulator": None}, 7.25) == 0.0
