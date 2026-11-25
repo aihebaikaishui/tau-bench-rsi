@@ -1120,3 +1120,73 @@ M1-0 **通过**（0 BLOCKER / 0 MAJOR / 2 MINOR），① 语义统一的关闭�
 ### 结论
 
 MINOR 3、MINOR 4 **关闭**；`c40f64c` 通过。
+
+## M1-1 首冒烟独立复核（`6e07fd5`，2026-11-24 22:27）— 通过（0 BLOCKER / 0 MAJOR / 2 MINOR）
+
+审核对象：`experiments/m1-smoke-a/trace.jsonl` 与 `frozen.json`（入库提交 `6e07fd5`）；frozen 记录实际运行代码 `project_commit=b692aca9f82bb2a80e7803d47abf04e19e86aaef`、`project_dirty=false`，上游仍为 `768f3d8fe8528b4f32a5096f9ed008ae50f48ead`。只重算已有 artifact，未跑新付费模型。
+
+### 独立复现与数字
+
+- `PYTHONPATH=src python -m retail_lab.trace experiments/m1-smoke-a/trace.jsonl --frozen experiments/m1-smoke-a/frozen.json` → rc=0：`OK: 1 run, 146 records, run_id=20261124T133729Z-m1-smoke-a-958d665e`。
+- 用项目 `compute_trace_sha256`（`src/retail_lab/trace.py:85-93`，按行 canonical JSON、递归剔除 `trace_sha256`、行间 `\n`、末尾不加）重算 146 条 → `e83dbbef5b65c3d48352ab6b5d8eeb0bd37333b70055f637dbf2671058e3e0f5`，与 frozen 相同；裸文件 sha256 不是此口径，不混用。`compute_frozen_sha256(frozen)` → `44f23af702378012a1544b979421e8de7e640c03dcef659f19532db3df9b5e9b`，亦相同。
+- 支持入口 `.venv/bin/python scripts/metrics.py experiments/m1-smoke-a/trace.jsonl --json` → TSR=0.8（pass_hat_1 任务 macro；本 run 每任务一 trial，数值与 pooled 4/5 相同）、n_valid_trials=5、infra=0、excluded=[]、pass^3=N/A；逐任务 3/67/76/99=1、46=0。
+- 成本独立复算：agent `$0.3850002` + user `$0.0447714` + judge `$0.0172078` = `$0.4469794`；×7.25 = **¥3.24060065**。per scored `$0.08939588`（¥0.64811613）、per successful `$0.11174485`（¥0.81014416，n=4）。token 分角色亦逐项一致：agent 363717/6651、user 38861/1847、judge 15227/619（in/out），cached 均 0。
+- 记录数 146 = run_meta 1 + message 125 + judge_call 4 + assertion_eval 5 + reward 5 + db_snapshot 5 + run_end 1；五个 scored trial 均 `termination_reason=user_stop`，无 error/infrastructure_error。
+- task 99 `nl_assertion_count=0`、无 judge_call；其余 3/46/67/76 各一次 judge。**judge 共 4 次是预期，不是漏跑。**
+
+### 对照 M0 的双向翻转归因
+
+- **task 76：M0 失败 → M1 成功，可由工具轨迹与 DB 解释。** M0 `experiments/m0-calib/rest/trace.jsonl:84-86` 是 `cancel_pending_order(#W8367380)` + `modify_pending_order_items(#W1242543)`，第二单仍为 `pending (item modified)`，故 DB=0、NL=1。M1 用户在 `experiments/m1-smoke-a/trace.jsonl:103` 明确要求取消两单、`:105` 再确认，agent 在 `:106-108` 执行两个 `cancel_pending_order`；final DB 两单均 cancelled 且有 refund，reward DB=1/NL=1（`:112-113`）。这不是同一动作的重放，而是不同对话产生的不同终态。
+- **task 46：M0 成功 → M1 失败，可由是否执行退货解释。** M0 `:22-23` 执行 `return_delivered_order_items`，订单变为 return requested；随后按金标口径说 `$1,126.04` 与 `$1,497.65`（`:24-28`），DB/NL 均 1。M1 虽正确算出明细和 `$473.43+$652.61=$1,125.04`，却在 `:54-55` 调 `transfer_to_human_agents`，未执行 return；final DB 不匹配（`:61-62`），两条 NL 也均 false（`:59-60`）。**本次失败样本必须保留，不能只归因话术，更不能因金标错误把 reward 改判成功。**
+- **task 46 金标确有算术问题。** trace `:59` 的 judge justification 明写 agent 的 `$1,125.04` 数学正确、期望 `$1,126.04` 错 $1；第二断言的 `$1,497.65` 也来自错误金标，按明细应是 `$1,498.65`。判定：**保留本次真实失败 + 登记上游 task 46 金标/敏感性 issue；不改金标、不改 reward、不把本样本从分母剔除。** 因 task 46 在 Dev 集，此登记不触碰 Test/Holdout。
+- **比较限制：** M0 frozen 为 `seed=0`、`project_commit=9ff0693e`、`project_dirty=true`；M1 为 `seed=20261124`、`project_commit=b692aca9`、`dirty=false`。两次均单 trial。故上述证据能解释逐条 reward，但**不能隔离 seed/代码/对话采样的各自贡献，也不能据此声称稳定性提升**。
+
+### TASKS M1-1 ①–⑦ 判定
+
+1. **通过**：run_meta/frozen 的 task_ids 恰为 Dev 3/46/67/76/99，group=A、1 trial、seed=20261124；`frozen.run.command` 是 `scripts/run_trace.py` 单入口。
+2. **通过**：同一 trace 覆盖五个 `(task_id,trial=0)`，`validate_trace` rc=0、V1–V14 全过。
+3. **通过**：三角色 token/cost 全非 null；工具调用、wall/message latency 可复算；judge 4 次/task99=0 符合预期。
+4. **通过（带 MINOR 1/2）**：TSR 与逐条 reward 有 trace 证据，双向翻转均可解释；保留 task46 失败，同时登记金标问题；不作跨 run 因果/稳定性结论。
+5. **通过**：n_errors=0、n_infra_error=0。
+6. **通过**：¥3.24060065 < ¥10；budget 含 `approved_by=user`、`approved_at=2026-11-24T21:33+08:00`、`cap_cny=10`、scope=M1-1 5-task smoke。
+7. **通过**：真实 `experiments/m1-smoke-a/` 可读、validate/重算成功，QA Q14 的「真实路径未验证」可关闭（只针对此落盘路径）。
+
+### MINOR（不阻塞）
+
+1. **task 46 上游金标算术 issue 尚需 PM/Evaluator 落 QA/RISKS/实验备注**：报告须带该敏感性说明；不改 reward、不另造第二套主分母。
+2. **M0↔M1 不是控制变量复跑**：seed 与项目 commit 均变且单 trial；任何「76 能力提升/46 能力退化」的表述都必须降级为单次轨迹差异。
+
+### 结论
+
+M1-1 **通过（0 BLOCKER / 0 MAJOR / 2 MINOR）**，①–⑦ 全满足；成本实测可引用，但 n=5 不得外推为 M1 全量预算点估计。
+
+## M0-4 全项收口（随 M1-1，2026-11-24 22:27）— 通过（0 BLOCKER / 0 MAJOR / 0 MINOR）
+
+此前 REVIEW 通过（`e639f57`）、④ 标定证据已通过，⑥ 真实路径按 PC-014/QA Q14 挂 M1-1；本次 M1-1 ⑦ 已独立验证真实落盘、validate 与哈希/成本复算，故 **M0-4 全项通过，可置 DONE**。M1-0 已处理的 MAJOR/MINOR 不在此重复开门；M1-1 的 2 条 MINOR 属结果解释与后续跟踪，不回退 M0-4。
+
+## M0-2 对 M0 出口的阻塞性核对（2026-11-24 22:27）
+
+`docs/TASKS.md:51` 是 NO-GO/后置，`docs/QA.md:43` 已记「用户已知悉，暂缓——不是取消，不再等追认」，`docs/TASKS.md:71` 允许 M0-2 后置凭书面 go/no-go + 后置批准收口。**按 Chief 转述的用户知悉决定记录：M0-2 不构成 M0 出口阻塞。** 本复核不替用户改变决定，也不把 DSH 能力写成已实测；工具归属仍是「设计层已定、实测未验证」，C/D 方案前最迟 M2-1 必须重新决策并完成 spike。
+
+## M0-8 最终审核（`docs/STARTUP_REPORT.md` @ `1cb54c7`，2026-11-25）— 通过（0 BLOCKER / 0 MAJOR / 4 MINOR）
+
+审核对象：`1cb54c7` 的 `docs/STARTUP_REPORT.md`（+24/−20）；配套状态同步 `dbe50a0`（TASKS/DASHBOARD/PLAN_CHANGES/QA/RISKS/PROGRESS）。只读文档，未跑实验、未调模型。
+
+### 独立核对
+
+- **提交范围**：`git show --stat 1cb54c7` 只有 `docs/STARTUP_REPORT.md`；`1cb54c7` 本身不含 TASKS/看板同步，状态同步在 `dbe50a0` 落地。按两者合并后的 HEAD 核对，报告与任务板一致。
+- **M0-2 后置（焦点①）通过**：报告 `:53-58` 标题与正文均写「后置，未关闭」，`:54` 写明用户 2026-11-25 接受、不进 M1、C/D 组前最迟 M2-1 重决；`:106` 状态表为 NO-GO/后置；`:134` D6 再述；`:136` 仍未决。与 `docs/TASKS.md:53`、`docs/QA.md:43`、`docs/DASHBOARD.md:56` 一致。没有把 DSH 能力写成已实测。
+- **M1 预算与验收（焦点②）自洽**：`:18`、`:128-129` 的 A 组 $18.4 + smoke 硬顶 ¥10 + M1-3 ≤$0.54；`150 × 0.1223 = 18.345 → $18.4`；按硬顶折算 `18.4 + 0.54 + 10/7.25 = $20.3193 < $21`（¥147.31 < ¥152）。`docs/TASKS.md:93` 合计 ≤$21、`:107` M1-2 验收成本 ≤$18.4、M1-3 ③ ≤$0.54，三处一致。
+- **M0 状态**：报告 `:98-109` 与 `docs/TASKS.md:26/55` 一致（M0 ACCEPTED、M0-8 DONE、M0-2 后置）；G0/G1/G2 `:92-94` 与用户批准口径一致；`docs/DASHBOARD.md:55` 已改「当前无立即待决事项 / M1-2 可执行」。
+- **成本交叉核对**：M1-1 实测 per scored ¥0.648、per successful ¥0.810（n=4）；150 条按 per successful 折算 $16.76，低于 $18.4，预算保留 buffer。该缓冲来自冻结单价 $0.0941×1.3，而不是 M1-1 实测值（见 MINOR 3）。
+
+### MINOR（不阻塞）
+
+1. `docs/STARTUP_REPORT.md:43` 标题仍是「四个 BLOCKER（M0 内必须关闭）」，与 `:53` P0-2「后置，未关闭」及 M0 ACCEPTED 冲突。建议改成「四个 BLOCKER 的处理状态（3 关闭 / 1 后置）」，并在 P0-2 明写「经用户 2026-11-25 接受，M0 出口不以本项关闭为前提」。
+2. `:12` 结论段首句仍是「方向通过，计划阶段不通过（原判…）」。终版报告应先写当前状态「M0 验收通过、M1 预算已批」，再注历史判断，避免用户误读为当前不通过。
+3. `:123-124` 先写「绝对金额待标定」、下一句又写「标定已完成」；且 $18.4 用的是冻结 M0 单价 $0.0941×1.3，不是 M1-1 实测 per scored $0.0894 / per successful $0.1117。建议删「待标定」，改写为「$18.4 沿用 M0 单价×1.3 的保守 cap；M1-1 实测更低，不下调以保留 buffer」。
+4. M0-8 验收③要求「风险与待确认问题逐条有负责人」；`:136` 的 Q7 只有「最迟 M1-3 前定」，未写 owner。`docs/DASHBOARD.md:56` 已记 Evaluator，建议报告补「Owner: Evaluator」。
+
+### 结论
+
+M0-8 **通过（0 BLOCKER / 0 MAJOR / 4 MINOR）**：M0 ACCEPTED、M1-2 可开工的结论成立；4 条 MINOR 均为文档措辞/owner 补齐，不阻塞 M1-2，建议随下次文档提交一并修正。
