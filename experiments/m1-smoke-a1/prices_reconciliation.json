@@ -1,0 +1,37 @@
+{
+  "schema": "prices_reconciliation/v1",
+  "created_at": "2026-11-26T05:15:00+08:00",
+  "created_by": "Evaluator",
+  "run_id": "20261125T210801Z-m1-smoke-a1-4620d079",
+  "exp_id": "m1-smoke-a1",
+  "eval_commit": "4da9dfb",
+  "trace_sha256": "10edb8f69c63dfc514c6bfe319b3cd0887f6c3af31a7f8b012e271577d31ec5c",
+  "reason": "roles.agent.model 仍映射 zai.glm-5；price_of() 按角色取价、不校验实际模型，K3 token 被 GLM-5 单价计价。",
+  "proxy": {
+    "price_table_version": "2026-11-24.1",
+    "role_mapping_agent": "zai.glm-5",
+    "actual_agent_model": "openai/global.moonshotai.kimi-k3",
+    "usd": {
+      "agent": 0.4706528,
+      "user_simulator": 0.042946,
+      "judge": 0.0187386,
+      "total": 0.5323374
+    },
+    "per_scored_trial_usd": 0.10646748
+  },
+  "actual": {
+    "usd": null,
+    "reason": "moonshotai.kimi-k3 在 configs/pricing.yaml 中无条目；Kimi 真实单价未确认，不补 0、不估算。",
+    "pending_source": "AWS Bedrock 官方 pricing（K3/K3.1 input/output/cache）"
+  },
+  "budget": {
+    "cap_usd": 2.0,
+    "compliance": "PENDING_RECONCILIATION",
+    "statement": "不能用代理价 $0.5323374 声称本次 smoke 在 ≤$2 内；须待 K3 官方价目补入并重算后才能判定。"
+  },
+  "actions": {
+    "rerun": false,
+    "frozen_modified": false,
+    "before_m1_9": "补 K3/K3.1 官方单价并升 pricing version；run 启动时对「角色映射模型≠实际模型」或「实际模型无价目」fail-closed。"
+  }
+}
