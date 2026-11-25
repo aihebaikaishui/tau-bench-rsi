@@ -5,7 +5,7 @@
 | R1 | τ²-bench 演进快，计划里的 CLI/参数与当前版本不一致 | 高 | 中 | M0-1 以锁定 commit 为准，实测输出入库，差异写 PLAN_CHANGES | Dev | OPEN |
 | R2 | Retail 官方测试集不足 50 条或与计划假设不符 | 中 | 高 | M0-1 核实任务数；不足则调整划分并走 PLAN_CHANGES，不硬凑 | Evaluator | OPEN |
 | R3 | DSH SDK 的多轮/工具/hook 能力与 Adapter 需求不匹配 | 中 | 高 | M0-2 最小 demo 先验证；缺口给降级方案（如桥接层） | Dev | OPEN |
-| R4 | 成本失控：四组 × 50 任务 × ≥3 次，双模型调用 | 高 | 高 | 先 5 任务标定单任务成本 → 报预算 → 分批跑；M1 全额 ≤$21 已批；M1-6 最后一条 smoke 已批 $0.36 硬上限但暂停未支出，等 cache_write 计价修复 + Reviewer 放行；第二次 smoke 按官方缓存价 $0.0827106 在 $0.15 cap 内；总 ≤$2 未破、余量待汇总 | Evaluator | MITIGATING（2026-11-26 smoke 暂停，未新增支出） |
+| R4 | 成本失控：四组 × 50 任务 × ≥3 次，双模型调用 | 高 | 高 | 先 5 任务标定单任务成本 → 报预算 → 分批跑；goal 新盘 ≤$60：M1-6 最后一条 smoke ≤$0.36（已用 $0.0647，余量不自动挪用，重跑须重新确认）、M1-10 ≤$42、M1-8/9 合计 ≤$16；第二次 smoke 按官方缓存价 $0.0827106 在 $0.15 cap 内 | Evaluator | MITIGATING（smoke-a3 已花 $0.0647；重跑待批） |
 | R5 | 过程指标与官方 Reward 口径冲突，结论失真 | 中 | 中 | 官方 Reward 主口径，过程指标只诊断；离线复算与在线一致（M1-3） | Evaluator | OPEN |
 | R6 | 多 Bot 并发改同一文件、结论不一致 | 中 | 中 | 文件所有权表 + 单一负责人 + 每周对齐 | PM | OPEN |
 | R7 | 模型/网络/密钥不可用（含 8787 网关凭据） | 中 | 高 | M1-3 历史 401 已解除；A1 路由已由 5 条 smoke 验证（5/5），K3 `none` 在 A1 下 `reasoning_tokens=0`；K3.1 全项未测；K3 价目/成本另见 R18 | Dev（M1-6）/ Evaluator（验证） | MITIGATING（2026-11-26 A1 smoke 5/5；K3.1 待全项） |
@@ -29,6 +29,13 @@
 ## R18 K3 价目缺失导致成本与预算失真
 
 - 发现：2026-11-26 M1-6 A1 smoke；`configs/pricing.yaml` 的 `roles.agent.model` 仍为 `zai.glm-5`，`price_of()` 按角色取价、不校验实际模型，K3 token 被 GLM 单价代理计价。
-- 影响：trace 记 $0.5323374 不是 K3 真实成本；K3 实际成本 `null`，预算合规为 `PENDING_RECONCILIATION`；M1-9/M1-10 不能用该数当单价。第二次 smoke 计价器 $0.3567、官方缓存价 $0.0827106，**高估 4.31×**，根因 `message_cost` 未计 cached input（input 106,926/cached 101,470）；`de8d4e0` 已修 cache read，但 `cache_write_tokens` 仍未入公式，冷缓存 write≠0 会按 input $3.00 低估，故最后一条 smoke 暂停；本 run write=0，$0.0827106 仍正确但不可推广。
+- 影响：trace 记 $0.5323374 不是 K3 真实成本；K3 实际成本 `null`，预算合规为 `PENDING_RECONCILIATION`；M1-9/M1-10 不能用该数当单价。第二次 smoke 计价器 $0.3567、官方缓存价 $0.0827106，**高估 4.31×**，根因 `message_cost` 未计 cached input（input 106,926/cached 101,470）；`de8d4e0` 已修 cache read，`1b96d1e` 已补 cache_write 三段计价并通过 Reviewer `91f9ea8`，smoke-a3 已跑；但 K3 真实价目仍未补、`price_of()` 仍按角色取价，预算合规仍 `PENDING_RECONCILIATION`，故本项不关闭。
 - 缓解：按 AWS Bedrock 官方 pricing 补 K3/K3.1 input/output/cache，升 pricing version；启动时对“角色映射模型≠实际模型”或“实际模型无价目”fail-closed；本次 smoke 不重跑、不改 frozen，已留 `experiments/m1-smoke-a1/prices_reconciliation.json`。
 - 状态：OPEN，owner Dev（M1-6 实现）/ Evaluator（对账）；M1-9/M1-10 启动前必须关闭。
+
+## R19 Anthropic 非流式响应头未进 trace
+
+- 发现：2026-11-26 smoke-a3；agent 走 OpenAI 路由 9/9 有 wire 头，`user_simulator` 4 条、judge 1 条 `gateway` 仍 null；Reviewer `2f22afe` 定根因为 LiteLLM Anthropic 非流式分支未挂响应头，不是 `_response_headers` 取错。
+- 影响：M1-6 无法收口，最后一条 smoke 不能跑；judge/user 证据链缺口会影响成本与归因可审计性。
+- 缓解：Dev 包 `AnthropicConfig.transform_response`，补 agent/user/judge 三类真实非流式集成测试；Reviewer 0 BLOCKER 后，才跑 1 条 task3 smoke（user 4/4、judge 1/1 有头）。
+- 状态：OPEN，owner Dev；M1-6 blocker。
