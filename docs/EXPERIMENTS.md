@@ -701,3 +701,14 @@ KARE_GATEWAY_KEY=… .venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a1 
 - gateway：15 条 agent 模型消息全部带 `x-kare-wire-sha256`/`x-kare-model`/`x-kare-reasoning-effort=none`；**唯一 1 条 `judge_call.gateway` 为 null**（MAJOR-2 的 judge 侧证据未闭环）。
 - 成本（按计价器，cache 全按 input 全价）：**$0.356680**，超过本次硬上限 $0.15；CLI 在任务结束后报「¥2.59 > ¥1.08」并写 `BUDGET_EXCEEDED.txt`、随即停止，**未重跑**。按 K3 官方缓存价重算（agent 未缓存 5,456×$3 + cached 101,470×$0.30 + output 1,480×$15；user GLM $0.008221；judge $0.005481）≈ **$0.082711**，低于上限。两者差异来自现行 `message_cost` 不做缓存折扣；**以账单为准**。
 - 合计（探针+smoke，估算）：缓存感知 ≈ $0.0835，计价器上界 ≈ $0.3575。**按计价器口径本轮已超批的 $0.20**，后续不再跑付费，等 Chief/Reviewer 定夺。
+
+## M1-6 最后一条 smoke（m1-smoke-a3，task 3，2026-11-26，n=1）
+
+放行：Reviewer 在 `1b96d1e` 复审 0/0/3 后明确放行；实际执行时 HEAD 为 `dbdeea6`（只含三条 MINOR 修正，命令未变）。预算：Chief 批 $0.36 上界，硬上限 ¥2.61，不重试。
+
+- 命令：`run_trace.py --exp-id m1-smoke-a3 --group A --mode experiment --task-ids 3 --subset dev --allow-partial --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent --llm-agent openai/global.moonshotai.kimi-k3 --llm-user anthropic/zai.glm-5 --agent-reasoning-effort none --agent-max-tokens 4096 --user-max-tokens 1024 --judge-max-tokens 1024 --api-base http://127.0.0.1:8787 --budget-cap-cny 2.61`
+- 结果：exit 0，`validate_trace OK`，30 records，run_id `20261125T214957Z-m1-smoke-a3-136777c3`，trace_sha256 `0e46ed90…69cd8a8`，error=0/infra=0；reward=0.0（task 3，judge 假阴性待 M1-9 抽检）。
+- frozen：agent `region=us-west-2`、`max_tokens=4096`；user `max_tokens=1024`；judge（`judges.nl_assertions`）`model=anthropic/zai.glm-5`、`region=us-west-2`、`max_tokens=1024`、`max_tokens_source=cli:--judge-max-tokens`——这条已补齐。
+- gateway：agent 9/9 模型消息有 `x-kare-wire-sha256`；**user_simulator 4 条真实消息 0/4 有 gateway；唯一 1 条 `judge_call.gateway` 仍为 null**——live 链路的 user/judge 头仍未落地（agent 已过）。
+- 成本：三段计价（`2026-11-26.4`）合计 **$0.0646945**（agent $0.0533595 / user $0.0058248 / judge $0.0055102）；agent input 60,846、cached 55,655、**cache_write=0**，`cached+write ≤ input` 成立；未超 $0.36，未触发 cap。cold-cache write>0 仍属未验证假设。
+- 产物：`experiments/m1-smoke-a3/frozen.json` 入库；`trace.jsonl` 按 ADR-0009 不入库。
