@@ -662,3 +662,24 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - 落盘纪律：探针产物只保留 text 与 thinking 的 sha/长度（本次 thinking 为空），不写 thinking 正文；未写 trace、未动 frozen。
 - 成本：usage 已记录；Kimi 单价未确认，`cost_usd` 记 `null`，不补 0；在已批 ≤$2 额度内。
 - 证据：`experiments/m1-model-probe/k3-a1-none-paid.json`；脚本 `experiments/m1-model-probe/openai_probe.py`。结论：A1 路线通过本轮验收，可进入 5 条 smoke（需另行批准）。
+
+## M1-6 A1 5 条 smoke（m1-smoke-a1，2026-11-26，n=5）
+
+命令（真实执行，commit `ae48d54`，pid 1776）：
+
+```bash
+KARE_GATEWAY_KEY=… .venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a1 --group A --mode experiment \
+  --task-ids 3 46 67 76 99 --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent \
+  --llm-agent openai/global.moonshotai.kimi-k3 --llm-user anthropic/zai.glm-5 \
+  --agent-reasoning-effort none --api-base http://127.0.0.1:8787 --subset dev --allow-partial \
+  --budget-cap-cny 10 --budget-approved-by user --budget-approved-at 2026-11-25T00:00:00+08:00 \
+  --budget-scope "M1-6 A1 5-task smoke（≤$2 已批）"
+```
+
+- 结果：**5/5 success，TSR=100%**（task 3/46/67/76/99 全 reward=1.0）。n=5，只作冒烟，**不与 GLM-5 M1-2 的 76.67% 横比**；先前 GLM-5 下 task 76 失败，本次通过，单 trial 随机性不足以归因。
+- 规模/验证：167 records，`validate_trace OK`，trace_sha256=`10edb8f6…`，error=0、infra_error=0；judge 4 次调用 / 5 条 assertion；工具 46 次、成功 44、error 2（95.65%）。
+- Model Profile（frozen 实测）：agent=`openai/global.moonshotai.kimi-k3`、base `http://127.0.0.1:8787/v1`、`reasoning_effort=none`、temperature=null；user=`anthropic/zai.glm-5`、base 无 `/v1`；judge=`anthropic/zai.glm-5`、`reasoning_effort=low`；`gateway_key_source=env:KARE_GATEWAY_KEY`（只记变量名）。
+- 成本：trace 记为 **$0.5323374**（agent $0.4706528 / user $0.042946 / judge $0.0187386），per scored $0.10647。**但这是按 `configs/pricing.yaml` 里 `roles.agent.model=zai.glm-5` 的单价代理算的，不是 Kimi 真实账单**；K3 单价未确认，真实成本应记 null/待对账，M1-9/M1-10 预算不能用这个数当 K3 单价。
+- Token：agent in 444,480（cached 414,820）/out 8,179；user 37,650/1,655；judge 16,937/563。K3 的 `reasoning_tokens=0`（探针已验），agent 全部输出为可见文本。
+- 延迟 n=5：wall mean 46.50s、P50 48.21、P90 59.22（P95 按口径 n<100 不报）。
+- 产物：`experiments/m1-smoke-a1/frozen.json`（入库）；`trace.jsonl` 按 ADR-0009 不入库。
