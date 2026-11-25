@@ -1229,3 +1229,35 @@ M0-8 **通过（0 BLOCKER / 0 MAJOR / 4 MINOR）**：M0 ACCEPTED、M1-2 可开�
 ### 结论
 
 M1-2 **通过（0 BLOCKER / 0 MAJOR / 5 MINOR）**：`m1-A-001` 可独立复算，TSR=76.67%（115/150）、pass^3=0.60（30/50）、成本 $14.92 < $18.4，frozen/trace 哈希与任务集一致；15 个全失败 trial 中 14 个是 agent 真实失败，task18 t1 为 user-sim 提前终止。5 条 MINOR 不改变本轮数字，建议 M1-4 失败分类与 M1-3 judge 敏感性吸收；M1-2 可置 DONE，M1-3 可开工。
+
+## M1-6 A1 路由客户端参数（ee0de73，2026-11-26）— 不通过（0 BLOCKER / 2 MAJOR / 3 MINOR）
+
+审核对象：`ee0de73`（`docs/DESIGN.md`、`docs/M1-6-OPENAI-ROUTE.md`、`scripts/run_trace.py`、`tests/test_run_trace.py`，+104/−7）。范围是客户端参数组装与鉴权；未跑付费调用。`f63c587` 的 A1 探针是直接 HTTP 请求，不是 `run_trace` 客户端链路。
+
+### 已验证通过
+
+- `api_key` 不进入 `_gateway_args`/`llm_args`；只把 `KARE_GATEWAY_KEY` 导出为 `OPENAI_API_KEY`，缺口令在写 frozen 前 `SystemExit`，不会静默无密钥运行。
+- `allowed_openai_params=["reasoning_effort"]` 显式；全仓库无 `drop_params` 设置（`grep -rn drop_params scripts src tests configs` 只有注释/断言）。
+- `tests/test_run_trace.py` 全量 38 条通过（rc=0，仅 `audioop` DeprecationWarning）。
+- `f63c587` 探针：`POST http://127.0.0.1:8787/v1/chat/completions`、K3、`reasoning_effort=none`、HTTP 200、`reasoning_tokens=0`、`cost_usd=null`；证明网关新路由能力，不证明 `run_trace` 的 base/key 选择正确。
+
+### MAJOR
+
+**M1 单一 `--api-base` 不能同时服务 openai 与 anthropic 角色。**
+`--api-base` 默认 `http://127.0.0.1:8787`（`scripts/run_trace.py:1008-1012`）。实测 LiteLLM：
+- openai：`OpenAIGPTConfig.get_complete_url("http://127.0.0.1:8787")` → `http://127.0.0.1:8787/chat/completions`；base 带 `/v1` 才是 `/v1/chat/completions`。
+- anthropic：对同一 fake server 的两次调用路径分别是 `/v1/messages`（base 为根）与 `/v1/v1/messages`（base 带 `/v1`）。
+V2 目标是 user=GLM-5(anthropic)、agent=K3(openai)，一个共享 base 必有一侧拼错；5 条 smoke 前需 per-role base（或 provider 感知的拼接）并补混合角色测试。建议把 agent base 与 user/judge base 拆开，且 frozen 记生效值。
+
+**M2 旧 `OPENAI_API_KEY` 优先于 `KARE_GATEWAY_KEY`，且占位符不被拒绝。**
+实测 `_ensure_openai_route_key('openai/k3','anthropic/zai.glm-5')`：`OPENAI_API_KEY=stale-openai`、`KARE_GATEWAY_KEY=good-gateway-key` 时返回 `env:OPENAI_API_KEY`；把 `KARE_GATEWAY_KEY` 设为 `[secret:KARE_GATEWAY_KEY]` 时仍返回 `env:KARE_GATEWAY_KEY` 并把占位符导出为 `OPENAI_API_KEY`。这正是 8787 重启事故的复现路径（占位符当 key → 401）。建议网关路由优先 `KARE_GATEWAY_KEY`，并在导出前 fail-closed 拒绝 `[secret:`、空串和明显占位符；若保留 `OPENAI_API_KEY` 优先，至少校验来源并记录。
+
+### MINOR
+
+1. `_gateway_args()` 只要任一模型是 `openai/*`，就把 `allowed_openai_params` 放进共享 `llm_args`；混合角色时 anthropic 侧也会收到该参数（当前 LiteLLM 不报错，但无测试）。建议按角色构造。
+2. frozen 未记录生效的 `api_base`/`allowed_openai_params`/路由类型；M1-6 验收①要按“实际请求”取证，建议把 per-role 生效值和来源变量名写入 frozen（不写值）。
+3. `RETAIL_LAB_JUDGE_API_KEY` 作为 agent 路由兜底未在文档说明；若 judge 凭据作用域不同会误用，建议只允许 `KARE_GATEWAY_KEY` 或显式声明。
+
+### 结论
+
+`ee0de73` 的“密钥不进 kwargs、effort 显式 allow、无 drop_params”三项客户端契约成立；但 M1、M2 会在 5 条 smoke 前造成路由 404/401 或混合角色失败，故本轮 **不通过（0/2/3）**，修完复看。已跑的 A1 直接 HTTP 探针不受影响，不构成本轮阻塞。
