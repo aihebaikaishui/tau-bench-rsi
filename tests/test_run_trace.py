@@ -1334,6 +1334,8 @@ def test_gateway_capture_hooks_upstream_completion(rt, pricing, monkeypatch):
         server.server_close()
 
     assert calls and calls[0]["gateway"]["x-kare-wire-sha256"] == "w-upstream"
+    assert capture.last_gateway is None  # uninstall 后清空
+    # 捕获器在 uninstall 前留给 judge 的 lookup 用的就是这一次的头
     records = rt.message_records(
         _run([reply], None),
         task_id="6",
@@ -1343,3 +1345,26 @@ def test_gateway_capture_hooks_upstream_completion(rt, pricing, monkeypatch):
         agent_model="openai/m",
     )
     assert records[0]["gateway"]["x-kare-wire-sha256"] == "w-upstream"
+
+
+def test_judge_record_call_uses_gateway_lookup(rt):
+    """judge 收到的是 AssistantMessage（无 _response_headers），走注入的 lookup。"""
+    from retail_lab import judge as judge_mod
+
+    judge_mod.reset_calls()
+    judge_mod.set_gateway_lookup(lambda: {"x-kare-wire-sha256": "j1"})
+    try:
+        reply = SimpleNamespace(
+            raw_data={"model": "zai.glm-5"},
+            usage={"prompt_tokens": 3, "completion_tokens": 1},
+            cost=None,
+            generation_time_seconds=None,
+            content="{}",
+        )
+        judge_mod._record_call(
+            {"model": "anthropic/zai.glm-5", "messages": [], "call_name": "nl_assertions"},
+            reply,
+        )
+        assert judge_mod.judge_calls()[-1]["gateway"] == {"x-kare-wire-sha256": "j1"}
+    finally:
+        judge_mod.set_gateway_lookup(None)

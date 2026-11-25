@@ -1047,6 +1047,7 @@ class _GatewayHeaderCapture:
 
     def __init__(self) -> None:
         self.calls: list[dict] = []
+        self.last_gateway: dict | None = None
         self._original_completion: Any = None
         self._original_upstream: Any = None
 
@@ -1061,9 +1062,9 @@ class _GatewayHeaderCapture:
 
         def wrapped(*args: Any, **kwargs: Any) -> Any:
             reply = original(*args, **kwargs)
-            self.calls.append(
-                {"model": kwargs.get("model"), "gateway": _gateway_headers(reply)}
-            )
+            gateway = _gateway_headers(reply)
+            self.last_gateway = gateway
+            self.calls.append({"model": kwargs.get("model"), "gateway": gateway})
             return reply
 
         litellm.completion = wrapped  # type: ignore[assignment]
@@ -1085,6 +1086,7 @@ class _GatewayHeaderCapture:
         llm_utils.completion = self._original_upstream  # type: ignore[assignment]
         self._original_completion = None
         self._original_upstream = None
+        self.last_gateway = None
 
 
 def _gateway_region(api_base: str | None) -> dict | None:
@@ -1408,6 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
     # M1-6 复审 MAJOR-2：把每次模型调用的网关回显头（含 wire sha）挂到 trace 上。
     gateway_capture = _GatewayHeaderCapture()
     gateway_capture.install()
+    judge_mod.set_gateway_lookup(lambda: gateway_capture.last_gateway)
     for trial in range(args.num_trials):
         for task in tasks:
             judge_mod.reset_calls()
@@ -1498,6 +1501,7 @@ def main(argv: list[str] | None = None) -> int:
         if budget_hit:
             break
 
+    judge_mod.set_gateway_lookup(None)
     gateway_capture.uninstall()
     run_end = make_run_end(
         records=records, pricing=pricing, cost_by_role=costs_by_role, tokens_by_role=tokens_by_role

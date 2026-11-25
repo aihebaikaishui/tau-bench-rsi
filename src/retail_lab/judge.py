@@ -80,6 +80,10 @@ _state: dict | None = None
 _calls: list[dict] = []
 _original_generate = None
 
+# Reviewer m01250：judge 的 generate 返回 AssistantMessage，LiteLLM 的响应头
+# 在构造消息时已丢；由 run_trace 的 completion 捕获器注入「最近一次调用的头」。
+_gateway_lookup: Any = None
+
 
 def _judge_modules():
     import tau2.config as config
@@ -182,11 +186,20 @@ def _gateway_headers(reply) -> dict | None:
     return picked or None
 
 
+def set_gateway_lookup(lookup: Any) -> None:
+    """注入网关头查询函数（返回最近一次模型调用的 4 个头或 None）。"""
+    global _gateway_lookup
+    _gateway_lookup = lookup
+
+
 def _record_call(kwargs: dict, reply) -> None:
     """记下一次 judge 调用的实际路由与用量（不含密钥）。"""
     raw = getattr(reply, "raw_data", None) or {}
     usage = getattr(reply, "usage", None) or {}
     messages = kwargs.get("messages") or []
+    gateway = _gateway_headers(reply)
+    if gateway is None and _gateway_lookup is not None:
+        gateway = _gateway_lookup()
     _calls.append(
         {
             "call_name": kwargs.get("call_name"),
@@ -203,7 +216,7 @@ def _record_call(kwargs: dict, reply) -> None:
             "upstream_cost_usd": getattr(reply, "cost", None),
             "generation_time_seconds": getattr(reply, "generation_time_seconds", None),
             "fence_stripped": False,
-            "gateway": _gateway_headers(reply),
+            "gateway": gateway,
         }
     )
 
