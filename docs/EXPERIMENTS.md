@@ -647,3 +647,18 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - `count_tokens` 用真 key → 200 `{"input_tokens":35}`，**401 已消失**；effort 四档 wire hash 与本次重启前完全一致（`6c03de4d…` / `9fda413b…` / `3f7643fd…` / `9effd30a…`），工具 schema 两例仍 200。
 - `POST /v1/chat/completions` 故意发非法 model → **400** Bedrock 原文 `The provided model identifier is invalid.`，响应头 `x-kare-model`、`x-kare-wire-sha256=b72ea56c…`，无生成、$0；证明 A1 路由与 Bearer 上游均已生效。
 - 原 Converse 路线的 K3 探针（32/512）已结束，见上；A1 路线确定后不再新增 Converse 探针。
+
+### A1 OpenAI 路由：K3 `none` 单次付费探针（2026-11-26，pid 1776 / ee0de73）
+
+条件：`lsof` 确认 pid 1776；`POST /v1/chat/completions`，model `global.moonshotai.kimi-k3`、`max_tokens=512`、无工具、不传 temperature、`reasoning_effort:"none"`。**只调用 1 次，未重试。**
+
+| # | 路由 | HTTP | 响应 model | finish_reason | usage（prompt/completion/reasoning） | text | thinking | cost |
+|---:|---|---:|---|---|---:|---|---|---:|
+| 7 | A1 OpenAI | 200 | `global.moonshotai.kimi-k3` | stop | 25 / 11 / **0** | `PROBE_OK` | **无**（`reasoning_content` 缺失，长度 0） | null |
+
+- 请求 body 含 `reasoning_effort:"none"`、无 `temperature`；响应头 `x-kare-model=global.moonshotai.kimi-k3`、`x-kare-reasoning-effort: none`、`x-kare-wire-sha256=d7e013f4…`。
+- **wire hash 含 model 的旁证**：在同一路由用两个非法 model 各发 1 次（均 400、$0），hash 分别为 `eb6835f9…` 与 `6cde7ef2…`，只差 model 就变；因此 `d7e013f4…` 可作 model 路由证据。
+- **`none` 在 A1 上生效**：reasoning_tokens=0、无 `reasoning_content`；对比 Converse 路线 92/79（79 输出 token 含 305 字符 thinking），A1 的 25/11 是数量级差异。
+- 落盘纪律：探针产物只保留 text 与 thinking 的 sha/长度（本次 thinking 为空），不写 thinking 正文；未写 trace、未动 frozen。
+- 成本：usage 已记录；Kimi 单价未确认，`cost_usd` 记 `null`，不补 0；在已批 ≤$2 额度内。
+- 证据：`experiments/m1-model-probe/k3-a1-none-paid.json`；脚本 `experiments/m1-model-probe/openai_probe.py`。结论：A1 路线通过本轮验收，可进入 5 条 smoke（需另行批准）。
