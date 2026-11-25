@@ -1457,3 +1457,29 @@ M1-6 仍 **DEVELOPING**。本次不授权 smoke；先补 `cache_write_tokens` �
 ### 结论
 
 M1-6 代码复核通过；**放行** Chief 已批的 1 条 task 3 smoke（`--subset dev --allow-partial --judge-max-tokens 1024`，$0.36 上界，不重试）。跑完请交：`judge_call.gateway` 的 `x-kare-wire-sha256`、frozen judge `max_tokens=1024`/来源、user_simulator 真实消息 gateway、分角色成本；若 `cache_write>0`，一并交三段计价与 `cached+write ≤ input` 的证据。M1-6 在 smoke 证据复核前仍不置 DONE，M1-9 预算不提交。
+
+## M1-6 复核 9（m1-smoke-a3，2026-11-26）— 不通过（0 BLOCKER / 1 MAJOR / 3 MINOR）
+
+审核对象：`00a8af9` 的 `experiments/m1-smoke-a3/{trace.jsonl,frozen.json}`（task 3、1 trial、`--subset dev --allow-partial --judge-max-tokens 1024`）。未跑付费模型；只读 trace/frozen 与 LiteLLM 源码，独立计数。
+
+### 已验证
+
+- `validate` 通过、30 records、trace `0e46ed90…`、error/infra 均 0；成本 `$0.0646945`（agent `$0.0533595` / user `$0.0058248` / judge `$0.0055102`），agent cached 55,655、`cache_write=0`；task 3 DB=1、NL_ASSERTION=0，reward=0，termination `user_stop`。
+- frozen 的 `judges.nl_assertions`：`model=anthropic/zai.glm-5`、`region=us-west-2`、`max_tokens=1024`、`source=cli:--judge-max-tokens`，已对上；`judge_call.max_tokens=1024`。
+- 逐条统计：agent 有 usage 的 9 条消息 **9/9 有 `gateway`**（含 wire sha/request id）；user_simulator 有 usage 的 4 条消息 **0/4 有 `gateway`**；唯一 1 条 `judge_call.gateway=null`。静态开场 assistant（无 usage）gateway=null 属预期。
+
+### MAJOR
+
+**Anthropic 非流式路由丢弃响应头，导致 user/judge 的 wire 证据永远为空。** 不是 `_record_call` 取错对象，也不是 `gateway_calls` 截断：上游 `user_simulator.py:194-200` 和 judge 都走 `llm_utils.generate → completion(model=anthropic/...)`；LiteLLM 的 Anthropic 非流式路径在 `litellm/llms/anthropic/chat/handler.py:488-497` 调 `config.transform_response(...)` 时没有传入 `_response_headers`；`AnthropicConfig.transform_response`（`litellm/llms/anthropic/chat/transformation.py:1897-1938`）只返回 `ModelResponse`，不挂 `raw_response.headers`。只有 **streaming** 分支在 `handler.py:228-236` 调 `process_anthropic_headers(headers)` 并把结果塞进 `CustomStreamWrapper._response_headers`。OpenAI 兼容路由（agent K3）不丢，所以 9/9 正常。`_gateway_headers()` 里“Anthropic 会把头改名为 `llm_provider-*`”的注释只对 streaming 成立。
+
+修复要求：在 `_GatewayHeaderCapture` 安装时包一层 `AnthropicConfig.transform_response`（或 `AnthropicChatCompletion.completion`），把 `raw_response.headers` 经 `process_anthropic_headers` 后写入返回对象的 `_response_headers`；或改从 HTTP 层捕获。必须补**真实 LiteLLM 非流式 anthropic** 的集成测试，断言 agent/user/judge 三类调用都能取到 wire 头；只测假网关/流式不算。修完再跑 1 条 task 3 smoke 验证 user 4/4、judge 1/1 非 null。
+
+### MINOR
+
+1. **task 3 reward=0 是 judge 假阴性/语义分歧，不是路由失败。** `assertion_eval` 断言“there are 10 t-shirt options available”，agent 的表格实际列了 **10 个 ✅ + 2 个 ❌**（标题写“12 total variants”）；judge justification 说“presented all 12, not limiting it to 10”，把“总变体 12”误当成“12 个可用”，判 false。DB=1，工具链正常。建议把这条登记到 M1-4 judge 校准集（明确“available”与“total variants”的区分），不要用它作为 M1-6 路由通过/失败的证据。
+2. `judge_call.latency_ms` 和 `response_sha256` 仍为 null；不影响本次 wire 结论，但 M1-6 验收若要求 judge 调用级证据，建议一并补（可从 `generation_time_seconds`/响应文本哈希取）。
+3. `_gateway_headers` 的 docstring 与 `_GatewayHeaderCapture` 注释把“Anthropic 头会改名”写成通用事实；实际只有 streaming 路径。修复 MAJOR 后同步改注释，避免下一个人再按错误前提排查。
+
+### 结论
+
+M1-6 仍 DEVELOPING；MAJOR 未关闭前不能置 DONE，M1-9 预算不提交。user/judge 的 null 已定位到 LiteLLM Anthropic 非流式路径丢头，修复点明确；task 3 reward=0 单独记为 judge 校准问题，不与路由缺陷混算。
