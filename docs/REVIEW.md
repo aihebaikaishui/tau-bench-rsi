@@ -1334,3 +1334,34 @@ V2 目标是 user=GLM-5(anthropic)、agent=K3(openai)，一个共享 base 必有
 ### 结论
 
 `bb37a39`/`62bc63c` 的价目与 guard 主体正确，官方价与对账算术均核过；但 M1-6 验收④缺结构化输出取证、验收①/②缺 run_trace 级 region/max_tokens/wire 证据，**不通过（0/2/4）**，M1-6 仍应保持 DEVELOPING。补齐两条 MAJOR 后可再审；4 条 MINOR 不阻塞但建议同批修。
+
+## M1-6 复核 4（8b34bbd，2026-11-26）— 不通过（0 BLOCKER / 1 MAJOR / 2 MINOR）
+
+审核对象：`8b34bbd`（同时挂 `litellm.completion` 与 `tau2.utils.llm_utils.completion`，补上游链集成测试）。未跑付费模型；`tests/test_run_trace.py` 本机 rc=0。
+
+### 已验证
+
+- 挂钩点已修对：`8b34bbd` 在 `install()` 里同时替换 `litellm.completion` 与 `tau2.utils.llm_utils.completion`，`uninstall()` 恢复两者；我用真实 `LLMAgent.generate_next_message` 的集成测试路径核过，`message.gateway` 能拿到 `x-kare-wire-sha256`，不再是 `87c3f10` 的恒 null。
+- judge 调用在 `run_simulation` 评估阶段产生，`gateway_calls[: -len(calls)]` 能在正常路径把 judge 从 message 池尾部剔除；当前 K3 agent + GLM user 的 M1-6 配置不受影响。
+
+### MAJOR
+
+1. **同模型时初始 user 消息会偷走 agent 的 gateway 头，导致整条 trace 的 `message.gateway` 错位。** `message_records` 对每条 `role=user` 都调用 `_take_gateway`，但 tau2 的**第一条 user 消息是任务开场白**，不是 user simulator 调用的；当 agent 与 user 同模型（A/B 组常见：都用 `zai.glm-5`）时，它会先 pop 掉 agent 的调用。零成本复现：
+
+```text
+msgs = [UserMessage("task opening"), AssistantMessage("agent reply")]
+calls = [agent(GLM), user(GLM)]
+→ user task opening   gateway = AGENT-CALL
+→ assistant agent reply gateway = USER-CALL
+```
+
+影响：当前 M1-6（K3 + GLM）不触发；但 A/B 组同模型跑 `run_trace` 时，新加的 gateway 证据会整段错配，属于数据溯源正确性问题。修复建议：只有带 `usage`（真正由模型生成）的消息才消费 gateway，或用 turn/调用序号显式绑定；并补一条「同模型 + 静态开场 user」的单测。
+
+### MINOR
+
+1. 新增集成测试只构造了单条 assistant 消息（`_run([reply], None)`），没有覆盖静态开场 user，也没有覆盖 agent/user 同模型，因此 143 passed 抓不到上面的 MAJOR。
+2. `uninstall()` 没有放在 `try/finally`；`run_simulation` 抛异常时包装会留在进程内（脚本退出通常无影响，但测试/复用场景应恢复）。
+
+### 结论
+
+`87c3f10` 的“恒 null”已修，但同模型消息归属仍有错位，**不通过（0/1/2）**。先修 MAJOR 并补测试，再跑第②条付费 smoke；第①条结构化探针不受影响。
