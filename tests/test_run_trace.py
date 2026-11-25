@@ -1612,6 +1612,107 @@ def test_gateway_capture_judge_anthropic_nonstreaming_real_http(rt):
     assert call["gateway"]["x-kare-reasoning-effort"] == "low"
 
 
+def test_gateway_capture_uninstall_restores_anthropic_transform(rt):
+    """MINOR-1：uninstall 必须恢复 transform_response，重复 install 不嵌套。"""
+    from litellm.llms.anthropic.chat.transformation import AnthropicConfig
+
+    original = AnthropicConfig.transform_response
+    capture = rt._GatewayHeaderCapture()
+    try:
+        capture.install()
+        assert AnthropicConfig.transform_response is not original
+        capture.uninstall()
+        assert AnthropicConfig.transform_response is original
+        # 第二次 install/uninstall 也必须回到原始实现，而不是包住上一次的 wrapper
+        capture.install()
+        capture.uninstall()
+        assert AnthropicConfig.transform_response is original
+    finally:
+        capture.uninstall()
+
+
+def test_gateway_capture_judge_assistant_message_end_to_end_real_http(rt):
+    """MINOR-2：judge 真实路径收到 AssistantMessage（无 _response_headers），走 last_gateway。"""
+    import litellm
+    from retail_lab import judge as judge_mod
+    from tau2.data_model.message import AssistantMessage
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "msg_3",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "zai.glm-5",
+                    "content": [{"type": "text", "text": "{\"met\": true}"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 5, "output_tokens": 2},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-wire-sha256", "judge-e2e-wire")
+            self.send_header("x-kare-model", "zai.glm-5")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server, thread = _serve_once(Handler)
+    capture = rt._GatewayHeaderCapture()
+    capture.install()
+    judge_mod.reset_calls()
+    # main 的接线方式：judge 收到 AssistantMessage，lookup 取最近一次网关响应头
+    judge_mod.set_gateway_lookup(lambda: capture.last_gateway)
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        litellm.completion(
+            model="anthropic/zai.glm-5",
+            messages=[{"role": "user", "content": "judge"}],
+            api_base=base,
+            api_key="k",
+            max_tokens=8,
+        )
+        # 真实上游 judge 收到的是 AssistantMessage，不是 ModelResponse
+        reply = AssistantMessage(role="assistant", content="{}")
+        assert not hasattr(reply, "_response_headers")
+        judge_mod._record_call(
+            {"model": "anthropic/zai.glm-5", "messages": [], "call_name": "nl_assertions"},
+            reply,
+        )
+        call = judge_mod.judge_calls()[-1]
+    finally:
+        capture.uninstall()
+        judge_mod.reset_calls()
+        _stop(server, thread)
+    assert call["gateway"]["x-kare-wire-sha256"] == "judge-e2e-wire"
+
+
+def test_merge_gateway_headers_keeps_existing_headers(rt):
+    """MINOR-3：已有头（如限流）时也要合并 wire 头，而不是跳过。"""
+    reply = SimpleNamespace(
+        _response_headers={"x-ratelimit-remaining": "9", "x-kare-wire-sha256": "old"}
+    )
+    rt._merge_gateway_headers(
+        reply,
+        {
+            "x-ratelimit-remaining": "9",
+            "x-kare-wire-sha256": "new",
+            "x-kare-model": "m",
+            "content-type": "application/json",
+        },
+    )
+    assert reply._response_headers["x-kare-wire-sha256"] == "new"
+    assert reply._response_headers["x-kare-model"] == "m"
+    assert reply._response_headers["x-ratelimit-remaining"] == "9"
+    assert "content-type" not in reply._response_headers
+
+
 def test_gateway_headers_accept_anthropic_llm_provider_prefix(rt):
     reply = SimpleNamespace(
         _response_headers={

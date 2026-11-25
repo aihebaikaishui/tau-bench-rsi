@@ -1176,9 +1176,7 @@ class _GatewayHeaderCapture:
             reply = original_transform(
                 inner_self, model, raw_response, model_response, *args, **kwargs
             )
-            headers = getattr(raw_response, "headers", None)
-            if headers and not getattr(reply, "_response_headers", None):
-                reply._response_headers = dict(headers)
+            _merge_gateway_headers(reply, getattr(raw_response, "headers", None))
             return reply
 
         AnthropicConfig.transform_response = wrapped_transform  # type: ignore[assignment]
@@ -1196,9 +1194,34 @@ class _GatewayHeaderCapture:
 
         litellm.completion = self._original_completion  # type: ignore[assignment]
         llm_utils.completion = self._original_upstream  # type: ignore[assignment]
+        if self._original_transform is not None:
+            from litellm.llms.anthropic.chat.transformation import AnthropicConfig
+
+            AnthropicConfig.transform_response = self._original_transform  # type: ignore[assignment]
+            self._original_transform = None
         self._original_completion = None
         self._original_upstream = None
         self.last_gateway = None
+
+
+def _merge_gateway_headers(reply: Any, headers: Any) -> None:
+    """把 raw 响应头里的网关 allowlist 合并进 `_response_headers`。
+
+    Reviewer MINOR（m016/03）：只在 `_response_headers` 全空时写会漏掉
+    「LiteLLM 已先填了限流/追踪头」的情况；这里按 allowlist 合并，保留其他头。
+    """
+    if not headers:
+        return
+    incoming = {
+        key: value
+        for key, value in dict(headers).items()
+        if key.lower() in GATEWAY_HEADER_KEYS
+    }
+    if not incoming:
+        return
+    merged = dict(getattr(reply, "_response_headers", None) or {})
+    merged.update(incoming)
+    reply._response_headers = merged
 
 
 def _gateway_region(api_base: str | None) -> dict | None:
