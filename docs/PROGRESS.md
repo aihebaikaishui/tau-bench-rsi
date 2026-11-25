@@ -563,3 +563,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 证据（Dev 报，待复算）：`experiments/m1-A-001/trace.jsonl` 4594 records、`frozen.json`；trace_sha256=`a9220740…a8381`、frozen_sha256=`f2f7f009…12f1`、run_id=`20261125T004340Z-m1-A-001-28cf4ae3`；frozen 记 project_commit=`ded5314`、upstream=`768f3d8`、pricing=`2026-11-24.1`、workers=0。产物当前在 Git 工作树，尚未提交。
 - 状态：`docs/TASKS.md` M1-2 由 DEVELOPING → **REVIEW**，不得直接记 DONE。待 Reviewer 抽查 frozen 一致性与失败轨迹（重点 18/36/59/74/105）、Evaluator 复核 TSR/分 trial/三次全过/成本/哈希并落 `docs/EXPERIMENTS.md`；复核通过后才转 DONE，再开 M1-3。
 - Dashboard 同步为“M1-2 复核中”；`REPORT_STATE` 按既定分工由 Chief 更新。
+
+## 2026-11-25 M1-2 双侧复核通过，置 DONE（PM）
+
+- Reviewer `6dd01fe`：**PASS（0 BLOCKER / 0 MAJOR / 5 MINOR）**；独立重算 trace/frozen 哈希、150 个 (task,trial)、成本与失败轨迹一致。Evaluator `13ae473`：**PASS，0 差异**；全程只读 trace、未调用付费模型。
+- 最终指标：TSR **76.67%（115/150）**，任务级 cluster bootstrap 95% CI **[66.67, 85.33]**；pass^3 **60.0%（30/50）**，CI **[46.0, 74.0]**；分 trial 80/68/82%；成本 **$14.9217816（¥108.18）**，占硬上限 81.10%；per scored $0.09948；工具成功率 97.98%（1140 次、23 错、0 rejected）；0 error / 0 infra。
+- 口径警告：judge 为 `anthropic/zai.glm-5`，与 agent 同源（官方默认 judge 为 `gpt-5.4-mini`），**不得与上游榜单横比**；34/50 任务无 NL 断言自动为 1，NL 96% 不得当准确率；task18 t1 是 user-sim 提前终止（1/150≈0.67pp），task59 t1 有 judge 条件句假阳性，二者保留原 reward/分母，M1-4 失败分类单列。
+- 状态：`docs/TASKS.md` M1-2 → **DONE**；M1-3 置 **DRAFT / HOLD**，因 `judges.nl_assertions.prompt_sha256` 与 `finish.verdicts_sha256` 为 null，需 Dev 先补旁证，不得改写已验收 frozen/trace，更不得擅自重跑；M1-3 仅做零成本准备，付费 judge 暂不开。
+- 计数：M0 9/10 DONE（M0-2 后置）；M1 3/6 DONE（M1-0、M1-1、M1-2）；合计 12/16。
