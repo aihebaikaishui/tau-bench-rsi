@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -723,6 +725,10 @@ def test_parser_exposes_agent_sampling_overrides(rt):
     assert args.agent_temperature == 0.2
     assert args.agent_reasoning_effort == "high"
 
+    # M1-6：K3 关闭 thinking 必须能传 none（旧枚举漏了它，Evaluator 被 argparse 挡住）
+    none_args = parser.parse_args(base + ["--agent-reasoning-effort", "none"])
+    assert none_args.agent_reasoning_effort == "none"
+
 
 def test_agent_llm_args_override_only_when_given(rt):
     base = rt._agent_llm_args("anthropic/zai.glm-5", "http://gw")
@@ -838,6 +844,82 @@ def test_openai_route_without_api_base_fails_closed(rt, monkeypatch):
     for empty in (None, "", "   "):
         with pytest.raises(SystemExit, match="--api-base"):
             rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x", empty)
+
+
+def test_none_effort_reaches_litellm_request_body(rt, monkeypatch):
+    """CLI 的 none → _agent_llm_args → LiteLLM → 本地假网关的最终请求（$0、无外网）。
+
+    覆盖 Reviewer MINOR「真实 URL 只有干跑、没有自动化集成测试」：
+    openai/* base 必须落到 /v1/chat/completions，body 里 effort=none 且无 temperature。
+    """
+    import litellm
+
+    captured: dict = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("content-length", 0))
+            captured["path"] = self.path
+            captured["authorization"] = self.headers.get("authorization")
+            captured["body"] = json.loads(self.rfile.read(length) or b"{}")
+            payload = json.dumps(
+                {
+                    "id": "chatcmpl-test",
+                    "object": "chat.completion",
+                    "model": captured["body"].get("model"),
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "ok"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        api_base = f"http://127.0.0.1:{server.server_port}"
+        monkeypatch.setenv("KARE_GATEWAY_KEY", "test-gateway-key")
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        assert rt._ensure_openai_route_key("openai/x", "openai/x", api_base) == "env:KARE_GATEWAY_KEY"
+
+        cli = rt.build_parser().parse_args(
+            ["--exp-id", "x", "--task-ids", "3", "--agent-reasoning-effort", "none"]
+        )
+        llm_args = rt._agent_llm_args(
+            "openai/global.moonshotai.kimi-k3",
+            api_base,
+            reasoning_effort=cli.agent_reasoning_effort,
+        )
+        litellm.completion(
+            model="openai/global.moonshotai.kimi-k3",
+            messages=[{"role": "user", "content": "hi"}],
+            max_tokens=8,
+            **llm_args,
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+    assert captured["path"] == "/v1/chat/completions"
+    assert captured["authorization"] == "Bearer test-gateway-key"
+    assert captured["body"]["model"] == "global.moonshotai.kimi-k3"
+    assert captured["body"]["reasoning_effort"] == "none"
+    assert "temperature" not in captured["body"]
+    assert "drop_params" not in captured["body"]
 
 
 def test_frozen_records_effective_bases_and_key_source(rt, pricing, judge_on):

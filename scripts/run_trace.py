@@ -1034,7 +1034,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--agent-reasoning-effort",
         default=None,
-        choices=["minimal", "low", "medium", "high", "xhigh", "max"],
+        choices=["none", "minimal", "low", "medium", "high", "xhigh", "max"],
         help="agent reasoning effort（透传上游 llm_utils；不传=不注入该参数）",
     )
     parser.add_argument(
