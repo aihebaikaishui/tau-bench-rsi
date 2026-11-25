@@ -1261,3 +1261,28 @@ V2 目标是 user=GLM-5(anthropic)、agent=K3(openai)，一个共享 base 必有
 ### 结论
 
 `ee0de73` 的“密钥不进 kwargs、effort 显式 allow、无 drop_params”三项客户端契约成立；但 M1、M2 会在 5 条 smoke 前造成路由 404/401 或混合角色失败，故本轮 **不通过（0/2/3）**，修完复看。已跑的 A1 直接 HTTP 探针不受影响，不构成本轮阻塞。
+
+## M1-6 复审（f8e8127，2026-11-26）— 不通过（0 BLOCKER / 1 MAJOR / 3 MINOR）
+
+审核对象：`f8e8127`（`docs/DESIGN.md`、`docs/M1-6-OPENAI-ROUTE.md`、`scripts/run_trace.py`、`tests/test_run_trace.py`，+107/−59）。范围是 `ee0de73` 两条 MAJOR 的修复。
+
+### 原 MAJOR 已关闭
+
+- **per-role base**：`_gateway_api_base` 对 `openai/*` 补 `/v1`、对 `anthropic/*` 去 `/v1`；`_gateway_args` 改为单角色，agent/user 分别构造。独立实测同一 `--api-base` 下 LiteLLM 实际路径为 `['/v1/messages', '/v1/chat/completions']`（fake server，$0），混合角色不再出现 `/v1/v1/messages`。
+- **口令 fail-closed**：只读 `KARE_GATEWAY_KEY`；实测 stale `OPENAI_API_KEY` + 正确 KARE 时用 KARE；缺 KARE 时 `SystemExit`（不回退 OPENAI/judge key）；值为 `[secret:KARE_GATEWAY_KEY]` 时 `SystemExit`。相关单测存在。
+- `pytest tests/test_run_trace.py` rc=0（41 项）；全量 `pytest -q` rc=0；仅 `audioop` DeprecationWarning。
+
+### MAJOR
+
+**M3 空 `api_base` 时 openai 路由会静默回退到公网 OpenAI，并把 KARE 口令作为 Bearer 发出去。**
+`_gateway_api_base("openai/x", None)` 返回 `None`，`_gateway_args` 返回 `{}`；但 `_ensure_openai_route_key` 已把 `KARE_GATEWAY_KEY` 导出为 `OPENAI_API_KEY`。此时 LiteLLM 用默认 `https://api.openai.com`，请求会带上该口令（除非环境另有 `OPENAI_BASE_URL`）。触发条件是 `--api-base` 为空，例如 `RETAIL_LAB_LLM_BASE_URL=` 被设成空串（argparse default 取到空串）。这与 M1-6 验收③“无静默 fallback”冲突，且是凭据外发风险，建议在 `_ensure_openai_route_key` 或 `_gateway_args` 里对 `openai/*` + 空 base 直接 `SystemExit`，并补单测。
+
+### MINOR
+
+1. 占位符正则 `^\[secret:[^\]]+\]$` 不匹配 `[secret:]`（空内容）；建议改为 `^\[secret:.*\]$` 或同时拒绝 `${...}`/明显占位值，并补边界测试。
+2. frozen 仍未记录 per-role 生效 `api_base`、`allowed_openai_params` 和口令来源变量名；M1-6 验收①要按“实际请求”取证，建议补入（不记值）。
+3. 单测只断言规整后的参数，没有用 fake server 断言两条真实 URL；建议把 `['/v1/messages','/v1/chat/completions']` 作为集成测试固化，避免 LiteLLM 版本变化时参数对、路径错。
+
+### 结论
+
+`f8e8127` 已正确关闭 `ee0de73` 的 M1、M2；但新发现 M3（空 base → 公网 OpenAI + 口令外发）属于同一验收③的静默 fallback，故复审 **不通过（0/1/3）**。M3 修掉并补测试后可放行 5 条 smoke；3 条 MINOR 不阻塞。
