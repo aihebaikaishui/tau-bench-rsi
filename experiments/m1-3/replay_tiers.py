@@ -44,7 +44,9 @@ logger.remove()  # tau2 DEBUG 日志会刷屏，复算脚本不需要
 
 from retail_lab.trace import (  # noqa: E402
     canonical_json,
+    compute_trace_sha256,
     sha256_canonical,
+    sha256_text,
     verdicts_sha256,
 )
 
@@ -551,6 +553,238 @@ def judge_prompt_plan(trace_path: Path, frozen: dict | None, execute: bool) -> d
 
 
 # --------------------------------------------------------------------------- #
+# Tier③ 执行（付费，需预算批准）
+# --------------------------------------------------------------------------- #
+
+
+def _pricing_cost(pricing: dict, input_tokens, output_tokens) -> float | None:
+    if input_tokens is None or output_tokens is None:
+        return None
+    model = pricing["models"]["zai.glm-5"]
+    return (
+        float(input_tokens) / 1e6 * float(model["input_per_1m"])
+        + float(output_tokens) / 1e6 * float(model["output_per_1m"])
+    )
+
+
+def execute_judge_recheck(
+    trace_path: Path,
+    frozen: dict | None,
+    cap_usd: float,
+    *,
+    out_path: Path,
+    evidence_path: Path,
+) -> dict:
+    import yaml
+
+    from retail_lab.judge import apply_judge_override, judge_calls
+    from tau2.domains.retail.environment import get_tasks
+    from tau2.evaluator.evaluator_nl_assertions import NLAssertionsEvaluator
+
+    pricing_path = REPO_ROOT / "configs" / "pricing.yaml"
+    pricing_text = pricing_path.read_text(encoding="utf-8")
+    pricing = yaml.safe_load(pricing_text)
+    pricing_sha = sha256_text(pricing_text)
+
+    frozen_inner = (frozen or {}).get("frozen", {})
+    judge_frozen = (frozen_inner.get("judges") or {}).get("nl_assertions") or {}
+    override = apply_judge_override(
+        model=judge_frozen.get("model") or "anthropic/zai.glm-5",
+        args=judge_frozen.get("args") or {"api_base": "http://127.0.0.1:8787", "reasoning_effort": "low"},
+        base_url=(judge_frozen.get("args") or {}).get("api_base") or "http://127.0.0.1:8787",
+        revision=judge_frozen.get("revision") or "unknown",
+    )
+
+    records = load_records(trace_path)
+    trace_canonical_sha = compute_trace_sha256(records)
+    expected_trace_sha = ((frozen or {}).get("finish") or {}).get("trace_sha256")
+    if expected_trace_sha and trace_canonical_sha != expected_trace_sha:
+        raise RuntimeError(
+            f"trace canonical sha mismatch: {trace_canonical_sha} != {expected_trace_sha}"
+        )
+    grouped = group(records)
+    messages = defaultdict(list)
+    for rec in grouped["message"]:
+        messages[msg_key(rec)].append(rec)
+    judge_calls_trace = {(str(r["task_id"]), int(r["trial"])): r for r in grouped["judge_call"]}
+    tasks = {str(t.id): t for t in get_tasks(None)}
+    baseline = {
+        (str(r["task_id"]), int(r["trial"]), int(r["assertion_index"])): r
+        for r in grouped["assertion_eval"]
+    }
+
+    run_records = grouped.get("run", [])
+    run_scope = {
+        "run_ids": sorted({r.get("run_id") for r in run_records if r.get("run_id")}),
+        "trace_sha256": trace_canonical_sha,
+        "trace_file_sha256": sha256_text(trace_path.read_text(encoding="utf-8")),
+        "frozen_trace_sha256": expected_trace_sha,
+        "task_split": "retail50 (frozen)",
+        "n_tasks_expected": 50,
+        "trials": [0, 1, 2],
+        "n_scored_expected": 150,
+        "scope": "只重跑 NL_ASSERTION judge；不重跑 agent/user simulator；不改 M1-2 reward",
+    }
+
+    calls: list[dict] = []
+    flips: list[dict] = []
+    errors: list[dict] = []
+    cost_total = 0.0
+    aborted = False
+
+    for rec in grouped["reward"]:
+        key = (str(rec["task_id"]), int(rec["trial"]))
+        task = tasks[key[0]]
+        criteria = task.evaluation_criteria
+        assertions = (criteria.nl_assertions if criteria else None) or []
+        if not assertions or key not in judge_calls_trace:
+            continue
+
+        before = len(judge_calls())
+        try:
+            checks = NLAssertionsEvaluator.evaluate_nl_assertions(
+                _to_messages(messages[key]), assertions
+            )
+            new_calls = judge_calls()[before:]
+            if len(new_calls) != 1:
+                raise RuntimeError(f"expected 1 judge call, got {len(new_calls)}")
+            call = new_calls[0]
+            actual_cost = _pricing_cost(
+                pricing, call.get("prompt_tokens"), call.get("completion_tokens")
+            )
+            if actual_cost is None:
+                raise RuntimeError("judge token usage missing; refusing to continue without cost")
+            cost_total += actual_cost
+            by_text = {c.nl_assertion: c for c in checks}
+            per_assertion = []
+            for idx, text in enumerate(assertions):
+                if text not in by_text:
+                    raise RuntimeError(f"assertion {idx} missing from judge response")
+                check = by_text[text]
+                old = baseline.get((key[0], key[1], idx))
+                new_met = bool(check.met)
+                old_met = None if old is None else bool(old.get("met"))
+                per_assertion.append(
+                    {
+                        "assertion_index": idx,
+                        "assertion_text": text,
+                        "old_met": old_met,
+                        "new_met": new_met,
+                        "justification": check.justification,
+                    }
+                )
+                if old_met is not None and old_met != new_met:
+                    flips.append(
+                        {
+                            "task_id": key[0],
+                            "trial": key[1],
+                            "assertion_index": idx,
+                            "assertion_text": text,
+                            "direction": "false_to_true" if new_met else "true_to_false",
+                            "old_met": old_met,
+                            "new_met": new_met,
+                            "old_justification": old.get("justification"),
+                            "new_justification": check.justification,
+                        }
+                    )
+            calls.append(
+                {
+                    "task_id": key[0],
+                    "trial": key[1],
+                    "n_assertions": len(assertions),
+                    "prompt_sha256": call.get("prompt_sha256"),
+                    "system_prompt_sha256": call.get("system_prompt_sha256"),
+                    "trace_prompt_sha256": judge_calls_trace[key].get("prompt_sha256"),
+                    "prompt_sha_match": call.get("prompt_sha256")
+                    == judge_calls_trace[key].get("prompt_sha256"),
+                    "requested_model": call.get("requested_model"),
+                    "response_model": call.get("response_model"),
+                    "prompt_tokens": call.get("prompt_tokens"),
+                    "completion_tokens": call.get("completion_tokens"),
+                    "reasoning_effort": call.get("reasoning_effort"),
+                    "cost_usd": round(actual_cost, 10),
+                    "assertions": per_assertion,
+                }
+            )
+            if cost_total > cap_usd:
+                aborted = True
+                errors.append({"error": "budget_cap_exceeded", "cost_total": cost_total})
+                break
+        except Exception as exc:  # noqa: BLE001 - 逐条记录，不掩盖
+            errors.append(
+                {
+                    "task_id": key[0],
+                    "trial": key[1],
+                    "error": type(exc).__name__,
+                    "message": str(exc),
+                }
+            )
+            break
+
+    system_shas = sorted({c["system_prompt_sha256"] for c in calls if c["system_prompt_sha256"]})
+    result = {
+        "tier": 3,
+        "mode": "execute",
+        "executed": not aborted and not errors,
+        "aborted": aborted,
+        "judge": {
+            "provider": override.get("provider"),
+            "model": override.get("model"),
+            "revision": override.get("revision"),
+            "args": override.get("args"),
+            "is_upstream_default": override.get("is_upstream_default"),
+            "upstream_original": override.get("upstream_original"),
+            "api_key_source": override.get("api_key_source"),
+            "code_commit": override.get("code_commit"),
+            "system_prompt_sha256": system_shas,
+            "frozen_prompt_sha256": judge_frozen.get("prompt_sha256"),
+        },
+        "pricing": {
+            "version": pricing.get("version"),
+            "file_sha256": pricing_sha,
+            "effective_date": pricing.get("effective_date"),
+        },
+        "run_scope": run_scope,
+        "cap_usd": cap_usd,
+        "cost_usd": round(cost_total, 10),
+        "cost_cny": round(cost_total * 7.25, 4),
+        "cap_ok": cost_total <= cap_usd,
+        "n_calls": len(calls),
+        "n_assertions": sum(c["n_assertions"] for c in calls),
+        "n_errors": len(errors),
+        "errors": errors,
+        "prompt_sha_match": sum(1 for c in calls if c["prompt_sha_match"]),
+        "system_prompt_sha_constant": len(system_shas) == 1,
+        "flip_count": len(flips),
+        "flip_rate": round(len(flips) / max(1, sum(c["n_assertions"] for c in calls)), 6),
+        "flips_by_direction": dict(Counter(f["direction"] for f in flips)),
+        "flips": flips,
+        "calls": calls,
+    }
+    out_path.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    evidence_path.write_text(
+        json.dumps(
+            {
+                "purpose": "M1-3 tier③ judge recheck metadata",
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "judge": result["judge"],
+                "pricing": result["pricing"],
+                "run_scope": run_scope,
+                "budget_cap_usd": cap_usd,
+                "note": (
+                    "不修改 experiments/m1-A-001/frozen.json；frozen 的 judges.prompt_sha256 "
+                    "取 system 口径，本文件记录重评实际生效值。"
+                ),
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
+    return result
+
+
+# --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
 
@@ -564,6 +798,9 @@ def main() -> int:
     parser.add_argument("--tiers", default="1,2,3")
     parser.add_argument("--strict", choices=["true", "false", "both"], default="both")
     parser.add_argument("--execute-tier3", action="store_true")
+    parser.add_argument("--cap-usd", type=float, default=0.54)
+    parser.add_argument("--judge-out", type=Path)
+    parser.add_argument("--evidence-out", type=Path)
     args = parser.parse_args()
 
     tiers = {t.strip() for t in args.tiers.split(",") if t.strip()}
@@ -588,7 +825,56 @@ def main() -> int:
     if "2" in tiers:
         report["tier2"] = replay_cached_reward(args.trace, t1)
     if "3" in tiers:
-        report["tier3"] = judge_prompt_plan(args.trace, frozen, args.execute_tier3)
+        if args.execute_tier3:
+            from retail_lab.judge import apply_judge_override
+
+            jf = ((frozen or {}).get("frozen", {}).get("judges") or {}).get("nl_assertions") or {}
+            override = apply_judge_override(
+                model=jf.get("model") or "anthropic/zai.glm-5",
+                args=jf.get("args") or {"api_base": "http://127.0.0.1:8787", "reasoning_effort": "low"},
+                base_url=(jf.get("args") or {}).get("api_base") or "http://127.0.0.1:8787",
+                revision=jf.get("revision") or "unknown",
+            )
+            pre = judge_prompt_plan(args.trace, frozen, False)
+            expected_system = (
+                (evidence or {}).get("judge_template", {}).get("prompt_sha256_expected_value")
+                or jf.get("prompt_sha256")
+            )
+            pre_ok = (
+                pre["n_calls_planned"] == 48
+                and pre["n_assertions"] == 81
+                and pre["full_prompt_sha_match"] == 48
+                and pre["system_prompt_sha_constant"]
+                and pre["system_prompt_sha256"] == [expected_system]
+                and pre["estimated_cost_usd"] <= args.cap_usd
+            )
+            report["tier3_precheck"] = {
+                "n_calls_planned": pre["n_calls_planned"],
+                "n_assertions": pre["n_assertions"],
+                "full_prompt_sha_match": pre["full_prompt_sha_match"],
+                "system_prompt_sha256": pre["system_prompt_sha256"],
+                "expected_system_prompt_sha256": expected_system,
+                "estimated_cost_usd": pre["estimated_cost_usd"],
+                "cap_usd": args.cap_usd,
+                "ok": pre_ok,
+                "judge_override": {
+                    "model": override.get("model"),
+                    "provider": override.get("provider"),
+                    "args": override.get("args"),
+                    "api_key_present": override.get("api_key_present"),
+                    "api_key_source": override.get("api_key_source"),
+                },
+            }
+            if not pre_ok:
+                print("PRECHECK_FAILED:", json.dumps(report["tier3_precheck"], ensure_ascii=False))
+                return 2
+            out = args.judge_out or (REPO_ROOT / "experiments/m1-3/m1-A-001-judge-recheck.json")
+            ev = args.evidence_out or (REPO_ROOT / "experiments/m1-3/judge_recheck_evidence.json")
+            report["tier3"] = execute_judge_recheck(
+                args.trace, frozen, args.cap_usd, out_path=out, evidence_path=ev
+            )
+        else:
+            report["tier3"] = judge_prompt_plan(args.trace, frozen, False)
 
     if evidence and "tier2" in report:
         expected = (evidence.get("verdicts") or {}).get("canonical_sha256")
@@ -638,13 +924,27 @@ def main() -> int:
         print("sidecar check:", json.dumps(report["sidecar_check"], ensure_ascii=False))
     if "tier3" in report:
         t3 = report["tier3"]
-        print(
-            "tier3:",
-            json.dumps(
-                {k: t3[k] for k in ("mode", "n_calls_planned", "n_assertions", "full_prompt_sha_match", "system_prompt_sha256", "system_sha_matches_frozen", "estimated_cost_usd", "cap_ok")},
-                ensure_ascii=False,
-            ),
+        keys = (
+            "mode",
+            "executed",
+            "aborted",
+            "n_calls",
+            "n_assertions",
+            "n_errors",
+            "cost_usd",
+            "cost_cny",
+            "cap_ok",
+            "prompt_sha_match",
+            "flip_count",
+            "flip_rate",
+            "flips_by_direction",
+            "n_calls_planned",
+            "full_prompt_sha_match",
+            "system_prompt_sha256",
+            "system_sha_matches_frozen",
+            "estimated_cost_usd",
         )
+        print("tier3:", json.dumps({k: t3[k] for k in keys if k in t3}, ensure_ascii=False))
     return 0
 
 
