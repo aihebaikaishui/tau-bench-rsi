@@ -1,0 +1,61 @@
+{
+  "schema_version": "m1-2/judge-evidence-v1",
+  "exp_id": "m1-A-001",
+  "derived_at": "2026-11-25T04:37:10Z",
+  "derived_by": "scripts/derive_judge_evidence.py",
+  "status": "PASS",
+  "source": {
+    "trace_path": "experiments/m1-A-001/trace.jsonl",
+    "trace_sha256": "a9220740e9ac8e0d42c2d3c98c3aa8109083fdfdda97dbd4f3887b6e918a8381",
+    "frozen_path": "experiments/m1-A-001/frozen.json",
+    "frozen_sha256": "f2f7f0091f7eeb66755930b86e2721894dfa1673e77f8dc696462e78fe1f12f1",
+    "run_id": "20261125T004340Z-m1-A-001-28cf4ae3",
+    "upstream_commit": "768f3d8fe8528b4f32a5096f9ed008ae50f48ead",
+    "project_commit": "ded5314691857e9700958130eb32876c485ee161"
+  },
+  "why_frozen_has_nulls": {
+    "judges.nl_assertions.prompt_sha256": null,
+    "finish.verdicts_sha256": null,
+    "note": "frozen 在首次 judge 调用前写入：prompt_sha256 由 judge_record() 取第一次调用的 system prompt 摘要，冻结时尚无调用；verdicts_sha256 只有「复用已有 verdict 缓存」（DESIGN §5.5.1）才有缓存文件身份，M1-2 无缓存，null 是正确值。本文件为旁证，不改 frozen.json / trace.jsonl。"
+  },
+  "judge": {
+    "provider": "anthropic",
+    "model": "anthropic/zai.glm-5",
+    "revision": "unknown",
+    "args": {
+      "api_base": "http://127.0.0.1:8787",
+      "reasoning_effort": "low"
+    },
+    "n_calls": 48
+  },
+  "judge_template": {
+    "prompt_sha256_expected_value": "d657f9a866950c0c68f8a4994912eeb584e3f04166d66554cf82c1f5751f958d",
+    "scope": "只含 system 段（与 retail_lab.judge._prompt_digest(system_only=True) 同口径）",
+    "source": "upstream/tau2-bench/src/tau2/evaluator/evaluator_nl_assertions.py",
+    "source_file_sha256": "6b81675f7567cd132a47bd7ed863350238a65a9abfc2fb9546c619e95a6d1d97",
+    "judge_module_sha256": "af0f21929e026b7782a70c997df77715e3a46461d8930bce052bf8e5df66dbf2",
+    "method": "零成本：捕获锁定上游 evaluator 构造出的 messages，不联网、不调模型"
+  },
+  "prompt_reconstruction": {
+    "n_calls": 48,
+    "n_matched": 48,
+    "n_mismatched": 0,
+    "mismatches": [],
+    "method": "用 trace 中该 (task,trial) 的 message 记录按 turn_idx 重放轨迹、用该次 assertion_eval 的断言原文，经上游 evaluate_nl_assertions 重建 messages；摘要须等于 trace 记录的 judge_call.prompt_sha256"
+  },
+  "verdicts": {
+    "n_assertion_evals": 81,
+    "met": {
+      "False": 6,
+      "True": 75
+    },
+    "canonical_sha256": "56f4ead28174f3ef840b757a97bc9da30d00c014928b05ca288e9f64f26ff07f",
+    "algorithm": "ADR-0014：每条 assertion_eval 取 task_id/trial/assertion_index/assertion_text_sha256/met/verdict_source/prompt_sha256/judge{provider,model,revision}，按 (task_id 数值, trial, assertion_index) 排序，每行 canonical JSON，\\n 连接后末尾补 \\n，再 sha256",
+    "note": "这是判定内容索引，不是 verdict 缓存文件身份；M1-3 缓存复算对比用此值"
+  },
+  "checks": {
+    "frozen_sha256_recomputed_ok": true,
+    "trace_sha256_recomputed_ok": true,
+    "prompt_reconstruction_all_matched": true
+  }
+}

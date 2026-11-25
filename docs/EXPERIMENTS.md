@@ -512,3 +512,84 @@ ALL CHECKS PASSED
 - 复跑：`pytest tests/test_metrics.py -q` → **15 passed**（原 13，新增 2 条 M-3 用例）。
 
 实测命令：`.venv/bin/python /tmp/metrics_edge_probe.py`、`/tmp/metrics_probe2.py`（构造记录见脚本；未入仓库）；`pytest tests/test_metrics.py -q` → 15 passed（修复后）。
+
+## M1-3 零成本准备：三层复算脚本 + Q7 消融规模结论（Evaluator，2026-11-25）
+
+**状态：只跑零成本部分，未调用任何付费模型、未联网；付费重评（档③ execute）未测。**
+
+脚本：`experiments/m1-3/replay_tiers.py`（只读 `experiments/m1-A-001/trace.jsonl`，不重跑仿真、不改 reward）。
+产物：`experiments/m1-3/m1-A-001-replay.json`。
+
+命令：
+
+```bash
+PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
+  experiments/m1-3/replay_tiers.py \
+  --trace experiments/m1-A-001/trace.jsonl \
+  --frozen experiments/m1-A-001/frozen.json \
+  --out experiments/m1-3/m1-A-001-replay.json --tiers 1,2,3
+```
+
+### 档① 确定性分量（DB 终态重放）— 通过
+
+- 150/150 个 (task,trial) 重放成功，0 异常。
+- 重放 `get_db_hash` / `get_user_db_hash` 与 trace `db_snapshot.upstream_db_hash` 逐条相等：**DB 差异 0、user DB 差异 0**。
+- `db_snapshot.db` 按 `db-canon-v1`（键排序、浮点 round 6、对象列表按 canonical 字符串排序）重算 sha256，与记录 `db_sha256` **150/150 相同**（差异 0）。
+- 独立重建 gold env（金标 actions 逐条 `try/except` 后继续，对齐官方 `evaluator_env.py:105-110`）后，`predicted == gold` 的布尔与 `reward.db_check.db_match` **150/150 一致**（差异 0）；DB 分量通过 116/150（与 M1-2 一致）。
+- 18 个 trial 的 gold action 抛错（task 38/39/47/64/68/105 各 3 trials，`User not found` / `Order not found` / `Non-delivered order cannot be exchanged` / `Insufficient gift card balance`），按官方口径吞掉后继续，不影响 DB 比对结果；这 18 条需在 M1-4 失败归因里单列「金标 action 不可执行」。
+- `strict_replay=True` 与 `False` 对 150 个 trial **状态结果完全相同（differing_trials=0）**，本批未见工具回执文本漂移。**M1-3 采用 `strict_replay=True`**（更严，不会放过漂移）；TBD 关闭。
+
+### 档② 缓存 verdict 复算 reward — 通过
+
+- 缓存条目 81 条（= assertion_eval 数），缺字段 0、重复键 0；`verdict_source` 全为 `judge`。
+- 用缓存 verdict 复算官方 gated reward（DB × NL_ASSERTION）并与 trace `reward.reward` 逐条比对：**差异 0/150**。
+- 复算聚合：TSR=0.7666667（=76.67%）、pass^3=0.6（30/50），与 M1-2 一致。
+- 禁网 + stub judge 生效：`judge_calls_made=0`、`network_attempts=0`、无 cache_missing。档② 的 `verdicts_sha256` 已算出，但 `frozen.finish.verdicts_sha256` 仍为 null，待 Dev 补齐后可直接对照。
+
+### 档③ judge 重评准备（dry-run）— 只验 prompt 可重建，未重评
+
+- 用 stub 拦截官方 `NLAssertionsEvaluator.evaluate_nl_assertions`，抓取 48 次调用（81 条断言）的 prompt。
+- 重建的**全 prompt** sha256 与 trace `judge_call.prompt_sha256` **48/48 相同**，说明重评可复现同一输入。
+- 重建的 **system prompt** sha256 恒定 `d657f9a866950c0c68f8a4994912eeb584e3f04166d66554cf82c1f5751f958d`。
+- **口径区分**：trace 的 `judge_call.prompt_sha256` 是**全 prompt** 摘要；`judge.py:judge_record` 给 frozen 的 `judges.prompt_sha256` 是 **system prompt** 摘要。两个值不同，引用时必须写明口径；frozen 的 null 由旁证文件补齐（见下）。
+- **与 Dev 旁证对拍**：`experiments/m1-A-001/judge_evidence.json`（b19b7e7）独立重建出同一 system sha `d657f9a8…`，并给出判定索引 sha `56f4ead2…`；本脚本用 `retail_lab.trace.verdicts_sha256` 复算判定索引 **56f4ead2… 完全一致**。两套独立实现互证，档③ 的输入可复现性成立。
+- 预算：48 次调用，实测 judge 成本 $0.2507676，占档③上限 $0.54 的 46.4%，余量 $0.2892；未执行任何调用。
+- dry-run 抓到的是上游默认 `gpt-5.4-mini-2026-03-17`，因为没安装 `retail_lab.judge` 覆盖；**execute 前必须 `apply_judge_override` 到 GLM-5**，否则 judge 与 M1-2 不同源，翻转率不可比。
+
+### 档③ 执行前仍需
+
+1. 以 `judge_evidence.json` 作为 frozen 的旁证：`judges.prompt_sha256` 用 system 口径 `d657f9a8…`；`finish.verdicts_sha256` 是**缓存文件身份**，M1-2 无缓存，null 是正确值（ADR-0014），不得用判定索引 sha 冒充；
+2. Chief 确认档③ 的 $0.54 上限内开跑；
+3. 执行后只报翻转率（分母 81 条断言）与 judge 版本/prompt hash，不写回 reward。
+
+## Q7 结论：消融配置是否进最终报告（Evaluator，2026-11-25）
+
+**结论：B0–B4、C0–C2、D0–D3 共 12 个配置应全部进最终报告；否则 B/C/D 三组的主结论无法归因。但必须分期批准预算，且把主对照预注册为少数几个 confirmatory 比较，其余标 exploratory。**
+
+规模与预算（单价用 M1-2 实测 $0.0994785/轨迹，含 agent+user+judge；×1.3 为 V2 §8.5 安全系数；汇率 7.25）：
+
+| 配置块 | 配置数 | 轨迹数（Test 50×3 trials） | 实测口径成本 | ×1.3 | ≈¥ |
+|---|---:|---:|---:|---:|---:|
+| B0–B4 | 5 | 750 | $74.61 | $96.99 | ¥703 |
+| C0–C2 | 3 | 450 | $44.77 | $58.19 | ¥422 |
+| D0–D3 | 4 | 600 | $59.69 | $77.59 | ¥563 |
+| **合计** | **12** | **1800** | **$179.06** | **$232.78** | **¥1688** |
+
+- 模型调用量（按 M1-2 每条轨迹均值外推）：agent 12.84 次、user simulator 7.31 次、judge 0.32 次 ⇒ 1800 条约 23,112 / 13,158 / 576 次；断言 972 条。三兄弟都计入，不能只算 agent。
+- 不含 D 组 3 轮进化的失败采集/回归成本；该部分需按 5 任务先标定，单列报批。
+- 12 配置 × Test 已 1800 条，是 M1-2（150 条）的 12 倍；这是「全 confirmatory 消融」的价格。
+
+分档批准建议（推荐顺序）：
+
+1. **B0–B4（$96.99/¥703）先批**：B 组是算法设计价值的核心，模块归因必须有它；B4 即主实验 B，不能省。
+2. **C0–C2（$58.19/¥422）第二批**：没有 C0/C2，C 组只能报「C1 比 A 好」，无法区分 Harness 基础差异与 DSH 机制。
+3. **D0–D3（$77.59/¥563）第三批**：D 组还需另批进化轮次成本；建议进化在 Dev 30 上做，最终只在 Test 跑 D0–D3 各 3 trials，避免 Test 泄漏。
+
+降档选项（不推荐作为最终结论）：12 配置 × Dev 30 × 1 trial = 360 条，$35.81、×1.3 $46.55（¥338）。但 n=30 的单臂 TSR Wilson 半宽约 ±18pp，只能看大效应，且 Dev 已参与开发调参，结论有乐观偏差；只能标「诊断」，不能写进最终 confirmatory 表。
+
+统计口径（配套 Q7）：
+
+- 主对照预注册 4 个：B4 vs B0、C1 vs C0、C2 vs C1、D3 vs D0；其余两两比较标 exploratory，用 BH-FDR 0.05 校正，避免 12 配置的多重比较膨胀。
+- 每个 Δ 用任务级配对 Bootstrap（10k、seed=20261124、按 task 配对），报效应量 + 95% CI + 下界是否 >0；5pp 不作为成功线（n=50 时不足以稳定分辨）。
+- 消融也在 Test 上跑，意味着 Test 被多次使用；报告必须写明每个配置的 Test 使用次数，且任何配置都不得用 Test 失败轨迹回头调参。
+- 增强配置的 agent token 可能高于 A 组，$0.0995/轨迹 与 ×1.3 都只是下限；每个配置正式跑前先做 5 任务标定，超 20% 重报。
