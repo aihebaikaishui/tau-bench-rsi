@@ -2,10 +2,10 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-25T22:38:00+08:00",
-    "kind": "M1-6：K3 512 有文本但 none 未抑制 thinking；选 A1 OpenAI 路由，Kare 实现中",
-    "git_commit": "818a690",
-    "data_cutoff": "2026-11-25T22:38:00+08:00",
+    "delivered_at": "2026-11-26T05:45:00+08:00",
+    "kind": "M1-6：A1 路由与 5 条 smoke 通过；judge 头/成本已修，待复审；1 条 smoke 已批 $0.36",
+    "git_commit": "de8d4e0",
+    "data_cutoff": "2026-11-26T05:48:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "V2.1 执行中"
@@ -41,16 +41,18 @@
       "draft": 6
     },
     "open_items": [
-      "M1-6 网关：K3 走 Converse 时 none 不生效；32-token 空文本、512-token 出 PROBE_OK 但 79 输出 token 含 305 字符 thinking；官方文档明确 Converse 不校验/不执行 reasoning_effort，多轮 reasoning content 会 500；用户选定 A1，新增 /v1/chat/completions，Kare 实现中，未重启、未付费",
-      "M1-6 客户端：litellm 必须显式 allowed_openai_params=[\"reasoning_effort\"]，禁用 drop_params；retail 的 _gateway_args 等网关路由落地后再改",
-      "M1-6 wire 预检：effort 四档 hash 可分、两套工具 schema 200，但 hash 不含 model id，不能证明路由到 K3",
-      "K3.1 仅 32-token 文本探针通过；多轮、工具、结构化输出、缓存均未测，不等于完整可用",
-      "M1-3 档③仍为历史 BLOCKED：0 判定/$0；2026-11-25 曾因缺 KARE_GATEWAY_KEY 401，key 后续已生效但历史 run 不恢复",
-      "M1-7…M1-10 仍 DRAFT；新 K3 Baseline 未跑，新 A 基线冻结前不做 B/C/D 正式对比",
+      "M1-6 A1 路由：/v1/chat/completions 通过，K3 effort=none 生效（reasoning_tokens=0，text=PROBE_OK）；5 条 smoke 5/5、0 error/infra；per-role base 真实 run 正确",
+      "M1-6 第②条 smoke（task 3）reward=0 是 judge 假阴性（agent 原文已写 10 options，DB 通过），不作为路由失败证据；列入 M1-9 judge 抽检",
+      "M1-6 judge 证据：judge_call.gateway 与 frozen judge max_tokens 曾为 null；Dev de8d4e0 已修头名（llm_provider-x-kare-*）与 --judge-max-tokens，待 Reviewer 复审",
+      "M1-6 成本：trace $0.3566796 是漏 cached input 的高估；按官方缓存价实际 $0.0827106，ratio 4.3124；BUDGET_EXCEEDED 保留为事件，但实际在 $0.15 cap 内；计价器已修",
+      "M1-6 待跑 1 条 task 3 smoke（--subset dev --allow-partial --judge-max-tokens 1024），按计价器上界 $0.36，已批；等 Reviewer 放行 de8d4e0 后由 Evaluator 跑，不重试",
+      "M1-6 结构化输出探针通过：JSON 有效、usage 158/23、wire 8487e6a7…、$0.000819；请求体/schema 已补",
+      "M1-9/M1-10 预算未批；M1-9 在 M1-6 通过前不提交；M1-10 新 K3 Baseline 未跑",
       "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
-      "V2.1 已确认：保留已批 V2 原件、只改变更节；旧 M1-1/M1-2 标 legacy；≤$2 探针+5 条 smoke 已批；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 本轮不启动",
+      "M1-3 档③仍为历史 BLOCKED：0 判定/$0；2026-11-25 缺 KARE_GATEWAY_KEY 401，key 后续已生效但历史 run 不恢复",
+      "V2.1 已确认：保留已批 V2 原件、只改变更节；旧 M1-1/M1-2 标 legacy；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 本轮不启动",
       "M0-2 DSH 能力未实测：NO-GO 后置，C/D 组前最迟 M2-1 重新决策"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；Kare 已提交 b56a21d 并重启 8787（pid 85093），免费 wire 预检已过；A1 路由尚未实现，M1-6 仍 DEVELOPING；本轮 0 正式付费评测，探针均在已批 ≤$2 内，成本 null；旧 M1 ≤$21 与 ≤$0.54 不继承。"
+    "notes": "PM 看板最新 9548744；Dev 修复 de8d4e0（judge 头/缓存计价/结构化证据，150 passed）。M1-6 仍 DEVELOPING，1 条 smoke 已批 $0.36，待 Reviewer 放行；本轮实际付费仅结构化 $0.000819 + smoke（缓存价约 $0.0827 + $0.3978），均在已批 ≤$2 内；成本 null/账单待对账；旧 M1 ≤$21 与 ≤$0.54 不继承。"
   }
 }
