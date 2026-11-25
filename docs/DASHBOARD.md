@@ -1,23 +1,23 @@
 # Human Dashboard
 
-> 数据截止：2026-11-26 07:50；M1-6 **DONE**（`07562ef`/`af8d073`；smoke-a4 frozen `be890e7`）。M1-2 冻结为 `legacy-glm5`；M1-3 仅保留历史 BLOCKED；M1-6 smoke-a4 达标，Reviewer 终判 0/0/2；M1-7 待启动。证据：`experiments/m1-smoke-a4/`、`docs/REVIEW.md`（`af8d073`）。
+> 数据截止：2026-11-26 07:52；M1-6 **DONE**（`07562ef`/`af8d073`；smoke-a4 frozen `be890e7`），M1-7 **DEVELOPING**（Trace v2 + 九维契约）。M1-2 冻结为 `legacy-glm5`；M1-3 仅保留历史 BLOCKED。证据：`experiments/m1-smoke-a4/`、`docs/REVIEW.md`（`af8d073`）。
 
 ## 1. 整体进度
 
 | 里程碑 | 状态 | 结论 |
 |---|---|---|
 | M0 | **ACCEPTED（2026-11-25）** | M0-8 终审 0/0/4 MINOR，已修；M0-2 后置、最迟 M2-1 重决 |
-| M1 | **V2.1 执行中（goal）** | 旧 M1-2 为 legacy；M1-3 历史 BLOCKED；M1-6 **DONE**：smoke-a4 全头通过、$0.0909326；$60 总盘 |
+| M1 | **V2.1 执行中（goal）** | 旧 M1-2 为 legacy；M1-3 历史 BLOCKED；M1-6 **DONE**；M1-7 **DEVELOPING**：Trace v2 + 九维契约；$60 总盘 |
 | M2–M6 | 未启动 | 须待 M1 V2.1 验收与用户确认；新 A 基线冻结前不做 B/C/D 正式对比 |
 
-当前阶段：M1-6 已 **DONE**。`4f4702f` 修 Anthropic 非流式头，`07562ef` 关闭 3 个 code MINOR（158 passed），`9d95708` 的 2 个记录 MINOR 已修；Reviewer `af8d073` 终判 **0 BLOCKER / 0 MAJOR / 2 MINOR 通过**，不重跑 smoke。smoke-a4：agent 11/11、user 6/6、judge 1/1 有 wire 头，成本 **$0.0909326**，reward=1.0，34 records。2 个非阻塞 MINOR 留作后续：`docs/M1-6-OPENAI-ROUTE.md:85` frozen commit 误写、header 小写建议。
+当前阶段：**M1-7 DEVELOPING**（2026-11-26）。Dev 实现 Trace v2 schema/recorder 与 `docs/M1-7-TRACE-V2.md`，要求覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation，带 evidence_refs/哈希，旧 trace 只读兼容；用 smoke-a4 trace + 合成数据补单测，零付费。Evaluator 从 D1–D9、Gate、D7 只 B、分母/Test 隔离角度出字段缺口。两份产出到齐后转 REVIEW。
 
 ## 2. 当前阶段进度
 
 - **已完成 13/21**：M0 9/10（M0-2 后置）；M1 4/11（M1-0、M1-1、M1-2、M1-6）。
-- **进行中 0 项**：M1-6 已 DONE；M1-7 仍 DRAFT，等 Dev 启动。
+- **进行中 1 项**：M1-7（Dev）Trace v2 + 九维契约；零付费。
 - **历史阻塞 1 项**：M1-3（Evaluator），2026-11-25 缺 key/401；**0 判定/$0**，不再恢复 GLM-5 judge 重跑。
-- **DRAFT 6 项**：M1-4/5、M1-7/8/9/10；M1-8/9/10 已纳入 $60 goal，M1-7 后启动。
+- **DRAFT 5 项**：M1-4/5、M1-8/9/10；M1-8/9/10 已纳入 $60 goal，M1-7 后启动。
 - **后置 1 项**：M0-2（DSH 能力 spike），不阻塞 M1，C/D 方案前须重决。
 - **预算状态**：goal 新盘 **$60 硬上限**；M1-6 smoke-a3 $0.0647 + smoke-a4 $0.0909326（a4 单笔 ≤$0.36、无重试；两单合计 $0.1556326）；M1-10 ≤$42；M1-8/9 合计 ≤$16；分项不挪用。旧 M1 ≤$21、M1-3 ≤$0.54 **不继承**。
 
@@ -26,7 +26,8 @@
 - **smoke-a4 全头通过**：agent 11/11、user_simulator 6/6、judge 1/1 都有 `x-kare-wire-sha256`；34 records、validate OK、error/infra=0、reward=1.0；trace `90bbb54e…`；frozen commit **`be890e7`**（`project_dirty=false`，status_n=0），不是 `4f4702f`。user 6 条是对话轮次增加，不是漏计。
 - **成本与预算**：$0.0909326（agent 0.0754686/user 0.0097288/judge 0.0057352），低于 $0.36；cache_write=0，`cached+write ≤ input` 成立。记录瑕疵：`budget.approved_at=07:45:00+08` 晚于 `finish 07:44:14+08` 46 秒，不影响花费与验收。
 - **Reviewer 终判 0/0/2**：`07562ef` 修完 3 code MINOR（uninstall 恢复、judge 真实 `AssistantMessage` 端到端、allowlist 合并），158 passed；`9d95708` 的 2 记录 MINOR 已修。`af8d073` 终判 **0 BLOCKER / 0 MAJOR / 2 MINOR 通过**，M1-6 **DONE**。
-- **2 个非阻塞 MINOR**：`docs/M1-6-OPENAI-ROUTE.md:85` 仍写 frozen `4f4702f`（应 `be890e7`）；`_merge_gateway_headers` 建议统一 `key.lower()`。均不影响 M1-6 验收。
+- **M1-6 后续已修**：Dev `67717fd` 把 `docs/M1-6-OPENAI-ROUTE.md:85` frozen 改为 `be890e7`、`_merge_gateway_headers` 统一 `key.lower()`，158 passed；待 Reviewer 快确认，不影响 DONE。
+- **M1-7 已开工**：Dev 写 Trace v2/recorder + 设计文档；Evaluator 写 `docs/reviews/M1-7-Evaluator.md`；双方均零付费，产出到齐后转 REVIEW。
 - **A1 5/5 仍只是链路**：task 3/46/67/76/99 全 reward=1.0，167 records；n=5 不构成成绩或基线。
 - **task 3 假阴性**：smoke-a2 的 reward=0 是 judge 假阴性，纳入 M1-9 抽检，不作路由失败证据。
 - **结构探针通过**：valid JSON；usage 158/23；wire `8487e6a7…`；$0.000819；request/schema sha `a0538969…`。
@@ -67,9 +68,9 @@ M1-A-001 的 CI 为任务级 cluster bootstrap（10,000 次，seed 20261124）�
 
 ## 6. 下一步计划
 
-1. **M1-7｜Dev**：Trace v2 + 九维契约；M1-6 已 DONE，待启动。验收=六类字段、evidence_refs/哈希、不存内部推理、旧 trace 只读兼容、`validate_trace` 通过。
-2. **M1-8/9｜Evaluator**：九维协议+小标定集与 K3.1 Judge 配对复评并行；M1-8/9 合计 ≤$16。
-3. **M1-10 → M1-4 → M1-5**：新 K3 A 基线 50×3（≤$42）；M1-4 报告、M1-5 验收；旧 GLM-5 只作附录。
+1. **M1-7｜Dev**：完成 Trace v2 schema/recorder、smoke-a4 兼容单测、`docs/M1-7-TRACE-V2.md`；验收=六类字段、evidence_refs/哈希、不存内部推理、旧 trace 只读、`validate_trace` 通过。
+2. **M1-7｜Evaluator**：交 `docs/reviews/M1-7-Evaluator.md`（≤60 行）列 D1–D9、Gate、D7 只 B、分母/Test 隔离缺口；不跑付费任务。
+3. **M1-8/9 → M1-10 → M1-4 → M1-5**：M1-7 后启动；M1-8/9 ≤$16、M1-10 ≤$42；旧 GLM-5 只作附录。
 
 ## 7. 待用户决策
 
@@ -77,4 +78,4 @@ M1-A-001 的 CI 为任务级 cluster bootstrap（10,000 次，seed 20261124）�
 - **已记账**：smoke-a3 $0.0647，smoke-a4 $0.0909326（本单 ≤$0.36、无重试）；M1-8/9 合计 ≤$16、M1-10 ≤$42；旧 ≤$21/≤$0.54 不继承。
 - **未启动**：Q7 不启动；M0-2 最迟 M2-1 重决；M1-8/9/10 待 M1-7 后启动。
 
-> 无法核实：M1-7 未启动、M1-8/9/10 未跑、K3.1 全项未测、M1-6 真实账单待对账、DSH 实际能力未验。
+> 无法核实：M1-7 产出未到、M1-8/9/10 未跑、K3.1 全项未测、M1-6 真实账单待对账、DSH 实际能力未验。
