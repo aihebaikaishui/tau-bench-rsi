@@ -58,3 +58,16 @@
 - 风险（按严重度）：① Bedrock Chat Completions 对 K3 的 `reasoning_content`/多轮回放行为未实测；② K3/K3.1 拒绝 `temperature`，需 profile + 网关双层防御；③ DSH 侧是否支持 OpenAI-compatible base_url 未确认；④ `prompt_tokens_details` 字段名可能随模型不同
 - 回滚：新路由是独立 path，单文件可回退；`/v1/messages` 与 GLM-5/K3.1 链路不受影响；不涉及 frozen、M1-2/M1-3
 - 未测：以上均为零成本设计与文档核实，真实 Bedrock Chat Completions 调用尚未发生
+
+## 附录：τ²/litellm 兼容性零成本实测（2026-11-25）
+
+环境：`.venv` litellm **1.82.6**；本地假服务器捕获请求，**未调用 Bedrock、费用 $0**。
+
+- 命令要点：`completion(model="openai/global.moonshotai.kimi-k3", api_base="http://127.0.0.1:<port>/v1", api_key="test-gateway-key", reasoning_effort="none", allowed_openai_params=["reasoning_effort"])`
+- 捕获结果：`POST /v1/chat/completions`；`Authorization: Bearer test-gateway-key`；body `model=global.moonshotai.kimi-k3`（`openai/` 前缀被剥掉）、`reasoning_effort=none`、无 `temperature`
+- **关键坑**：不传 `allowed_openai_params=["reasoning_effort"]` 时 litellm 直接报 `UnsupportedParamsError: openai does not support parameters: ['reasoning_effort']`。`drop_params=True` 会静默丢掉 effort，禁用；必须显式 allow。
+- τ² 透传链已核实：`llm_agent.py:138-144` 把 `llm_args` 原样给 `generate()`，`llm_utils.py:715` 再原样传给 `litellm.completion(**kwargs)`；因此 `api_base`/`api_key`/`allowed_openai_params`/`reasoning_effort` 都能从配置注入。
+- retail 侧改动点（M1-6 实施时，届时由我改）：`scripts/run_trace.py:824-831` 的 `_gateway_args` 现在只给 `anthropic/*` 加 `api_base`，需扩到 `openai/*`（`api_base` + `api_key` + `allowed_openai_params=["reasoning_effort"]`）；`_agent_llm_args` 不动。judge 若也切 `openai/*`，`JUDGE_ARGS_DEFAULT`（`src/retail_lab/judge.py:47`）同样要带 allow 参数。
+- 成本：litellm 对网关自定义 model 无价目，`get_cost` 会是 `None`；继续用本仓库 tokens×冻结价目表，不依赖 litellm。
+- DSH：按 Chief 决定留到 M3 验证 OpenAI-compatible base_url，本轮不测。
+- 未测：网关新路由本身尚未实现（Kare 负责），本附录只证明客户端侧协议可对齐。
