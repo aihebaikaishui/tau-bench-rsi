@@ -682,5 +682,5 @@ KARE_GATEWAY_KEY=… .venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a1 
 - 成本：trace 记为 **$0.5323374**（agent $0.4706528 / user $0.042946 / judge $0.0187386），per scored $0.10647。**但这是按 `configs/pricing.yaml` 里 `roles.agent.model=zai.glm-5` 的单价代理算的，不是 Kimi 真实账单**；K3 单价未确认，真实成本应记 null/待对账，M1-9/M1-10 预算不能用这个数当 K3 单价。
 - Token：agent in 444,480（cached 414,820）/out 8,179；user 37,650/1,655；judge 16,937/563。K3 的 `reasoning_tokens=0`（探针已验），agent 全部输出为可见文本。
 - 延迟 n=5：wall mean 46.50s、P50 48.21、P90 59.22（P95 按口径 n<100 不报）。
-- 成本对账：随附 `experiments/m1-smoke-a1/prices_reconciliation.json`；代理价合计 $0.5323374，K3 实际成本 `null`，预算合规性记 **PENDING_RECONCILIATION**，**不得声称「在 ≤$2 内」**。
+- 成本对账：随附 `experiments/m1-smoke-a1/prices_reconciliation.json`。按 `pricing 2026-11-26.1` 的官方 K3 价（in $3.00 / out $15.00 / cache read $0.30 / cache write $3.75 per 1M）重算：agent 未缓存 input 29,660×$3 + cached 414,820×$0.30 + output 8,179×$15 = **$0.336111**；user+judge GLM = $0.0616846；**缓存感知合计 $0.3977956**。现行 `message_cost` 把 cached token 按 input 全价计，**无缓存折扣上界 $1.5178096**。两者均 < $2，故预算合规判 **WITHIN_CAP_UNDER_BOTH_ESTIMATES**；账单未回，实际支付额仍记 null。代理价 $0.5323374 仅作历史对照。
 - 产物：`experiments/m1-smoke-a1/frozen.json`（入库）；`trace.jsonl` 按 ADR-0009 不入库。

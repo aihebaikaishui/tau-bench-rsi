@@ -21,8 +21,8 @@
   },
   "actual": {
     "usd": null,
-    "reason": "moonshotai.kimi-k3 在 configs/pricing.yaml 中无条目；Kimi 真实单价未确认，不补 0、不估算。",
-    "pending_source": "AWS Bedrock 官方 pricing（K3/K3.1 input/output/cache）"
+    "status": "billed_amount_pending",
+    "reason": "K3 官方价目已补入 pricing 2026-11-26.1，但本次 run 的 frozen 引用的仍是旧版价目；账单未回，实际支付额待对账。"
   },
   "budget": {
     "cap_usd": 2.0,
@@ -33,5 +33,32 @@
     "rerun": false,
     "frozen_modified": false,
     "before_m1_9": "补 K3/K3.1 官方单价并升 pricing version；run 启动时对「角色映射模型≠实际模型」或「实际模型无价目」fail-closed。"
+  },
+  "reconciliation_2026_11_26": {
+    "price_table_version": "2026-11-26.1",
+    "k3_official_usd_per_1m": {
+      "input": 3.0,
+      "output": 15.0,
+      "cache_read": 0.3,
+      "cache_write": 3.75
+    },
+    "agent_tokens": {
+      "input": 444480,
+      "cached_input": 414820,
+      "cache_write": 0,
+      "output": 8179
+    },
+    "k3_cost_estimate_cache_aware_usd": 0.336111,
+    "k3_cost_upper_bound_usd": 1.456125,
+    "k3_cost_upper_bound_note": "现行 message_cost 把 cached token 按 input 全价计；这是预算上界，不是账单。",
+    "other_roles_usd": 0.0616846,
+    "total_estimate_cache_aware_usd": 0.3977956,
+    "total_upper_bound_usd": 1.5178096,
+    "per_scored_trial_estimate_cache_aware_usd": 0.0795591,
+    "budget": {
+      "cap_usd": 2.0,
+      "compliance": "WITHIN_CAP_UNDER_BOTH_ESTIMATES",
+      "statement": "缓存感知估计 $0.3978、无缓存折扣上界 $1.5178，两者均 < $2；最终以账单为准。"
+    }
   }
 }
