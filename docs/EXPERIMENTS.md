@@ -712,3 +712,14 @@ KARE_GATEWAY_KEY=… .venv/bin/python scripts/run_trace.py --exp-id m1-smoke-a1 
 - gateway：agent 9/9 模型消息有 `x-kare-wire-sha256`；**user_simulator 4 条真实消息 0/4 有 gateway；唯一 1 条 `judge_call.gateway` 仍为 null**——live 链路的 user/judge 头仍未落地（agent 已过）。
 - 成本：三段计价（`2026-11-26.4`）合计 **$0.0646945**（agent $0.0533595 / user $0.0058248 / judge $0.0055102）；agent input 60,846、cached 55,655、**cache_write=0**，`cached+write ≤ input` 成立；未超 $0.36，未触发 cap。cold-cache write>0 仍属未验证假设。
 - 产物：`experiments/m1-smoke-a3/frozen.json` 入库；`trace.jsonl` 按 ADR-0009 不入库。
+
+## M1-6 头修复后 smoke（m1-smoke-a4，task 3，2026-11-26，n=1）
+
+放行：Reviewer 对 `4f4702f` 复审 0/0/3 后放行；执行时 HEAD `be890e7`。预算：独立 $0.36 上限，硬上限 ¥2.61，不重试。
+
+- 命令：同 smoke-a3（`--subset dev --allow-partial --judge-max-tokens 1024`）。结果：exit 0，`validate_trace OK`，34 records，run_id `20261125T234330Z-m1-smoke-a4-9fd47fe8`，trace_sha256 `90bbb54e…f99936e3`，error=0/infra=0；**reward=1.0（DB+NL 双过）**。
+- frozen：agent `max_tokens=4096`、user `1024`、judge `1024`（`cli:--judge-max-tokens`），三者 `region=us-west-2`、model 正确。
+- gateway（本次全部非 null）：**agent 11/11**、**user_simulator 6/6 真实模型消息**、**judge 1/1** 均带 `x-kare-wire-sha256`；user 样例 `236d67ad…`，judge `42a39de7…`。user 条数比 smoke-a3 多（6 vs 4），因为本次对话轮次更长，不是漏计。
+- 成本：**$0.0909326**（agent $0.0754686 / user $0.0097288 / judge $0.0057352）；agent input 77,366、cached 67,522、cache_write=0，`cached+write ≤ input` 成立；未超 $0.36，未触发 cap。
+- 结论：Anthropic 非流式路径的 user/judge wire 头已落地；M1-6 ④ 证据闭环。task 3 本次 reward=1.0，与前两次 0 的差异属 judge 语义波动，进 M1-4 校准记录。
+- 产物：`experiments/m1-smoke-a4/frozen.json` 入库；`trace.jsonl` 按 ADR-0009 不入库。
