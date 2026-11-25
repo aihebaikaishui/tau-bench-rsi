@@ -149,3 +149,13 @@
 - 备选：① 用 `--resume` 重跑到首次 judge 调用只为拿 hash（被否：破坏已验收产物、再花钱、且与「同一份证据」相悖）；② 直接把 hash patch 进 `frozen.json`（被否：篡改已验收证据，`frozen_sha256` 立刻对不上）；③ 只把 48 个 `judge_call.prompt_sha256` 列出来（被否：那是含轨迹与断言的**完整 prompt**，48 次互不相同，无法证明「同一个 judge 模板」）；④ 凭源码常量手写 hash（被否：手抄模板字符串容易差一个缩进，且没有证据链）。
 - 影响：M1-3 的缓存复算比对 `judge_evidence.verdicts.canonical_sha256`，不得与 `finish.verdicts_sha256` 混用；M2+ 若做 verdict 缓存 replay，须在阶段一就把缓存文件 sha 写进 `frozen.finish.verdicts_sha256`（DESIGN §5.5.1 的 M0-4 ⑧ 本意），不要再产生 null；M1-2 的旁证文件由 Evaluator 在 `docs/EXPERIMENTS.md` 引用（`experiments/**` 归 Evaluator，trace 不入库，见 ADR-0009）。
 - 状态：ACCEPTED
+
+## ADR-0015：价目表启动前 fail-closed，Kimi K3/K3.1 按 AWS 官方 Global CRIS 单价入表
+
+- 日期：2026-11-26（M1-6 成本口径返工）
+- 背景：A1 smoke（`experiments/m1-smoke-a1`）agent 实际是 `global.moonshotai.kimi-k3`，但 `configs/pricing.yaml` 的 `roles.agent.model` 仍是 `zai.glm-5`；`price_of()` 只按角色映射取价、不校验实际模型，于是把 K3 的 token 按 GLM-5 单价算出 `$0.5323374`。算术没错，是**角色映射过期 + 静默凑价**，这种数字不能进预算。官方价目已核：K3 Standard Global CRIS `$3.00 in / $15.00 out / $0.30 cache read / $3.75 cache write(30min)` per 1M；K3.1 Pro Highspeed Global CRIS `$4.00 / $20.00 / $0.20 / $5.00`；US/IN CRIS 另价。
+- 决策：① 新增 `enforce_pricing_coverage()`，run 启动时（创建 run 目录/写 frozen 前）校验每个角色「实际模型 == `roles.<role>.model`」且该模型在 `models` 有 in/out 单价；不一致或缺价直接 `SystemExit`，不做任何回退或代理价。② `pricing.yaml` 升 `version: 2026-11-26.1`，只录入上述两个 Global CRIS 模型条目（含 `cache_read_per_1m`/`cache_write_per_1m` 与官方 model card URL、`queried_at`）；`roles` 暂不动，切 K3/K3.1 必须随 M1-9 的配置一起改并在 frozen 记录。③ 缓存单价字段先入表备查，当前 `formula` 仍把全部 input token 按 `input_per_1m` 计（上界估计），缓存分账未接入前预算按上界报，且不得声称已享缓存折扣。
+- 备选：① 继续用 GLM-5 代理价并把差额留到对账（被否：预算与 TSR 成本分析都会拿错数，且错误不可见）；② 没有价目就记 null 并继续跑（被否：null 成本无法支撑 M1-9/M1-10 预算门禁，且 run 会白花钱）；③ 用 Kimi 官方 API 价（被否：Bedrock 与 Kimi API 是两套计价，必须用 AWS Bedrock 官方价）。
+- 影响：M1-6 的 smoke 成本仍为代理价、按 Chief 指示由 Evaluator 补 `prices_reconciliation`，不重跑不改 frozen；M1-9/M1-10 启动前须先把 `roles` 切到实际模型（否则 fail-closed 会直接拒跑）；`us.`/`in.` 推理 profile 未录入，切换即被拒；judge 切 `openai/*` 时 `judge.py` 的 `JUDGE_ARGS_DEFAULT` 仍需补 `allowed_openai_params`（另项）。
+- 状态：ACCEPTED
+

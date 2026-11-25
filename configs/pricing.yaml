@@ -10,9 +10,14 @@
 #
 # 价格来源要求：每条单价必须有 source.url + source.queried_at（查询日期），
 # 改价即升 version，旧 run 继续引用旧 version。
+#
+# 2026-11-26（ADR-0015）：run 启动时执行 fail-closed——roles.<role>.model 必须等于
+# 本次实际模型，且该模型在 models 中有 input/output 单价；否则拒绝运行。
+# 新增 Kimi K3 / K3.1 的 Global CRIS 官方价（含 cache 单价字段；当前 formula
+# 仍按 input 单价计全部输入 token，属上界估计，缓存分账未接入前不得声称已折扣）。
 
-version: "2026-11-24.1"
-effective_date: "2026-11-24"
+version: "2026-11-26.1"
+effective_date: "2026-11-26"
 currency: USD
 unit: per_1m_tokens
 
@@ -48,6 +53,36 @@ models:
       - "https://portkey.ai/models/bedrock/zai.glm-5"
     note: "本地网关只暴露该一个模型（GET /v1/models 实测 2026-11-24）；batch 价不适用"
 
+  "global.moonshotai.kimi-k3":
+    provider: bedrock
+    inference_option: "Global CRIS"
+    endpoint: "http://127.0.0.1:8787"
+    input_per_1m: 3.00
+    output_per_1m: 15.00
+    cache_read_per_1m: 0.30
+    cache_write_per_1m: 3.75
+    cache_write_ttl: "30 minutes"
+    context_window_tokens: 1000000
+    max_output_tokens: 131072
+    source_url: "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3.html"
+    queried_at: "2026-11-26"
+    note: "AWS 官方 model card，Standard tier。仅 Global CRIS 录入；us./in. CRIS 未录，切 profile 会被 fail-closed 拒绝。"
+
+  "global.moonshotai.kimi-k3.1":
+    provider: bedrock
+    inference_option: "Global CRIS"
+    endpoint: "http://127.0.0.1:8787"
+    input_per_1m: 4.00
+    output_per_1m: 20.00
+    cache_read_per_1m: 0.20
+    cache_write_per_1m: 5.00
+    cache_write_ttl: "30 minutes"
+    context_window_tokens: 1000000
+    max_output_tokens: 131072
+    source_url: "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3-1-highspeed.html"
+    queried_at: "2026-11-26"
+    note: "Kimi K3.1 Pro Highspeed，AWS 官方 model card，Standard tier、Global CRIS。"
+
 # 角色 → 模型映射；换模型必须同时改这里并升 version
 roles:
   agent:
@@ -66,3 +101,4 @@ formula:
   judge_accounting: "官方 SimulationRun 不落 judge token/调用，必须由本仓 trace 逐次补记"
   rounding: "不在中间步骤取整，只在报告展示时保留 4 位小数"
   missing_data: "任一角色 token 缺失则该项记 N/A，不得补 0、不得估算"
+  cache_fields: "cache_read_per_1m / cache_write_per_1m 已录入供后续分账；当前公式未扣除缓存 token，成本为上界估计"

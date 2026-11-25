@@ -94,6 +94,52 @@ def price_of(pricing: dict, role: str) -> dict | None:
     }
 
 
+def _model_id_for_pricing(llm_model: str) -> str:
+    """去掉 LiteLLM provider 前缀：`openai/global.moonshotai.kimi-k3` → `global.moonshotai.kimi-k3`。"""
+    model = (llm_model or "").strip()
+    return model.split("/", 1)[1] if "/" in model else model
+
+
+def _role_pricing_model(pricing: dict, role: str) -> str | None:
+    entry = (pricing.get("roles") or {}).get(role) or {}
+    model = entry.get("model")
+    return str(model) if model else None
+
+
+def enforce_pricing_coverage(pricing: dict, role_models: dict[str, str | None]) -> None:
+    """启动前 fail-closed：价目表必须覆盖本次实际模型，且与 roles 映射一致。
+
+    背景（ADR-0015）：2026-11-26 的 A1 smoke 里 agent 实际是 Kimi K3，但
+    `roles.agent.model` 仍映射 `zai.glm-5`，于是 token 被按 GLM-5 单价记账
+    （$0.5323），静默产生了错误的预算数字。宁可拒绝运行，也不静默用别家单价。
+    """
+    problems: list[str] = []
+    models = pricing.get("models") or {}
+    for role, llm_model in role_models.items():
+        actual = _model_id_for_pricing(llm_model or "")
+        mapped = _role_pricing_model(pricing, role)
+        if mapped is None:
+            problems.append(f"{role}: roles.{role}.model 缺失（实际模型 {actual or 'N/A'}）")
+            continue
+        if mapped != actual:
+            problems.append(
+                f"{role}: 实际模型 {actual or 'N/A'} ≠ roles.{role}.model {mapped}"
+            )
+            continue
+        entry = models.get(mapped)
+        if not isinstance(entry, dict) or not {
+            "input_per_1m",
+            "output_per_1m",
+        }.issubset(entry):
+            problems.append(f"{role}: 模型 {mapped} 在 models 中缺 input_per_1m/output_per_1m")
+    if problems:
+        raise SystemExit(
+            "价目表与本次模型不一致，拒绝运行（避免静默按别家单价记账）：\n  - "
+            + "\n  - ".join(problems)
+            + f"\n  价目版本：{pricing.get('version')}；先补 configs/pricing.yaml 并升 version（ADR-0015）。"
+        )
+
+
 def message_cost(
     pricing: dict, role: str, input_tokens: int | None, output_tokens: int | None
 ) -> float | None:
@@ -1084,6 +1130,18 @@ def main(argv: list[str] | None = None) -> int:
     ensure_locked()
     _check_subset(args.task_ids, args.subset, allow_partial=args.allow_partial)
 
+    pricing = load_pricing()
+    judge_mod.apply_judge_override()
+    judge_state = judge_mod.require_judge_override()
+    # ADR-0015：先确认价目覆盖本次三角色实际模型，再创建任何 run 产物。
+    enforce_pricing_coverage(
+        pricing,
+        {
+            "agent": args.llm_agent,
+            "user_simulator": args.llm_user,
+            "judge": (judge_state or {}).get("model"),
+        },
+    )
     out_dir = args.output or (REPO_ROOT / "experiments" / args.exp_id)
     out_dir.mkdir(parents=True, exist_ok=True)
     trace_path = out_dir / "trace.jsonl"
@@ -1091,9 +1149,6 @@ def main(argv: list[str] | None = None) -> int:
     if trace_path.exists():
         raise SystemExit(f"{trace_path} 已存在，拒绝覆盖已有 run")
 
-    pricing = load_pricing()
-    judge_mod.apply_judge_override()
-    judge_mod.require_judge_override()
     key_source = _ensure_openai_route_key(args.llm_agent, args.llm_user, args.api_base)
     if key_source:
         print(f"openai 网关路由鉴权：{key_source}（密钥值不落日志）", file=sys.stderr)

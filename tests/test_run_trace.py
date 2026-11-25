@@ -100,6 +100,67 @@ def test_pricing_cost_is_tokens_times_frozen_price(rt, pricing):
     )
 
 
+def test_pricing_model_id_strips_provider_prefix(rt):
+    assert rt._model_id_for_pricing("openai/global.moonshotai.kimi-k3") == "global.moonshotai.kimi-k3"
+    assert rt._model_id_for_pricing("anthropic/zai.glm-5") == "zai.glm-5"
+    assert rt._model_id_for_pricing("zai.glm-5") == "zai.glm-5"
+
+
+def test_pricing_coverage_accepts_configured_roles(rt, pricing):
+    rt.enforce_pricing_coverage(
+        pricing,
+        {
+            "agent": "anthropic/zai.glm-5",
+            "user_simulator": "anthropic/zai.glm-5",
+            "judge": "anthropic/zai.glm-5",
+        },
+    )
+
+
+def test_pricing_coverage_rejects_actual_model_mismatch(rt, pricing):
+    """ADR-0015：K3 实际模型 + roles 仍映射 GLM-5 时必须拒跑，不得静默按 GLM 记账。"""
+    with pytest.raises(SystemExit) as exc:
+        rt.enforce_pricing_coverage(
+            pricing,
+            {
+                "agent": "openai/global.moonshotai.kimi-k3",
+                "user_simulator": "anthropic/zai.glm-5",
+                "judge": "anthropic/zai.glm-5",
+            },
+        )
+    message = str(exc.value)
+    assert "roles.agent.model" in message
+    assert "实际模型 global.moonshotai.kimi-k3" in message
+
+
+def test_pricing_coverage_rejects_missing_model_entry(rt, pricing):
+    import copy
+
+    broken = copy.deepcopy(pricing)
+    broken["roles"]["agent"]["model"] = "global.moonshotai.kimi-k3"
+    del broken["models"]["global.moonshotai.kimi-k3"]
+    with pytest.raises(SystemExit, match="models 中缺 input_per_1m/output_per_1m"):
+        rt.enforce_pricing_coverage(
+            broken,
+            {
+                "agent": "openai/global.moonshotai.kimi-k3",
+                "user_simulator": "anthropic/zai.glm-5",
+                "judge": "anthropic/zai.glm-5",
+            },
+        )
+
+
+def test_kimi_prices_match_aws_model_cards(rt, pricing):
+    """官方 model card（Standard、Global CRIS），2026-11-26 查询。"""
+    k3 = pricing["models"]["global.moonshotai.kimi-k3"]
+    assert (k3["input_per_1m"], k3["output_per_1m"]) == (3.00, 15.00)
+    assert (k3["cache_read_per_1m"], k3["cache_write_per_1m"]) == (0.30, 3.75)
+    k31 = pricing["models"]["global.moonshotai.kimi-k3.1"]
+    assert (k31["input_per_1m"], k31["output_per_1m"]) == (4.00, 20.00)
+    assert (k31["cache_read_per_1m"], k31["cache_write_per_1m"]) == (0.20, 5.00)
+    assert pricing["version"] == "2026-11-26.1"
+
+
 def test_missing_tokens_gives_none_not_zero(rt, pricing):
     assert rt.message_cost(pricing, "agent", None, 10) is None
     assert rt.message_cost(pricing, "agent", 10, None) is None
@@ -511,6 +572,7 @@ def test_max_steps_defaults_to_locked_200(rt, monkeypatch, tmp_path):
     monkeypatch.setattr(rt, "load_pricing", lambda: {"version": "x", "models": {}})
     monkeypatch.setattr(judge_mod, "apply_judge_override", lambda *a, **k: {})
     monkeypatch.setattr(judge_mod, "require_judge_override", lambda: None)
+    monkeypatch.setattr(rt, "enforce_pricing_coverage", lambda *a, **k: None)
     monkeypatch.setattr(rt, "build_frozen", fake_build_frozen)
     with pytest.raises(SystemExit):
         rt.main(
