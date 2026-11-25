@@ -630,9 +630,12 @@ def message_records(
         if cost_role is not None:
             cost = message_cost(pricing, cost_role, usage["input_tokens"], usage["output_tokens"])
         gateway = None
-        if actor == "agent":
+        # Reviewer m01235：任务开场的 user 消息是静态注入、没有模型调用，不能消费
+        # gateway 头；只有带 usage 的真实模型消息才按调用顺序取（同模型多角色也不串）。
+        has_usage = any(value is not None for value in usage.values())
+        if has_usage and actor == "agent":
             gateway = _take_gateway(pending, actor_model=agent_model)
-        elif actor == "user_simulator":
+        elif has_usage and actor == "user_simulator":
             gateway = _take_gateway(pending, actor_model=user_model)
         records.append(
             {

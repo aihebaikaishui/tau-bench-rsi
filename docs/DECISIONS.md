@@ -170,5 +170,5 @@
   3. 新增 `src/retail_lab/gateway_probe.py` 与 `scripts/probe_structured_output.py`，用 `json_schema` 探针验证结构化输出；单测走本地假网关（$0）。
 - 备选：① 只信直连探针的 wire hash（被否：不是 run_trace 链路）；② 把 region/max_tokens 记在文档而不是 frozen（被否：frozen 才是不可变证据）；③ 用 GLM-5 替 K3 做结构化输出（被否：验证对象错）。
 - 理由：证据必须来自被验收的那条链路；缺失值语义保持「不猜、不补 0」，但要把「没采到」与「没记」分开。
-- 影响：trace schema 扩展两个字段（旧 trace 不受影响，`validate_trace` 不禁止额外字段）；新 run 的 frozen 哈希随新字段变化；旧 frozen 内嵌快照不复算。包装依赖 LiteLLM 1.82.6 的 `_response_headers` 私有属性，升级 LiteLLM 需回归该字段。**修正（Reviewer m01205）**：上游 `tau2/utils/llm_utils.py:15` 按值导入 `completion`，必须同时替换 `tau2.utils.llm_utils.completion`；集成测试走真实 `LLMAgent.generate_next_message` 断言 `message.gateway` 非 null（只 patch `litellm.completion` 的旧测试覆盖不到上游路径）。
+- 影响：trace schema 扩展两个字段（旧 trace 不受影响，`validate_trace` 不禁止额外字段）；新 run 的 frozen 哈希随新字段变化；旧 frozen 内嵌快照不复算。包装依赖 LiteLLM 1.82.6 的 `_response_headers` 私有属性，升级 LiteLLM 需回归该字段。**修正（Reviewer m01205）**：上游 `tau2/utils/llm_utils.py:15` 按值导入 `completion`，必须同时替换 `tau2.utils.llm_utils.completion`；集成测试走真实 `LLMAgent.generate_next_message` 断言 `message.gateway` 非 null（只 patch `litellm.completion` 的旧测试覆盖不到上游路径）。**追加（Reviewer m01235）**：`message_records` 只让带 `usage` 的真实模型消息消费 gateway，静态开场 user 不消费；否则同模型（A/B 组 GLM-5）时整段错位。
 - 状态：ACCEPTED

@@ -1069,11 +1069,15 @@ def test_gateway_headers_extract_only_kare_keys(rt):
 
 
 def test_message_records_attach_gateway_headers_per_actor(rt, pricing):
-    messages = [_message("user", "hi"), _message("assistant", "ok"), _message("user", "bye")]
+    # 任务开场 user 是静态注入（无 usage），只有后两条是真实模型消息。
+    messages = [
+        _message("user", "hi"),
+        _message("assistant", "ok", usage={"prompt_tokens": 10, "completion_tokens": 2}),
+        _message("user", "bye", usage={"prompt_tokens": 8, "completion_tokens": 3}),
+    ]
     calls = [
-        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "u1"}},
         {"model": "openai/global.moonshotai.kimi-k3", "gateway": {"x-kare-wire-sha256": "a1"}},
-        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "u2"}},
+        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "u1"}},
     ]
     records = rt.message_records(
         _run(messages, None),
@@ -1084,7 +1088,34 @@ def test_message_records_attach_gateway_headers_per_actor(rt, pricing):
         agent_model="openai/global.moonshotai.kimi-k3",
         user_model="anthropic/zai.glm-5",
     )
-    assert [r["gateway"]["x-kare-wire-sha256"] for r in records] == ["u1", "a1", "u2"]
+    assert [r["gateway"] for r in records] == [None, {"x-kare-wire-sha256": "a1"}, {"x-kare-wire-sha256": "u1"}]
+
+
+def test_message_records_static_opening_does_not_consume_gateway(rt, pricing):
+    """Reviewer m01235：agent/user 同模型时，开场 user 不得抢走 agent 的头。"""
+    messages = [
+        _message("user", "task opening"),
+        _message("assistant", "agent reply", usage={"prompt_tokens": 5, "completion_tokens": 1}),
+        _message("user", "user reply", usage={"prompt_tokens": 6, "completion_tokens": 2}),
+    ]
+    calls = [
+        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "AGENT-CALL"}},
+        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "USER-CALL"}},
+    ]
+    records = rt.message_records(
+        _run(messages, None),
+        task_id="6",
+        trial=0,
+        pricing=pricing,
+        gateway_calls=calls,
+        agent_model="anthropic/zai.glm-5",
+        user_model="anthropic/zai.glm-5",
+    )
+    assert [r["gateway"] for r in records] == [
+        None,
+        {"x-kare-wire-sha256": "AGENT-CALL"},
+        {"x-kare-wire-sha256": "USER-CALL"},
+    ]
 
 
 def test_message_records_gateway_is_null_when_no_headers(rt, pricing):
