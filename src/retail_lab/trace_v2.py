@@ -93,6 +93,7 @@ class TraceV2Recorder:
         num_trials: int,
         max_steps: int,
         frozen_sha256: str,
+        source_run_id: str | None = None,
     ) -> None:
         self.run_id = run_id
         self.records: list[dict] = []
@@ -117,6 +118,8 @@ class TraceV2Recorder:
             "trace_sha256": "",
             "frozen_sha256": frozen_sha256,
         }
+        if source_run_id is not None:
+            self._meta["source_run_id"] = source_run_id
         self._finished = False
 
     # -- 基础 -------------------------------------------------------------
@@ -436,7 +439,7 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
             grouped[(str(record["task_id"]), record["trial"])].append(record)
 
     recorder = TraceV2Recorder(
-        run_id=str(meta["run_id"]) + "-v2",
+        run_id=str(meta["run_id"]) + "-tracev2",
         exp_id=str(meta["exp_id"]),
         group=str(meta["group"]),
         mode=str(meta["mode"]),
@@ -450,29 +453,60 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
         num_trials=int(meta["num_trials"]),
         max_steps=int(meta["max_steps"]),
         frozen_sha256=str(meta.get("frozen_sha256") or ""),
+        source_run_id=str(meta["run_id"]),
     )
 
-    verification_by_key: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    frozen_block = (frozen or {}).get("frozen") or {}
+    role_models = {
+        "agent": (frozen_block.get("agent") or {}).get("model"),
+        "user_simulator": (frozen_block.get("user_simulator") or {}).get("model"),
+        "judge": (
+            ((frozen_block.get("judges") or {}).get("nl_assertions") or {}).get("model")
+        ),
+    }
+
+    def _role_model(actor: str) -> tuple[str, str]:
+        raw = role_models.get(actor)
+        if not isinstance(raw, str) or not raw:
+            return "unknown", "unknown"
+        provider, sep, name = raw.partition("/")
+        return (name, provider) if sep and name else (raw, "unknown")
+
+    judge_calls_by_key: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    verification_records: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    environments: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    tool_calls: dict[str, tuple[dict, str]] = {}
     message_refs: dict[tuple[str, int, int], dict] = {}
 
     for (task_id, trial), messages in grouped.items():
+        key = (task_id, trial)
+        prefix = f"{task_id}-{trial}"
+        first_call = next(
+            (
+                turn
+                for turn, message in enumerate(messages)
+                if message.get("usage") is not None
+            ),
+            len(messages),
+        )
         ctx = recorder.context(
             task_id=task_id,
             trial=trial,
-            context_id=f"{task_id}-{trial}-ctx",
+            context_id=f"{prefix}-ctx",
             system_prompt_sha256=None,
-            history_sha256=_history_sha(messages, 0),
+            history_sha256=_history_sha(messages, first_call),
         )
         for turn, message in enumerate(messages):
             actor = message.get("actor")
             if message.get("usage") is not None and actor in ("agent", "user_simulator"):
+                model, provider = _role_model(str(actor))
                 call = recorder.model_call(
                     task_id=task_id,
                     trial=trial,
-                    call_id=f"msg-{trial}-{turn}",
-                    actor=actor,
-                    model=str(message.get("model") or "unknown"),
-                    provider=str(message.get("provider") or "unknown"),
+                    call_id=f"{prefix}-msg-{turn}",
+                    actor=str(actor),
+                    model=model,
+                    provider=provider,
                     messages_sha256=_history_sha(messages, turn),
                     response_sha256=_message_sha(message),
                     response_content_sha256=sha256_text(message.get("content") or ""),
@@ -483,26 +517,53 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
                     context=ctx,
                 )
                 message_refs[(task_id, trial, turn)] = call
-            for call in message.get("tool_calls") or []:
-                function = (call or {}).get("function") or {}
+            elif message.get("role") == "tool":
+                call_id = str(message.get("tool_call_id"))
+                previous = tool_calls.get(f"{prefix}:{call_id}")
                 recorder.tool_event(
                     task_id=task_id,
                     trial=trial,
-                    call_id=str((call or {}).get("id")),
-                    tool_name=str(function.get("name") or "unknown"),
+                    call_id=call_id,
+                    tool_name=previous[1] if previous else "unknown",
                     candidates=[],
-                    selected=function.get("name"),
-                    arguments=function.get("arguments"),
+                    selected=None,
+                    arguments=None,
+                    result={"content": message.get("content")},
+                    evidence_refs=recorder.refs(
+                        previous[0] if previous else None,
+                        message_refs.get((task_id, trial, turn - 1)),
+                    ),
+                )
+            for call in message.get("tool_calls") or []:
+                function = (call or {}).get("function") or {}
+                name = str((call or {}).get("name") or function.get("name") or "unknown")
+                arguments = (
+                    (call or {}).get("arguments")
+                    if "arguments" in (call or {})
+                    else function.get("arguments")
+                )
+                event = recorder.tool_event(
+                    task_id=task_id,
+                    trial=trial,
+                    call_id=str((call or {}).get("id")),
+                    tool_name=name,
+                    candidates=[],
+                    selected=name,
+                    arguments=arguments,
                     evidence_refs=recorder.refs(
                         message_refs.get((task_id, trial, turn))
                     ),
                 )
+                tool_calls[f"{prefix}:{(call or {}).get('id')}"] = (event, name)
 
+    # 先落 environment：v1 的 db_snapshot 在 reward 之后，但 v2 的 evaluation 要
+    # 把 environment 当证据（只允许后向引用），因此导出时把 environment 前移。
     for record in records:
-        kind = record.get("record_kind")
+        if record.get("record_kind") != "db_snapshot":
+            continue
         task_id = str(record.get("task_id"))
         trial = record.get("trial")
-        if kind == "db_snapshot":
+        environments[(task_id, trial)].append(
             recorder.environment(
                 task_id=task_id,
                 trial=trial,
@@ -512,14 +573,23 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
                 db=record.get("db"),
                 upstream_db_hash=record.get("upstream_db_hash"),
             )
-        elif kind == "judge_call":
+        )
+
+    for record in records:
+        kind = record.get("record_kind")
+        task_id = str(record.get("task_id"))
+        trial = record.get("trial")
+        key = (task_id, trial)
+        if kind == "db_snapshot":
+            continue
+        if kind == "judge_call":
             call = recorder.model_call(
                 task_id=task_id,
                 trial=trial,
-                call_id=f"judge-{record.get('call_id')}",
+                call_id=f"{task_id}-{trial}-judge-{record.get('call_id')}",
                 actor="judge",
-                model=str(record.get("model")),
-                provider=str(record.get("provider")),
+                model=_role_model("judge")[0],
+                provider=_role_model("judge")[1],
                 messages_sha256=str(record.get("prompt_sha256")),
                 response_sha256=str(record.get("response_sha256") or ""),
                 response_content_sha256=None,
@@ -533,29 +603,32 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
                 latency_ms=record.get("latency_ms"),
                 gateway=record.get("gateway"),
             )
-            verification_by_key[(task_id, trial)].append(call)
+            judge_calls_by_key[key].append(call)
         elif kind == "assertion_eval":
-            recorder.verification(
-                task_id=task_id,
-                trial=trial,
-                verification_id=f"assert-{record.get('assertion_index')}",
-                object="nl_assertion",
-                dimension="native",
-                verdict="PASS" if record.get("met") else "FAIL",
-                score=1.0 if record.get("met") else 0.0,
-                severity=None,
-                confidence=None,
-                note=None,
-                evidence_refs=recorder.refs(
-                    *[
-                        call
-                        for call in verification_by_key[(task_id, trial)]
-                        if call.get("call_id", "").endswith(str(record.get("call_id")))
-                    ]
-                ),
+            refs = [
+                call
+                for call in judge_calls_by_key[key]
+                if call["call_id"].endswith(str(record.get("call_id")))
+            ]
+            verification_records[key].append(
+                recorder.verification(
+                    task_id=task_id,
+                    trial=trial,
+                    verification_id=f"{task_id}-{trial}-assert-{record.get('assertion_index')}",
+                    object="nl_assertion",
+                    dimension="native",
+                    verdict="PASS" if record.get("met") else "FAIL",
+                    score=1.0 if record.get("met") else 0.0,
+                    severity=None,
+                    confidence=None,
+                    note=None,
+                    evidence_refs=recorder.refs(*refs),
+                )
             )
         elif kind == "reward":
-            refs = recorder.refs(*verification_by_key[(task_id, trial)])
+            evidence = recorder.refs(
+                *environments[key], *verification_records[key]
+            )
             recorder.evaluation(
                 task_id=task_id,
                 trial=trial,
@@ -567,8 +640,9 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
                     "evaluated": record.get("evaluated"),
                     "termination_reason": record.get("termination_reason"),
                     "duration_seconds": record.get("duration_seconds"),
+                    "assertion_count": len(verification_records[key]),
                 },
-                evidence_refs=refs,
+                evidence_refs=evidence,
                 evaluator="native",
                 model=None,
             )

@@ -198,5 +198,6 @@
   2. 每条 v2 记录带 `record_sha256 = sha256(canonical_json(record−record_sha256))`；`evidence_refs` 只允许指向更早记录，引用含 hash/kind/locator，不含正文。
   3. `trace_v2.py` 提供 `TraceV2Recorder`（一次性 finish/write，保证 trace_sha 覆盖全部记录）与 `export_from_v1`；`scripts/export_trace_v2.py` 只读导出，拒绝覆盖 trace/frozen。
   4. 内部推理只落 `reasoning_sha256`/`reasoning_chars`；出现推理正文报 E-V16。
+  5. V17 对 verification 按 `evaluation.native.assertion_count > 0` 条件要求（a1 task 99 纯 DB reward 合法缺省）；tool_event 仍要求全 run 至少 1 条。
 - 影响：v1 与 frozen 不变；v2 是新增 sidecar，frozen 不记录其哈希（如需固定，由 Evaluator 在 EXPERIMENTS 引用其 sha）。导出物中 `context.system_prompt_sha256`、`correction`、`tool_event.candidates` 可能为 null/缺省，因为 v1 没有对应可观察字段——这是「只记可观察输入输出」的直接结果，不允许从记忆或推断补值。新增校验 E-V15/E-V16/E-V17；旧 trace 的 `metrics` 与 `validate_trace` 行为不变。
 - 状态：ACCEPTED

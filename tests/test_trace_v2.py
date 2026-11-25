@@ -239,5 +239,37 @@ def test_export_smoke_a4_to_v2_validates():
     assert summary["schema_version"] == trace_mod.TRACE_V2_SCHEMA_VERSION
     kinds = {record["record_kind"] for record in v2}
     assert {"context", "model_call", "tool_event", "environment", "verification", "evaluation"} <= kinds
+    # MAJOR-1：v1 的 tool_calls 是扁平结构，不能再落成 unknown/null
+    tool_events = [record for record in v2 if record["record_kind"] == "tool_event"]
+    assert tool_events and all(record["tool_name"] != "unknown" for record in tool_events)
+    assert any(record["arguments"] is not None for record in tool_events)
+    assert any(record["result"] is not None for record in tool_events)
+    # MAJOR-2：model/provider 从 frozen 的 role 映射取，不能写死 unknown
+    calls = [record for record in v2 if record["record_kind"] == "model_call"]
+    assert all(record["model"] != "unknown" for record in calls)
+    assert all(record["provider"] != "unknown" for record in calls)
+    # MAJOR-3：evaluation 的证据链要落到 environment + verification
+    evaluation = next(record for record in v2 if record["record_kind"] == "evaluation")
+    ref_kinds = {ref["record_kind"] for ref in evaluation["evidence_refs"]}
+    assert {"environment", "verification"} <= ref_kinds
+
+
+def test_export_reward_only_task_without_verification_validates():
+    """a1 的 task 99 只有 DB reward、没有 NL assertion：v1 合法，v2 导出不能 E-V17。"""
+    source = ROOT / "experiments" / "m1-smoke-a1"
+    v1 = trace_mod.load_trace(source / "trace.jsonl")
+    frozen = json.loads((source / "frozen.json").read_text(encoding="utf-8"))
+    v2 = export_from_v1(v1, frozen)
+    summary = trace_mod.validate_records(v2)
+    assert summary["schema_version"] == trace_mod.TRACE_V2_SCHEMA_VERSION
+    reward_only = [
+        record
+        for record in v2
+        if record["record_kind"] == "evaluation"
+        and record["native"].get("assertion_count") == 0
+    ]
+    assert reward_only, "a1 应至少有一个无 NL assertion 的 trial"
+    for record in reward_only:
+        assert record["evidence_refs"], "reward-only 的 evaluation 仍须指向 environment"
     # v1 里没有可观察的纠正事件，correction 允许缺省，但 schema 支持
     assert "correction" in trace_mod.V2_RECORD_KINDS

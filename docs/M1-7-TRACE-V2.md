@@ -59,15 +59,19 @@ v2 的「真实 model call」以外的新语义；不记录不可观察的内部
   `verification.dimension` 越界。
 - **E-V16**：任何记录出现 `reasoning` / `reasoning_text` / `thinking` / `chain_of_thought` /
   `scratchpad` 的非空字符串正文（只允许 `reasoning_sha256`/`reasoning_chars`）。
-- **E-V17**：每个 `task_id × trial` 至少覆盖 context、model_call、environment、verification、
-  evaluation；整个 run 至少 1 条 `tool_event`；`correction` 合法缺省（没有真实纠正事件就不写）。
+- **E-V17**：每个 `task_id × trial` 至少覆盖 context、model_call、environment、evaluation；
+  仅当该 trial 的 `native.assertion_count > 0`（有 NL 断言）才要求 `verification`
+  ——纯 DB reward 的 trial（a1 task 99）合法地没有 verification。整个 run 至少 1 条 `tool_event`；
+  `correction` 合法缺省（没有真实纠正事件就不写）。
 
 ## 6. 兼容与导出
 
 - 旧 trace：`validate_trace(path, frozen)` 保持不变（schema `m0-4/1`，V1–V14）；
 - v1 → v2：`export_from_v1(records, frozen)`；
-  - `message` + usage → `model_call`（user/agent 由 actor 区分）；
-  - `message.tool_calls` → `tool_event`；assistant 的 tool_calls 不带结果，结果留在上游；
+  - `message` + usage → `model_call`（user/agent 由 actor 区分；model/provider 从 frozen 的
+    `agent` / `user_simulator` / `judges.nl_assertions.model` 映射取，不写 unknown）；
+  - `message.tool_calls`（v1 是扁平 `{id,name,arguments}`）→ `tool_event`；`role=tool` 回执
+    按 `tool_call_id` 配到同一 tool_name，落 `result={"content":...}`；
   - `judge_call` → `model_call(actor=judge)`；`assertion_eval` → `verification(dimension=native)`；
   - `db_snapshot` → `environment`；`reward` → `evaluation(case_label=Good/Bad, dimensions={}, native)`；
   - v1 没有可观察的纠正事件 → 不生成 `correction`（不伪造）。
@@ -84,13 +88,17 @@ v2 的「真实 model call」以外的新语义；不记录不可观察的内部
 
 - v1：34 条（message 28、judge_call 1、assertion_eval 1、reward 1、db_snapshot 1、run_meta/run_end），
   `trace_sha256=90bbb54e8e4bf7ef5ce401f72c5070e103d097dd43c7f08b86e6f721f99936e3`；
-- v2：34 条（model_call 18、tool_event 10、context 1、environment 1、verification 1、evaluation 1、
-  run_meta/run_end），`trace_sha256=53bdde368bd09986b486df3df2a8ac08374d350350608d9e82cc3868d126488b`；
+- v2：44 条（model_call 18、tool_event 20、context 1、environment 1、verification 1、evaluation 1、
+  run_meta/run_end），`trace_sha256=8c3bd9f9786701d9b99154ba2cc5c07fb6214c565f4529d9c96224e71ff3a5eb`；
 - `validate_trace(trace_v2)` 通过；旧 trace 校验仍返回 `n_records=34` 且无 `schema_version` 字段。
+- 回归：`m1-smoke-a1`（167 条、5 task，含 task 99 纯 DB reward）导出 213 条并通过，
+  `trace_sha256=9c4656447ebd8a9100d151deacccdf0c54332704697542136dc0fca3e79ef872`。
 
 ## 8. 已知限制 / 待办
 
 - v1 的 message 不落 system prompt 正文，故导出 `context.system_prompt_sha256=null`；新 recorder 路径应显式传入。
+- `context.history_sha256` 取「首次模型调用前的消息」；v1 每次 model_call 的 `messages_sha256`
+  取该时刻历史，导出后 call_id 带 task/trial 前缀、`run_meta.source_run_id` 指向 v1 run_id。
 - v1 没有纠正事件与候选工具列表，`correction` 缺省、`tool_event.candidates` 在导出时为空数组；
   新 recorder 路径由 agent 适配层填。
 - 九维 `dimensions={}` 的导出只是占位：D1–D9 判定属 M4；M1-7 只保证 schema 与 evidence_refs 可承载。

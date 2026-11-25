@@ -1003,7 +1003,11 @@ def check_v15(records: list[dict]) -> None:
 
 
 def check_v16(records: list[dict]) -> None:
-    """V16：每个 task×trial 至少覆盖 Context/Model Call/Environment/Verification/Evaluation。"""
+    """V16：每 task×trial 覆盖 Context/Model Call/Environment/Evaluation；Tools/Verification 全 run 至少各 1 条。
+
+    Verification 不强求每题都有：只有 DB reward、没有 NL assertion 的任务（如 a1 的 task 99）
+    在 v1 里本来就合法，v2 不能因此拒绝导出。
+    """
     run_meta = records[0]
     keys = {
         (str(task_id), trial)
@@ -1018,7 +1022,13 @@ def check_v16(records: list[dict]) -> None:
             seen[(str(record.get("task_id")), record.get("trial"))].add(kind)
             if kind == "tool_event":
                 has_tool = True
-    required = {"context", "model_call", "environment", "verification", "evaluation"}
+    required = {"context", "model_call", "environment", "evaluation"}
+    assertion_counts: dict[tuple, int] = {}
+    for record in records:
+        if record.get("record_kind") == "evaluation":
+            key = (str(record.get("task_id")), record.get("trial"))
+            native = record.get("native") or {}
+            assertion_counts[key] = int(native.get("assertion_count") or 0)
     for key in sorted(keys):
         missing = required - seen.get(key, set())
         if missing:
@@ -1026,6 +1036,14 @@ def check_v16(records: list[dict]) -> None:
                 "E-V17",
                 f"task_id={key[0]} trial={key[1]}",
                 f"缺少 {sorted(missing)} 的 v2 记录",
+            )
+        # reward_basis 条件：该 trial 有 NL 断言（assertion_count>0）才要求 verification；
+        # 仅 DB reward 的 trial（a1 task99）合法地没有 verification。
+        if assertion_counts.get(key, 0) > 0 and "verification" not in seen.get(key, set()):
+            raise TraceValidationError(
+                "E-V17",
+                f"task_id={key[0]} trial={key[1]}",
+                "有 NL 断言但缺少 verification 记录",
             )
     if not has_tool:
         raise TraceValidationError("E-V17", "tool_event", "整个 run 没有任何 tool_event")
