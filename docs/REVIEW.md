@@ -1383,3 +1383,29 @@ calls = [agent(GLM), user(GLM)]
 ### 结论
 
 `da04668` 修复了 `8b34bbd` 的同模型错位，代码路径 **0 BLOCKER / 0 MAJOR**，可放行第②条 smoke。M1-6 是否 DONE 仍取决于：① 结构化探针产出 `parsed.valid=true` + wire 头；② 1 条 smoke 的 frozen region/max_tokens 与 trace `message.gateway`/`judge_call.gateway` 齐全。
+
+## M1-6 复核 6（5f6c1c8 + m1-smoke-a2，2026-11-26）— 不通过（0 BLOCKER / 3 MAJOR / 3 MINOR）
+
+审核对象：`experiments/m1-smoke-a2/{frozen.json,trace.jsonl,BUDGET_EXCEEDED.txt}`、`experiments/m1-model-probe/structured_output.json`（`5f6c1c8`）；未再跑付费模型。
+
+### 已验证
+
+- `python -m retail_lab.trace … --frozen …` rc=0：38 records、`run_id=20261125T213118Z-m1-smoke-a2-9c49b6d6`、`trace_sha256=c21ba14c…8ff8`；error/infra 均 0。
+- 结构化探针 `parsed.valid=true`、payload 合法、`x-kare-wire-sha256=8487e6a7…`、usage 158/23；该条可作为 ④ 的通过证据，但请求体本身没有落盘（见 MINOR 2）。
+- frozen 的 agent `region=us-west-2`/`max_tokens=4096`、user `region=us-west-2`/`max_tokens=1024` 均已记录；agent 15 条模型消息都带 `gateway` 与 wire 哈希。
+
+### MAJOR
+
+1. **judge 链路未闭环，直接违反验收 ⑧。** `judge_call.gateway=null`，且 frozen judge `max_tokens=null`（`max_tokens_source=provider_default`）。原因在 `src/retail_lab/judge.py:178-200`：`install_generate_hook` 拿到的 `reply` 是 tau2 `AssistantMessage`，`_gateway_headers(reply)` 读 `_response_headers` 永远为空；`gateway_capture` 里即使有 judge 的调用，也不会写进 `judge_call.gateway`。需让 judge 记账从捕获池取对应调用，或让 `generate` 把响应头带回 message；补零成本假网关测试。**注意**：Evaluator 说“frozen judge model/region/max_tokens 全是 null”不准确——`model=anthropic/zai.glm-5`、`region=us-west-2` 有值，缺的是 `max_tokens` 与 trace gateway。
+2. **成本记账忽略缓存折扣，导致 $0.3567 的高估与 BUDGET_EXCEEDED 误触发。** `scripts/run_trace.py:143-154` 的 `message_cost` 只按 input/output 计价，未使用 `cached_input_tokens`。本 run agent input 106,926、cached 101,470、output 1,480：按价目表缓存价重算 agent `$0.069009`、user `$0.008221`、judge `$0.0054806`，合计 `$0.0827106`；trace 的 `$0.3566796` 是未计缓存的 4.31 倍。实际花费低于 $0.15，但计价器口径已超 cap。需修 `message_cost`（或明确两套口径并同时落盘），否则 M1-9/M1-10 的预算与 per-success 成本全部高估。
+3. **task 3 的 reward=0 是 judge 假阴性，不是路由/agent 失败证据。** trace 中 DB 通过（`db_match=true`），NL 断言“Agent should tell the user that there are 10 t-shirt options available.”被 judge 判 false；但 agent 第 6 轮原文明确写“**Available (in stock): 10 options**”，并列出 10 条。judge 以“还提到 12 个总选项”为由判错，属把“10 available”解释过窄。不能据此说第②条 smoke 失败；M1-9 必须把这条计入 judge 抽检/翻转。
+
+### MINOR
+
+1. user_simulator 的 6 条真实模型消息全部 `gateway=null`（agent 15/15 有）。frozen 的 user 三字段齐全，但 live wire 证据只覆盖 agent 与（本应覆盖的）judge；验收①“三角色实际请求”仍不完整，建议与 MAJOR 1 同批补。
+2. 结构化探针只落 `request_sha256`，没有保存实际请求体/schema；`valid=true` 只证明返回可解析，不能单独证明 `response_format=json_schema` 到达 wire。建议在 probe 输出里加 schema 或 canonical body。
+3. `--subset retail_50` 跑 task 3 的旧命令仍可能留在文档/示例中；实际必须 `--subset dev`，需全仓 grep 清理。
+
+### 结论
+
+M1-6 保持 **DEVELOPING**，不通过。先修 judge gateway 捕获与成本缓存计价，用零成本假网关证明 judge 头能落盘，再由 Chief 批余量重跑一条 smoke；M1-9 不提交。
