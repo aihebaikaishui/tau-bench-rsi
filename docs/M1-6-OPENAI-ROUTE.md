@@ -1,0 +1,60 @@
+# M1-6 OpenAI 兼容路由设计（零成本设计稿）
+
+- 日期：2026-11-25
+- 背景：K3 经 Converse 不执行 `reasoning_effort`（官方 Note 明确），多轮带 reasoning content 还会 `InternalServerException`；AWS 建议走 OpenAI-compatible。用户已选路线 A。
+- 结论：**推荐 A1（新增 `/v1/chat/completions` 透传路由，客户端显式切换）**；A2（保留 `/v1/messages` 内部转 Chat Completions）不推荐。
+
+## 1. 两条子方案对比
+
+| | A1 新增 `/v1/chat/completions` | A2 `/v1/messages` 内部转 |
+|---|---|---|
+| 网关职责 | 换 URL + 鉴权 + 透传 body/SSE | Anthropic ↔ OpenAI 全量翻译 |
+| 翻译面 | 0 层（两端同为 OpenAI schema） | system/tools/tool_choice/图片/stop_reason/usage/SSE 事件全要映射 |
+| 客户端 | 改 provider 与 base_url | 不改 |
+| 风险 | 客户端兼容性（litellm/DSH） | 自研翻译与 litellm 行为分叉，bug 面大 |
+
+选 A1 的理由：Bedrock 的 `POST /openai/v1/chat/completions` 本身就是 OpenAI 协议（`https://bedrock-runtime.{region}.amazonaws.com/openai/v1/chat/completions`，Bearer Bedrock API key 可用），网关缓存 `TOKEN`（`llm_gateway.py:31`）可直接复用，不需要再写一层翻译。A2 等于在网关里重写 litellm 的 Anthropic→OpenAI 转换，收益只是省客户端一行配置，不划算。
+
+## 2. 请求 / 响应契约
+
+请求（客户端 → 网关 → Bedrock 原样转发）：
+- `model`：`global.moonshotai.kimi-k3`（跨区 profile；K3.1 走原 `/v1/messages` 不变）
+- `reasoning_effort: "none"`：顶层字段，原样转发，这是 A1 的核心收益
+- `messages` / `tools` / `tool_choice` / `stream`：原样转发，不做结构改写
+- `max_tokens`：必填建议显式给；`temperature`：K3/K3.1 不支持，Model Profile 里省略；网关对 K3 系加防御性剥离，并在 `x-kare-stripped-params` 回显（禁止静默删参）
+
+响应：
+- `choices[0].message.content` → 文本；`reasoning_content`（若返回）原样透出，由 retail 侧适配器只记 sha256+字符数，**thinking 正文不落 trace**
+- `finish_reason` → 映射到现有 termination_reason；`usage.prompt_tokens`/`completion_tokens`、`prompt_tokens_details.cached_tokens`、`completion_tokens_details.reasoning_tokens` → 现有 usage 字段（cache_read_tokens 取 cached_tokens）
+- 多轮：历史 assistant 的 `reasoning_content` 先按「丢弃」处理（与 Converse 官方建议一致）；若实测 400/500 再试「原样回传」（Moonshot 官方要求），由付费探针二选一，不凭猜测定稿
+- 错误：上游 HTTP 状态码与 error body 透传；网关附加 `x-kare-model`、`x-kare-reasoning-effort`、`x-kare-wire-sha256`（转发 body 的规范哈希，沿用 `wire_sha256`）
+
+## 3. 与现有 `/v1/messages` 的兼容边界
+
+- `/v1/messages`、`/v1/messages/count_tokens`、`/v1/models`、`/health` 行为不变；GLM-5 与 K3.1 继续走原路，不受影响
+- 默认模型仍 `zai.glm-5`；只有请求 body 显式 `model` 为 K3 时才建议走新路由（路由不按 model 自动切换，避免隐式行为）
+- 鉴权仍用 `KARE_GATEWAY_KEY`（`llm_gateway.py:449-454`）；不新增凭据，不改 frozen/trace
+
+## 4. 单测清单 + 1 次付费探针
+
+单测（mock `urllib.request.urlopen`，零联网零密钥，放进 `tests/test_llm_gateway.py`）：
+1. 新路由鉴权通过后转发到 `.../openai/v1/chat/completions`
+2. 请求 body 原样透传（规范化后与输入逐字段相等，含 `reasoning_effort`）
+3. `wire_sha256` 稳定；改 effort 后变化
+4. K3 剥离 `temperature` 并在 `x-kare-stripped-params` 回显；GLM 不剥离
+5. 非流式响应原样透出（含 `reasoning_content`、usage）
+6. 流式 SSE 逐块透传，客户端断开不报错
+7. 上游 400/500 状态与 body 透传
+8. `/v1/messages` 回归用例不变
+
+付费探针（需 Chief 转用户批，上限沿用 ≤$2）：
+- 1 次 `POST /v1/chat/completions`，K3、`reasoning_effort:"none"`、`max_tokens=512`，记录 model/effort/wire hash/usage/是否有 `reasoning_content`
+- 验收：200 + 非空文本 + `none` 下 `reasoning_tokens` 明显下降或为 0 + 回显 model 可核
+- 若仍有 thinking：说明该路径也没关掉 thinking，立即停，不重试，交用户定后端
+
+## 5. 工作量、风险、回滚
+
+- 工作量：网关约 50-70 行（路由 + 转发 + 头 + 剥离表），单测约 150 行；0.5 天。retail 侧只改模型配置（provider/base_url），不改 trace schema
+- 风险（按严重度）：① Bedrock Chat Completions 对 K3 的 `reasoning_content`/多轮回放行为未实测；② K3/K3.1 拒绝 `temperature`，需 profile + 网关双层防御；③ DSH 侧是否支持 OpenAI-compatible base_url 未确认；④ `prompt_tokens_details` 字段名可能随模型不同
+- 回滚：新路由是独立 path，单文件可回退；`/v1/messages` 与 GLM-5/K3.1 链路不受影响；不涉及 frozen、M1-2/M1-3
+- 未测：以上均为零成本设计与文档核实，真实 Bedrock Chat Completions 调用尚未发生
