@@ -1,0 +1,81 @@
+{
+  "schema_version": "m1-6-structured/1",
+  "schema_name": "retail_structured_probe",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "ok"
+        ]
+      },
+      "task_id": {
+        "type": "string"
+      },
+      "confidence": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "status",
+      "task_id",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "model": "openai/global.moonshotai.kimi-k3",
+  "api_base": "http://127.0.0.1:8787/v1",
+  "request": {
+    "model": "openai/global.moonshotai.kimi-k3",
+    "api_base": "http://127.0.0.1:8787/v1",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Return only a JSON object matching the schema. Set status to \"ok\", task_id to \"6\", and confidence to 90."
+      }
+    ],
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "retail_structured_probe",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok"
+              ]
+            },
+            "task_id": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "status",
+            "task_id",
+            "confidence"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "max_tokens": 256,
+    "reasoning_effort": "none",
+    "allowed_openai_params": [
+      "reasoning_effort"
+    ]
+  },
+  "request_sha256": "a0538969435496c661fda9d50a7b18052202ddb45506bd37937fc003f497b2b1",
+  "source_artifact": "experiments/m1-model-probe/structured_output.json",
+  "note": "由真实产物按同参数重建，sha256 对拍一致；$0，不调模型"
+}
