@@ -1563,3 +1563,57 @@ smoke-a4 通过，M1-6 ④（多轮/工具/结构化/usage/cache 取证）与 �
 ### 结论
 
 复核 12 的 2 个 MINOR 全部关闭，M1-6 代码、smoke ④、文档口径三者一致。**通过：0 BLOCKER / 0 MAJOR / 0 MINOR**。M1-6 按 `e20e250` 置 DONE 成立，本轮 smoke 不再重跑。后续按 goal 进入 M1-7（Trace v2 + 九维契约）；M1-8/9（合计 ≤$16）与 M1-10（≤$42）未获分项启动前不动。
+
+## M1-7 复核 14（d5f366c，2026-11-26）— 不通过（1 BLOCKER / 3 MAJOR / 5 MINOR）
+
+审核对象：`d5f366c`（7 files，+1322/−3）Trace v2 schema/recorder/export，对照 `docs/TASKS.md:112` 五条验收与 `docs/reviews/M1-7-Evaluator.md` 的 P0 缺口。零付费；未改 `experiments/**`。复核命令与结果：
+
+- `.venv/bin/python scripts/export_trace_v2.py --trace experiments/m1-smoke-a4/trace.jsonl --frozen … --out /tmp/a4_v2.jsonl` → rc=0，34 条（model_call 18 / tool_event 10 / context 1 / environment 1 / verification 1 / evaluation 1 / run_meta 1 / run_end 1），`v2_trace_sha256=53bdde368bd09986b486df3df2a8ac08374d350350608d9e82cc3868d126488b`，与文档 §7 一致。
+- 独立重算全部 `record_sha256`（canonical JSON 去掉自身）：**0 条不符**；29 条 `evidence_refs` 全部可解析且 kind/locator 与目标一致。
+- 同命令导出 `m1-smoke-a1`（167 条、5 task，v1 `validate_trace` 通过）→ **rc≠0**：`TraceValidationError: E-V17: task_id=99 trial=0 缺少 ['verification'] 的 v2 记录`。
+- 同命令导出 `m1-smoke-a2`/`m1-smoke-a3` → rc=0（38/30 条），但 `tool_event` 全为 `tool_name="unknown"`、`arguments=null`、`result=null`；`model_call` 的 agent/user 全为 `model="unknown"`、`provider="unknown"`（a2/a3/a4 三份实测 100%）。
+- 旧 trace 只读：a4 v1 仍 `n_records=34`、summary 无 `schema_version`；`git status --short` 无改动。
+- `.venv/bin/pytest -p no:warnings tests` → **165 passed in 24.41s**（含 `tests/test_trace_v2.py` 243 行）。
+
+### BLOCKER
+
+1. **E-V17 把「无 NL assertion 的合法 task」判成非法，导致既有冻结 trace 无法导出**。`src/retail_lab/trace.py:1021` 的 `required` 硬编码 `{context, model_call, environment, verification, evaluation}`，逐 task×trial 检查。`experiments/m1-smoke-a1` 的 task 99 只有 `reward`（db_check 得分 1.0）而没有 `assertion_eval`/`judge_call`（该 task 无 NL assertion，v1 合法），导出即抛 E-V17。这与验收 ④「旧 trace 只读兼容」的实质目标冲突：`a1` 是已冻结的 M1-1 证据，v2 sidecar 对它直接不可用；M1-10 的 50 task 里只要有一条 judge 缺 assertion（v1 允许），同样会失败。修法二选一：verification 在「无 assertion」时合法缺省（V17 按 v1 是否有 `assertion_eval` 放宽），或导出时用 `reward.reward_basis/db_check` 生成 `verification(dimension="native", object="db_check")`。必须补一条「reward-only task」回归测试。
+
+### MAJOR
+
+1. **Tools 维度实际未覆盖：导出把 tool_event 写成空壳**。`src/retail_lab/trace_v2.py:486-487` 按 OpenAI 嵌套结构取 `call["function"]["name"]`，但 v1 `message.tool_calls` 是扁平结构 `{id, name, arguments, requestor}`（a4 实测），于是 10/10 条 `tool_name="unknown"`、`arguments=null`、`result=null`。v1 里 10 条 `role=tool` 消息（含 `tool_call_id` 与回执内容）也被整条丢弃。结果是验收 ①「覆盖 Tools」只有 kind、没有内容；M1-8 的 D2 无法据此判 args/result。测试 `test_export_smoke_a4_to_v2_validates` 只断言 kind 存在，因此没拦住。应改为扁平解析，并把 tool 回执按 `tool_call_id` 关联进 `tool_event.result`（或新增 tool_result 记录）。
+
+2. **Model Call 的 model/provider 用字面量 `"unknown"` 占位**。`src/retail_lab/trace_v2.py:474-475` 在 v1 没有 model 字段时写死 `"unknown"`，agent/user 17/18 条如此；实际角色→模型映射在 `frozen.json`（`model_profiles`/`roles`）里可查，且 judge 记录有真实 model。`FIELD_TABLE_V2` 要求 `model: str`，`"unknown"` 能过类型校验但让「判 judge 同源与参数漂移」失去依据，且文档 §8 未披露。应优先用 frozen 的 role→model 映射回填，回落时置 `null` 并把字段改可空（显式表达缺失），不要用 `"unknown"` 假装有值。
+
+3. **evaluation 的 evidence_refs 断链**。`src/retail_lab/trace_v2.py:558` 只把 judge 的 `model_call` 塞进 evaluation 的 refs；同一 task 的 `verification`（assertion 判定）与 `environment`（终态 db）都没有被 evaluation 引用。a4 实测：`evaluation.evidence_refs=[judge-call-0]`，而 `verification` 记录存在却无人引用。Evaluator 的硬约束是「evidence_refs 必须能在同一 trace 内解析，解析失败降 UNKNOWN」——现在 evaluation→verification 这一步不存在，九维聚合时无法从 evaluation 追到判定证据。应把 verification 与 environment 一并加入 evaluation 的 refs。
+
+### MINOR
+
+1. `call_id=f"msg-{trial}-{turn}"`（`trace_v2.py:472`）不含 task_id，多 task run 中不同 task 的同轮次 call_id 会重复（a1 的 5 个 task 均为 trial 0）。locator 含 task_id 尚可解析，但按 call_id 建索引的消费方会撞键。
+2. `run_id` 加 `-v2` 后缀（`trace_v2.py:439`），未新增 `source_run_id`/`source_trace_sha256` 字段；sidecar 与 frozen/EXPERIMENTS 对账要靠字符串截断，建议显式记录来源。
+3. `context.history_sha256=_history_sha(messages, 0)`（`trace_v2.py:464`）恒为 `sha256([])`（a4 实测 `4f53cda1…`），字段名像「对话历史哈希」但实际是空列表；建议改为 `conversation_start_sha256` 或在每次 model_call 里记 `context_ref` 的增量哈希。
+4. 九维承载位不完整：`evaluation.dimensions[*]` 只校验 verdict/confidence，N/A 的 `reason`、`verdict_source`、`rubric_sha`、`evaluator_version` 都没有契约；`gate` 只能用自由 object 塞 `gate_flags`，无 `request_type`/`disposition` 约定（对应 Evaluator P0 #2/#3，可在 M1-8 前按变更流程补，但契约最好现在写死）。
+5. `check_v16` 函数名与抛出的 `E-V17` 不一致，文档 §5 也写 E-V17；另 §7/§8 未披露 MAJOR-1/2 的占位降级（只写了 system_prompt/correction/candidates）。建议函数改名 `check_v17` 并把已知限制补全。
+
+### 对 Evaluator P0 的覆盖（供 M1-8 排期）
+
+| P0# | 字段 | 现状 |
+|---|---|---|
+| 1 | record_uid | ✅ `record_sha256` 可当稳定 uid（本审独立重算 0 不符） |
+| 2 | evaluation verdict/severity/confidence/N/A 理由 | ⚠️ 记录与枚举有，N/A reason / verdict_source / rubric_sha 无契约 |
+| 3 | Gate/分母（S0、request_type、disposition） | ❌ 仅 `gate.hard_gate_hit`，无 S0/request_type/disposition |
+| 4 | D2 tool_eval（期望 vs 实际） | ❌ 导出 tool_event 空壳（MAJOR-1） |
+| 5 | D3/D4 policy/SOP、身份核验、PII | ❌ 无 policy_refs/identity_check/pii_access |
+| 6 | D5 claims→证据 | ❌ 无 |
+| 7 | D6 promise_links | ❌ 无 |
+| 8 | D9 handoff/拒绝事件 | ❌ 无 |
+| 9 | 每次调用参数 | ⚠️ usage/cost/gateway 有，model/provider 为 unknown，无 temperature/max_tokens/base_url |
+| 10 | Context 哈希 | ⚠️ system_prompt_sha256=null、history 恒 sha([])、无 tools_schema_sha256 |
+| 11 | Environment initial/gold | ⚠️ 只有 final db_snapshot，无 initial_state/gold_actions/task_version |
+| 12 | Test 隔离（suite_id/purpose） | ❌ 仅 task_split |
+
+Dev 已说明 P0 缺口「到齐后按变更流程补」，故 #5–#8、#12 不作为本次验收阻塞；但 #1–#4 属 Trace v2 本体（record_uid 已有、evaluation 承载有、Gate 与 Tools 证据是验收①②的直接内容），其中 #4 与 MAJOR-1 同源。
+
+### 结论
+
+七类记录、单记录哈希、后向 evidence_refs、推理正文拦截、v1 只读兼容的**机制**成立（165 passed，独立重算通过）；但 **1 BLOCKER / 3 MAJOR**：E-V17 让 a1 这类合法冻结 trace 无法导出；Tools 与 Model Call 在真实数据里是空壳/占位；evaluation 证据链断到 verification。按 TASKS:112，验收 ①④⑤ 未实质达标，**M1-7 退回 DEVELOPING**，不置 DONE、不进 REVIEW→EVALUATION。修完这四项（含 a1 回归用例）我再复审；零付费要求不变。
