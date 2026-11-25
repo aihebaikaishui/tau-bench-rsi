@@ -9,7 +9,8 @@ if not key:
     sys.exit("KEY_MISSING")
 
 model, out_name = sys.argv[1], sys.argv[2]
-omit_temperature = len(sys.argv) > 3 and sys.argv[3] == "no-temperature"
+flags = set(sys.argv[3:])
+omit_temperature = "no-temperature" in flags
 body = {
     "model": model,
     "max_tokens": 32,
@@ -17,6 +18,8 @@ body = {
 }
 if not omit_temperature:
     body["temperature"] = 0
+if "reasoning-none" in flags:
+    body["reasoning_effort"] = "none"
 raw = json.dumps(body).encode()
 req = urllib.request.Request(BASE, data=raw, method="POST", headers={
     "Content-Type": "application/json",
