@@ -593,3 +593,22 @@ PYTHONPATH=src:upstream/tau2-bench/src .venv/bin/python \
 - 每个 Δ 用任务级配对 Bootstrap（10k、seed=20261124、按 task 配对），报效应量 + 95% CI + 下界是否 >0；5pp 不作为成功线（n=50 时不足以稳定分辨）。
 - 消融也在 Test 上跑，意味着 Test 被多次使用；报告必须写明每个配置的 Test 使用次数，且任何配置都不得用 Test 失败轨迹回头调参。
 - 增强配置的 agent token 可能高于 A 组，$0.0995/轨迹 与 ×1.3 都只是下限；每个配置正式跑前先做 5 任务标定，超 20% 重报。
+
+## M1-6 模型网关探针（非正式，2026-11-25）
+
+目的：确认新模型栈 `global.moonshotai.kimi-k3` / `global.moonshotai.kimi-k3.1` 能否经 8787 网关完成一次最小文本调用。全部为**非评分探针**，不是正式付费评测，未改 frozen / M1-2 / M1-3。
+
+调用条件：`POST http://127.0.0.1:8787/v1/messages`，`max_tokens=32`，无工具，单轮 user 消息 `Reply with exactly: PROBE_OK`；鉴权用 `Authorization: Bearer`（HTTP 200 已验证）。
+
+| # | 模型 | 请求差异 | HTTP | response_id | usage in/out | stop_reason | 文本 | cost |
+|---:|---|---|---:|---|---:|---|---|---:|
+| 1 | kimi-k3 | 带 `temperature=0` | 400 | — | — | — | 错误：model doesn't support the temperature field | null |
+| 2 | kimi-k3 | 省略 `temperature` | 200 | `msg_4fac5f6b441e4a158e9e2040` | 92 / 32 | max_tokens | `""`（空） | null |
+| 3 | kimi-k3 | 省略 `temperature` + `reasoning_effort="none"` | 200 | `msg_5bfb6583fff54ebab6ae65ed` | 92 / 32 | max_tokens | `""`（空） | null |
+| 4 | kimi-k3.1 | 省略 `temperature` | 200 | `msg_464ac62165b1493caa9a0130` | 92 / 32 | max_tokens | `PROBE_OK` | null |
+
+- 共 **4 次 HTTP 尝试**，其中 3 次产生 usage；第 1 次 400 无 usage、$0。请求 body 已落盘，第 3 次确认 `reasoning_effort:"none"` 确实出现在最终请求里。
+- **Kimi 单价未确认**，成本一律记 `null`，不补 0；总额在已批 ≤$2 探针额度内。
+- 结论：**K3 不能写「可用」**（200 但只返回空 text，无 reasoning 块，疑似网关侧解析/路由问题）；**K3.1 仅文本探针通过**，多轮、工具调用、结构化输出、缓存与 usage 口径均**未测**。
+- 已确认的模型差异：K3 / K3.1 **必须省略 `temperature`**，不能沿用 GLM-5 的 `temperature=0`；K3 即使显式 `reasoning_effort="none"` 仍空，转 M1-6 网关扩展排查，未修好前不再加探针。
+- 证据：`experiments/m1-model-probe/k3-probe.json`、`k3-probe-2.json`、`k3-probe-reasoning-none.json`、`k31-probe.json`；提交 `a27b1de`、`4514280`、`453e22c`。M1-3 仍为历史 BLOCKED（0 判定 / $0）。
