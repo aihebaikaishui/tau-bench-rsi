@@ -1231,3 +1231,84 @@ def test_gateway_region_reads_health(rt):
         server.server_close()
     assert region["region"] == "us-west-2"
     assert region["source"].endswith("/health")
+
+
+def test_gateway_capture_hooks_upstream_completion(rt, pricing, monkeypatch):
+    """Reviewer m01205：必须经过上游 `tau2.utils.llm_utils.completion` 才算挂上。
+
+    上游 `llm_utils.py:15` 是按值导入；只 patch `litellm.completion` 时
+    `message.gateway` 会是 null。这里用真实 `LLMAgent.generate_next_message`
+    走一遍上游调用链，断言捕获到 wire 头且 message 记录非 null。
+    """
+    from http.server import BaseHTTPRequestHandler
+
+    from tau2.agent.llm_agent import LLMAgent
+    from tau2.data_model.message import UserMessage
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "x",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "m",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "hello"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-wire-sha256", "w-upstream")
+            self.send_header("x-kare-model", "m")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = _serve(Handler)
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    base = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    agent = LLMAgent(
+        tools=[],
+        domain_policy="policy",
+        llm="openai/m",
+        llm_args={
+            "api_base": base,
+            "reasoning_effort": "none",
+            "allowed_openai_params": ["reasoning_effort"],
+        },
+    )
+    state = agent.get_init_state()
+    capture = rt._GatewayHeaderCapture()
+    capture.install()
+    try:
+        reply, _state = agent.generate_next_message(
+            UserMessage(role="user", content="hi"), state
+        )
+        calls = capture.drain()
+    finally:
+        capture.uninstall()
+        server.shutdown()
+        server.server_close()
+
+    assert calls and calls[0]["gateway"]["x-kare-wire-sha256"] == "w-upstream"
+    records = rt.message_records(
+        _run([reply], None),
+        task_id="6",
+        trial=0,
+        pricing=pricing,
+        gateway_calls=calls,
+        agent_model="openai/m",
+    )
+    assert records[0]["gateway"]["x-kare-wire-sha256"] == "w-upstream"

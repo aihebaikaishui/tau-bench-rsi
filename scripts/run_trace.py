@@ -1033,18 +1033,28 @@ def _gateway_headers(reply: Any) -> dict | None:
 
 
 class _GatewayHeaderCapture:
-    """包装 `litellm.completion`，按调用顺序收集网关回显头（单进程串行，无并发）。"""
+    """按调用顺序收集网关回显头（单进程串行，无并发）。
+
+    Reviewer m01205：上游 `tau2/utils/llm_utils.py:15` 是
+    `from litellm import completion`，`:715` 调的是模块级旧绑定；只替换
+    `litellm.completion` 属性挂不到真实上游调用。这里同时替换
+    `litellm.completion` 与 `tau2.utils.llm_utils.completion`（judge 走
+    上游 `generate` 也会经过后者），uninstall 时逐个恢复。
+    """
 
     def __init__(self) -> None:
         self.calls: list[dict] = []
-        self._original: Any = None
+        self._original_completion: Any = None
+        self._original_upstream: Any = None
 
     def install(self) -> None:
-        if self._original is not None:
+        if self._original_completion is not None:
             return
         import litellm
+        from tau2.utils import llm_utils
 
         original = litellm.completion
+        original_upstream = llm_utils.completion
 
         def wrapped(*args: Any, **kwargs: Any) -> Any:
             reply = original(*args, **kwargs)
@@ -1054,19 +1064,24 @@ class _GatewayHeaderCapture:
             return reply
 
         litellm.completion = wrapped  # type: ignore[assignment]
-        self._original = original
+        llm_utils.completion = wrapped  # type: ignore[assignment]
+        self._original_completion = original
+        self._original_upstream = original_upstream
 
     def drain(self) -> list[dict]:
         calls, self.calls = self.calls, []
         return calls
 
     def uninstall(self) -> None:
-        if self._original is None:
+        if self._original_completion is None:
             return
         import litellm
+        from tau2.utils import llm_utils
 
-        litellm.completion = self._original  # type: ignore[assignment]
-        self._original = None
+        litellm.completion = self._original_completion  # type: ignore[assignment]
+        llm_utils.completion = self._original_upstream  # type: ignore[assignment]
+        self._original_completion = None
+        self._original_upstream = None
 
 
 def _gateway_region(api_base: str | None) -> dict | None:
@@ -1396,10 +1411,15 @@ def main(argv: list[str] | None = None) -> int:
             gateway_capture.drain()  # 清掉上一条 simulation 可能残留的调用
             orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
             run = run_simulation(orchestrator)
-            gateway_calls = gateway_capture.drain()
             task_id = str(task.id)
 
+            # judge 调用发生在 run_simulation 内的评估阶段，顺序在会话之后；
+            # 它们已由 judge._record_call 单独记 gateway，这里从 message 池里剔掉，
+            # 避免与同模型（GLM-5）的 user 消息错配。
             calls = judge_mod.judge_calls()
+            gateway_calls = gateway_capture.drain()
+            if calls:
+                gateway_calls = gateway_calls[: -len(calls)]
             call_records = judge_call_records(
                 calls, task_id=task_id, trial=trial, pricing=pricing, start_index=judge_call_seq
             )
