@@ -163,6 +163,25 @@ def _prompt_digest(messages, *, system_only: bool = False) -> str | None:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+GATEWAY_HEADER_KEYS = (
+    "x-kare-model",
+    "x-kare-reasoning-effort",
+    "x-kare-wire-sha256",
+    "x-kare-stripped-params",
+)
+
+
+def _gateway_headers(reply) -> dict | None:
+    """从 LiteLLM 响应对象取网关回显头（M1-6 复审 MAJOR-2）；无头返回 None。"""
+    headers = getattr(reply, "_response_headers", None) or {}
+    picked = {
+        key: headers.get(key)
+        for key in GATEWAY_HEADER_KEYS
+        if headers.get(key) is not None
+    }
+    return picked or None
+
+
 def _record_call(kwargs: dict, reply) -> None:
     """记下一次 judge 调用的实际路由与用量（不含密钥）。"""
     raw = getattr(reply, "raw_data", None) or {}
@@ -184,6 +203,7 @@ def _record_call(kwargs: dict, reply) -> None:
             "upstream_cost_usd": getattr(reply, "cost", None),
             "generation_time_seconds": getattr(reply, "generation_time_seconds", None),
             "fence_stripped": False,
+            "gateway": _gateway_headers(reply),
         }
     )
 

@@ -319,6 +319,9 @@ def build_frozen(
     agent_api_base: str | None = None,
     user_api_base: str | None = None,
     gateway_key_source: str | None = None,
+    gateway_region: dict | None = None,
+    agent_max_tokens: int | None = None,
+    user_max_tokens: int | None = None,
     run_argv: list[str] | None = None,
     policy_path: Path = POLICY_PATH,
 ) -> dict:
@@ -328,6 +331,13 @@ def build_frozen(
     judge_record = judge_mod.judge_record()
     if judge_record is None:  # 未覆盖 judge 就拒绝写 frozen，避免静默用上游默认
         raise SystemExit("judge 未覆盖：先 apply_judge_override()（见 ADR-0008）")
+    # M1-6 复审 MAJOR-2：judge 也要有 region / max_tokens 证据。judge 目前不传
+    # max_tokens（沿用上游默认），如实记 provider_default，不补 0、不猜值。
+    judge_record = dict(judge_record)
+    judge_record.setdefault("region", (gateway_region or {}).get("region"))
+    judge_record.setdefault("region_source", (gateway_region or {}).get("source"))
+    judge_record.setdefault("max_tokens", None)
+    judge_record.setdefault("max_tokens_source", "provider_default")
     agent_default = _role_defaults("agent")
     user_default = _role_defaults("user_simulator")
     user_prompt_template, user_prompt_by_task, user_prompt_files = _user_prompt_sha256(
@@ -373,6 +383,12 @@ def build_frozen(
             "revision": "unknown",
             "temperature": agent_temperature,
             "reasoning_effort": agent_reasoning_effort,
+            "max_tokens": agent_max_tokens,
+            "max_tokens_source": (
+                "cli:--agent-max-tokens" if agent_max_tokens is not None else "provider_default"
+            ),
+            "region": (gateway_region or {}).get("region"),
+            "region_source": (gateway_region or {}).get("source"),
             "api_base": agent_api_base,
             "prompt_sha256": agent_prompt_sha,
             "prompt_sha256_scope": (
@@ -397,6 +413,12 @@ def build_frozen(
             "revision": "unknown",
             "temperature": None,
             "reasoning_effort": None,
+            "max_tokens": user_max_tokens,
+            "max_tokens_source": (
+                "cli:--user-max-tokens" if user_max_tokens is not None else "provider_default"
+            ),
+            "region": (gateway_region or {}).get("region"),
+            "region_source": (gateway_region or {}).get("source"),
             "api_base": user_api_base,
             "prompt_sha256": user_prompt_template,
             "prompt_sha256_by_task": user_prompt_by_task,
@@ -560,15 +582,41 @@ def _tool_calls_of(message: Any) -> list[dict] | None:
     return out
 
 
+def _model_basename(model: str) -> str:
+    return model.split("/", 1)[1] if "/" in model else model
+
+
+def _take_gateway(
+    pending: list[dict], *, actor_model: str | None
+) -> dict | None:
+    """按模型名取这次消息对应的网关回显头；同模型多角色时按调用顺序消费。"""
+    if not actor_model:
+        return None
+    wanted = _model_basename(actor_model)
+    for index, call in enumerate(pending):
+        if _model_basename(str(call.get("model") or "")) == wanted:
+            return pending.pop(index).get("gateway")
+    return None
+
+
 def message_records(
     run: Any,
     *,
     task_id: str,
     trial: int,
     pricing: dict,
+    gateway_calls: list[dict] | None = None,
+    agent_model: str | None = None,
+    user_model: str | None = None,
 ) -> list[dict]:
-    """上游 `SimulationRun.get_messages()` → `message` 记录（§5.5.2）。"""
+    """上游 `SimulationRun.get_messages()` → `message` 记录（§5.5.2）。
+
+    `gateway_calls` 是本次 simulation 内 `litellm.completion` 的网关回显头（按调用
+    顺序）；agent/user 消息各取自己的模型对应的下一次调用。judge 调用在会话结束后
+    才发生，另有 `judge_call.gateway` 链，不在 message 上重复。
+    """
     records: list[dict] = []
+    pending = list(gateway_calls or [])
     for turn_idx, message in enumerate(run.get_messages()):
         role = getattr(message, "role", None)
         if role == "assistant":
@@ -581,6 +629,11 @@ def message_records(
         cost = None
         if cost_role is not None:
             cost = message_cost(pricing, cost_role, usage["input_tokens"], usage["output_tokens"])
+        gateway = None
+        if actor == "agent":
+            gateway = _take_gateway(pending, actor_model=agent_model)
+        elif actor == "user_simulator":
+            gateway = _take_gateway(pending, actor_model=user_model)
         records.append(
             {
                 "record_kind": "message",
@@ -601,6 +654,7 @@ def message_records(
                 "cost_usd": cost,
                 "upstream_cost_usd": getattr(message, "cost", None) if cost_role else None,
                 "price_table_version": pricing["version"] if cost is not None else None,
+                "gateway": gateway,
             }
         )
     return records
@@ -641,6 +695,7 @@ def judge_call_records(
                 "price_table_version": pricing["version"] if cost is not None else None,
                 "latency_ms": None,
                 "response_sha256": call.get("response_sha256"),
+                "gateway": call.get("gateway"),
             }
         )
     return records
@@ -905,14 +960,22 @@ def _gateway_api_base(model: str, api_base: str | None) -> str | None:
     return base
 
 
-def _gateway_args(model: str, api_base: str | None) -> dict:
-    """单个角色的网关参数：规整后的 `api_base`；openai/* 另加 `allowed_openai_params`。"""
+def _gateway_args(
+    model: str, api_base: str | None, *, max_tokens: int | None = None
+) -> dict:
+    """单个角色的网关参数：规整后的 `api_base`；openai/* 另加 `allowed_openai_params`。
+
+    `max_tokens` 显式写入 llm_args（M1-6 复审 MAJOR-2：frozen 的 max_tokens 不能是
+    「不知道」的 null）；不传则保持上游/提供商默认，由 frozen 记 `max_tokens_source`。
+    """
     base = _gateway_api_base(model, api_base)
     if base is None:
         return {}
     args: dict = {"api_base": base}
     if model.startswith("openai/"):
         args["allowed_openai_params"] = list(GATEWAY_OPENAI_ALLOWED_PARAMS)
+    if max_tokens is not None:
+        args["max_tokens"] = max_tokens
     return args
 
 
@@ -947,6 +1010,91 @@ def _ensure_openai_route_key(
     return f"env:{GATEWAY_KEY_ENV}"
 
 
+# M1-6 复审 MAJOR-1/2 证据链：网关在每次模型响应里回 `x-kare-*` 头（Kare A1 路由），
+# 其中 `x-kare-wire-sha256` 是网关实际发往 Bedrock 的请求体摘要。把它随每次模型调用
+# 落进 trace，才能证明「run_trace 链路」而不是「直连 HTTP 探针」跑了同一个 wire。
+GATEWAY_HEADER_KEYS = (
+    "x-kare-model",
+    "x-kare-reasoning-effort",
+    "x-kare-wire-sha256",
+    "x-kare-stripped-params",
+)
+
+
+def _gateway_headers(reply: Any) -> dict | None:
+    """从 LiteLLM 响应对象取网关回显头；没有头就返回 None（不臆造）。"""
+    headers = getattr(reply, "_response_headers", None) or {}
+    picked = {
+        key: headers.get(key)
+        for key in GATEWAY_HEADER_KEYS
+        if headers.get(key) is not None
+    }
+    return picked or None
+
+
+class _GatewayHeaderCapture:
+    """包装 `litellm.completion`，按调用顺序收集网关回显头（单进程串行，无并发）。"""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+        self._original: Any = None
+
+    def install(self) -> None:
+        if self._original is not None:
+            return
+        import litellm
+
+        original = litellm.completion
+
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            reply = original(*args, **kwargs)
+            self.calls.append(
+                {"model": kwargs.get("model"), "gateway": _gateway_headers(reply)}
+            )
+            return reply
+
+        litellm.completion = wrapped  # type: ignore[assignment]
+        self._original = original
+
+    def drain(self) -> list[dict]:
+        calls, self.calls = self.calls, []
+        return calls
+
+    def uninstall(self) -> None:
+        if self._original is None:
+            return
+        import litellm
+
+        litellm.completion = self._original  # type: ignore[assignment]
+        self._original = None
+
+
+def _gateway_region(api_base: str | None) -> dict | None:
+    """零成本读网关 `/health` 的 region（M1-6 复审 MAJOR-2：frozen 的 region 不能是 null）。
+
+    失败一律返回 None，不阻塞实验；frozen 里 `region` 为 null 时同时写
+    `region_source`，让核对者知道是「没采到」而不是「没记」。
+    """
+    if not (api_base or "").strip():
+        return None
+    base = api_base.strip().rstrip("/")
+    if base.endswith(_OPENAI_BASE_SUFFIX):
+        base = base[: -len(_OPENAI_BASE_SUFFIX)]
+    url = f"{base}/health"
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen(url, timeout=2) as response:  # noqa: S310 - 本地网关
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 - 证据采集失败不阻塞 run
+        return None
+    return {
+        "region": payload.get("region"),
+        "reported_model": payload.get("model"),
+        "source": url,
+    }
+
+
 def spent_cny(costs_by_role: dict, fx_cny_per_usd: float) -> float:
     """已发生成本折 CNY；任一分角色成本为 `None` 的项按 0 累加（缺失不臆造）。"""
     total_usd = sum(v for v in costs_by_role.values() if v is not None)
@@ -959,6 +1107,7 @@ def _agent_llm_args(
     *,
     temperature: float | None = None,
     reasoning_effort: str | None = None,
+    max_tokens: int | None = None,
 ) -> dict:
     """agent 侧 LLM 参数：网关参数 + 显式采样覆盖（M1-0 ②，`None` = 不覆盖）。
 
@@ -966,7 +1115,7 @@ def _agent_llm_args(
     `reasoning_effort` 由 `utils/llm_utils.py:535` 处理；因此这里是**唯一**注入点，
     不另建一套参数体系。`api_base` 按 agent 自己的 provider 规整（per-role base）。
     """
-    args = _gateway_args(llm_agent, api_base)
+    args = _gateway_args(llm_agent, api_base, max_tokens=max_tokens)
     if temperature is not None:
         args["temperature"] = temperature
     if reasoning_effort is not None:
@@ -1084,6 +1233,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="agent reasoning effort（透传上游 llm_utils；不传=不注入该参数）",
     )
     parser.add_argument(
+        "--agent-max-tokens",
+        type=int,
+        default=None,
+        help="agent 每次调用的 max_tokens（显式写入 llm_args 与 frozen；不传=提供商默认）",
+    )
+    parser.add_argument(
+        "--user-max-tokens",
+        type=int,
+        default=None,
+        help="user simulator 每次调用的 max_tokens（显式写入 llm_args 与 frozen；不传=提供商默认）",
+    )
+    parser.add_argument(
         "--api-base",
         default=os.environ.get("RETAIL_LAB_LLM_BASE_URL", judge_mod.JUDGE_BASE_URL_DEFAULT),
         help="agent / user simulator 走的网关 base URL（judge 用同一网关）",
@@ -1154,6 +1315,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"openai 网关路由鉴权：{key_source}（密钥值不落日志）", file=sys.stderr)
     agent_api_base = _gateway_api_base(args.llm_agent, args.api_base)
     user_api_base = _gateway_api_base(args.llm_user, args.api_base)
+    # M1-6 复审 MAJOR-2：region 从网关 /health 零成本采集，失败为 null 并留 source。
+    gateway_region = _gateway_region(args.api_base)
 
     frozen = build_frozen(
         exp_id=args.exp_id,
@@ -1182,6 +1345,9 @@ def main(argv: list[str] | None = None) -> int:
         agent_api_base=agent_api_base,
         user_api_base=user_api_base,
         gateway_key_source=key_source,
+        gateway_region=gateway_region,
+        agent_max_tokens=args.agent_max_tokens,
+        user_max_tokens=args.user_max_tokens,
     )
     write_frozen(frozen_path, frozen)
 
@@ -1192,12 +1358,13 @@ def main(argv: list[str] | None = None) -> int:
     tasks = _load_tasks(args.task_ids)
     # per-role base（Reviewer MAJOR-1）：user 走 anthropic 时 base 不带 /v1，
     # agent 走 openai 时 base 必须以 /v1 结尾；两者用同一个 --api-base 但分别规整。
-    llm_args = _gateway_args(args.llm_user, args.api_base)
+    llm_args = _gateway_args(args.llm_user, args.api_base, max_tokens=args.user_max_tokens)
     llm_args_agent = _agent_llm_args(
         args.llm_agent,
         args.api_base,
         temperature=args.agent_temperature,
         reasoning_effort=args.agent_reasoning_effort,
+        max_tokens=args.agent_max_tokens,
     )
     config = TextRunConfig(
         domain="retail",
@@ -1220,11 +1387,16 @@ def main(argv: list[str] | None = None) -> int:
     budget_hit = False
     spent_at_stop: float | None = None
 
+    # M1-6 复审 MAJOR-2：把每次模型调用的网关回显头（含 wire sha）挂到 trace 上。
+    gateway_capture = _GatewayHeaderCapture()
+    gateway_capture.install()
     for trial in range(args.num_trials):
         for task in tasks:
             judge_mod.reset_calls()
+            gateway_capture.drain()  # 清掉上一条 simulation 可能残留的调用
             orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
             run = run_simulation(orchestrator)
+            gateway_calls = gateway_capture.drain()
             task_id = str(task.id)
 
             calls = judge_mod.judge_calls()
@@ -1234,7 +1406,15 @@ def main(argv: list[str] | None = None) -> int:
             judge_call_seq += len(call_records)
             last_call = call_records[-1] if call_records else None
 
-            messages = message_records(run, task_id=task_id, trial=trial, pricing=pricing)
+            messages = message_records(
+                run,
+                task_id=task_id,
+                trial=trial,
+                pricing=pricing,
+                gateway_calls=gateway_calls,
+                agent_model=args.llm_agent,
+                user_model=args.llm_user,
+            )
             assertions, assertion_errors = assertion_records(
                 run,
                 task=task,
@@ -1295,6 +1475,7 @@ def main(argv: list[str] | None = None) -> int:
         if budget_hit:
             break
 
+    gateway_capture.uninstall()
     run_end = make_run_end(
         records=records, pricing=pricing, cost_by_role=costs_by_role, tokens_by_role=tokens_by_role
     )

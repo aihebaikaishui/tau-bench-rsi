@@ -159,3 +159,16 @@
 - 影响：M1-6 的 smoke 成本仍为代理价、按 Chief 指示由 Evaluator 补 `prices_reconciliation`，不重跑不改 frozen；M1-9/M1-10 启动前须先把 `roles` 切到实际模型（否则 fail-closed 会直接拒跑）；`us.`/`in.` 推理 profile 未录入，切换即被拒；judge 切 `openai/*` 时 `judge.py` 的 `JUDGE_ARGS_DEFAULT` 仍需补 `allowed_openai_params`（另项）。
 - 状态：ACCEPTED
 
+
+## ADR-0016：trace 记录网关 wire 证据、frozen 记录 region/max_tokens、结构化输出探针
+
+- 日期：2026-11-26
+- 背景：M1-6 复审两条 MAJOR：① 结构化输出无代码/测试证据；② `m1-smoke-a1/frozen.json` 的 agent/user `region`、`max_tokens` 为 `null`，trace 没有 `x-kare-wire-sha256`，只有直连 HTTP 探针有 wire hash，不能证明 run_trace 链路。
+- 决策：
+  1. `message` / `judge_call` 记录新增 `gateway` 字段：从 LiteLLM 响应的 `_response_headers` 取 `x-kare-model`/`x-kare-reasoning-effort`/`x-kare-wire-sha256`/`x-kare-stripped-params`；只在有头时落值，无头为 `null`。
+  2. `frozen.agent`/`user_simulator` 新增 `region`/`region_source`/`max_tokens`/`max_tokens_source`；`judges.nl_assertions` 由 `build_frozen` 补充同组字段。region 读网关 `/health`（零成本）；max_tokens 由新 CLI `--agent-max-tokens`/`--user-max-tokens` 显式写入 `llm_args`。
+  3. 新增 `src/retail_lab/gateway_probe.py` 与 `scripts/probe_structured_output.py`，用 `json_schema` 探针验证结构化输出；单测走本地假网关（$0）。
+- 备选：① 只信直连探针的 wire hash（被否：不是 run_trace 链路）；② 把 region/max_tokens 记在文档而不是 frozen（被否：frozen 才是不可变证据）；③ 用 GLM-5 替 K3 做结构化输出（被否：验证对象错）。
+- 理由：证据必须来自被验收的那条链路；缺失值语义保持「不猜、不补 0」，但要把「没采到」与「没记」分开。
+- 影响：trace schema 扩展两个字段（旧 trace 不受影响，`validate_trace` 不禁止额外字段）；新 run 的 frozen 哈希随新字段变化；旧 frozen 内嵌快照不复算。包装依赖 LiteLLM 1.82.6 的 `_response_headers` 私有属性，升级 LiteLLM 需回归该字段。
+- 状态：ACCEPTED

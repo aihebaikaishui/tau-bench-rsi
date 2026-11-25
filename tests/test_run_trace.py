@@ -1025,3 +1025,209 @@ def test_spent_cny_ignores_missing_role_costs(rt):
         1.5 * 7.25
     )
     assert rt.spent_cny({"agent": None, "judge": None, "user_simulator": None}, 7.25) == 0.0
+
+
+# --------------------------------------------------------------------------- #
+# M1-6 复审 MAJOR-2：region / max_tokens / 网关 wire 证据
+# --------------------------------------------------------------------------- #
+
+
+def test_parser_exposes_max_tokens(rt):
+    parser = rt.build_parser()
+    base = ["--exp-id", "x", "--task-ids", "3"]
+    assert parser.parse_args(base).agent_max_tokens is None
+    assert parser.parse_args(base).user_max_tokens is None
+    args = parser.parse_args(base + ["--agent-max-tokens", "4096", "--user-max-tokens", "512"])
+    assert args.agent_max_tokens == 4096
+    assert args.user_max_tokens == 512
+
+
+def test_agent_llm_args_pass_max_tokens(rt):
+    args = rt._agent_llm_args("openai/gpt-x", "http://gw", max_tokens=4096)
+    assert args == {
+        "api_base": "http://gw/v1",
+        "allowed_openai_params": ["reasoning_effort"],
+        "max_tokens": 4096,
+    }
+    user = rt._gateway_args("anthropic/zai.glm-5", "http://gw", max_tokens=512)
+    assert user == {"api_base": "http://gw", "max_tokens": 512}
+
+
+def test_gateway_headers_extract_only_kare_keys(rt):
+    reply = SimpleNamespace(
+        _response_headers={
+            "x-kare-model": "global.moonshotai.kimi-k3",
+            "x-kare-wire-sha256": "abc",
+            "server": "kare",
+        }
+    )
+    assert rt._gateway_headers(reply) == {
+        "x-kare-model": "global.moonshotai.kimi-k3",
+        "x-kare-wire-sha256": "abc",
+    }
+    assert rt._gateway_headers(SimpleNamespace()) is None
+
+
+def test_message_records_attach_gateway_headers_per_actor(rt, pricing):
+    messages = [_message("user", "hi"), _message("assistant", "ok"), _message("user", "bye")]
+    calls = [
+        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "u1"}},
+        {"model": "openai/global.moonshotai.kimi-k3", "gateway": {"x-kare-wire-sha256": "a1"}},
+        {"model": "anthropic/zai.glm-5", "gateway": {"x-kare-wire-sha256": "u2"}},
+    ]
+    records = rt.message_records(
+        _run(messages, None),
+        task_id="6",
+        trial=0,
+        pricing=pricing,
+        gateway_calls=calls,
+        agent_model="openai/global.moonshotai.kimi-k3",
+        user_model="anthropic/zai.glm-5",
+    )
+    assert [r["gateway"]["x-kare-wire-sha256"] for r in records] == ["u1", "a1", "u2"]
+
+
+def test_message_records_gateway_is_null_when_no_headers(rt, pricing):
+    records = rt.message_records(
+        _run([_message("assistant", "ok")], None), task_id="6", trial=0, pricing=pricing
+    )
+    assert records[0]["gateway"] is None
+
+
+def test_frozen_records_region_and_max_tokens(rt, pricing, judge_on):
+    frozen = rt.build_frozen(
+        exp_id="unit-test",
+        group="dry-run",
+        mode="dry-run",
+        task_ids=["6"],
+        task_split="retail_50",
+        task_set_path=rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json",
+        seed=7,
+        num_trials=1,
+        max_steps=20,
+        pricing=pricing,
+        agent_impl="llm_agent",
+        llm_agent="openai/global.moonshotai.kimi-k3",
+        llm_user="anthropic/zai.glm-5",
+        gateway_region={"region": "us-west-2", "source": "http://gw/health"},
+        agent_max_tokens=4096,
+        user_max_tokens=512,
+    )
+    assert frozen["agent"]["region"] == "us-west-2"
+    assert frozen["agent"]["region_source"] == "http://gw/health"
+    assert frozen["agent"]["max_tokens"] == 4096
+    assert frozen["agent"]["max_tokens_source"] == "cli:--agent-max-tokens"
+    assert frozen["user_simulator"]["max_tokens"] == 512
+    assert frozen["user_simulator"]["max_tokens_source"] == "cli:--user-max-tokens"
+    judge = frozen["judges"]["nl_assertions"]
+    assert judge["region"] == "us-west-2"
+    assert judge["max_tokens"] is None
+    assert judge["max_tokens_source"] == "provider_default"
+
+
+def test_judge_call_records_carry_gateway(rt, pricing):
+    call = {
+        "call_name": "nl_assertions",
+        "prompt_sha256": "p",
+        "system_prompt_sha256": "s",
+        "requested_model": "anthropic/zai.glm-5",
+        "api_base": "http://gw",
+        "response_model": "zai.glm-5",
+        "prompt_tokens": 10,
+        "completion_tokens": 2,
+        "temperature": None,
+        "reasoning_effort": "low",
+        "upstream_cost_usd": None,
+        "generation_time_seconds": None,
+        "gateway": {"x-kare-wire-sha256": "j1"},
+    }
+    records = rt.judge_call_records([call], task_id="6", trial=0, pricing=pricing)
+    assert records[0]["gateway"] == {"x-kare-wire-sha256": "j1"}
+
+
+def _serve(handler_cls):
+    server = HTTPServer(("127.0.0.1", 0), handler_cls)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server
+
+
+def test_gateway_header_capture_collects_then_restores(rt, monkeypatch):
+    import litellm
+    from http.server import BaseHTTPRequestHandler
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            length = int(self.headers.get("content-length", 0))
+            self.rfile.read(length)
+            body = json.dumps(
+                {
+                    "id": "x",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "m",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "ok"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("x-kare-wire-sha256", "w1")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = _serve(Handler)
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    capture = rt._GatewayHeaderCapture()
+    original = litellm.completion
+    capture.install()
+    try:
+        litellm.completion(
+            model="openai/m",
+            api_base=f"http://127.0.0.1:{server.server_address[1]}/v1",
+            messages=[{"role": "user", "content": "hi"}],
+            reasoning_effort="none",
+            allowed_openai_params=["reasoning_effort"],
+        )
+        calls = capture.drain()
+    finally:
+        capture.uninstall()
+        server.shutdown()
+        server.server_close()
+    assert calls == [{"model": "openai/m", "gateway": {"x-kare-wire-sha256": "w1"}}]
+    assert litellm.completion is original
+
+
+def test_gateway_region_reads_health(rt):
+    from http.server import BaseHTTPRequestHandler
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            body = json.dumps({"ok": True, "region": "us-west-2", "model": "zai.glm-5"}).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = _serve(Handler)
+    try:
+        region = rt._gateway_region(f"http://127.0.0.1:{server.server_address[1]}/v1")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert region["region"] == "us-west-2"
+    assert region["source"].endswith("/health")
