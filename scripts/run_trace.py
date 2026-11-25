@@ -270,6 +270,9 @@ def build_frozen(
     budget_scope: str | None = None,
     agent_temperature: float | None = None,
     agent_reasoning_effort: str | None = None,
+    agent_api_base: str | None = None,
+    user_api_base: str | None = None,
+    gateway_key_source: str | None = None,
     run_argv: list[str] | None = None,
     policy_path: Path = POLICY_PATH,
 ) -> dict:
@@ -324,6 +327,7 @@ def build_frozen(
             "revision": "unknown",
             "temperature": agent_temperature,
             "reasoning_effort": agent_reasoning_effort,
+            "api_base": agent_api_base,
             "prompt_sha256": agent_prompt_sha,
             "prompt_sha256_scope": (
                 "上游 agent system prompt（domain policy + 固定指令）"
@@ -347,6 +351,7 @@ def build_frozen(
             "revision": "unknown",
             "temperature": None,
             "reasoning_effort": None,
+            "api_base": user_api_base,
             "prompt_sha256": user_prompt_template,
             "prompt_sha256_by_task": user_prompt_by_task,
             "prompt_sha256_files": user_prompt_files,
@@ -378,6 +383,8 @@ def build_frozen(
             # 显式落盘，便于事后核对「没有多进程 worker 分叉」。
             "workers": 0,
             "execution": "in-process sequential",
+            # 只记变量名，不落 key 值；非 openai 路由为 None。
+            "gateway_key_source": gateway_key_source,
         },
         "seed": seed,
         "num_trials": num_trials,
@@ -833,7 +840,7 @@ GATEWAY_OPENAI_ALLOWED_PARAMS = ("reasoning_effort",)
 GATEWAY_KEY_ENV = "KARE_GATEWAY_KEY"
 _OPENAI_BASE_SUFFIX = "/v1"
 # 事故复盘（Reviewer MAJOR-2）：占位符 `[secret:...]` 曾被当真 key 发出去导致 401。
-_PLACEHOLDER_KEY_RE = re.compile(r"^\[secret:[^\]]+\]$")
+_PLACEHOLDER_KEY_RE = re.compile(r"^\[secret:.*\]$")
 
 
 def _uses_openai_gateway(*models: str) -> bool:
@@ -863,16 +870,25 @@ def _gateway_args(model: str, api_base: str | None) -> dict:
     return args
 
 
-def _ensure_openai_route_key(llm_agent: str, llm_user: str) -> str | None:
+def _ensure_openai_route_key(
+    llm_agent: str, llm_user: str, api_base: str | None
+) -> str | None:
     """openai/* 网关路由：只认 `KARE_GATEWAY_KEY`，导出为 `OPENAI_API_KEY`，fail-closed。
 
     - **不把 `api_key` 放进 llm_args**：上游 `llm_utils.py` 会把 kwargs 写进 LLM 日志，
       密钥会落盘。这里只导出环境变量，LiteLLM 自己读；返回值只记变量名，不回显值。
     - **不回退 stale `OPENAI_API_KEY`**，也不接受未展开的 `[secret:...]` 占位符：
       这两个都会复现 8787 的 401 事故（Reviewer MAJOR-2），缺失即拒绝运行。
+    - **必须有 `--api-base`**：空 base 时 LiteLLM 会静默回退到公网 `api.openai.com`，
+      并把网关口令当 Bearer 发出去（Reviewer MAJOR-3）；这里直接 fail-closed，
+      不依赖下游报错（M1-6 验收 ③「无静默 fallback」）。
     """
     if not _uses_openai_gateway(llm_agent, llm_user):
         return None
+    if not (api_base or "").strip():
+        raise SystemExit(
+            "openai/* 网关路由必须给 --api-base；拒绝静默回退到公网 api.openai.com"
+        )
     value = (os.environ.get(GATEWAY_KEY_ENV) or "").strip()
     if not value:
         raise SystemExit(
@@ -1078,9 +1094,11 @@ def main(argv: list[str] | None = None) -> int:
     pricing = load_pricing()
     judge_mod.apply_judge_override()
     judge_mod.require_judge_override()
-    key_source = _ensure_openai_route_key(args.llm_agent, args.llm_user)
+    key_source = _ensure_openai_route_key(args.llm_agent, args.llm_user, args.api_base)
     if key_source:
         print(f"openai 网关路由鉴权：{key_source}（密钥值不落日志）", file=sys.stderr)
+    agent_api_base = _gateway_api_base(args.llm_agent, args.api_base)
+    user_api_base = _gateway_api_base(args.llm_user, args.api_base)
 
     frozen = build_frozen(
         exp_id=args.exp_id,
@@ -1106,6 +1124,9 @@ def main(argv: list[str] | None = None) -> int:
         ),
         agent_temperature=args.agent_temperature,
         agent_reasoning_effort=args.agent_reasoning_effort,
+        agent_api_base=agent_api_base,
+        user_api_base=user_api_base,
+        gateway_key_source=key_source,
     )
     write_frozen(frozen_path, frozen)
 

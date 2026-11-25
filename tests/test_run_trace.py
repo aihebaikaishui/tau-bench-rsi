@@ -802,14 +802,14 @@ def test_openai_route_key_only_uses_kare_gateway_key(rt, monkeypatch):
     # stale OPENAI_API_KEY + 正确 KARE_GATEWAY_KEY：必须用后者，覆盖前者（401 事故复盘）
     monkeypatch.setenv("OPENAI_API_KEY", "stale-key")
     monkeypatch.setenv("KARE_GATEWAY_KEY", "good-gateway-key")
-    assert rt._ensure_openai_route_key("openai/x", "openai/x") == "env:KARE_GATEWAY_KEY"
+    assert rt._ensure_openai_route_key("openai/x", "openai/x", "http://gw") == "env:KARE_GATEWAY_KEY"
     assert rt.os.environ["OPENAI_API_KEY"] == "good-gateway-key"
     # key 不进 llm_args
     assert "api_key" not in rt._gateway_args("openai/x", "http://gw")
     assert "api_key" not in rt._agent_llm_args("openai/x", "http://gw")
 
     # anthropic 路由不需要该 key
-    assert rt._ensure_openai_route_key("anthropic/zai.glm-5", "anthropic/zai.glm-5") is None
+    assert rt._ensure_openai_route_key("anthropic/zai.glm-5", "anthropic/zai.glm-5", "http://gw") is None
 
 
 def test_openai_route_rejects_missing_key_without_fallback(rt, monkeypatch):
@@ -818,14 +818,43 @@ def test_openai_route_rejects_missing_key_without_fallback(rt, monkeypatch):
     monkeypatch.setenv("RETAIL_LAB_JUDGE_API_KEY", "judge-key")
     monkeypatch.delenv("KARE_GATEWAY_KEY", raising=False)
     with pytest.raises(SystemExit, match="KARE_GATEWAY_KEY"):
-        rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x")
+        rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x", "http://gw")
 
 
 def test_openai_route_rejects_unexpanded_placeholder(rt, monkeypatch):
     # Reviewer MAJOR-2：8787 401 事故就是把 [secret:...] 占位符当真 key 发出去
-    monkeypatch.setenv("KARE_GATEWAY_KEY", "[secret:KARE_GATEWAY_KEY]")
-    with pytest.raises(SystemExit, match="占位符"):
-        rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x")
+    for placeholder in ("[secret:KARE_GATEWAY_KEY]", "[secret:]"):
+        monkeypatch.setenv("KARE_GATEWAY_KEY", placeholder)
+        with pytest.raises(SystemExit, match="占位符"):
+            rt._ensure_openai_route_key(
+                "openai/global.moonshotai.kimi-k3", "openai/x", "http://gw"
+            )
+
+
+def test_openai_route_without_api_base_fails_closed(rt, monkeypatch):
+    # Reviewer MAJOR-3：空 base 时 LiteLLM 会静默回退到公网 api.openai.com，
+    # 并把网关口令当 Bearer 发出去；必须在本地 fail-closed。
+    monkeypatch.setenv("KARE_GATEWAY_KEY", "good-gateway-key")
+    for empty in (None, "", "   "):
+        with pytest.raises(SystemExit, match="--api-base"):
+            rt._ensure_openai_route_key("openai/global.moonshotai.kimi-k3", "openai/x", empty)
+
+
+def test_frozen_records_effective_bases_and_key_source(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(
+        rt,
+        pricing,
+        task_set,
+        llm_agent="openai/global.moonshotai.kimi-k3",
+        llm_user="anthropic/zai.glm-5",
+        agent_api_base="http://127.0.0.1:8787/v1",
+        user_api_base="http://127.0.0.1:8787",
+        gateway_key_source="env:KARE_GATEWAY_KEY",
+    )
+    assert frozen["agent"]["api_base"] == "http://127.0.0.1:8787/v1"
+    assert frozen["user_simulator"]["api_base"] == "http://127.0.0.1:8787"
+    assert frozen["run"]["gateway_key_source"] == "env:KARE_GATEWAY_KEY"
 
 
 def test_frozen_records_agent_sampling_and_workers(rt, pricing, judge_on):
