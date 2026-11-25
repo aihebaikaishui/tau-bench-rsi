@@ -158,7 +158,7 @@ def test_kimi_prices_match_aws_model_cards(rt, pricing):
     k31 = pricing["models"]["global.moonshotai.kimi-k3.1"]
     assert (k31["input_per_1m"], k31["output_per_1m"]) == (4.00, 20.00)
     assert (k31["cache_read_per_1m"], k31["cache_write_per_1m"]) == (0.20, 5.00)
-    assert pricing["version"] == "2026-11-26.2"
+    assert pricing["version"] == "2026-11-26.3"
 
 
 def test_missing_tokens_gives_none_not_zero(rt, pricing):
@@ -1037,9 +1037,14 @@ def test_parser_exposes_max_tokens(rt):
     base = ["--exp-id", "x", "--task-ids", "3"]
     assert parser.parse_args(base).agent_max_tokens is None
     assert parser.parse_args(base).user_max_tokens is None
-    args = parser.parse_args(base + ["--agent-max-tokens", "4096", "--user-max-tokens", "512"])
+    assert parser.parse_args(base).judge_max_tokens is None
+    args = parser.parse_args(
+        base
+        + ["--agent-max-tokens", "4096", "--user-max-tokens", "512", "--judge-max-tokens", "1024"]
+    )
     assert args.agent_max_tokens == 4096
     assert args.user_max_tokens == 512
+    assert args.judge_max_tokens == 1024
 
 
 def test_agent_llm_args_pass_max_tokens(rt):
@@ -1368,3 +1373,63 @@ def test_judge_record_call_uses_gateway_lookup(rt):
         assert judge_mod.judge_calls()[-1]["gateway"] == {"x-kare-wire-sha256": "j1"}
     finally:
         judge_mod.set_gateway_lookup(None)
+
+
+def test_message_cost_accounts_cached_tokens_at_cache_read_price(rt, pricing):
+    # agent=K3：1000 input 中 900 cached；cached 按 0.30，uncached 按 3.00
+    expected = 100 / 1e6 * 3.00 + 900 / 1e6 * 0.30 + 10 / 1e6 * 15.00
+    assert rt.message_cost(pricing, "agent", 1000, 10, 900) == pytest.approx(expected)
+    # judge=GLM-5 没给 cache 单价 → 退回 input 全价（上界），不静默当 0
+    expected_judge = 1000 / 1e6 * 1.00 + 10 / 1e6 * 3.20
+    assert rt.message_cost(pricing, "judge", 1000, 10, 900) == pytest.approx(expected_judge)
+    # cached 超过 input 时按 input 截断
+    assert rt.message_cost(pricing, "agent", 100, 1, 500) == pytest.approx(
+        100 / 1e6 * 0.30 + 1 / 1e6 * 15.00
+    )
+
+
+def test_gateway_headers_accept_anthropic_llm_provider_prefix(rt):
+    reply = SimpleNamespace(
+        _response_headers={
+            "llm_provider-x-kare-wire-sha256": "w1",
+            "llm_provider-x-kare-model": "zai.glm-5",
+        }
+    )
+    assert rt._gateway_headers(reply) == {
+        "x-kare-wire-sha256": "w1",
+        "x-kare-model": "zai.glm-5",
+    }
+
+
+def test_judge_headers_accept_llm_provider_prefix():
+    from retail_lab import judge as judge_mod
+
+    reply = SimpleNamespace(
+        _response_headers={"llm_provider-x-kare-wire-sha256": "jw"}
+    )
+    assert judge_mod._gateway_headers(reply) == {"x-kare-wire-sha256": "jw"}
+
+
+def test_frozen_records_judge_max_tokens(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set, judge_max_tokens=1024)
+    judge_record = frozen["judges"]["nl_assertions"]
+    assert judge_record["max_tokens"] == 1024
+    assert judge_record["max_tokens_source"] == "cli:--judge-max-tokens"
+
+
+def test_judge_call_record_carries_max_tokens(rt, pricing):
+    records = rt.judge_call_records(
+        [
+            {
+                "requested_model": "anthropic/zai.glm-5",
+                "prompt_tokens": 10,
+                "completion_tokens": 2,
+                "max_tokens": 1024,
+            }
+        ],
+        task_id="3",
+        trial=0,
+        pricing=pricing,
+    )
+    assert records[0]["max_tokens"] == 1024

@@ -3,7 +3,10 @@
 # 用法：
 #   1. 每个 run 把本文件整体（含 version）哈希后写入 experiments/<id>/frozen.json，
 #      trace 里每条 agent / user_simulator / judge 调用事件记 price_table_version。
-#   2. cost = tokens_in / 1e6 * price_in_per_1m + tokens_out / 1e6 * price_out_per_1m
+#   2. cost = (input - cached) / 1e6 * price_in_per_1m
+#             + cached / 1e6 * cache_read_per_1m
+#             + output / 1e6 * price_out_per_1m
+#      （模型无 cache_read 单价时 cached 退回 input 全价，即上界；ADR-0017）
 #      按角色分别汇总到 run 与配置，再相加；judge 单列，避免与 agent/user 重复计数。
 #   3. 网关实际账单与本文不一致时，以账单为准，并在 run 目录留 prices_reconciliation
 #      记录（差额、以哪份为准、日期），不得悄悄改口径。
@@ -13,10 +16,11 @@
 #
 # 2026-11-26（ADR-0015）：run 启动时执行 fail-closed——roles.<role>.model 必须等于
 # 本次实际模型，且该模型在 models 中有 input/output 单价；否则拒绝运行。
-# 新增 Kimi K3 / K3.1 的 Global CRIS 官方价（含 cache 单价字段；当前 formula
-# 仍按 input 单价计全部输入 token，属上界估计，缓存分账未接入前不得声称已折扣）。
+# 新增 Kimi K3 / K3.1 的 Global CRIS 官方价（含 cache 单价字段）。
+# 2026-11-26.3（ADR-0017）：缓存分账接入——cached input 按 cache_read 单价，
+# 其余按 input 单价；无 cache 单价时退回 input 全价（上界）。
 
-version: "2026-11-26.2"
+version: "2026-11-26.3"
 effective_date: "2026-11-26"
 currency: USD
 unit: per_1m_tokens
@@ -85,7 +89,7 @@ models:
 
 # 角色 → 模型映射；换模型必须同时改这里并升 version
 roles:
-  # 2026-11-26.2：与 M1-6/V2 三角色配置对齐——agent=Kimi K3，user/judge 保持 GLM-5。
+  # 2026-11-26.3：缓存分账接入（ADR-0017）；roles 对齐 M1-6/V2——agent=Kimi K3，user/judge=GLM-5。
   # 换 judge 到 K3.1 时必须同步改这里并再升 version，否则 run 会被 fail-closed 拒绝。
   agent:
     model: "global.moonshotai.kimi-k3"

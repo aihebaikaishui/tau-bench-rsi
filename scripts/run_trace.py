@@ -88,10 +88,15 @@ def price_of(pricing: dict, role: str) -> dict | None:
     model = models[model_id]
     if "input_per_1m" not in model or "output_per_1m" not in model:
         return None
-    return {
+    price = {
         "input_per_1m": float(model["input_per_1m"]),
         "output_per_1m": float(model["output_per_1m"]),
     }
+    # 缓存单价可选：有就分账，没有就由 message_cost 退回 input 全价（上界）。
+    for key in ("cache_read_per_1m", "cache_write_per_1m"):
+        if model.get(key) is not None:
+            price[key] = float(model[key])
+    return price
 
 
 def _model_id_for_pricing(llm_model: str) -> str:
@@ -141,17 +146,34 @@ def enforce_pricing_coverage(pricing: dict, role_models: dict[str, str | None]) 
 
 
 def message_cost(
-    pricing: dict, role: str, input_tokens: int | None, output_tokens: int | None
+    pricing: dict,
+    role: str,
+    input_tokens: int | None,
+    output_tokens: int | None,
+    cached_input_tokens: int | None = None,
 ) -> float | None:
-    """`tokens × 价目`；缺 token 或价目 ⇒ None（**不填 0**，DESIGN §5.8）。"""
+    """`tokens × 价目`；缺 token 或价目 ⇒ None（**不填 0**，DESIGN §5.8）。
+
+    缓存分账（Reviewer MAJOR-2）：`input_tokens` 含 cached 部分，cached 按
+    `cache_read_per_1m` 计价，其余按 `input_per_1m`。价目未给 cache 单价时退回
+    input 全价（即上界估计，不静默当 0）。
+    """
     if input_tokens is None or output_tokens is None:
         return None
     price = price_of(pricing, role)
     if price is None:
         return None
-    return input_tokens / 1e6 * price["input_per_1m"] + output_tokens / 1e6 * price[
-        "output_per_1m"
-    ]
+    cached = 0 if cached_input_tokens is None else max(int(cached_input_tokens), 0)
+    cached = min(cached, int(input_tokens))
+    uncached = int(input_tokens) - cached
+    cache_price = price.get("cache_read_per_1m")
+    if cache_price is None:
+        cache_price = price["input_per_1m"]
+    return (
+        uncached / 1e6 * price["input_per_1m"]
+        + cached / 1e6 * cache_price
+        + output_tokens / 1e6 * price["output_per_1m"]
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -322,6 +344,7 @@ def build_frozen(
     gateway_region: dict | None = None,
     agent_max_tokens: int | None = None,
     user_max_tokens: int | None = None,
+    judge_max_tokens: int | None = None,
     run_argv: list[str] | None = None,
     policy_path: Path = POLICY_PATH,
 ) -> dict:
@@ -336,8 +359,19 @@ def build_frozen(
     judge_record = dict(judge_record)
     judge_record.setdefault("region", (gateway_region or {}).get("region"))
     judge_record.setdefault("region_source", (gateway_region or {}).get("source"))
-    judge_record.setdefault("max_tokens", None)
-    judge_record.setdefault("max_tokens_source", "provider_default")
+    if judge_max_tokens is not None:
+        judge_record["max_tokens"] = judge_max_tokens
+        judge_record["max_tokens_source"] = "cli:--judge-max-tokens"
+    else:
+        judge_record.setdefault(
+            "max_tokens", (judge_record.get("args") or {}).get("max_tokens")
+        )
+        judge_record.setdefault(
+            "max_tokens_source",
+            "cli:--judge-max-tokens"
+            if judge_record.get("max_tokens") is not None
+            else "provider_default",
+        )
     agent_default = _role_defaults("agent")
     user_default = _role_defaults("user_simulator")
     user_prompt_template, user_prompt_by_task, user_prompt_files = _user_prompt_sha256(
@@ -628,7 +662,13 @@ def message_records(
         usage = _usage_of(message)
         cost = None
         if cost_role is not None:
-            cost = message_cost(pricing, cost_role, usage["input_tokens"], usage["output_tokens"])
+            cost = message_cost(
+                pricing,
+                cost_role,
+                usage["input_tokens"],
+                usage["output_tokens"],
+                usage["cached_input_tokens"],
+            )
         gateway = None
         # Reviewer m01235：任务开场的 user 消息是静态注入、没有模型调用，不能消费
         # gateway 头；只有带 usage 的真实模型消息才按调用顺序取（同模型多角色也不串）。
@@ -676,7 +716,9 @@ def judge_call_records(
     for offset, call in enumerate(calls):
         input_tokens = call.get("prompt_tokens")
         output_tokens = call.get("completion_tokens")
-        cost = message_cost(pricing, "judge", input_tokens, output_tokens)
+        cost = message_cost(
+            pricing, "judge", input_tokens, output_tokens, call.get("cached_tokens")
+        )
         records.append(
             {
                 "record_kind": "judge_call",
@@ -689,6 +731,7 @@ def judge_call_records(
                 "revision": judge_mod.revision(),
                 "temperature": call.get("temperature"),
                 "reasoning_effort": call.get("reasoning_effort"),
+                "max_tokens": call.get("max_tokens"),
                 "prompt_sha256": call.get("prompt_sha256") or call.get("system_prompt_sha256"),
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
@@ -1025,13 +1068,20 @@ GATEWAY_HEADER_KEYS = (
 
 
 def _gateway_headers(reply: Any) -> dict | None:
-    """从 LiteLLM 响应对象取网关回显头；没有头就返回 None（不臆造）。"""
+    """从 LiteLLM 响应对象取网关回显头；没有头就返回 None（不臆造）。
+
+    Anthropic Messages 路由下 LiteLLM 把响应头改名为 `llm_provider-<name>`
+    （litellm/llms/anthropic/common_utils.py:661-666），OpenAI 兼容路由保留原名；
+    两种都要认，否则 user/judge 的 wire 证据会丢。
+    """
     headers = getattr(reply, "_response_headers", None) or {}
-    picked = {
-        key: headers.get(key)
-        for key in GATEWAY_HEADER_KEYS
-        if headers.get(key) is not None
-    }
+    picked: dict[str, str] = {}
+    for key in GATEWAY_HEADER_KEYS:
+        value = headers.get(key)
+        if value is None:
+            value = headers.get(f"llm_provider-{key}")
+        if value is not None:
+            picked[key] = str(value)
     return picked or None
 
 
@@ -1265,6 +1315,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="user simulator 每次调用的 max_tokens（显式写入 llm_args 与 frozen；不传=提供商默认）",
     )
     parser.add_argument(
+        "--judge-max-tokens",
+        type=int,
+        default=None,
+        help="judge 判分调用的 max_tokens（写入 judge args 与 frozen；不传=上游默认）",
+    )
+    parser.add_argument(
         "--api-base",
         default=os.environ.get("RETAIL_LAB_LLM_BASE_URL", judge_mod.JUDGE_BASE_URL_DEFAULT),
         help="agent / user simulator 走的网关 base URL（judge 用同一网关）",
@@ -1312,7 +1368,10 @@ def main(argv: list[str] | None = None) -> int:
     _check_subset(args.task_ids, args.subset, allow_partial=args.allow_partial)
 
     pricing = load_pricing()
-    judge_mod.apply_judge_override()
+    judge_args = dict(judge_mod.JUDGE_ARGS_DEFAULT)
+    if args.judge_max_tokens is not None:
+        judge_args["max_tokens"] = args.judge_max_tokens
+    judge_mod.apply_judge_override(args=judge_args)
     judge_state = judge_mod.require_judge_override()
     # ADR-0015：先确认价目覆盖本次三角色实际模型，再创建任何 run 产物。
     enforce_pricing_coverage(
@@ -1368,6 +1427,7 @@ def main(argv: list[str] | None = None) -> int:
         gateway_region=gateway_region,
         agent_max_tokens=args.agent_max_tokens,
         user_max_tokens=args.user_max_tokens,
+        judge_max_tokens=args.judge_max_tokens,
     )
     write_frozen(frozen_path, frozen)
 

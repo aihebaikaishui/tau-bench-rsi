@@ -178,11 +178,13 @@ GATEWAY_HEADER_KEYS = (
 def _gateway_headers(reply) -> dict | None:
     """从 LiteLLM 响应对象取网关回显头（M1-6 复审 MAJOR-2）；无头返回 None。"""
     headers = getattr(reply, "_response_headers", None) or {}
-    picked = {
-        key: headers.get(key)
-        for key in GATEWAY_HEADER_KEYS
-        if headers.get(key) is not None
-    }
+    picked: dict[str, str] = {}
+    for key in GATEWAY_HEADER_KEYS:
+        value = headers.get(key)
+        if value is None:  # Anthropic 路由给头加 llm_provider- 前缀
+            value = headers.get(f"llm_provider-{key}")
+        if value is not None:
+            picked[key] = str(value)
     return picked or None
 
 
@@ -212,6 +214,7 @@ def _record_call(kwargs: dict, reply) -> None:
             "completion_tokens": usage.get("completion_tokens"),
             "temperature": kwargs.get("temperature"),
             "reasoning_effort": kwargs.get("reasoning_effort"),
+            "max_tokens": kwargs.get("max_tokens"),
             "api_model": kwargs.get("model"),
             "upstream_cost_usd": getattr(reply, "cost", None),
             "generation_time_seconds": getattr(reply, "generation_time_seconds", None),

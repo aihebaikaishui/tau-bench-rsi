@@ -73,3 +73,7 @@
 - 成本：litellm 对网关自定义 model 无价目，`get_cost` 会是 `None`；继续用本仓库 tokens×冻结价目表，不依赖 litellm。
 - DSH：按 Chief 决定留到 M3 验证 OpenAI-compatible base_url，本轮不测。
 - 未测：真实 8787 网关的 A1 付费探针与 5 条 smoke 尚未跑（属 Evaluator，需用户单独批预算）；本轮只证明客户端侧协议与参数组装。
+
+- **第三轮复审修复（2026-11-26，Dev）**：① `_gateway_headers` 接受 LiteLLM 给 Anthropic 路由加的 `llm_provider-` 头前缀（`litellm/llms/anthropic/common_utils.py:661-666`），user_simulator/judge 的 `/v1/messages` wire 证据不再因改名丢失；② `message_cost` 接入缓存分账（ADR-0017）：`(input-cached)×input_per_1m + cached×cache_read_per_1m + output×output_per_1m`，无 cache 单价退回 input 全价；`pricing.yaml` 升 `2026-11-26.3`；③ judge 新增 `--judge-max-tokens`，传入时写进 judge args，frozen 记 `max_tokens`/`max_tokens_source="cli:--judge-max-tokens"`，`judge_call` 同步记 max_tokens；④ 结构化探针 artifact 增加 `request`/`schema`/`schema_name`，且 `scripts/derive_structured_request.py` 可对旧产物零成本重建并校验 `request_sha256`（旧产物实测：`a0538969…` 重建一致）。150 passed。
+- **零成本重算命令**：`python scripts/recompute_costs.py --exp-id m1-smoke-a2` → 旧 $0.3566796 / 新 $0.0827106 / ratio 4.3124（与 Reviewer 独立重算一致；trace 未改）。
+- **复审 smoke 命令（更正）**：task 3 属 Dev 集，必须 `--subset dev --allow-partial`；`retail_50` 会在启动前 exit 2（$0）。结构化请求证据重建命令：`python scripts/derive_structured_request.py --artifact experiments/m1-model-probe/structured_output.json --out experiments/m1-model-probe/structured_output_request.json`（$0，由 Evaluator 落盘）。

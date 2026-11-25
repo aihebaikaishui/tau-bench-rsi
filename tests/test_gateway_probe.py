@@ -118,3 +118,8 @@ def test_real_probe_path_against_fake_gateway(fake_gateway):
     assert result["usage"] == {"input_tokens": 120, "output_tokens": 20}
     assert result["response_headers"]["x-kare-wire-sha256"] == "w1"
     assert len(result["request_sha256"]) == 64
+    # MINOR：请求体与 schema 也要随 artifact 落盘
+    assert result["schema"] == probe.STRUCTURED_SCHEMA
+    assert result["schema_name"] == probe.SCHEMA_NAME
+    assert result["request"]["response_format"]["json_schema"]["schema"] == probe.STRUCTURED_SCHEMA
+    assert probe.request_wire_sha256(result["request"]) == result["request_sha256"]

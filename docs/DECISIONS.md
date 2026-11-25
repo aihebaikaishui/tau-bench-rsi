@@ -172,3 +172,18 @@
 - 理由：证据必须来自被验收的那条链路；缺失值语义保持「不猜、不补 0」，但要把「没采到」与「没记」分开。
 - 影响：trace schema 扩展两个字段（旧 trace 不受影响，`validate_trace` 不禁止额外字段）；新 run 的 frozen 哈希随新字段变化；旧 frozen 内嵌快照不复算。包装依赖 LiteLLM 1.82.6 的 `_response_headers` 私有属性，升级 LiteLLM 需回归该字段。**修正（Reviewer m01205）**：上游 `tau2/utils/llm_utils.py:15` 按值导入 `completion`，必须同时替换 `tau2.utils.llm_utils.completion`；集成测试走真实 `LLMAgent.generate_next_message` 断言 `message.gateway` 非 null（只 patch `litellm.completion` 的旧测试覆盖不到上游路径）。**追加（Reviewer m01235）**：`message_records` 只让带 `usage` 的真实模型消息消费 gateway，静态开场 user 不消费；否则同模型（A/B 组 GLM-5）时整段错位。**追加（Evaluator m01250 证据）**：judge 的 generate 返回 `AssistantMessage`，不含 `_response_headers`，因此 `judge.set_gateway_lookup()` 由 run_trace 注入捕获器的 `last_gateway`；`judge_call.gateway` 不再为 null。
 - 状态：ACCEPTED
+
+## ADR-0017：成本按缓存分账、Anthropic 路由头归一化、judge max_tokens 显式可记
+
+- 日期：2026-11-26（M1-6 复审 3 MAJOR 修复）
+- 背景：Reviewer 指出 ① `message_cost` 只按 input/output 计价，`m1-smoke-a2` 的 agent input 106,926、cached 101,470，trace 记 $0.3567，按官方缓存价重算是 $0.0827（4.31× 高估），预算门禁会被计价口径误触发；② `judge_call.gateway` 与 user_simulator 的 6 条真实消息 `gateway` 全为 null；③ judge frozen `max_tokens` 为 null。
+- 调查：`litellm/llms/anthropic/common_utils.py:661-666` 的 `process_anthropic_headers` 把响应头改名为 `llm_provider-<name>`，而 OpenAI 兼容路由保留原名；`_gateway_headers` 只查原名，所以 `/v1/messages` 路由（user/judge）全部丢头——不是网关没发头（`kare_ai/llm_gateway.py:538` 对 `/v1/messages` 也设了 `x-kare-*`）。
+- 决策：
+  1. `message_cost(pricing, role, input, output, cached_input_tokens=None)` 按 `(input-cached)×input_per_1m + cached×cache_read_per_1m + output×output_per_1m` 计算；cached 缺失/超过 input 时按 0/截断处理，模型无 `cache_read_per_1m` 时 cached 退回 input 全价（上界，不静默当 0）。`price_of()` 保留 cache 单价字段；`pricing.yaml` 升 `2026-11-26.3`（只改公式说明与版本，单价数值未变）。
+  2. `_gateway_headers()`（run_trace/judge/gateway_probe）同时接受原名与 `llm_provider-` 前缀；`judge` 仍保留 `set_gateway_lookup()` 兜底。
+  3. judge 新增 `--judge-max-tokens`；传入时写进 `judge args`，frozen 记 `max_tokens` + `max_tokens_source="cli:--judge-max-tokens"`；不传仍记 `provider_default`（不猜值）。`judge_call` 记录 `max_tokens`。
+  4. 结构化探针 artifact 增加 `request`（完整请求体，不含 key）与 `schema`/`schema_name`，`request_sha256` 可由 artifact 复算。
+- 备选：① 继续按 input 全价记、把差额留给对账（被否：预算门禁与成本表都会错，且 4.31× 不是小误差）；② 在网关侧给 Anthropic 路由复制一份原名头（被否：属 Kare 代码、且 LiteLLM 改名行为是客户端问题）；③ 用上游默认 max_tokens 并只记 null（被否：验收要求可核查的 max_tokens；显式上限对 judge 短判定无实质影响，但须在 frozen 标来源）。
+- 影响：旧 trace 的 `cost_usd` 不重写（不可变证据），新增 `scripts/recompute_costs.py --exp-id <id>` 零成本按新公式重算并给出差额（m1-smoke-a2：$0.3566796 → $0.0827106，ratio 4.3124）；M1-9/M1-10 预算须按新公式（含缓存分账）报；`pricing.yaml` 版本升至 `2026-11-26.3`，旧 frozen 快照不受影响。
+- 状态：ACCEPTED
+

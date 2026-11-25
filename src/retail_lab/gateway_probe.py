@@ -106,7 +106,13 @@ def gateway_headers(reply: Any) -> dict | None:
         "x-kare-wire-sha256",
         "x-kare-stripped-params",
     )
-    picked = {key: headers.get(key) for key in keys if headers.get(key) is not None}
+    picked: dict[str, str] = {}
+    for key in keys:
+        value = headers.get(key)
+        if value is None:  # Anthropic 路由给头加 llm_provider- 前缀
+            value = headers.get(f"llm_provider-{key}")
+        if value is not None:
+            picked[key] = str(value)
     return picked or None
 
 
@@ -140,8 +146,11 @@ def run_structured_probe(
     parsed = parse_structured_reply(reply)
     return {
         "schema_version": SCHEMA_VERSION,
+        "schema_name": SCHEMA_NAME,
+        "schema": STRUCTURED_SCHEMA,
         "model": model,
         "api_base": api_base,
+        "request": kwargs,
         "request_sha256": request_wire_sha256(kwargs),
         "response_headers": gateway_headers(reply),
         "usage": usage_of(reply),
