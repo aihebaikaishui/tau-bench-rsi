@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（Stage 5：M1-10 **DONE**，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3；M1-9 **DONE**，Reviewer `34773ba` 0/0/3；M1-8 **DONE**，Reviewer `8af04a4` 0 BLOCKER/0 MAJOR/1 MINOR；v2 复核 **27/14/5**，task55 S0 撤销、108/111 归 O4/O5；M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **DONE**（Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）；19/21 DONE、M1 10/11；known **$21.6363**（旧台账 $20.8704 + 补计 $0.7659），含 A-001 估 **$23.64–24.34**，余量 **$35.66–36.36 / $60**；M1-2 legacy、M1-3 已归档（WITHDRAWN，不计待办））。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（**M1 里程碑 ACCEPTED（用户确认）**；M2 草案 DRAFT 待批；Stage 5：M1-10 **DONE**，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3；M1-9 **DONE**，Reviewer `34773ba` 0/0/3；M1-8 **DONE**，Reviewer `8af04a4` 0 BLOCKER/0 MAJOR/1 MINOR；v2 复核 **27/14/5**，task55 S0 撤销、108/111 归 O4/O5；M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **DONE**（Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）；19/21 DONE、M1 10/11；known **$21.6363**（旧台账 $20.8704 + 补计 $0.7659），含 A-001 估 **$23.64–24.34**，余量 **$35.66–36.36 / $60**；M1-2 legacy、M1-3 已归档（WITHDRAWN，不计待办））。
 
 ## 0. 状态口径与更新规则
 
@@ -78,6 +78,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
+> **M1 里程碑：ACCEPTED（2026-11-26，用户确认）。19/21 DONE、M1 10/11；M1-3 已归档（WITHDRAWN，不计待办）；M2 立项草案见 `docs/M2_CHARTER.md`（DRAFT，付费未批）。**
+>
 > **状态：M0 已验收（2026-11-25，用户）；goal 新盘 ≤$60，旧 M1 ≤$21 不继承 V2.1；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 已归档（WITHDRAWN，不计待办）；M1-4 **DONE（2026-11-26，Reviewer `9d2ff10` 0/0/2）**；M1-5 **DONE（2026-11-26，Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）**；M1-6 **DONE（2026-11-26）**；M1-7 **DONE（2026-11-26）**：Trace v2 + 九维契约，Reviewer 0/0/4；M1-8 **DONE（2026-11-26，Reviewer `8af04a4` 0/0/1）**；M1-9 **DONE（2026-11-26，Reviewer `34773ba` 0/0/3）**；M1-10 **DONE（2026-11-26，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3）**；当前 19/21 DONE、M1 10/11。** 2026-11-26 PM 依 `docs/REVIEW.md` `8af04a4`/`c3785ff`/`3585d4c`、`experiments/m1-k3-A-002/`、group goal 更新；V2.1 已由用户确认。
 > **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；新 K3 基线另立 run_id，旧 M1-A-001 仅作历史附录。B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
 

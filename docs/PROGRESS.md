@@ -636,3 +636,9 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 用户确认后，M1-3 由“历史 BLOCKED”改标 **WITHDRAWN（已归档，不再跟踪）**，只改文档措辞、不碰实验产物；M1 任务总数仍 21、计数仍 **19/21 DONE、M1 10/11**。
 - 保留 `d9eddf8`、预检 48/48、0 判定/$0、“本任务不再执行”；旧 GLM-5 judge 稳定性从未验证，legacy 数字只作审计附录；judge 复评由 M1-9（kimi-k3.1，48 calls/81 assertions，$1.1102）承担。
 - 同步 `docs/TASKS.md` 第 4/81/108 行与 `docs/DASHBOARD.md` 第 3/10/19/57 行；`REPORT_STATE` 计数（blocked_or_deferred=1、withdrawn=1）由 Chief 改。
+
+## 2026-11-26 M1 里程碑验收；M2 立项草案起草（PM）
+
+- 用户确认**接受 M1 结果**，M1 里程碑记为 **ACCEPTED（2026-11-26）**；计数仍 19/21 DONE、M1 10/11（M0-2 后置、M1-3 已归档）。同步 `docs/TASKS.md` §4 头与第 4 行、`docs/DASHBOARD.md` §1/§2/§6/§7。
+- 起草 `docs/M2_CHARTER.md`（DRAFT，未授权付费）：范围按计划 V2「Enhanced Agent + B0–B4 消融 + 效应量/CI 报告」；含任务拆分 M2-1…M2-8、验证口径（Test 仅确认性对比、Holdout 禁用、配对 Bootstrap 10k/seed 20261124、成本分账）、预算分项与硬上限建议 **≤$72**、验收标准与停止条件。
+- 草案已交 Reviewer 与 Evaluator 复核；复核意见回来后由 Chief 转用户报批，批准前不跑任何付费调用。
