@@ -122,6 +122,11 @@ class FeatureConfig:
     skills_sha256: str
     config_sha256: str
     skills_snapshot: list[dict] = field(default_factory=list)
+    skills_text: str = ""
+
+    def __post_init__(self) -> None:
+        if "skills" in self.enabled and not self.skills_snapshot:
+            raise ValueError("启用 skills 时必须提供非空 skills_snapshot")
 
     def to_frozen(self) -> dict:
         bad_cases = {
@@ -140,6 +145,7 @@ class FeatureConfig:
             "groups_sha256": self.groups_sha256,
             "skills_sha256": self.skills_sha256,
             "skills_snapshot": copy.deepcopy(self.skills_snapshot),
+            "skills_text": self.skills_text,
             "config_sha256": self.config_sha256,
             "module_bad_cases": bad_cases,
             "module_options": {
@@ -164,9 +170,17 @@ class FeatureConfig:
                 "sources": sources.get(name, []),
             }
         skills_snapshot = list(data.get("skills_snapshot") or [])
+        skills_text = str(data.get("skills_text") or "")
+        skills_sha256 = str(data.get("skills_sha256") or "")
         enabled = tuple(data.get("enabled_modules") or ())
-        if "skills" in enabled and not skills_snapshot:
-            raise ValueError("frozen 缺少 skills_snapshot，无法仅凭 frozen 复现 skills 模块")
+        if "skills" in enabled:
+            if not skills_snapshot or not skills_text:
+                raise ValueError("frozen 缺少 skills_snapshot/skills_text，无法仅凭 frozen 复现")
+            if _sha256_text(skills_text) != skills_sha256:
+                raise ValueError("frozen 的 skills_snapshot 与 skills_sha256 不一致")
+            parsed = (yaml.safe_load(skills_text) or {}).get("skills") or []
+            if parsed != skills_snapshot:
+                raise ValueError("frozen 的 skills_snapshot 与 skills_text 不一致")
         return cls(
             group=str(data.get("group") or "B0"),
             enabled=enabled,
@@ -175,9 +189,10 @@ class FeatureConfig:
             groups_path=str(data.get("groups_path") or ""),
             modules_sha256=str(data.get("modules_sha256") or ""),
             groups_sha256=str(data.get("groups_sha256") or ""),
-            skills_sha256=str(data.get("skills_sha256") or ""),
+            skills_sha256=skills_sha256,
             config_sha256=str(data.get("config_sha256") or ""),
             skills_snapshot=skills_snapshot,
+            skills_text=skills_text,
         )
 
 
@@ -245,6 +260,7 @@ def load_feature_config(
             }
         ),
         skills_snapshot=skills_snapshot,
+        skills_text=skills_text,
     )
 
 

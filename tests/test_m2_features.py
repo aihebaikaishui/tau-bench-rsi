@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -428,6 +429,7 @@ def test_skills_snapshot_survives_frozen_roundtrip():
     config = load_feature_config("B1")
     frozen = config.to_frozen()
     assert frozen["skills_snapshot"]
+    assert frozen["skills_text"]
     restored = FeatureConfig.from_frozen(frozen)
     assert restored.skills_snapshot == config.skills_snapshot
     runtime = FeatureRuntime(restored)
@@ -440,3 +442,21 @@ def test_frozen_without_skills_snapshot_is_rejected():
     frozen.pop("skills_snapshot")
     with pytest.raises(ValueError, match="skills_snapshot"):
         FeatureConfig.from_frozen(frozen)
+
+
+def test_frozen_skills_tampering_is_rejected():
+    frozen = load_feature_config("B1").to_frozen()
+    frozen["skills_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="不一致"):
+        FeatureConfig.from_frozen(frozen)
+
+    frozen = load_feature_config("B1").to_frozen()
+    frozen["skills_snapshot"][0]["id"] = "tampered"
+    with pytest.raises(ValueError, match="不一致"):
+        FeatureConfig.from_frozen(frozen)
+
+
+def test_direct_feature_config_without_snapshot_is_rejected():
+    config = load_feature_config("B1")
+    with pytest.raises(ValueError, match="skills_snapshot"):
+        replace(config, skills_snapshot=[])
