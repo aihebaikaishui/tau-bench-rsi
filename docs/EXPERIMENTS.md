@@ -825,3 +825,24 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - `context.system_prompt_sha256` 在 v1 导出仍为 null（M1-7 MINOR），policy 用 `upstream/tau2-bench/data/tau2/domains/retail/policy.md` 的 sha 记录。
 - 每 call 的 `max_tokens/temperature` 不在 v2 model_call 中，只能以 frozen 参数为准；该缺口记 M1-8 排期。
 - 46 任务 1 trial 只能给方向性精度；不做与 legacy 的显著性比较，不宣称 5pp。
+
+### 12. M1-8 rollout 执行结果（2026-11-26，A 组，K3 agent + GLM-5 user）
+
+| run | 任务 | scored | TSR | 成本 USD | trace_sha256 |
+|---|---:|---:|---:|---:|---|
+| `m1-8-cal-pilot` | 0/2/3/4/5 | 5/5 | 5/5 (100%) | 0.3851127 | `4b009786…1fc621` |
+| `m1-8-rollout-reg` | Regression 16 | 16/16 | 11/16 (68.75%) | 1.2608161 | `574334c9…4f7551` |
+| `m1-8-rollout-dev2` | Dev 25（补跑） | 25/25 | 17/25 (68.00%) | 1.8403806 | `7ddd6ca0…c67660` |
+| **合计** | **46** | **46/46** | **33/46 (71.74%)** | **3.4863094** | 分 run frozen |
+
+- 失败任务：Reg 5 条；Dev 8 条（27/43/46/72/93/108/109/111）。dev2 中 0 error、0 infra、judge 10 calls、0 retry、0 judge_error。
+- 首次 `m1-8-rollout-dev` 在第 7 个任务因 judge 返回非法 JSON 中断、未落 trace，已花按 6 个完成 cell 估 **≈$0.46**（不可精确对账）；该 run 作废，不计入 TSR。dev2 为修复后重跑。
+- 成本合计 = 精确 $3.4863094 + 失败 run 估算 $0.46 ≈ **$3.95 / $16**。
+
+### 13. M1-10 judge 稳定性探针（2026-11-26，非评分，GLM-5 low）
+
+- 目的：M1-10 前判断 judge 非法 JSON 重试率是否 >5%。
+- 方法：官方 NL-assertions prompt 模板、judge 配置与 M1-10 frozen 相同（`anthropic/zai.glm-5`、`reasoning_effort=low`、`max_tokens=1024`、base 8787），只调 judge，不跑 agent/user；输入为 Dev+Regression 的 15 个有断言任务的 task-level prompt（固定合成对话，断言变化），每批 60 次。
+- 结果：两批各 60 次，**120 calls / 2 retries / 0 errors，重试率 1.67%**；重试任务分别为 108、67（各 1 次，均第二次通过）。成本 **$0.075672**（input 33,880、output 13,060）。
+- 口径说明：fence-only 输出先按 `retail_lab.judge.strip_json_fence` 剥离再判 JSON，与 `run_trace` judge hook 一致；不剥围栏的 60 次预实验不计入（usage 未捕获，估 $0.038），仅作方法调试。
+- 限制：15 个不同 prompt、每 prompt 重复 4 次，rule-of-three 的置信区间按独立 prompt 数算会偏宽；结论只用于放行 M1-10，不作 judge 质量评价。
