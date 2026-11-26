@@ -2315,3 +2315,28 @@ M1-9 的 3 个 MINOR：
 ### M2-0 意见
 
 ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方案 B（DSH 只决策）证据不足的标注正确。**建议 Reviewer 侧通过，交用户拍板 go/no-go**；M3 前若做 C/D，按 ADR 的 bridge spike 前置执行。
+
+---
+
+## M2-1 复核 33（`cefc49c`，2026-11-26）
+
+- 结论：**0 BLOCKER / 2 MAJOR / 3 MINOR**。复核 32 的 3 个 MAJOR 里 **2 个已关闭**（B3/B4 行为可区分、Bad Case 收回 5 个）；**MAJOR-3 确认词只修了一半**（大小写）。新增 1 个 MAJOR：B3/B4 注入的对外文本污染。**M2-2 的 B0 冒烟不受影响，可以跑**；M2-3（在 B4 上标定）和 M2-4 之前必须修完 2 个 MAJOR。
+
+### 已关闭 / 已核实
+
+1. B3/B4 可区分：`groups.yaml` 新增 `group_options`，B3 `policy_guard.enforce=true`、B4 再加 `self_check.enforce=true`；`to_frozen()` 的 `module_options` 落进 frozen，`groups_sha256` 覆盖该节。实测 B2 → B3 的写调用被拦截（`tool_calls` 清空 + 替换为确认语），B4 在 B3 基础上再给回复追加自检串，三者不再全等。
+2. Bad Case 收回 5 个：7 模块并集就是 `20/27/43/92/93`，全部在 Dev/Reg；`validate_feature_config` 现在遍历 `MODULE_ORDER` 全部模块——我构造 B0 配置把 `self_check.bad_cases.dev` 改成 Test 的 `18`，报 `引用了 Test/Holdout 任务 ['18']`，说明未启用模块也被拦。
+3. 回执累积已修：`_collect_state` 每轮先 `_empty_state()` 重建，`write_calls`/`write_receipts`/`tool_names` 不再跨轮增长。
+4. `--enhanced-modules` 已从 CLI 删除，`load_feature_config` 的程序参数只留单测用；B0 单测扩大到完整 `generate()` kwargs。
+5. 我独立重跑 `pytest -o addopts="" -q` → **197 passed in 39.33s**。
+
+### MAJOR
+
+1. **MAJOR-3 未修净：否定词匹配区分大小写。** `_NEGATION_PATTERNS` 匹配的是原文本，`"I'm NOT sure"`、`"I am Not sure"` 实测仍返回 `True`（`\bnot\b` 不匹配 `NOT`），`"DON'T do it"` 同样漏判；该值仍会写进 `explicit_confirmation: yes`。修法：匹配前统一 `text_l = text.lower()`（确认词、否定词、中文判断都用同一份小写文本），补大小写单测。
+2. **B3/B4 注入的对外文本是硬编码中文，且 `self_check` 把调试串写进用户可见回复。** 实测 B3 拦截后 `content` 变成「在办理写操作前，我需要先完成身份核验并取得您的明确确认。请确认是否继续。」，B4 在英文回复后追加 `[self-check: unsupported_number=50.00；claim_without_receipt]`。所有 run 的 `language="en"`（`build.py:83` 默认，`run_trace` 未传 language），这两段会直接进入 user simulator 视野并污染评分；`[self-check: …]` 是内部诊断串，不应当作 agent 对外说的话。修法：①按 run 语言生成文案（至少英文）；②`self_check` 不把内部标记拼进对外 content——改为用问题清单重生成一次（记录 `self_check.attempt`/是否修复），或只写进 `features.self_check` 元数据；③policy_guard 的拦截语同样按语言生成。
+
+### MINOR
+
+1. 否定词覆盖过宽导致误伤：`"no problem, go ahead"`、`"that's not a problem, yes go"`、`"I don't mind, yes please"` 都返回 `False`（实测），B3/B4 会误拦截合法写操作；建议只排除紧邻确认词的否定，或对 `no problem`/`not a problem` 做白名单。
+2. `tests/test_m2_features.py:332` 的 docstring 写「B3 只记录」，与实现相反（B3 的 `policy_guard.enforce=true` 会清空写调用）；测试只断言了 B4 vs B3 的 self_check 差异，缺 B2 vs B3 的拦截断言，建议补上并改注释。
+3. 复核 32 的 MINOR-5（`SkillsModule` 运行时读 `configs/m2/skills.yaml`、frozen 只存 sha）仍未处理；不影响单次 run，但「仅凭 frozen 复现」不成立，建议从 frozen 快照加载或注明依赖。
