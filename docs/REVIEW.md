@@ -1617,3 +1617,44 @@ Dev 已说明 P0 缺口「到齐后按变更流程补」，故 #5–#8、#12 不
 ### 结论
 
 七类记录、单记录哈希、后向 evidence_refs、推理正文拦截、v1 只读兼容的**机制**成立（165 passed，独立重算通过）；但 **1 BLOCKER / 3 MAJOR**：E-V17 让 a1 这类合法冻结 trace 无法导出；Tools 与 Model Call 在真实数据里是空壳/占位；evaluation 证据链断到 verification。按 TASKS:112，验收 ①④⑤ 未实质达标，**M1-7 退回 DEVELOPING**，不置 DONE、不进 REVIEW→EVALUATION。修完这四项（含 a1 回归用例）我再复审；零付费要求不变。
+
+## 复核 15（`370e9d3`，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 4 MINOR）
+
+范围：复核 14 判定的 1 BLOCKER + 3 MAJOR + 3 MINOR 修复（`git show 370e9d3`，5 files +180/−47，v1/frozen 未改）。零付费、无网络调用。
+
+### 独立验证（全部由本 Reviewer 重跑，未采信 Dev 自述）
+
+| 项 | 命令/方法 | 结果 |
+|---|---|---|
+| a1 回归（BLOCKER） | `export_trace_v2.py --trace experiments/m1-smoke-a1/...` | rc=0，213 条，`trace_sha256=9c465644…f872`；task 99 `assertion_count=0`、无 verification、`evidence_refs=[environment]`，`check_v16` 通过 |
+| a2/a3/a4 导出 | 同命令 | 48/40/44 条，`6d67f0c3…`/`c45afe56…`/`8c3bd9f9…`，v15+v16 全通过 |
+| 单条哈希 | 独立用 `compute_record_sha256` 重算 | 4 个文件共 345 条，0 不符 |
+| 引用链 | `check_v15` | 全部 refs 指向更早记录且 hash 可解析 |
+| Tools（MAJOR-1） | 读 a4/a1 记录 | a4 20 条（10 调用+10 回执）、`tool_name` 空/unknown=0、arguments 与 result 均非空；a1 92 条、每 task 内 call_id 成对且唯一，tool 回执按 `tool_call_id` 配到同名调用 |
+| Model（MAJOR-2） | 读记录 | agent `global.moonshotai.kimi-k3`/`openai`，user_sim `zai.glm-5`/`anthropic`，judge `zai.glm-5`/`anthropic`；不再有 unknown |
+| Evidence（MAJOR-3） | 读 evaluation | 有断言的 trial refs=`environment + verification`（a4 2 条、a1 task46 3 条）；纯 DB reward 的 trial refs=`environment` |
+| 旧 trace | `validate_trace` a1/a2/a3/a4 | 167/38/30/34 条，rc=0，无 schema_version，行为未变 |
+| 测试 | `.venv/bin/pytest -p no:warnings tests` | **166 passed in 23.33s** |
+
+BLOCKER 修法核过：`trace.py:1005-1048` 的 `check_v16` 只在 `evaluation.native.assertion_count>0` 时要求 verification，`tool_event` 仍 run 级≥1；a1 的 task 99 走 reward-only 分支通过，新增回归 `tests/test_trace_v2.py:257` 用的是真实 a1 数据而非构造样本。
+
+### MINOR（均不阻塞 M1-7 收口）
+
+1. `tool_event.call_id` 仍取上游原始 id（`trace_v2.py:521/548`，如 `get_order_details_4`），没有 task/trial 前缀：a1 的 92 条工具事件只有 27 个不同 call_id（5 个 task 复用同一批 id）。同 task 内成对、locator 含 task_id，校验与解析不受影响；但 `docs/M1-7-TRACE-V2.md:98` 与 Dev 的"call_id 加 task/trial 前缀"只对 model_call 成立，跨 task 建全局索引会撞键。建议改 `f"{prefix}:{id}"`，或把文档改成"model_call 前缀"。
+2. `context.system_prompt_sha256` 仍是 `None`（`trace_v2.py:496`）。frozen 里有 `agent.prompt_sha256` 与 `user_simulator.prompt_sha256_by_task`，本可填真实值并注明 scope；现在文档 §8 已如实标注"v1 导出不可见"，属已知限制，建议 M1-8 的 recorder 路径落实。
+3. `evaluation.native.assertion_count` 非必填，`check_v16` 缺省按 0 处理（`trace.py:1031`）：若其他 v2 生产者漏填该字段，会静默跳过 verification 要求。建议交叉校验（有 verification 记录则 count 必须>0）或在该 schema 上必填。
+4. 回执事件的 `arguments_sha256` 在 `arguments=None` 时仍写 `sha256({})`（`trace_v2.py:238`），语义上像"空参数"；建议 None 时置 null。另 `check_v16` docstring 仍写"Tools/Verification 全 run 至少各 1 条"，与逐 trial 条件不符（`trace.py:1005`）。
+
+### 对 Evaluator P0 的覆盖变化
+
+| P0# | 复核 14 | 复核 15 |
+|---|---|---|
+| 4 D2 tool_eval | ❌ 空壳 | ✅ 调用参数与回执齐全、call_id 成对（跨 task 去重见 MINOR-1） |
+| 9 每次调用参数 | ⚠️ model unknown | ⚠️ model/provider 已填；仍无 temperature/max_tokens/base_url（frozen 有，未落） |
+| 10 Context 哈希 | ⚠️ history 恒 sha([]) | ⚠️ history 已取首调前消息（同一 system prompt 故各 task 相同，属正常）；system_prompt_sha 仍 null |
+| 11 Environment | ⚠️ 仅 final snapshot | 不变（仍无 initial/gold），留 M1-8 |
+| 3/5/6/7/8/12 | ❌/⚠️ | 不变，按变更流程补 |
+
+### 结论
+
+BLOCKER 与 3 个 MAJOR 均已实质修复并有真实数据证据；旧 trace 仍可读、哈希与引用链自洽、测试独立复跑 166 passed。**0 BLOCKER / 0 MAJOR**，M1-7 可置 DONE（由 PM 按流程更新 TASKS/DASHBOARD）；4 个 MINOR 与 P0 #3/#5–#8/#11/#12 记入 M1-8 排期，不阻塞本任务。
