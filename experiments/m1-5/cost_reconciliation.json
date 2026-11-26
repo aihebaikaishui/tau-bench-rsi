@@ -32,15 +32,29 @@
       "item": "judge 稳定性探针未计入",
       "detail": "judge_stability 0.075672 + 剥围栏修复前一批 run1 0.0379608（此前按 0.038 估）。",
       "delta_usd": 0.1136328
+    },
+    {
+      "item": "a1 的复现口径",
+      "detail": "a1 冻结价目 2026-11-24.1 只有 GLM-5，直接用 recompute_costs 会得代理价 0.5323374；本表的 0.3977956 来自 experiments/m1-smoke-a1/prices_reconciliation.json 的 K3 官方价重算式：29660×3 + 414820×0.30 + 8179×15。"
     }
   ],
   "known_total_corrected": 21.6362728,
   "estimates": {
     "m1_8_dev_first_failed_run": 0.46,
-    "m1_10_a001_aborted": [2.0, 2.7]
+    "m1_10_a001_aborted": [
+      2.0,
+      2.7
+    ],
+    "note": "M1-8 dev 首跑 0.46 已包含在 known_total_corrected 的 rollout 3.9463094 内，不得在总计再加一次。"
   },
-  "total_with_estimates": [24.0962728, 24.7962728],
-  "remaining_to_cap": [35.2037272, 35.9037272],
+  "total_with_estimates": [
+    23.6362728,
+    24.3362728
+  ],
+  "remaining_to_cap": [
+    35.6637272,
+    36.3637272
+  ],
   "subcaps": {
     "m1_8_plus_m1_9": 10.3252112,
     "m1_8_plus_m1_9_cap": 16.0,
