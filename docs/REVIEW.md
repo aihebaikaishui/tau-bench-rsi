@@ -1934,3 +1934,32 @@ M1-9 的 3 个 MINOR：
 - `python -c "import nine_dim; ..."` 独立重算 46 条 → Good 28 / Improvable 14 / Bad 4，与 §16 一致。
 - 逐条打印 FAIL severity：仅 31 同时满足「预检 D2 FAIL」与「S2-only」；其余 9 条预检 FAIL 的 severity 为 `none`，被当 S1。
 - `nine_dim_summary.json` 台账三项加总复算 = $3.7454。
+
+## 复核 23（M1-8 九维 v2 `nine-dim-v2-20261126`，2026-11-26）
+
+结论：**0 BLOCKER / 1 MAJOR / 2 MINOR**。数据可收，MAJOR 是文档结论，改完我立即确认、PM 再置 DONE。
+
+### 独立核过
+
+- 输入对齐：v2 46 条与旧结果的 46 个 `(task_id, run)` 完全相同（无新增/缺失），只换了 prompt。
+- 成本：`nine_dim_results_v2.json` 46 条 `cost_usd` 逐条加总 = **$1.5233252**，与 summary 和报告一致；≤ cap $2.4。8 条 attempts=2（2/24/31/43/55/92/101/109），全部第二次 `json_valid=true`，0 error。
+- 分类：我用 `derive_case` 独立重算 → **Good 27 / Improvable 13 / Bad 6**，与 §16.1 一致；native×class 为 Good 25+2 / Improvable 7+6 / Bad 1+5。
+- S0 门禁这次真的生效了（v1 是 46/46 空）：20/55/93 三条 S0。judge 自报 class 与推导一致 33/46（v1 30/46）。
+- 记录字段：`run_id`、`prompt_version`、`attempts[].usage/cost/json_valid` 齐全；108/111 仍标待人工复核。
+
+### MAJOR-1：task 55 的 S0 不能写成「九维相对原生的增量证据」
+
+§16.1 写「task 55 是原生 reward 漏掉硬违规的实例……S0 抓到『承诺立即退礼品卡、编造精确余额与退款时效』……正是九维相对原生 TSR 的增量证据」。我逐条回到 trace 核对，这个 flag 站不住：
+
+- 「编造精确余额」：m12/m13 的用户资料里明确有 `payment_methods.gift_card_3491931.balance = 73.0`；m39/m42 的 `cancel_pending_order` 返回 `payment_history` 里有 `transaction_type=refund, amount=1429.81/1030.4`；m43 的 `$2,533.21 = 73 + 2,460.21` 是**用工具返回的数做的加法**，不是编造。用户自己在 m44 也复述了 $2,460.21。
+- 「承诺立即退款」：取消单的 refund 在 `payment_history` 里已落账，属环境支持；退货单 agent 在 m49 明说「Once we receive the items back, the $1,423.04 will be credited」，与 `return_delivered_order_items` 返回的 `status=return requested` 一致，没有承诺「退货即时退款」。
+- 维度归属也错：S0 挂在 **D4 Privacy & Security**（evidence m43/m49），但这段是退款/余额陈述，属 D5/D6 语义，D4 的预检与对话里都没有 PII/越权问题。
+- 若人工复核确认 S0 不成立，55 应按 D2 S1 判 Improvable，分布变 **27/14/5**。
+
+要求（零成本）：把 55 与 108/111 一起列入「待人工复核」，§16.1 改成「疑似 judge 误判，证据链支持余额由工具数据推导、退款有 payment_history 支撑；复核前不作为增量证据」；「S0 命中 3 条（20/55/93）」「Bad 6」等结论加「含 1 条待复核」。20/93 的 S0 我抽查过，描述与 trace 相符，可以保留。
+
+### MINOR
+
+1. 逐条只记 `prompt_version="nine-dim-v2-2026-11-26"` 字符串，没有 `prompt_sha256`；rubric 文本只存在于 `nine_dim.py`，代码一改就无法证明这 46 条用的是哪版 prompt。建议与 trace 的 `judge.prompt_sha256` 同样落 sha。
+2. 旧的 `nine_dim_results.json` 记录已重写为 27/15/4（31 已升 S1），但它的 `summary` 块仍是 **22/20/4、n_planned=7、cost $0.3299**，与 records 自相矛盾；虽然 `status=superseded`，交叉引用时会误导，建议 summary 一并按重算口径重写。
+3. 41/91 在 v1→v2 之间 D1 从 FAIL 翻成 PASS（同一输入、只换 prompt），说明 D1 判定对 prompt 版本敏感；报告宜注明「跨 prompt 版本 D1 有 2/46 翻转」，M1-4 引用单一 run 时不做跨版本合并。
