@@ -1,0 +1,25 @@
+{
+  "exp_id": "m1-8-cal-001",
+  "scope": "M1-8 calibration (Dev30 + Regression16, 1 trial) + M1-9 judge swap",
+  "approved_cap_usd": 16.0,
+  "subcaps_usd": {
+    "rollout_46x1": 9.0,
+    "nine_dim_judge_46": 3.5,
+    "attribution_stage1": 0.9,
+    "m1_9_judge_48_calls": 1.5,
+    "reserve": 1.1
+  },
+  "reserve_rule": "reserve 只能在其余分项均未超支且 Chief 书面同意后动用；总分项合计=16.0",
+  "calibration": {
+    "step": "先跑 5 个 Dev 任务（0,2,3,4,5）x1 trial",
+    "cap_usd": 0.6,
+    "decision_rule": "实测单任务成本 > $0.19 时暂停，先报 Chief 再决定是否缩到 30 任务"
+  },
+  "stop_rules": [
+    "任一子项达到 95% 上限即停，未获批准不再发起新调用",
+    "infra error > 0 或 judge 输出截断率 > 5% 立即停",
+    "发现 Test/Holdout 任务进入标定集立即停",
+    "付费总额达到 16.0 立即停"
+  ],
+  "pricing": {"version": "2026-11-26.4", "k3_input_per_m": 3.0, "k3_output_per_m": 15.0, "k31_input_per_m": 4.0, "k31_output_per_m": 20.0}
+}
