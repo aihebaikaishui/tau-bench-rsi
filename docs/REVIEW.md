@@ -1828,3 +1828,73 @@ M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标�
 ### 结论
 
 **0 BLOCKER / 0 MAJOR**，M1-10 可置 DONE。150/150 scored、0 infra、0 judge_error、48 judge calls 0 重试、成本 $10.3895075 均在 cap 内；frozen/trace/成本/分母自洽且可独立复算。
+
+## 复核 21（M1-8 九维 `e94bebc` + M1-9 `bbc776b`，2026-11-26）
+
+结论分开：**M1-8 不通过（1 BLOCKER / 2 MAJOR / 3 MINOR）**；**M1-9 通过（0 BLOCKER / 0 MAJOR / 3 MINOR）**。
+
+### M1-8 独立核过
+
+- 输入正当：`experiments/m1-8/nine_dim_results.json` 46 个 task 与 Dev30+Regression16 完全一致，与 Test/Holdout 交集为 0（`SOURCE_TRACES` 只有 pilot 5 + reg 16 + dev2 25）。
+- 计数自洽：46 条 Good 22 / Improvable 20 / Bad 4、native×class 与 `nine_dim_summary.json`、`docs/EXPERIMENTS.md` §16 表格一致；S0/S1 旗标 46/46 为空。
+- 4 条 Bad 的 D1 均为 FAIL；108/111 两条 native=0 判 Good 属实。
+
+### BLOCKER-1：case_class 的推导与已批协议 §4 冲突，头部分布是错的
+
+`docs/EXPERIMENTS.md:764-765`（已批协议）写的是：
+
+- S2 轻微缺陷 **不影响 case_class，仅记录**；
+- 规则：S0 或 D1 FAIL → Bad；D1 PASS 且存在 **S1** → Improvable；D1 PASS 且 **仅 S2/无缺陷** → Good。
+
+但 `experiments/m1-8/nine_dim.py:129-134` 的 `derive_case()` 是 `any_fail = any(v.verdict == "FAIL" ...)`，**任何维度 FAIL 都当 S1**，severity 字段完全没用。实测：
+
+| 项 | 协议口径（S2 降为 Good） | 交付数字 |
+|---|---:|---:|
+| Good | 27 | 22 |
+| Improvable | 15 | 20 |
+| Bad | 4 | 4 |
+
+- 仅 S2 FAIL、应回 Good 的 5 条：24、69、76、94、99；31 的 D2 虽是 S2，但确定性预检 tool_error=1，按「预检 FAIL 至少 S1」应留在 Improvable（若把 31 也按 S2 处理，则是 28/14/4）。
+- 连带结论错误：§16「13 条 native=1 判 Improvable，说明 reward 不覆盖过程/表达缺陷」——其中 5 条只是 S2 表达/格式缺陷（24/69/76/94/99），真正 S1 过程的只有 8 条（0/12/31/37/54/55/67/106）。「表达」和「过程缺陷」不能混成一句。
+- 修法（零成本，不用重跑 judge）：`derive_case` 按 severity 判（S1 或预检 FAIL → Improvable；仅 S2 → Good；缺失 severity 需显式定默认，建议保守按 S1 并单列计数），`apply_precheck` 不要从 judge 的 PASS 记录继承 severity（现在 54/67/72/106/109 的 FAIL severity 是 `none`，就是从 PASS 继承来的，语义无意义），结果加 `overridden`/`原 verdict` 字段，然后重算 `nine_dim_summary.json` 与 §16。
+
+### MAJOR-1：judge prompt 没给 S1/S2 定义和 §4 分类规则，severity 不可靠
+
+- `experiments/m1-8/nine_dim.py:78-92` 的 system prompt 只定义了 **S0**，没有 S1/S2 定义，也没有告诉 judge「S2 不影响 case_class」；user prompt 直接要 `case_class`。因此 judge 自行造类：46 条里 `judge_case_class` 与按协议推导的类只有 **30/46 一致（65%）**，46/46 的 `gate_flags` 为空（协议里的 S1 门形同虚设）。
+- 已知假阳性：task 108 全程只有 5 个读工具、没有任何写操作（`modify_*`/`cancel_*` 一次都没有），native=0 合理，judge 却给 D2/D3/D6 N/A + Good +「did not perform an unconfirmed return」；task 111 有 12 个调用（含两次 `modify_pending_order_address`、两次 `modify_pending_order_items`）但 native=0，judge 九维全 PASS。两条都印证 §16 的「需人工复核」判断，**不得**作为「九维优于原生」的证据。
+- 这不是重算能修的：severity 语义要写进 prompt 才会稳定。当前子项已花 $3.7454 / $4.0，只剩约 $0.25，重跑 46 条（≈$2.2）需要重新审批。建议：M1-4 若只把九维当**低置信诊断**，就按修正后的 code 口径出数、标注 65% 自洽率与 2/13 假阳性；若要让九维支撑结论，先改 prompt 再申请重跑。
+
+### MAJOR-2：成本无法从产物对账
+
+- `nine_dim_results.json` 46 条 `cost_usd` 合计 **$1.7852436**；报告总成本 **$3.7454**，差 **$1.9602**。
+- 差额来源：首轮失败 **$1.5301** 无任何逐条产物/日志落盘（只有口头数），主跑 5 条 ERROR 尝试（35/41/43/91/109）约 **$0.43** 只体现在 `nine_dim_execute.log` 的累计差里，`results` 里保存的是补跑的 attempt。
+- 请补一张 cost ledger（每次 attempt 的 usage/cost，含失败批与 ERROR 尝试；失败批若无 usage 就写「网关侧不可得、按估算」），否则 $3.7454 不可独立复核，M1-5 验收时对不上账。
+
+### MINOR（M1-8）
+
+1. 39/7 两段设置只记在 `nine_dim_summary.json` 的 `settings_note`，`results` 逐条没有 `max_tokens`/prompt 版本，读者无法逐条判定某条属于哪段；建议逐条加 `judge_max_tokens`、`prompt_sha256`。
+2. task 108 的 D2/D3/D6 全 N/A 与「有 5 次读工具调用」矛盾，说明 judge 未按证据判 D2；报告引用 108/111 时必须同时贴出工具调用计数。
+3. `apply_precheck` 覆盖 judge PASS 后不留原 verdict，审计时无法区分「judge 判 FAIL」与「预检覆盖」，补字段。
+
+### M1-9 独立核过（通过）
+
+| 检查 | 实测 |
+|---|---|
+| 输入身份 | `experiments/m1-A-001/trace.jsonl` 的 run_meta 内部 `trace_sha256=a9220740…8381`，与 frozen finish 一致；文件字节 sha 不同属正常（内部 seal hash ≠ 文件 sha） |
+| 规模 | 48 calls / 81 assertions，16 个有断言 task × 3 trial；`n_errors=0` |
+| 同 prompt | 48/48 `prompt_sha256 == trace_prompt_sha256`，只换 judge 模型与 effort |
+| 翻转 | 旧 75 true → 新 76 true；仅 1 条 false→true（task 105 trial0 assertion0），无 true→false；McNemar 精确 p=1.0，Wilson CI [0.00218, 0.06667] |
+| 成本 | 逐 call 求和 $1.1101766 = 声明值；cap $1.5 内；pricing `2026-11-26.4` sha 与 frozen 一致 |
+| 路由 | 48/48 `response_model=global.moonshotai.kimi-k3.1` |
+| 口径 | §17 明写「模型+effort 组合敏感性、非模型消融、不宣称等价」，M1-2 的 TSR/pass^3 未动 |
+
+M1-9 的 3 个 MINOR：
+
+1. `docs/EXPERIMENTS.md` §17 写「judge 元数据与 gateway 头见 `judge_evidence.json`」，但该文件没有逐 call 的 gateway 头，`recheck.json` 里 48 条 `gateway` 全是 `{}`；要么补 wire 捕获，要么把这句话改成「路由按 response_model 验证」。
+2. 「翻转 1 条（1.23%）」的分母是 81 条断言；trial 级是 1/48=2.08%。两个数都给，避免被读成 trial 翻转率。
+3. 只有 16/50 个 task 有 nl_assertions（48 trial），结论只覆盖这 16 个任务，不能外推到 Test50 全量；报告里写明覆盖范围。
+
+### 结论
+
+- **M1-9 通过**，可置 DONE（3 个 MINOR 在 M1-4 报告前处理即可）。
+- **M1-8 不通过**：按协议重算分布并修正结论（BLOCKER-1，零成本）；judge prompt 的 S1/S2 语义与 65% 自洽率必须披露（MAJOR-1）；补成本 ledger（MAJOR-2）。修完我复审，不重跑则不产生付费。
