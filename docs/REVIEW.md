@@ -2361,3 +2361,20 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 1. `FeatureConfig.from_frozen()` 不校验 `skills_snapshot` 与 `skills_sha256` 是否一致：我把快照换成一条伪造 skill 后仍能构造成功，`skills_sha256` 不变，`FeatureRuntime` 会照用伪造内容。DESIGN 说「仅凭 frozen 即可复现」，建议 `from_frozen` 重算快照 sha 与 `skills_sha256` 比对，不一致直接报错。
 2. 直接 `FeatureConfig(...)` 构造（不走 `from_frozen`）时，`skills` 在 enabled 里但快照为空不会报错，`SkillsModule` 静默注入 0 个 skill；建议在 `FeatureRuntime.__init__` 里同样校验一次。
 3. `_SELF_CHECK_MESSAGE` 是固定句：B4 每条违规回复都整段替换，原本正确的部分（如已核实的步骤）也会丢；这是 DESIGN 里写明的预注册行为，不算缺陷，但建议 M2-4 报告里标注，并在 trace 里统计「同一 user turn 连续触发兜底」的比例，避免 user simulator 被固定句诱导反复追问而放大差异。
+
+---
+
+## M2-1 复核 35（`8fa8972`，2026-11-26）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 0 MINOR**。复核 34 的 3 个 MINOR 全部关闭，**M2-1 可以置 DONE**；M2-2 B0 冒烟、M2-3 B4 标定按已批预算执行，无需再等复审。
+
+### 独立验证
+
+- 快照完整性：frozen 现在同时有 `skills_text`（2106 字符）与 `skills_snapshot`（6 条）。篡改快照条目（改 `body`）→ `ValueError: frozen 的 skills_snapshot 与 skills_text 不一致`；篡改 `skills_text`（末尾加换行）→ `ValueError: …与 skills_sha256 不一致`；两条路径都拒，且原有的正常 roundtrip 仍通过。
+- 直接构造：`dataclasses.replace(cfg, skills_snapshot=[], skills_text="")`（skills 仍启用）→ `ValueError: 启用 skills 时必须提供非空 skills_snapshot`，不再静默注入 0 个 skill；B0（skills 未启用、快照为空）仍能正常 `from_frozen`。
+- 测试：全量 `pytest -o addopts="" -q` → **203 passed in 48.66s**。
+- 文档：`docs/DESIGN.md` §9 补了 `skills_text`/`skills_snapshot` 双写与校验规则，并新增「B4 已知限制」——要求 M2-4 报告统计 self-check 连续触发率与替换占比，过高再评估「按问题清单重生成」。与实现一致。
+
+### 备注（不计数）
+
+- `to_frozen()` 对 B0（skills 未启用）也会写 `skills_text`，frozen 多约 2 KB，无功能影响；若在意体积可在 M2-4 前顺手改成仅启用时写。
