@@ -2246,3 +2246,30 @@ M1-9 的 3 个 MINOR：
 ### 复审条件
 
 修完 MAJOR 1–4（§8.4 建议直接引用 charter v0.5 的任务表并加交叉链接，避免两份规格各自演化）后我复审；MINOR 可同批处理。**在用户对 §15.1 五项拍板前，本计划不生效、不授权任何付费调用。**
+
+---
+
+## PLAN-V2.1 复核 30（`f139b98`，2026-11-26）
+
+- 审核对象：`docs/DEVELOPMENT_PLAN_V2_1.md`（549 行，`f139b98`，diff 54+/41−），回应复核 29 的 4 MAJOR / 7 MINOR 与 Evaluator `c9a4ac2`
+- 方法：逐条 diff 核对 + 回到 `docs/M2_CHARTER.md` v0.5、`docs/EXPERIMENTS.md:758-777`、`experiments/m1-9/recheck.json`、用户 6976 字指令 §4 原文比对；零付费。
+
+### 结论：**通过 — 0 BLOCKER / 0 MAJOR / 4 MINOR**（可转用户报批）
+
+四条 MAJOR 逐条关闭：
+
+1. **B0（`:322`、`:332`、§8.8:1）**：改为前 5 条 cal-pilot `0/2/3/4/5` 同配置对照同一批 trace、DB 1e-6 全等 + NL 差异逐条解释；后 5 条 Dev `7/24/31/44/57` 只验链路；明确「冒烟/回归检查，不作等价性证明，不碰 Test」。§8.8 第 1 条同步，§8.5 停止条件改为「B0 DB 不一致无法解释」。与 charter v0.5 §3 M2-2 一致。
+2. **§8.4（`:326-340`）**：整表对齐 charter §3——M2-0 用户（Chief 组织）、M2-1 Dev、M2-2 Dev（验收含复核签字）、M2-3 成本标定 Evaluator、M2-4/5/6 Evaluator、M2-7 Reviewer、M2-8 用户；M2-5 为 B1–B4 各 46 = 184 次、A 复用 M1、B0 不做；并写明「与 charter 分叉以 charter 为准」。M2-3 标定任务与 $1.5 预算重新对上。
+3. **§4.4（`:151-171`）**：补 S0/S1/S2 定义，与 `docs/EXPERIMENTS.md:758-765` 逐字一致；case_class 改为 Bad=S0 或 D1 FAIL、Improvable=D1 PASS 且 S1、Good=仅 S2/无缺陷、Uncertain 单列。按此规则 46 条可复算 27/14/5（S2-only 的 24/69/76/94/99 回 Good；55 保留 D2 的 S1 → Improvable）；§4.7 不再与新规则冲突。
+4. **§5.1（`:199-207`）**：C/T/V/M/O 共 30 个二级 ID 全部换回用户指令 §4 原文，O4=数据集/评估器、O5=UserSim，与 §4.7:189 的用法一致，BLOCKER 级矛盾消除。
+
+7 条 MINOR 亦已核：`configs/pricing.yaml`（`:68`）、frozen 双哈希（`:276`）、§0「部分执行」（`:24`）、MDE 12.2/17.3/21.2/24.5（`:355`）、Trace 七类（`:233`）、infra=0 与 A 重跑条件（`:349`）、judge 切换成本改「未测，先标定」（`:103`）。
+
+### 剩余 MINOR（不挡报批，建议报批前一并改）
+
+1. **judge `max_tokens` 三处口径不一致。** §3.2:95 写 2048 并注「M1-9 与九维已用」，但 `experiments/m1-9/recheck.json` 实际 `max_tokens=1024`；M1-8 九维才是 2048；而 `docs/EXPERIMENTS.md:777` 给 M2 的 judge 协议是 **3072**。建议 §3.2 拆行写「M1-8 九维 2048 / M1-9 复评 1024 / M2 目标 3072」，并用 3072 复核 §8.7 九维 $8.6 的估算。
+2. **§15.1 的 7 项与 charter §9 的 7 项不是同一组。** charter 第 3 项「B0 判据（不宣称等价性）」与第 4 项「LOO 限 2 个模块」没进待拍板；建议加一句「B0 判据与 LOO 规则见 §8.3/§8.5，随本计划一并确认」，或把这两项加回表内。
+3. **§3.2:93 User 行写 `zai.glm-5`（无 provider 前缀）**，与 Agent/Judge 的 `openai/global.…` 不一致；frozen 里是 `anthropic/zai.glm-5`，建议统一。
+4. **§8.4:332 M2-2 验收只写「复核签字」**，未写明由 Evaluator 签；charter 的口径是 Evaluator 复核签字后放行。
+
+报批口径提醒（与 charter 一致，未变）：M2 ≤$80（备选 ≤$74）、新增 $44.34、B0 10 条、九维 184 次、A 复用不纳入 $80、A 重跑 $10.39 单独批。**用户拍板前计划不生效、不授权任何付费调用。**
