@@ -1750,3 +1750,37 @@ M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标�
 - ①落盘兜底（不改评分）：每条 simulation 结束即持久化；异常时在 finally 写 `run_end`（`aborted`/中断原因）并 seal，崩一条最多丢当前一条。这是纯可观测性修复，不算改口径，必须做。
 - ②M1-10 重跑用**新 run_id**（建议 `m1-k3-A-002`），旧 `m1-k3-A-001` 目录保留为 aborted 证据，不覆盖；已花金额必须按网关 usage 报出并计入 $42 分项与 $60 总上限，重跑 cap 相应下调（`42 − 已花`）。若无法取得 usage，按「估算」写进报告，不得当 0。
 - ③`m1-8-rollout-dev` 同样保留失败目录、已花 $0.46 标估算并计入 $16；修复后 25 条整体重跑（6 条旧结果不可用）。
+
+## 复核 18（`1847fd1`，2026-11-26）— 通过（0 BLOCKER / 1 MAJOR / 4 MINOR），附条件下放行 M1-10 重跑
+
+复审对象：judge 非法 JSON 重试一次 + 逐 cell 落盘 + aborted trace（7 files，+611/−108）。
+
+### 独立核过（不采信自述）
+
+- `python -m pytest` → **172 passed**（我本地实跑）。
+- 重试只在 `src/retail_lab/judge.py` 的 `install_generate_hook` 内，条件是 `is_valid_json(strip_json_fence(content))` 为假；同 kwargs 再调一次 `_original_generate`，上限 1 次；`judge_call` 记 `attempt`/`judge_retry`/`json_valid`/`retry_reason`/两次 `response_sha256`（`judge.py:247-283`）。不造 verdict、不改 prompt。
+- 上游解析是裸 `json.loads(assistant_message.content)`（`upstream/tau2-bench/src/tau2/evaluator/evaluator_nl_assertions.py:123`）；hook 在返回前把 fence 剥掉写回 `reply.content`，两者兼容，不会出现"我方判合法、上游仍炸"的错位。
+- `scripts/run_trace.py:1592-1655`：每条 cell 结束 `_append_partial`（`trace.partial.jsonl`，flush+fsync，`:1862-1868`）；`try/finally` 单一路径落 `trace.jsonl`+frozen，abort 时 `seal_trace` 后写 `ABORTED.txt`、退出码 4、跳过严格校验（`:1760-1806`）。
+- SIGTERM 机制我单独起子进程验证：`_install_abort_signals()` 后 `kill -TERM` → `KeyboardInterrupt: signal 15`、退出码 4。即 handler 本身可用。
+- 逐 cell 落盘对象与内存 records 是同一批 dict（`setdefault("run_id", ...)`），后续 `stamp_run_id`/`seal_trace` 不会产生两份不一致内容。
+
+### MAJOR（不阻塞本次重跑，但 M1-10 置 DONE 前必须关）
+
+1. **judge 未评估的 cell 被记成 `infrastructure_error`**：`run_trace` 的异常分支写 `kind=infrastructure_error, termination_reason=judge_json_invalid`，`make_run_end` 又让 `n_infra_error=len(infra)` 把它算进去（`:986-1004`），只是另给了 `n_judge_errors`。后果：① M1-10 验收口径是「0 infra」，一次 judge 未评估就会被读成 infra 故障；② §9「infra>0 立即停并报」会误触发/误解释；③ M1-8 的 infra 率与重试率混在一起。数据没丢（`n_judge_errors` 单列），但报告口径会错。
+   **要求**：新增 `judge_error` kind（V3 枚举、V11 覆盖集合、`n_simulations`、`n_infra_error` 只算真 infra），或书面改口径并保证 M1-5 不直接引用 `n_infra_error`。当前 4 条 trace 无 error 记录，改枚举不影响旧数据。
+
+### MINOR
+
+1. **失败 cell 的 agent/user 花费没有记账**：异常分支 `_accumulate(..., [], cell_records)`（`:1629`）只算 judge；`run` 对象已丢，该 cell 的 agent+user 用量（约 $0.08/条）既不进 `cost_by_role`、也不进预算检查。单条量级小，但出现多条 judge 未评估时会低估成本。建议在 `_GatewayHeaderCapture.wrapped` 里顺带记 `reply.usage`，异常时归到对应 role。
+2. **`except json.JSONDecodeError` 范围过宽**（`:1601`）：`build_text_orchestrator`/`run_simulation` 里任何 JSON 解析错误都会被当成 judge 未评估。建议加断言：本 cell 的 `judge_calls()` 里确有 `json_valid=False` 才走该分支，否则按普通异常中止。
+3. **SIGTERM 端到端没有测试**：`test_interrupt_persists_aborted_trace` 是直接 `raise KeyboardInterrupt`，绕过了信号 handler；真实信号只由我手工子进程验证过。补一条子进程 `kill -TERM` 的测试更稳。
+4. **`make_run_end` 死代码**：`:992-996` 用 `"judge JSON" in message` 反查 `judge_errors` 但从未使用，且这种字符串匹配本身就是脆弱的；MAJOR-1 修掉后一并删除。
+5. **既有风险（非本次引入）**：正常分支在无 RewardInfo 且 termination 不含 "infrastructure" 时写 `simulation_error`（`:1713-1718`），而 V11 的 `actual_keys` 只含 reward/infra（`src/retail_lab/trace.py:779`）→ 这种 cell 会让整份 trace 校验失败。M1-10 前需确认 τ² 在该分支是否仍产出 reward，否则同类事故会以另一种形式重演。
+
+### 放行与条件
+
+**0 BLOCKER，放行 `m1-k3-A-002`（cap `$39.3`）与 `m1-8-rollout-dev2`。** 条件：
+
+1. **先花 ≤$0.2 跑 1–2 个 Test cell 探重试率**（计入 M1-10 已花）：dev pilot 7 条里已出现 1 次非法 JSON，若重试率 >5%，按裁定停跑、先修 judge 输出稳定性或抬 effort，别拿 $39 去赌 150 条全过。
+2. M1-10 通过的前提是 **150/150 scored 且 `n_judge_errors=0`**；一旦出现 judge 未评估，该 run 不合格、按 not_evaluated 报告，不得用 `n_infra_error` 掩成 infra。
+3. MAJOR-1 在 M1-10 置 DONE 前关闭；MINOR-1/2 同批修。
