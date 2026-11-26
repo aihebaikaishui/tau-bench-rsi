@@ -2,10 +2,10 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-26T07:56:00+08:00",
-    "kind": "M1-7 Trace v2 已交付 d5f366c；Reviewer 复审中",
-    "git_commit": "d5f366c",
-    "data_cutoff": "2026-11-26T07:56:00+08:00",
+    "delivered_at": "2026-11-26T08:50:00+08:00",
+    "kind": "M1-7 DONE，Stage 3：M1-10/M1-8/M1-9 并行开工",
+    "git_commit": "c37f4b0",
+    "data_cutoff": "2026-11-26T08:50:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "V2.1 执行中"
@@ -28,31 +28,31 @@
       "M1-4": "DRAFT",
       "M1-5": "DRAFT",
       "M1-6": "DONE",
-      "M1-7": "DEVELOPING",
-      "M1-8": "DRAFT",
-      "M1-9": "DRAFT",
-      "M1-10": "DRAFT"
+      "M1-7": "DONE",
+      "M1-8": "DEVELOPING",
+      "M1-9": "DEVELOPING",
+      "M1-10": "DEVELOPING"
     },
     "counts": {
       "total": 21,
-      "done": 13,
-      "in_progress": 1,
+      "done": 14,
+      "in_progress": 3,
       "blocked_or_deferred": 2,
-      "draft": 5
+      "draft": 2
     },
     "open_items": [
-      "M1-7 Trace v2 已提交 d5f366c，零付费：新增 m1-7/2 schema、七类 FIELD_TABLE_V2、单记录哈希、V15-V17、TraceV2Recorder、export_from_v1；a4 从 34 条 v1 导出 34 条 v2（model_call 18 / tool_event 10 / context/environment/verification/evaluation 各 1 + run_meta/run_end），v2 trace_sha256=53bdde36…48b；旧 a4 仍 34 条、无 schema_version；165 passed",
-      "M1-7 文档：docs/M1-7-TRACE-V2.md 97 行、ADR-0018、DESIGN §5.13；v2 sidecar 未入库（experiments 归 Evaluator，可用 scripts/export_trace_v2.py 生成）",
-      "Evaluator 字段缺口 1594f97（docs/reviews/M1-7-Evaluator.md，52 行）：现有 trace 不足以机械产出 D1-D9、Gate、evidence_refs；M1-8 前 P0 补 record_uid、evaluation 记录（verdict/severity/confidence/N/A reason）、S0/request_type/disposition、D3/D4 policy/SOP id/身份/PII、D6 承诺句与 tool_call 链接、D9 handoff/拒绝事件、model_call 实际参数、Context/Environment hash、run_meta suite_id/purpose；D7 先留位",
-      "M1-7 待 Reviewer 按 TASKS:112 五条验收复审 d5f366c；0 BLOCKER 后才可 DONE",
-      "M1-6 已 DONE（13/21）：smoke-a4 34 records、agent 11/11、user 6/6、judge 1/1 有 wire 头、reward=1.0、0 error/infra、成本 $0.0909326；a3+a4 累计 $0.1556；总预算 $60",
-      "M1-8/M1-9/M1-10 仍 DRAFT：M1-10 独立 run_id 50×3=150 条（≤$42），M1-8/M1-9 合计 ≤$16；新 K3 A 基线冻结前不做 B/C/D 正式对比",
-      "Test 九维不做：M1-4 只用 Dev30/Regression16 做九维诊断，Test 只报原生指标；九维不替换原生 TSR/pass^k",
-      "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
+      "M1-10 已开工：K3 A 组 50×3=150 条，独立 run_id（建议 m1-k3-A-001），冻结 Test 50，硬上限 $42，不重试；等 Dev 交 frozen/trace/成本/失败清单",
+      "M1-8 已开工：Evaluator 先交九维协议与分项预算（Dev30/Regression16/M1-9），合计硬上限 $16；只用 Dev/Regression，不碰 Test/Holdout",
+      "M1-9 已开工：48 calls/81 assertions 组合敏感性，复用缓存判定，不重跑已缓存；等 M1-8 协议确认后执行",
+      "M1-7 DONE：Dev 370e9d3 修 V17 条件化、v1 tool schema、model/provider、evidence_refs；Reviewer 3585d4c 0 BLOCKER/0 MAJOR/4 MINOR，a1 213/a2 48/a3 40/a4 44，345 条 record_sha256 全过，166 passed；4 MINOR 转 M1-8",
+      "M1-7 4 MINOR：tool_event.call_id 跨 task 撞键、context.system_prompt_sha256 仍 null、assertion_count 漏填会静默关 verification、回执 arguments_sha256=sha256({}) 语义误导",
+      "M1-4/M1-5 仍 DRAFT：M1-4 依赖 M1-8/9/10，M1-5 需 Reviewer 对 M1-4 判 0 BLOCKER；Test 只报原生指标，九维只用 Dev30/Regression16",
+      "M1-6 DONE：smoke-a4 34 records、agent 11/11、user 6/6、judge 1/1 有 wire 头、reward=1.0、0 error/infra、$0.0909326；a3+a4 累计 $0.1556",
       "M1-3 档③仍为历史 BLOCKED：0 判定/$0；2026-11-25 缺 KARE_GATEWAY_KEY 401，key 后续已生效但历史 run 不恢复",
+      "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
       "V2.1 已确认：保留已批 V2 原件、只改变更节；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 本轮不启动",
       "M0-2 DSH 能力未实测：NO-GO 后置，C/D 组前最迟 M2-1 重新决策"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；PM 看板 35711c8 已置 M1-7 DEVELOPING；Dev d5f366c 已交付 Trace v2，Evaluator 1594f97 已给字段缺口，Reviewer 复审中；当前 13/21 DONE、1 进行中、5 DRAFT；总预算 $60，已花 $0.1556；旧 M1 ≤$21 与 ≤$0.54 不继承。"
+    "notes": "任务状态以 docs/TASKS.md 为准；M1-7 c37f4b0 已 DONE，14/21；Stage 3 已开工，M1-8/9/10 均 DEVELOPING；总预算 $60，已花 $0.1556；旧 M1 ≤$21 与 ≤$0.54 不继承；Test 九维不做。"
   }
 }
