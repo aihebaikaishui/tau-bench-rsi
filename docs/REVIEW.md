@@ -2011,3 +2011,21 @@ M1-9 的 3 个 MINOR：
 3. task 111 的归因：§3 只写 O4（金标遗漏），但 User Sim 说的「both orders should go to the NYC address」超出任务设定（任务只要求改笔记本订单地址），§4 写 O4/O5 更准确；建议 §3 与 §4 统一。
 4. Latency 冻结「lower 次序统计量」是事后选定的 estimator（此前文档写线性插值），换成 lower 后 P50/P90/P95 各降 0.1–0.6s。口径本身可复算，但报告没给选它的理由；建议一句说明（例如与 `metrics_evaluator.json`、`scripts/metrics.py` 的既有口径对齐），避免读成「为让数字好看而后选」。
 5. `manual_review`（55/108/111）只以手写字段存在 JSON 里，`nine_dim.py` 没有应用 override 的代码路径；下一次重跑会重新生成 27/13/6 并丢掉这三次复核。建议把复核决定单独落 `manual_review.json`（带原 verdict 与理由），或给脚本加 `--manual-review` 参数，保证「重跑也能复现 27/14/5」。
+
+## 复核 26（M1-4 报告修复 `c54e045`，2026-11-26）
+
+结论：**0 BLOCKER / 0 MAJOR / 2 MINOR**。复核 25 的 1 MAJOR + 5 MINOR 六点全部落地，M1-4 可置 DONE 并进 M1-5。
+
+### 独立核过
+
+1. **task 72（MAJOR 关闭）**：`reports/baseline.md:64` 已改为「gold 只有 2 条 action（改地址、改背包并指定 paypal）；Agent 额外执行 `modify_pending_order_payment(paypal_7729105)`，final DB 多出 626.94 paypal 支付 + 626.94 gift_card 退款，gold 只期望 items 的 10.84 差价；用户确曾提过改用 PayPal，定性 Agent 多一步，不计环境/金标待查」。与我在复核 25 回 trace 核到的事实一致，归因不再落「未定位」。
+2. **成本行项**：`recompute_costs` 独立重算 cal-pilot $0.3851127、reg $1.2608161、dev2 $1.8403806，合计 **$3.4863094**，与 §6 行内算式一致；A-002 三角色 8.6779545+1.4602932+0.2512598=**$10.3895075**；九维旧 $3.7454=1.5301+1.8854+0.3299；v2 46 条逐条加总 **$1.5233252**；M1-9 **$1.1101766**。行项合计 $20.8704，取整 3.95 得 20.8740 已在 §6 明确不用，口径清楚。
+3. **D4 42/4**：`docs/EXPERIMENTS.md:934` 与 `reports/baseline.md:52` 一致；我按 `nine_dim_results_v2.json` 逐条重数，九维全部维度计数与报告 §3 逐项相同（D1 41/5、D2 32/14、D3 39/6/1、D4 42/4、D5 38/8、D6 40/6、D7 46 N/A、D8 33/13、D9 34/12），分布 27/14/5，成本 1.5233252。
+4. **task 111 O4/O5**：§3 与 §4 已统一为「金标只列一个地址修改（O4）+ User Sim 的 both orders to NYC 超出任务设定（O5）」，与 trace 里 Agent 按用户确认改两个订单地址的事实一致。
+5. **latency**：§7 写明冻结 lower 的理由（与 `metrics.py`/`metrics_evaluator.json` 口径一致、不插值避免造数），线性值只作对照，口径可复算。
+6. **manual_review override**：`experiments/m1-8/manual_review_v2.json` 独立成文件，`nine_dim.py:246` 加 `--manual-review`（默认指向该文件），`:330` 在 `apply_precheck`(`:328`) 之后、`derive_case`(`:331`) 之前调用，顺序正确。我按 55 的原始 judge 输出（`manual_review.original_gate_flags` + `original_D4`）做端到端模拟：raw `Bad` → 预检后 `Bad` → 应用 override 后 **`Improvable`**，D4 变 PASS、gate_flags 清空、D2 的 S1 保留；108/111 只带 note、不改维度，维持 Good。重跑不再丢这三次复核。
+
+### MINOR（不挡 DONE）
+
+1. **M1-6 行项仍带 1e-5 取整**：§6 写 0.1556326，但 a3 的精确成本是 0.0646945，a3+a4=0.1556271；0.1556326 是 a3 取 4 位 0.0647 后加 a4 0.0909326。因此「行项精确加总」严格应为 **$20.8703**（差 $0.00001，对 $60 判定无影响）。建议要么改成 0.1556271，要么注明 a3 取 4 位。
+2. **override 无自动化测试、无 schema 校验**：`--self-test` 只跑 S0/clean 两条合成与 46 条 stub，不覆盖 `apply_manual_review`；`apply_manual_review` 对键名/verdict/severity 也不校验，`manual_review_v2.json` 写错会静默不生效。建议把 55 的 Bad→Improvable 断言加进 `--self-test`，并在数错时抛错。
