@@ -1963,3 +1963,19 @@ M1-9 的 3 个 MINOR：
 1. 逐条只记 `prompt_version="nine-dim-v2-2026-11-26"` 字符串，没有 `prompt_sha256`；rubric 文本只存在于 `nine_dim.py`，代码一改就无法证明这 46 条用的是哪版 prompt。建议与 trace 的 `judge.prompt_sha256` 同样落 sha。
 2. 旧的 `nine_dim_results.json` 记录已重写为 27/15/4（31 已升 S1），但它的 `summary` 块仍是 **22/20/4、n_planned=7、cost $0.3299**，与 records 自相矛盾；虽然 `status=superseded`，交叉引用时会误导，建议 summary 一并按重算口径重写。
 3. 41/91 在 v1→v2 之间 D1 从 FAIL 翻成 PASS（同一输入、只换 prompt），说明 D1 判定对 prompt 版本敏感；报告宜注明「跨 prompt 版本 D1 有 2/46 翻转」，M1-4 引用单一 run 时不做跨版本合并。
+
+## 复核 24（M1-8 文本/元数据修正 `d839a55`，2026-11-26）
+
+结论：**0 BLOCKER / 0 MAJOR / 1 MINOR**，复核 23 的 MAJOR 关闭，**M1-8 可置 DONE**。零付费、未重跑，与 Chief 的要求一致。
+
+四点逐条核：
+
+1. **task 55 撤「增量证据」**：`docs/EXPERIMENTS.md:928-931` 已改成「S0 不成立的风险高，待人工复核」，并写入 m12 余额 73.0、m39/m42 refund 1429.81/1030.40、m49「收到退货后入账」、S0 误挂 D4 四条依据；「复核前不得当作增量证据」显式在文。表头改「v2 全量（暂定）」。✅
+2. **27/13/6 暂定 + 27/14/5 敏感性**：表格下方单独一行「若 S0 不成立改 27/14/5（55 回 Improvable）」，与正文一致。✅
+3. **46 条 `prompt_sha256`**：我独立验，不是只数个数——用当前 `nine_dim.py` 的 `build_plan()` 重建 46 条 `(system,user)`，按 `sha256(json.dumps({system,user}, ensure_ascii=False, separators=(",",":")))` 重算，**46/46 与 JSON 里的一致**（含 task 0 = `3b4c561f…c80a`）；46 条互异，`max_tokens` 全 2048；summary 记 `prompt_sha256_unique=46` 与 scope 定义。数据是真实的，不是补字符串。✅
+4. **旧 summary 与 41/91**：旧 `nine_dim_results.json` summary 改为 `n_planned=46, classes 27/15/4, cost_usd=3.7454`，并加 `note` 说明 3.7454 是三次调用台账合计、records 的 attempts 只 1.7852（差额为无逐条产物的失败尝试）；46 条 `status=superseded`。41/91 的「M1-4 不得跨 v1/v2 合并」已写入 §16.1。✅
+- 成本复核：v2 46 条 `cost_usd` 加总仍为 $1.5233252，分类 `derive_case` 重算仍 27/13/6。
+
+### MINOR-1（建议，不挡 DONE）
+
+`prompt_sha256` / `max_tokens` 是直接写进 `nine_dim_results_v2.json` 的，`experiments/m1-8/nine_dim.py` 里没有任何 sha256 代码（`grep -n sha256 experiments/m1-8/*.py` 无输出）。所以下一次重跑会用脚本重新覆盖产物、把这两个字段弄丢；而且 sha 目前只能靠外部重算验证。建议在 `main()` 写记录时加两行：`prompt_sha256=hashlib.sha256(json.dumps({"system":s,"user":u},ensure_ascii=False,separators=(",",":")).encode()).hexdigest()`、`max_tokens=JUDGE_MAX_TOKENS`，保证脚本自产、可复算。M1-4 引用这段时以本次已核的值为准。
