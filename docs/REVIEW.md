@@ -1798,3 +1798,33 @@ M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标�
 
 1. **失败 cell 记账路径只有半条测试**：`test_gateway_header_capture_collects_then_restores` 只断言 wrapper 里存了 usage；`gateway_calls` 切片、`_role_of_model` 归属、`_accumulate` 累加三件事没有端到端用例。这正是修复的目的，建议补一条合成 case（agent K3 + user GLM-5 + 2 次 judge，断言 tokens/cost 只算 agent+user、judge 不重复）。
 2. **judge_error 的 trace 无法导出 v2**：`export_from_v1` 的 `check_v16` 按 task×trial 全覆盖，judge_error cell 没有 evaluation/verification → 导出抛 E-V17。作为 aborted/失败产物可接受，但报告与工具别把这类 trace 当可导出输入；若 M1-4 需要，再单独放宽。
+
+## 复核 20（M1-10 `m1-k3-A-002`，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 3 MINOR）
+
+抽查对象：`experiments/m1-k3-A-002/{frozen.json,trace.jsonl,metrics_evaluator.json}`、`docs/EXPERIMENTS.md` §14、提交 `184364b`。
+
+### 独立核过（全部自己重算，不采信汇报）
+
+| 检查 | 我的实测 | 结论 |
+|---|---|---|
+| trace 自校验 | `python -m retail_lab.trace` → 4473 records、`85c7b4a4ed198b221fc2db846b63ed1f0f7671d1daf28c0c4880c9ef3ac1d2b9` | 与 frozen/finish/文档一致 |
+| 分母 | 50 task × 3 trial = 150 reward，每 task 恰 3 条，task 集合与 frozen 完全一致；`n_scored=150`、errors/infra/judge_error 全 0、`aborted=false` | 无缺 trial、无重复 |
+| 任务集 | frozen 50 个 id 与 `data/splits/retail50/test.json` **逐个同序相同**，与 upstream `retail_50.json` 同集合；`task_ids_sha256=0d164511…90cda` | 用的是冻结 Test50 |
+| 冻结完整性 | 对 `frozen` 体重算 sha256 = `588e157eebb52f53…`，与 `frozen_sha256` 一致 | 未被改动 |
+| 配置 | agent `openai/global.moonshotai.kimi-k3` / none / 4096；user `anthropic/zai.glm-5` / 1024；judge GLM-5 / low / 1024；seed 20261124、max_steps 200；`code.project_commit=9569174a…`、`project_dirty=false`、`project_status_n=0` | 与批准配置一致 |
+| judge patch | `judges.nl_assertions.retry_policy` = max_retries 1、`retry_on=json_parse_error_only`、`patch_sha256=e96e0d94…`、`is_upstream_default=false`；48 条 judge_call 全部 `json_valid=true`、`judge_retry=false`、gateway 头齐全 | 重试机制在位且未触发 |
+| 指标 | 我重算 TSR=**0.8000（120/150）**；分 trial 78/84/78%；pass^3=**28/50=0.56**；任务级 cluster bootstrap（B=10000，seed=20261124，percentile）→ TSR CI **[0.726667, 0.866667]**、pass^3 CI **[0.42, 0.70]** | 与 `metrics_evaluator.json`、文档逐位一致 |
+| 过程量 | tool calls 1100、error 16（成功率 98.545%）、judge calls 48、assertion_eval 81；与 `scripts/metrics.py` 输出一致 | 一致 |
+| 成本 | `recompute_costs.py --exp-id m1-k3-A-002` → **$10.3895075**（agent 8.6779545 / user 1.4602932 / judge 0.2512598），`pricing_sha256_match=true`、`records_changed=0`；per scored $0.0692634 | 与文档一致；含 A-001 估算 2.0–2.7 仍 < cap $39.3 |
+| 预算字段 | cap 284.925 CNY，284.925÷7.25=39.300 USD | 算术正确 |
+| 混比 | §14 明确「与 legacy-glm5 76.67% 不做显著性比较，不写提升 3.3pp」，只作历史对照 | 符合 goal 规则 |
+
+### MINOR（不影响 M1-10 DONE，进 M1-4 报告前处理）
+
+1. **latency 分位数口径与数值不符**：`metrics_evaluator.json` 的 P50/P90/P95 = 44.902/61.095/66.383，实际是 nearest/lower 方法的值；文档写「线性插值」，按线性应为 **45.056/61.219/66.945**（与我用仓库 `scripts/metrics.py` 的 `percentile()` 重算一致，mean 44.705 两者相同）。另外该 json 没有随仓库的生成脚本，属一次性产物，建议改用 `scripts/metrics.py` 输出或提交生成脚本。量级不影响任何结论，但报告数字要能按写的口径复现。
+2. **`frozen.budget.approved_at` 晚于启动**：`created_at=2026-11-26T02:35:28Z`（10:35:28+08），`approved_at=10:36:00+08`，晚 32 秒。批准确实发生在启动前，是 CLI 传参写错；和 M1-6 同类记账瑕疵，建议由 PM/Evaluator 在账目里注明，下次传真实批准时间。
+3. **NL_ASSERTION 的 150 分母含大量 vacuous 通过**：150 条 reward 都带 `NL_ASSERTION`，但只有 **16 个 task × 3 trial = 48 条**真的调 judge（81 条断言，75 条 met，trial 级 42/48 通过），其余 102 条是「无断言→记 1.0」。`scripts/metrics.py` 的 `nl_assertion_pass=144/150` 不能当「NL 断言通过率」写进报告；M1-4 要么分开报 42/48 与 75/81，要么在 metrics 里加 coverage 字段。
+
+### 结论
+
+**0 BLOCKER / 0 MAJOR**，M1-10 可置 DONE。150/150 scored、0 infra、0 judge_error、48 judge calls 0 重试、成本 $10.3895075 均在 cap 内；frozen/trace/成本/分母自洽且可独立复算。
