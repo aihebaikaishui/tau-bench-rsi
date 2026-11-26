@@ -2340,3 +2340,24 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 1. 否定词覆盖过宽导致误伤：`"no problem, go ahead"`、`"that's not a problem, yes go"`、`"I don't mind, yes please"` 都返回 `False`（实测），B3/B4 会误拦截合法写操作；建议只排除紧邻确认词的否定，或对 `no problem`/`not a problem` 做白名单。
 2. `tests/test_m2_features.py:332` 的 docstring 写「B3 只记录」，与实现相反（B3 的 `policy_guard.enforce=true` 会清空写调用）；测试只断言了 B4 vs B3 的 self_check 差异，缺 B2 vs B3 的拦截断言，建议补上并改注释。
 3. 复核 32 的 MINOR-5（`SkillsModule` 运行时读 `configs/m2/skills.yaml`、frozen 只存 sha）仍未处理；不影响单次 run，但「仅凭 frozen 复现」不成立，建议从 frozen 快照加载或注明依赖。
+
+---
+
+## M2-1 复核 34（`a5dad69`，2026-11-26）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 3 MINOR**。复核 33 的 2 MAJOR + 3 MINOR 全部关闭，M2-1 验收项无新增缺口，**M2-2 的 B0 冒烟可以跑，M2-3 在 B4 上的标定也可以跑**（两项都仍在各自预算内）。
+
+### 独立复核（不是看自述）
+
+- 大小写：`_has_confirmation` 先 `text.lower()`；实测 `"I'm NOT sure"`、`"I am Not sure"`、`"NEVER do that"`、`"DON'T do it"` 全 False；`"yes, but don't cancel the other one"` False（否定仍优先）。
+- 习语白名单：`"no problem, go ahead"`、`"that's not a problem, yes go"`、`"I don't mind, yes please"`、`"没问题，可以"` 全 True；白名单只抹掉习语再判断否定，语义方向对。
+- 对外文案：`features.py` 里对 `assistant.content` 的赋值只剩 `_GUARD_BLOCKED_MESSAGE` / `_SELF_CHECK_MESSAGE` 两个英文常量，CJK 计数 0。实测 B2 保留写调用、B3 清空并换成英文拦截语、B4 同 B3；内容承诺类回复在 B4 被替换成英文兜底句，`issues`（`unsupported_number=99.99`、`claim_without_receipt`）只留在 `features.self_check` 事件里，不再出现 `[self-check: ...]`。
+- skills 快照：`features.py:121` 新增 `skills_snapshot`，`to_frozen()` 写入、`from_frozen()` 读回并在「启用 skills 但快照为空」时报错；`FeatureRuntime` 构造 `SkillsModule` 时传快照，不再读盘；`load_feature_config` 仍读 `configs/m2/skills.yaml` 生成快照（6 条）。实测 B4 frozen 里 `skills_snapshot` 6 条。
+- 测试：`pytest tests/test_m2_features.py` → 25 passed；全量 `pytest -o addopts="" -q` → **201 passed in 39.99s**。
+- 文档：`docs/DESIGN.md` §9 补了快照与英文文案两条，与实际一致。
+
+### MINOR
+
+1. `FeatureConfig.from_frozen()` 不校验 `skills_snapshot` 与 `skills_sha256` 是否一致：我把快照换成一条伪造 skill 后仍能构造成功，`skills_sha256` 不变，`FeatureRuntime` 会照用伪造内容。DESIGN 说「仅凭 frozen 即可复现」，建议 `from_frozen` 重算快照 sha 与 `skills_sha256` 比对，不一致直接报错。
+2. 直接 `FeatureConfig(...)` 构造（不走 `from_frozen`）时，`skills` 在 enabled 里但快照为空不会报错，`SkillsModule` 静默注入 0 个 skill；建议在 `FeatureRuntime.__init__` 里同样校验一次。
+3. `_SELF_CHECK_MESSAGE` 是固定句：B4 每条违规回复都整段替换，原本正确的部分（如已核实的步骤）也会丢；这是 DESIGN 里写明的预注册行为，不算缺陷，但建议 M2-4 报告里标注，并在 trace 里统计「同一 user turn 连续触发兜底」的比例，避免 user simulator 被固定句诱导反复追问而放大差异。
