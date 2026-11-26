@@ -20,6 +20,10 @@ SOURCE_TRACES = {
     "m1-8-rollout-reg": ROOT / "experiments/m1-8-rollout-reg/trace.jsonl",
     "m1-8-rollout-dev2": ROOT / "experiments/m1-8-rollout-dev2/trace.jsonl",
 }
+def prompt_sha256(system, user):
+    payload = json.dumps({"system": system, "user": user}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
 JUDGE_MODEL = "anthropic/global.moonshotai.kimi-k3.1"
 PROMPT_VERSION = "nine-dim-v2-2026-11-26"
 JUDGE_MODEL_ID = "global.moonshotai.kimi-k3.1"
@@ -309,6 +313,7 @@ def main():
                         "native_reward":p["native_reward"],"dimensions":out["dimensions"],
                         "gate_flags":out.get("gate_flags",[]),"judge_case_class":out.get("case_class"),
                         "case_class":case,"one_line":out.get("one_line"),"run_id":a.run_id,"prompt_version":PROMPT_VERSION,
+                        "prompt_sha256":prompt_sha256(p["system"],p["user"]),"prompt_sha256_scope":"sha256(canonical_json({system,user}))","max_tokens":JUDGE_MAX_TOKENS,
                         "prechecks":p["prechecks"],"attempts":attempts,
                         "cost_usd":round(sum(x.get("cost_usd") or 0 for x in attempts),7)})
         print(f"[{i}/{len(plan)}] task {p['task_id']} {case} native={p['native_reward']} ${spent:.4f}", flush=True)

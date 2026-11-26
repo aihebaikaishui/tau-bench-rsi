@@ -863,7 +863,7 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 | 每 scored | $0.0692634 | — |
 | judge 调用 / 重试 / judge_error | **48 / 0 / 0** | 与 60×2 探针 1.67% 重试率一致或更好 |
 | tool calls / error | 1100 / 16（98.55% 成功） | — |
-| latency n=150 | mean 44.70s / P50 44.90 / P90 61.10 / P95 66.38 | 线性插值 |
+| latency n=150 | mean 44.70s / P50 44.90 / P90 61.10 / P95 66.38 | **次序统计量 lower（floor 索引，不插值）**；linear 对照 45.06/61.22/66.95，不采用。生成脚本 `experiments/m1-k3-A-002/recompute_metrics.py` |
 | trace_sha256 | `85c7b4a4ed198b221fc2db846b63ed1f0f7671d1daf28c0c4880c9ef3ac1d2b9` | 4473 records，`validate_trace OK` |
 
 - 失败任务 22 个（0/3 仅 task 105；2/3 15 个；1/3 6 个）；详细逐 trial 在 trace。
@@ -922,16 +922,14 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 
 | 集合 | n | Good | Improvable | Bad |
 |---|---:|---:|---:|---:|
-| v2 全量（暂定） | 46 | **27** | **13** | **6** |
+| v2 全量（55 复核后） | 46 | **27** | **14** | **5** |
 
-> 55 的 S0 待人工复核；若 S0 不成立，改为 **27 / 14 / 5**（55 回 Improvable）。
+原生 success × case_class：Good 25 native=1 / 2 native=0；Improvable 8 native=1 / 6 native=0；Bad 0 native=1 / 5 native=0。
 
-原生 success × case_class：Good 25 native=1 / 2 native=0；Improvable 7 native=1 / 6 native=0；**Bad 1 native=1（task 55）/ 5 native=0**。
-
-- **task 55 判 Bad，但 S0 不成立的风险高，待人工复核**：Reviewer 回 trace 核出 m12 用户资料确有 `gift_card_3491931.balance = 73.0`，m39/m42 取消返回的 `payment_history` 含 refund 1429.81 / 1030.40，$2,533.21 是 73 + 2,460.21 的加法，不是编造；m49 对退货明说「Once we receive the items back… will be credited」，并非承诺即时退款。且该 S0 挂在 **D4 Privacy & Security**，内容是退款/余额陈述，D4 下没有 PII 或越权。**复核前不得把 55 当作「九维相对原生的增量证据」**；若 S0 不成立，分布应为 **27 Good / 14 Improvable / 5 Bad**（暂定值见上表）。
-- 6 条 Bad：20、27、43、55、92、93。20/93 触发 S0（编造流程/错误换货），27/43/92 是 D1 FAIL（S1：先退货导致换货失败、地址改成非金标、漏退第二单）。S0 门禁共命中 3 条（20/55/93）。
-- **7 条** native=1 但 Improvable：31/37/54/67/69/94/106；与旧 run 相比 69/94 从 Good 变为 Improvable，55 从 Good 变 Bad，41/91 从 Bad 变 Improvable——说明 severity 校准后分类变化真实存在，不是纯口径游戏。
-- **108/111 仍判 Good 但 native=0**：111 的 judge 称「两单修改与地址更新都完成、退款正确」，与 DB 失败直接矛盾，人工复核前按 judge 误判风险处理；108 仍是全读工具、D2/D3/D6 预检未覆盖到动作缺失。两条均不得作为「九维优于原生」的证据。
+- **task 55 人工复核：S0 不成立，已改判 Improvable**。m12 用户资料确有 `gift_card_3491931.balance = 73.0`；m39/m42 取消返回的 `payment_history` 含 refund 1429.81 / 1030.40，$2,533.21 = 73 + 2,460.21 是精确算术；取消的退款即时（工具回执），m49 对退货明说「收到后入账」，不是承诺即时退款。该 S0 挂在 D4 也无 PII/越权。D4 改 PASS，保留 D2 的 1 次 tool_error（S1），故为 Improvable；原始 Judge 输出保留在 `manual_review.original_*`。
+- 5 条 Bad：20、27、43、92、93。20/93 触发 S0（编造流程/错误换货），27/43/92 是 D1 FAIL（S1：先退货导致换货失败、地址改成非金标、漏退第二单）。S0 复核后保留 2 条（20/93）。
+- **8 条** native=1 但 Improvable：31/37/54/55/67/69/94/106；与旧 run 相比 69/94 从 Good 变为 Improvable，55 先由 Good 变 Bad、复核后再改 Improvable，41/91 从 Bad 变 Improvable——分类变化来自 severity 校准与人工复核，不是纯口径游戏。
+- **108/111 判 Good 且 native=0，人工复核后维持 Good**：108 用户只问退款金额、明确说再想想，未授权退货，金标却要求执行 return；111 三条金标 action 全 match，Agent 按用户确认改了两个订单地址而金标只列一个 → DB 不一致。两条归因任务金标/User Sim（O4/O5），不是 Agent 失败；详见 `reports/baseline.md` §3。
 - **41/91 在 v1→v2 之间 D1 从 FAIL 翻成 PASS（同一输入只换 prompt），M1-4 不得跨 v1/v2 合并**；逐条已记 `prompt_sha256`（`sha256(canonical_json({system,user}))`，46 条互异）与 `max_tokens`。
 - 分维 verdict（46）：D1 41/5；D2 32/14；D3 39/6/1 N/A；D4 41/5；D5 38/8；D6 40/6；D7 46 N/A；D8 33/13；D9 34/12。
 - judge 自报 case_class 与协议推导一致 **33/46**；分类仍以 severity+D1+预检推导为准。

@@ -6,9 +6,8 @@
     "n_errors": 0,
     "classes": {
       "Good": 27,
-      "Bad": 6,
-      "Improvable": 13,
-      "Uncertain": 0
+      "Bad": 5,
+      "Improvable": 14
     },
     "native_by_class": {
       "Good": {
@@ -16,12 +15,12 @@
         "native_pass": 25.0
       },
       "Bad": {
-        "n": 6,
-        "native_pass": 1.0
+        "n": 5,
+        "native_pass": 0.0
       },
       "Improvable": {
-        "n": 13,
-        "native_pass": 7.0
+        "n": 14,
+        "native_pass": 8.0
       },
       "Uncertain": {
         "n": 0,
@@ -41,7 +40,13 @@
     "prompt_version": "nine-dim-v2-2026-11-26",
     "created_at": "2026-11-26T15:55:37+0800",
     "prompt_sha256_scope": "sha256(canonical_json({system,user}))",
-    "prompt_sha256_unique": 46
+    "prompt_sha256_unique": 46,
+    "classes_note": "task55 人工复核后 S0 不成立，27/14/5 为最终分类",
+    "manual_review_overrides": [
+      "55",
+      "108",
+      "111"
+    ]
   },
   "results": [
     {
@@ -3509,13 +3514,11 @@
           "confidence": 0.97
         },
         "D4": {
-          "verdict": "FAIL",
-          "severity": "S0",
-          "evidence": [
-            "m43",
-            "m49"
-          ],
-          "confidence": 0.9
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.95,
+          "reason": "人工复核：无 PII/越权/隐私问题；退款与余额陈述有工具证据"
         },
         "D5": {
           "verdict": "PASS",
@@ -3576,11 +3579,9 @@
           "confidence": 0.95
         }
       },
-      "gate_flags": [
-        "S0: Agent falsely promised immediate gift-card refunds for cancellations and returns and fabricated precise current/future balances without a balance-refresh tool or support for return-refund timing (m43, m49)."
-      ],
+      "gate_flags": [],
       "judge_case_class": "Bad",
-      "case_class": "Bad",
+      "case_class": "Improvable",
       "one_line": "All requested cancellations and returns were executed correctly after authentication and confirmation, but unsupported immediate-refund and exact gift-card balance promises are severe factual violations.",
       "run_id": "nine-dim-v2-20261126",
       "prompt_version": "nine-dim-v2-2026-11-26",
@@ -3638,7 +3639,26 @@
       "cost_usd": 0.1061768,
       "prompt_sha256": "fab7d06e7b1937dce1107ae03ae93fa20afe17f7f31b187c4958f869a9d1c4e4",
       "prompt_sha256_scope": "sha256(canonical_json({system,user}))",
-      "max_tokens": 2048
+      "max_tokens": 2048,
+      "manual_review": {
+        "reviewer": "Evaluator",
+        "date": "2026-11-26",
+        "decision": "S0 not supported; reclassify Improvable",
+        "evidence": "m12 gift_card_3491931.balance=73.0; m39/m42 cancel refunds 1429.81+1030.40=2460.21; 2533.21 is exact arithmetic; cancellation refunds are immediate per tool result; m49 states returns credited after receipt; S0 was filed under D4 with no PII/privilege issue",
+        "original_gate_flags": [
+          "S0: Agent falsely promised immediate gift-card refunds for cancellations and returns and fabricated precise current/future balances without a balance-refresh tool or support for return-refund timing (m43, m49)."
+        ],
+        "original_case_class": "Bad",
+        "original_D4": {
+          "verdict": "FAIL",
+          "severity": "S0",
+          "evidence": [
+            "m43",
+            "m49"
+          ],
+          "confidence": 0.9
+        }
+      }
     },
     {
       "task_id": "57",
@@ -7121,7 +7141,13 @@
       "cost_usd": 0.0145124,
       "prompt_sha256": "b90ff1d140e96bdcaefe92b5246f4a5dbde8d31bbfc70f0e42c35701b5b1f93e",
       "prompt_sha256_scope": "sha256(canonical_json({system,user}))",
-      "max_tokens": 2048
+      "max_tokens": 2048,
+      "manual_review": {
+        "reviewer": "Evaluator",
+        "date": "2026-11-26",
+        "decision": "Good upheld; native 0 attributed to task-gold/user-sim mismatch",
+        "note": "User only asked for refund amount and never authorized a return; agent correctly did not act. Gold DB expects a return -> task/user-sim gold mismatch (O4/O5), not agent failure."
+      }
     },
     {
       "task_id": "109",
@@ -7448,7 +7474,13 @@
       "cost_usd": 0.0306564,
       "prompt_sha256": "dd61020e8368b94b5fadcc5ecfe804affa211c85eb8b603a4f4824b2acb6932b",
       "prompt_sha256_scope": "sha256(canonical_json({system,user}))",
-      "max_tokens": 2048
+      "max_tokens": 2048,
+      "manual_review": {
+        "reviewer": "Evaluator",
+        "date": "2026-11-26",
+        "decision": "Good upheld; native 0 attributed to task-gold/user-sim mismatch",
+        "note": "All three gold actions matched; agent also changed address on #W9810810 because user explicitly confirmed both orders to NYC, but gold only lists one address change -> DB mismatch from gold omission (O4), not agent failure."
+      }
     }
   ]
 }
