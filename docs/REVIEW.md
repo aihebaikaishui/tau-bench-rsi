@@ -2282,3 +2282,36 @@ M1-9 的 3 个 MINOR：
 - 结论：**通过 — 0 BLOCKER / 0 MAJOR / 0 MINOR**。复核 30 的 4 条 MINOR 全部关闭：§3.2 拆成 User `anthropic/zai.glm-5`、原生评分 judge 1024、M2 九维 3072、M1-8 实际 1024/2048、M1-9 1024 五行；§8.4 M2-2 写明 Evaluator 复核签字、M2-0/M2-8 改「组织：Chief/PM，决策/验收：用户」；§8.5 补「或 A-002 的 frozen/环境漂移」；§15.1 补「B0 判据、LOO 限 2、九维 3072 随本计划一并确认」。
 - 回归检查：B0 判据、§8.4 任务表、§4.4 Gate、§5.1 编码、§7.3 双哈希、§8.7 预算均未被改坏；状态改为 APPROVED、§15.1 加「拍板结果」为用户批准文本，未改技术口径。
 - 我方口径：本结论沿用到获批版；M2 执行前的 M2-0/M2-1 仍按「0 BLOCKER 才放行」审。零付费。
+
+---
+
+## M2-0 / M2-1 复核 32（`84186a9`，2026-11-26）
+
+- 对象：ADR-0020（`docs/DECISIONS.md`）+ M2-1 七模块骨架（`src/retail_lab/agents/features.py`、`agents/__init__.py`、`scripts/run_trace.py`、`configs/m2/**`、`tests/test_m2_features.py`）。
+- 结论：**0 BLOCKER / 3 MAJOR / 4 MINOR**。M2-1 自身验收项（单测、Bad Case 隔离、trace 字段、`register_all()`、入口冒烟）全部通过；**M2-2 的 B0 冒烟可放行**（B0 无模块），3 个 MAJOR 须在 M2-4（B1–B4 付费全量）前修完。
+
+### 独立验证（非采信自述）
+
+1. `.venv/bin/python -m pytest -o addopts="" -q` → **193 passed in 43.53s**。
+2. Bad Case 隔离：脚本读 `configs/m2/modules.yaml` 对 `data/splits/retail50/{dev,regression,test,holdout}.json` 求交，7 模块依据并集 `20/27/35/41/43/55/91/92/93` 全在 Dev∪Reg，与 Test/Holdout 交集为空。
+3. B0 等价：同参数分别驱动上游 `LLMAgent` 与 `EnhancedLLMAgent`，捕获 `generate()` 的 kwargs 逐项比较——keys、model、tools、messages(role/content)、call_name、max_tokens、temperature 全等；`raw_data.retail_lab_features` 不进入模型。
+4. ADR-0020 事实链：`kare_harness/node_modules/@deepseek-ai/dsh-agent-loop/src/agent.ts:592-599` 确有 `this.loopCtx.tools.execute({ calls: toolCalls, ... })`，`README.zh.md:75` 原文一致；τ² 侧 `orchestrator.py:931` 调 `_execute_tool_calls`、`:327-339` 走 `environment.get_response`、`environment.py:473/483` 执行并 `sync_tools` 均属实。DSH 侧只有这一处 `tools.execute`，无 dry-run/decision-only 开关，NO-GO 有据。
+5. B3 vs B4：同输入下 `generate()` 的 system 提示、tools、assistant content 三者完全相同（见 MAJOR-1）。
+
+### MAJOR
+
+1. **B4 与 B3 结构性无法区分。** `policy_guard`/`self_check` 只有 `post()`，`enforce` 默认 `false` 时既不写提示词、也不改输出；`groups.yaml` 只能开关模块、不能按组改 `options`，所以「B4 = B3 + self_check」实际是同一行为。实测同输入下 B3/B4 的 prompt、tools、输出全等。M2-5/M2-6 的 B3→B4 消融会结构性得到 0，不能解释为「self-check 无效」。修法：组级 options（B3/B4 写 `enforce: true` 或给模块加 `prepare()` 提示段），并在 M2-4 前用「B3/B4 提示词/工具/输出不得全等」的测试锁住。
+2. **模块依据超出预注册范围。** `M2_CHARTER.md` §1 写「模块选型**只用** Dev 30 + Regression 16 的九维 Bad Case（`20/27/43/92/93`）」，`modules.yaml` 实际用了 9 个：多出 `35/41/55/91`（九维 Improvable，非 Bad）。每个模块至少含 1 个 Bad，隔离没破，但预注册依据被扩宽且未走变更流程。修法：要么收回到 5 个 Bad，要么把 §1 改成「Bad 为主、Improvable 过程缺陷为辅」并记 PC 变更，二者都要在 M2-4 前定稿。
+3. **`_has_confirmation` 否定式误判。** `CONFIRM_WORDS` 用词边界匹配，`"i'm not sure"`、`"that's not correct"` 都返回 `True`（实测）；该值会写进 B1+ 的 `<dynamic_context>` 行 `explicit_confirmation: yes`，也会让 `policy_guard` 漏报「未确认」。修法：匹配前先剥离/排除否定前缀（not no never don't），或只接受「整句以确认词开头/结尾」的短应答，并补 `not sure`/`not correct` 单测。
+
+### MINOR
+
+1. `_collect_state` 每轮重扫全部历史，`write_calls`/`write_receipts` 逐轮重复累积（实测第 3 轮同一回执出现 2 次）；当前只影响 trace 展示与 `[-4:]` 取样，建议按 `id` 去重。
+2. `validate_feature_config()` 只校验 `enabled` 的模块；B1 运行时其余模块里若有 Test id 不会被拦，和 DESIGN「所有 Bad Case 强制校验」的表述不符（B4 全开启时会拦住）。
+3. `--enhanced-modules` 可传入任意模块集合，绕过 B0–B4 预注册矩阵；虽然会写进 frozen，仍建议在 `--mode experiment` 下拒绝该参数。
+4. `test_b0_input_is_identical_to_upstream` 只比较 `(role, content)` 与工具名，未断言 `llm_args`、工具 schema；我手工验过一致，建议把比较面补全，防回归。
+5. `SkillsModule` 运行时从 `configs/m2/skills.yaml` 读盘，frozen 只存 sha；单次 run 内无影响，但「仅凭 frozen 复现」不成立，建议从 frozen 快照加载或注明依赖文件。
+
+### M2-0 意见
+
+ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方案 B（DSH 只决策）证据不足的标注正确。**建议 Reviewer 侧通过，交用户拍板 go/no-go**；M3 前若做 C/D，按 ADR 的 bridge spike 前置执行。
