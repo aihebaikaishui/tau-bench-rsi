@@ -1,6 +1,6 @@
 # M2 立项草案 — Enhanced Agent（B0–B4 消融）
 
-状态：**DRAFT v0.5（2026-11-26，PM 起草；已并入 Evaluator `d2efadc`、Reviewer `05dad98`/`7c681dc`/`5918e12`；待 Reviewer PASS、用户批预算）**
+状态：**APPROVED（用户，2026-11-26；计划 `41d2961`、PC-021）**；预算上限 **≤$80**（新增 $44.34）；M2-0/M2-1 READY、$0 先行，付费从 M2-2 起按分项放行。
 依据：`docs/DEVELOPMENT_PLAN.md` §5、`docs/DEVELOPMENT_PLAN_V2.md` §5/§8.5、`docs/TASKS.md` M1 收口。范围：计划 V2 的「Enhanced Agent：增强模块 + B0–B4 消融 + 效应量/CI 报告」。本草案**不授权任何付费调用**。
 
 ## 1. 目标与预注册
@@ -33,7 +33,7 @@
 
 | ID | 任务 | 负责人 | 前置 | 验收标准 |
 |---|---|---|---|---|
-| M2-0 | M0-2 DSH 工具执行归属 go/no-go 决策 | 用户（Chief 组织） | M1 验收 | 书面结论；$0 或 ≤¥20；或经用户同意重定至 M3 前并记 `PLAN_CHANGES` |
+| M2-0 | M0-2 DSH 工具执行归属 go/no-go 决策 | Dev | M2 批准 | $0；写清 τ²/DSH 工具执行路径与冲突处置 + ADR；Reviewer 审核；用户拍板 go/no-go |
 | M2-1 | 增强模块与配置骨架：7 模块实现、开关、逐模块 Bad Case 依据 | Dev | M2-0、M1 验收 | 单测通过；每模块有对应 Dev/Reg 失败任务 ID（Test 失败不得作依据）；不读 Test/Holdout；trace 含模块/来源/self-check；`register_all()` 覆盖 enhanced 且 `run_trace.py --agent enhanced` 冒烟回归通过；TASKS §4.2 #8 已修 |
 | M2-2 | B0 冒烟/回归检查：cal-pilot 5 任务 `0/2/3/4/5` + Dev `7/24/31/44/57`×1 | Dev | M2-1 | 10/10 无 infra；前 5 任务 DB 1e-6 全等、NL 差异逐条解释；后 5 只验链路；不作等价性证明；成本 ≤$1.0；复核签字后才算通过 |
 | M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务；task 3 单列上界），报 Chief 后放行 | Evaluator | M2-2 | 实测单价 × 计划量 ≤ 分项上限；不报 CI；超预估 20% 重报；未批不得全量 |

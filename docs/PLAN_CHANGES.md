@@ -290,3 +290,20 @@
 - 影响：`docs/TASKS.md` M1-8、`docs/DASHBOARD.md`、`docs/RISKS.md` R4；`docs/EXPERIMENTS.md` 由 Evaluator 补记；不改 V2 原件。本变更不启动 M1-9；M1-9 后续已另行执行，预算 $1.1102/上限 $1.5。
 - 状态：**APPROVED（Chief，2026-11-26）**；M1-8 旧 46 条已 `superseded`，v2 27/13/6 暂定，Reviewer `8af04a4` 0 BLOCKER/0 MAJOR/1 MINOR，M1-8 已 **DONE**；task55 待人工复核（若 S0 不成立 27/14/5）；唯一 MINOR：`prompt_sha256`/`max_tokens` 手写、脚本重跑会覆盖，M1-4 用已核值，后续 `main()` 自产；M1-9 已 DONE。
 
+## PC-021 M2 立项批准：V2.1 生效、预算 ≤$80、7 项拍板
+
+- 日期：2026-11-26
+- 提出人：PM（记录用户 2026-11-26「全部同意推荐」、Chief 落档 `41d2961`；`docs/DEVELOPMENT_PLAN_V2_1.md` 状态 APPROVED）
+- 背景：M2 草案 v0.5 经 Evaluator `6f1deca`（0/0/2）与 Reviewer `a41b7db`（0/0/4）复审通过；用户要求通俗翻译后逐项确认，7 项全部按推荐。
+- 决定（7 项）：
+  1. 预算上限 **≤$80** = M1 余量 $35.66 + 新增 **$44.34**；分项 B1–B4 $58.4、九维 $8.6、B0/标定 $1.5、judge 探针 $1.4、LOO $6.0、储备 $4.1；备选 **$74**（不做 LOO）不启用。
+  2. 原生评分 judge 继续 **GLM-5**（与 A-002 同款 1024）；**K3.1 只做诊断**（九维 2048、M1-9 复评 1024），双通道互不替换。
+  3. 7 个模块框架全做，按 Dev 30 + Regression 16 的 Bad Case 启用，不全开。
+  4. **M2-0 批准后立即做**（零成本）。
+  5. 保留 judge 稳定性探针 **≤$1.4**。
+  6. A-002 重跑 **$10.39 不预批**，仅 frozen/环境漂移或 M2-3 离线重评 DB 差异≠0 时单独报批，不占 $80。
+  7. 版本号记 **V2.1**，不升 V3；`docs/DEVELOPMENT_PLAN_V2.md` 原件不动。
+- 任务：M2-0…M2-8 写入 `docs/TASKS.md` §5；**M2-0/M2-1 READY**，其余 TODO；M2-0/M2-1 零成本，付费从 M2-2 起按分项放行，M2-3 标定通过才允许全量。
+- 口径：Test 只报原生指标；九维 184 次 = B1–B4 各 46；Holdout 禁用；B0 10 条不作等价证明；LOO 限 2 模块且只生成假设。
+- 影响：`docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/M2_CHARTER.md`、`docs/REPORT_STATE.json`（Chief）；不改 `docs/DEVELOPMENT_PLAN_V2.md` 原件。
+- 状态：**APPROVED（用户，2026-11-26）**；M2 执行中，批准前未跑任何付费。

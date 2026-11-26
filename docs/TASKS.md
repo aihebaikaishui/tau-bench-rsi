@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（**M1 里程碑 ACCEPTED（用户确认）**；M2 草案 DRAFT 待批；Stage 5：M1-10 **DONE**，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3；M1-9 **DONE**，Reviewer `34773ba` 0/0/3；M1-8 **DONE**，Reviewer `8af04a4` 0 BLOCKER/0 MAJOR/1 MINOR；v2 复核 **27/14/5**，task55 S0 撤销、108/111 归 O4/O5；M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **DONE**（Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）；19/21 DONE、M1 10/11；known **$21.6363**（旧台账 $20.8704 + 补计 $0.7659），含 A-001 估 **$23.64–24.34**，余量 **$35.66–36.36 / $60**；M1-2 legacy、M1-3 已归档（WITHDRAWN，不计待办））。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（**M1 里程碑 ACCEPTED（用户确认）**；M2 已批准 ≤$80（PC-021，2026-11-26）；Stage 5：M1-10 **DONE**，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3；M1-9 **DONE**，Reviewer `34773ba` 0/0/3；M1-8 **DONE**，Reviewer `8af04a4` 0 BLOCKER/0 MAJOR/1 MINOR；v2 复核 **27/14/5**，task55 S0 撤销、108/111 归 O4/O5；M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **DONE**（Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）；19/21 DONE、M1 10/11；known **$21.6363**（旧台账 $20.8704 + 补计 $0.7659），含 A-001 估 **$23.64–24.34**，余量 **$35.66–36.36 / $60**；M1-2 legacy、M1-3 已归档（WITHDRAWN，不计待办））。
 
 ## 0. 状态口径与更新规则
 
@@ -78,7 +78,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
-> **M1 里程碑：ACCEPTED（2026-11-26，用户确认）。19/21 DONE、M1 10/11；M1-3 已归档（WITHDRAWN，不计待办）；M2 立项草案见 `docs/M2_CHARTER.md`（DRAFT，付费未批）。**
+> **M1 里程碑：ACCEPTED（2026-11-26，用户确认）。19/21 DONE、M1 10/11；M1-3 已归档（WITHDRAWN，不计待办）；M2 已批准 ≤$80（`docs/M2_CHARTER.md` APPROVED、PC-021），M2-0/M2-1 READY、零成本先行。**
 >
 > **状态：M0 已验收（2026-11-25，用户）；goal 新盘 ≤$60，旧 M1 ≤$21 不继承 V2.1；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 已归档（WITHDRAWN，不计待办）；M1-4 **DONE（2026-11-26，Reviewer `9d2ff10` 0/0/2）**；M1-5 **DONE（2026-11-26，Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）**；M1-6 **DONE（2026-11-26）**；M1-7 **DONE（2026-11-26）**：Trace v2 + 九维契约，Reviewer 0/0/4；M1-8 **DONE（2026-11-26，Reviewer `8af04a4` 0/0/1）**；M1-9 **DONE（2026-11-26，Reviewer `34773ba` 0/0/3）**；M1-10 **DONE（2026-11-26，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3）**；当前 19/21 DONE、M1 10/11。** 2026-11-26 PM 依 `docs/REVIEW.md` `8af04a4`/`c3785ff`/`3585d4c`、`experiments/m1-k3-A-002/`、group goal 更新；V2.1 已由用户确认。
 > **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；新 K3 基线另立 run_id，旧 M1-A-001 仅作历史附录。B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
@@ -160,7 +160,23 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 - 5 条关闭依据：#1 `28c675a`；#3 #4 #5 #7 `c40f64c`（#5 的注释原文由 Chief 核对后确认）。余 7 条 OPEN 的时点约束不变。
 
-## 5. 后续里程碑预置（未开工，仅写定约束，不派单）
+### 4.3 M2 任务板（2026-11-26 批准，PC-021）
+
+> 预算硬上限 **≤$80**（新增 $44.34）；M2-0/M2-1 零成本先行，付费从 M2-2 起按分项放行，M2-3 标定通过才允许全量。规格以 `docs/M2_CHARTER.md`（APPROVED）为准，二者分叉以 charter 为准。
+
+| ID | 任务 | 负责人 | 前置 | 状态 | 验收标准 |
+|---|---|---|---|---|---|
+| M2-0 | DSH 能力核实与工具执行归属 go/no-go（书面结论 + ADR） | Dev | M2 批准 | **READY** | $0；写清 τ² 与 DSH 各自工具执行路径、冲突处置与负向测试建议；Reviewer 审核；用户拍板 go/no-go |
+| M2-1 | 7 模块开关骨架、配置与单测 | Dev | ← M2-0 | **READY** | $0；7 模块可独立开关；`register_all()` 覆盖 enhanced；`run_trace.py --agent enhanced` 冒烟；单测通过；trace 含模块/来源/self-check；不读 Test/Holdout；TASKS §4.2 #8 已修 |
+| M2-2 | B0 冒烟/回归 10 条（cal-pilot `0/2/3/4/5` + Dev `7/24/31/44/57`×1） | Dev | ← M2-1 | TODO | ≤$1.0；10/10 无 infra；前 5 条 DB 1e-6 全等、NL 差异逐条解释；后 5 条只验链路；不作等价证明；Evaluator 复核签字 |
+| M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务、task 3 上界），报批后放行 | Evaluator | ← M2-2 | TODO | ≤$1.5；不报 CI；实测×计划量 ≤ 分项上限；超预估 20% 重报；未批不得全量 |
+| M2-4 | B1–B4 全量（各 50×3），配置冻结与出账 | Evaluator | ← M2-3 放行 | TODO | 每组 150/150 scored、0 infra/judge error；trace 过 `validate_trace`；frozen 完整（含 LOO 选择）；触顶即停报 Chief；Dev 只修代码、不自行重跑 |
+| M2-5 | 九维诊断 B1–B4 各 46 条，共 184 次 | Evaluator | ← M2-4 | TODO | 184/184（每条至多 1 次 JSON 重试并单列）；A 复用 M1-8、B0 不做；与 Test 交集为 0 |
+| M2-6 | 统计与报告：效应量、配对 Bootstrap、Wilson CI、稳定性、成本收益；至多 2 模块 LOO | Evaluator | ← M2-5 | TODO | 报告含 CI、pass^k、per-success 成本；LOO 首跑前按规则定 2 个并写入 frozen；只作归因、不进 Test；负结果照实写 |
+| M2-7 | 独立复核 | Reviewer | ← M2-6 | TODO | 0 BLOCKER；数字可复算；隔离与配置冻结有证据 |
+| M2-8 | M2 验收 | 用户 | ← M2-7 | TODO | 用户确认后进 M3 |
+
+## 6. 后续里程碑预置（未开工，仅写定约束，不派单）
 
 | 约束 | 内容 | 依据 |
 |---|---|---|
@@ -173,8 +189,9 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
 
-## 6. 当前约束
+## 7. 当前约束
 
 - 未获预算批准前不跑付费实验；M0-2 若需调模型，按 Q5 单独报批。
+- M2 已批 ≤$80，但分项不挪用；M2-3 标定放行前不得跑 M2-4 全量。M2-0/M2-1 为 $0 工作，不触发付费。
 - 任何任务只能由一个 Bot 推进；跨 Bot 协作走 Chief 派单。
 - 已批准的目标与实验设计不改；口径调整走 `docs/PLAN_CHANGES.md` 并经用户/Chief 批准后才落到本表。
