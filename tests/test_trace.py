@@ -60,6 +60,43 @@ def test_positive_infra_trace_passes():
     assert records[-1]["n_infra_error"] == 1
 
 
+def test_positive_judge_error_trace_passes():
+    """M1-10 复核 18 MAJOR-1：judge_error 是独立类别，不算 infra，也不判 PASS。"""
+    records = _load("trace_infra.jsonl")
+    error = _by_kind(records, "error")[0]
+    error["kind"] = "judge_error"
+    error["termination_reason"] = "judge_json_invalid"
+    end = records[-1]
+    end["n_infra_error"] = 0
+    end["n_not_evaluated"] = 1
+    end["n_judge_errors"] = 1
+    end["n_judge_retries"] = 0
+    end["n_judge_calls"] = 0
+    summary = trace.validate_records(_rehash(records))
+    assert summary["n_records"] == 3
+
+
+def test_negative_judge_error_and_infra_same_trial():
+    """judge_error 与 infrastructure_error 不能同时覆盖同一 cell。"""
+    records = _load("trace_infra.jsonl")
+    records.insert(
+        len(records) - 1,
+        {
+            "record_kind": "error",
+            "run_id": records[0]["run_id"],
+            "kind": "judge_error",
+            "termination_reason": "judge_json_invalid",
+            "missing_assertion_indices": None,
+            "task_id": "6",
+            "trial": 0,
+            "message": "judge JSON 解析失败",
+            "retryable": None,
+            "at": "2026-11-24T00:00:05Z",
+        },
+    )
+    assert _code(_rehash(records)) == "E-V11"
+
+
 def test_cli_exit_zero_and_prints_ok():
     proc = subprocess.run(
         [sys.executable, "-m", "retail_lab.trace", str(FIXTURES / "trace.jsonl")],

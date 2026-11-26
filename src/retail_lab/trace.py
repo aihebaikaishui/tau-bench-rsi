@@ -445,6 +445,7 @@ ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
             "infrastructure_error",
             "agent_error",
             "simulation_error",
+            "judge_error",
             "judge_missing_assertion",
             "schema_error",
         }
@@ -755,16 +756,27 @@ def check_v10(records: list[dict]) -> None:
 def check_v11(records: list[dict]) -> None:
     rewards: dict[tuple, int] = defaultdict(int)
     infra: dict[tuple, int] = defaultdict(int)
+    judge: dict[tuple, int] = defaultdict(int)
     for record in records:
         kind = record.get("record_kind")
         if kind == "reward":
             rewards[(record["task_id"], record["trial"])] += 1
         elif kind == "error" and record.get("kind") == "infrastructure_error":
             infra[(record.get("task_id"), record.get("trial"))] += 1
-    for key in set(rewards) | set(infra):
-        if rewards[key] and infra[key]:
+        elif kind == "error" and record.get("kind") == "judge_error":
+            judge[(record.get("task_id"), record.get("trial"))] += 1
+    for key in set(rewards) | set(infra) | set(judge):
+        if rewards[key] and (infra[key] or judge[key]):
             raise TraceValidationError(
-                "E-V11", f"task_id={key[0]} trial={key[1]}", "同时有 reward 与 infrastructure_error"
+                "E-V11",
+                f"task_id={key[0]} trial={key[1]}",
+                "同时有 reward 与 infrastructure_error/judge_error",
+            )
+        if infra[key] and judge[key]:
+            raise TraceValidationError(
+                "E-V11",
+                f"task_id={key[0]} trial={key[1]}",
+                "同时有 infrastructure_error 与 judge_error",
             )
         if rewards[key] > 1:
             raise TraceValidationError(
@@ -773,6 +785,10 @@ def check_v11(records: list[dict]) -> None:
         if infra[key] > 1:
             raise TraceValidationError(
                 "E-V11", f"task_id={key[0]} trial={key[1]}", f"infrastructure_error 重复 {infra[key]} 条"
+            )
+        if judge[key] > 1:
+            raise TraceValidationError(
+                "E-V11", f"task_id={key[0]} trial={key[1]}", f"judge_error 重复 {judge[key]} 条"
             )
 
     run_meta, run_end = records[0], records[-1]
@@ -784,14 +800,14 @@ def check_v11(records: list[dict]) -> None:
         for task_id in run_meta["task_ids"]
         for trial in range(int(run_meta["num_trials"]))
     }
-    actual_keys = set(rewards) | set(infra)
+    actual_keys = set(rewards) | set(infra) | set(judge)
     missing = sorted(expected_keys - actual_keys)
     extra = sorted(actual_keys - expected_keys)
     if missing:
         raise TraceValidationError(
             "E-V11",
             "task,trial",
-            f"缺少 {len(missing)} 个 trial 的 reward/infra 记录，首个 {missing[0]}",
+            f"缺少 {len(missing)} 个 trial 的 reward/infra/judge_error 记录，首个 {missing[0]}",
         )
     if extra:
         raise TraceValidationError(
@@ -803,8 +819,10 @@ def check_v11(records: list[dict]) -> None:
     expected = len(run_meta["task_ids"]) * run_meta["num_trials"]
     n_reward = sum(rewards.values())
     n_infra = sum(infra.values())
-    n_not_evaluated = sum(
-        1 for r in records if r.get("record_kind") == "reward" and not r.get("evaluated")
+    n_judge = sum(judge.values())
+    n_not_evaluated = (
+        sum(1 for r in records if r.get("record_kind") == "reward" and not r.get("evaluated"))
+        + n_judge
     )
     checks = {
         "n_scored": (run_end.get("n_scored"), n_reward),
@@ -812,16 +830,20 @@ def check_v11(records: list[dict]) -> None:
         "n_infra_error": (run_end.get("n_infra_error"), n_infra),
         "n_simulations": (run_end.get("n_simulations"), expected),
     }
+    # 旧 trace 没有 n_judge_errors 字段；只有新 trace 显式写入才校验。
+    if "n_judge_errors" in run_end:
+        checks["n_judge_errors"] = (run_end.get("n_judge_errors"), n_judge)
     for field, (declared, actual) in checks.items():
         if declared != actual:
             raise TraceValidationError(
                 "E-V11", f"run_end.{field}", f"声明 {declared}，实际 {actual}"
             )
-    if n_reward + n_infra != expected:
+    if n_reward + n_infra + n_judge != expected:
         raise TraceValidationError(
             "E-V11",
             "run_end",
-            f"n_scored + n_infra_error = {n_reward} + {n_infra} != task_ids × num_trials = {expected}",
+            f"n_scored + n_infra_error + n_judge_error = {n_reward} + {n_infra} + {n_judge} "
+            f"!= task_ids × num_trials = {expected}",
         )
 
 

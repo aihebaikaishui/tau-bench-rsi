@@ -627,6 +627,38 @@ def _usage_of(message: Any) -> dict:
     }
 
 
+def _usage_from_response(reply: Any) -> tuple[dict, dict | None]:
+    """LiteLLM `ModelResponse` → 与 trace 同口径的 usage；失败 cell 记账用。"""
+    data: dict = {}
+    try:
+        if hasattr(reply, "model_dump"):
+            data = reply.model_dump() or {}
+    except Exception:  # noqa: BLE001 - 记账失败不应影响主流程
+        data = {}
+    raw = data.get("usage") or {}
+    details = raw.get("prompt_tokens_details") or {}
+    cached = details.get("cached_tokens") if isinstance(details, dict) else None
+    cache_write = details.get("cache_write_tokens") if isinstance(details, dict) else None
+    return (
+        {
+            "input_tokens": raw.get("prompt_tokens"),
+            "output_tokens": raw.get("completion_tokens"),
+            "cached_input_tokens": cached,
+            "cache_write_input_tokens": cache_write,
+        },
+        raw or None,
+    )
+
+
+def _role_of_model(model: Any, *, agent_model: str | None, user_model: str | None) -> str | None:
+    base = _model_basename(str(model or ""))
+    if agent_model and base == _model_basename(agent_model):
+        return "agent"
+    if user_model and base == _model_basename(user_model):
+        return "user_simulator"
+    return None
+
+
 def _tool_calls_of(message: Any) -> list[dict] | None:
     calls = getattr(message, "tool_calls", None)
     if not calls:
@@ -978,34 +1010,28 @@ def make_run_end(
     tokens_by_role: dict,
     aborted: bool = False,
     abort_reason: str | None = None,
-    n_judge_errors: int = 0,
-    n_judge_retries: int = 0,
-    n_judge_calls: int = 0,
 ) -> dict:
     rewards = [r for r in records if r["record_kind"] == "reward"]
     infra = [
         r for r in records if r["record_kind"] == "error" and r["kind"] == "infrastructure_error"
     ]
     errors = [r for r in records if r["record_kind"] == "error"]
-    # judge 两次非法 JSON 的 cell 没有 reward，按基础设施失败记（V11 要求
-    # 每个 cell 必须有 reward 或 infrastructure_error，否则整份 trace 不可校验）。
-    judge_errors = [
-        r
-        for r in infra
-        if "judge JSON" in str(r.get("message"))
-    ]
+    # 两次非法 JSON 的 judge cell 是独立类别：不算 infra（M1-10 验收口径是
+    # 0 infra），但 V11 要求每个 cell 必须被某一类覆盖，故单列 judge_error。
+    judge_errors = [r for r in errors if r["kind"] == "judge_error"]
+    judge_calls = [r for r in records if r["record_kind"] == "judge_call"]
     totals = [cost_by_role.get(r) for r in ("agent", "user_simulator", "judge")]
     return {
         "record_kind": "run_end",
         "finished_at": _now(),
-        "n_simulations": len(rewards) + len(infra),
+        "n_simulations": len(rewards) + len(infra) + len(judge_errors),
         "n_scored": len(rewards),
-        "n_not_evaluated": sum(1 for r in rewards if not r["evaluated"]),
+        "n_not_evaluated": sum(1 for r in rewards if not r["evaluated"]) + len(judge_errors),
         "n_infra_error": len(infra),
         "n_errors": len(errors),
-        "n_judge_errors": n_judge_errors,
-        "n_judge_retries": n_judge_retries,
-        "n_judge_calls": n_judge_calls,
+        "n_judge_errors": len(judge_errors),
+        "n_judge_retries": sum(1 for r in judge_calls if r.get("judge_retry")),
+        "n_judge_calls": len(judge_calls),
         "aborted": aborted,
         "abort_reason": abort_reason,
         "tokens_by_role": tokens_by_role,
@@ -1177,7 +1203,15 @@ class _GatewayHeaderCapture:
             reply = original(*args, **kwargs)
             gateway = _gateway_headers(reply)
             self.last_gateway = gateway
-            self.calls.append({"model": kwargs.get("model"), "gateway": gateway})
+            usage, usage_raw = _usage_from_response(reply)
+            self.calls.append(
+                {
+                    "model": kwargs.get("model"),
+                    "gateway": gateway,
+                    "usage": usage,
+                    "usage_raw": usage_raw,
+                }
+            )
             return reply
 
         litellm.completion = wrapped  # type: ignore[assignment]
@@ -1580,7 +1614,6 @@ def main(argv: list[str] | None = None) -> int:
     budget_hit = False
     spent_at_stop: float | None = None
     aborted_reason: str | None = None
-    n_judge_errors = 0
     n_judge_retries = 0
     n_judge_calls = 0
     partial_path = trace_path.with_name("trace.partial.jsonl")
@@ -1603,10 +1636,13 @@ def main(argv: list[str] | None = None) -> int:
                     orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
                     run = run_simulation(orchestrator)
                 except json.JSONDecodeError as exc:
+                    # Reviewer 复核 18 MINOR-2：只有「本 cell 最后一次 judge 调用
+                    # 确实非法」才走 judge_error；其它 JSON 错误按普通异常中止。
+                    calls = judge_mod.judge_calls()
+                    if not calls or calls[-1].get("json_valid") is not False:
+                        raise
                     # Reviewer ceb6941 ④：judge 两次非法 JSON 后，该 task 记
                     # not_evaluated（不写 reward、不计 scored），不得判 PASS。
-                    n_judge_errors += 1
-                    calls = judge_mod.judge_calls()
                     gateway_calls = gateway_capture.drain()
                     if calls:
                         gateway_calls = gateway_calls[: -len(calls)]
@@ -1623,7 +1659,7 @@ def main(argv: list[str] | None = None) -> int:
                     cell_records.append(
                         {
                             "record_kind": "error",
-                            "kind": "infrastructure_error",
+                            "kind": "judge_error",
                             "termination_reason": "judge_json_invalid",
                             "missing_assertion_indices": None,
                             "task_id": task_id,
@@ -1633,9 +1669,32 @@ def main(argv: list[str] | None = None) -> int:
                             "at": _now(),
                         }
                     )
+                    # Reviewer 复核 18 MINOR-1：run 对象已丢，但该 cell 已发生的
+                    # agent/user 调用仍要计入 tokens/cost 与预算（否则低估花费）。
+                    failed_messages = []
+                    for call in gateway_calls:
+                        role = _role_of_model(
+                            call.get("model"),
+                            agent_model=args.llm_agent,
+                            user_model=args.llm_user,
+                        )
+                        if role is None:
+                            continue
+                        usage = call.get("usage") or {}
+                        cost = message_cost(
+                            pricing,
+                            role,
+                            usage.get("input_tokens"),
+                            usage.get("output_tokens"),
+                            usage.get("cached_input_tokens"),
+                            usage.get("cache_write_input_tokens"),
+                        )
+                        failed_messages.append(
+                            {"actor": role, "usage": usage, "cost_usd": cost}
+                        )
                     records.extend(cell_records)
                     _append_partial(partial_fh, records[cell_start:], run_id)
-                    _accumulate(tokens_by_role, costs_by_role, [], cell_records)
+                    _accumulate(tokens_by_role, costs_by_role, failed_messages, cell_records)
                     print(
                         f"[run_trace] judge JSON 两次非法，task={task_id} trial={trial} 记 not_evaluated",
                         file=sys.stderr,
@@ -1756,9 +1815,6 @@ def main(argv: list[str] | None = None) -> int:
             tokens_by_role=tokens_by_role,
             aborted=aborted_reason is not None,
             abort_reason=aborted_reason,
-            n_judge_errors=n_judge_errors,
-            n_judge_retries=n_judge_retries,
-            n_judge_calls=n_judge_calls,
         )
         records.append(run_end)
         stamp_run_id(records, run_id)

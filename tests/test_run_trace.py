@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -1268,7 +1269,12 @@ def test_gateway_header_capture_collects_then_restores(rt, monkeypatch):
         capture.uninstall()
         server.shutdown()
         server.server_close()
-    assert calls == [{"model": "openai/m", "gateway": {"x-kare-wire-sha256": "w1"}}]
+    assert len(calls) == 1
+    assert calls[0]["model"] == "openai/m"
+    assert calls[0]["gateway"] == {"x-kare-wire-sha256": "w1"}
+    # 复核 18 MINOR-1：失败 cell 也要能从 wrapper 拿到 usage 记账。
+    assert calls[0]["usage"]["input_tokens"] == 1
+    assert calls[0]["usage"]["output_tokens"] == 1
     assert litellm.completion is original
 
 
@@ -1803,7 +1809,7 @@ def test_run_end_counts_judge_json_error_as_not_evaluated(rt):
     """Reviewer ceb6941 ④：二次非法 JSON 的 task 记 not_evaluated，不得计 scored。"""
     error = {
         "record_kind": "error",
-        "kind": "infrastructure_error",
+        "kind": "judge_error",
         "termination_reason": "judge_json_invalid",
         "task_id": "3",
         "trial": 0,
@@ -1814,16 +1820,14 @@ def test_run_end_counts_judge_json_error_as_not_evaluated(rt):
         pricing={"version": "test-1"},
         cost_by_role={"agent": None, "user_simulator": None, "judge": None},
         tokens_by_role={"agent": None, "user_simulator": None, "judge": None},
-        n_judge_errors=1,
-        n_judge_retries=1,
-        n_judge_calls=2,
     )
     assert end["n_scored"] == 0
-    assert end["n_not_evaluated"] == 0
-    assert end["n_infra_error"] == 1
+    assert end["n_not_evaluated"] == 1
+    assert end["n_infra_error"] == 0
     assert end["n_judge_errors"] == 1
-    assert end["n_judge_retries"] == 1
-    assert end["n_judge_calls"] == 2
+    assert end["n_judge_retries"] == 0
+    assert end["n_judge_calls"] == 0
+    assert end["n_simulations"] == 1
     assert end["aborted"] is False
 
 
@@ -1928,3 +1932,20 @@ def test_interrupt_persists_aborted_trace(rt, monkeypatch, tmp_path):
     assert "signal 15" in lines[-1]["abort_reason"]
     assert (out / "ABORTED.txt").exists()
     assert not (out / "trace.partial.jsonl").exists()
+
+
+def test_sigterm_handler_translates_to_keyboardinterrupt():
+    """复核 18 MINOR-3：子进程真实 SIGTERM，验证 handler 把信号转成 KeyboardInterrupt。"""
+    code = (
+        "import os, signal, sys\n"
+        "sys.path.insert(0, 'scripts')\n"
+        "import run_trace as rt\n"
+        "rt._install_abort_signals()\n"
+        "os.kill(os.getpid(), signal.SIGTERM)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    assert proc.returncode != 0
+    assert "KeyboardInterrupt" in proc.stderr
+    assert "signal 15" in proc.stderr

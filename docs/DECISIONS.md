@@ -208,8 +208,8 @@
 - 背景：M1-10 跑到约 21 分钟时因 judge 输出非法 JSON 抛 `JSONDecodeError` 中止；`scripts/run_trace.py` 只在全部 simulation 结束后 `write_trace`，导致已完成 cell 与逐条成本全部丢失。M1-8 dev 也因同一问题在第 7 个任务崩掉。
 - 决策：
   1. `judge.install_generate_hook()` 对**只由 JSON 解析失败**的响应用同一 `kwargs` 重试 1 次；`judge_call` 记 `attempt`、`judge_retry`、`retry_reason="invalid_json"`、`json_valid`、两次 `response_sha256`。第二次仍非法则原样返回，由上游 `json.loads` 抛错，不伪造 verdict、不判 PASS。
-  2. `scripts/run_trace.py` 捕获该 `JSONDecodeError`：该 cell 记 `error.kind=infrastructure_error`、`termination_reason=judge_json_invalid`、message 带 `judge JSON`，不写 reward、不计 `n_scored`；run 继续。选 infra 而非新 kind，是因为 V11 要求每个 (task,trial) 恰有 reward 或 infra，否则整份 trace 不可校验；judge 两次非法属于该 cell 无法产出结果，按基础设施失败如实计数（`n_judge_errors` 另记）。
-  3. 每条 simulation 结束立即追加 `trace.partial.jsonl`（flush+fsync）；SIGTERM/SIGINT 转 `KeyboardInterrupt`，`finally` 中写 `run_end(aborted=true, abort_reason=...)`、seal 并落 `trace.jsonl`/`frozen.json`，另写 `ABORTED.txt`，退出码 4。aborted run 是证据不是可评估结果，不做 V11 严格校验。
+  2. `scripts/run_trace.py` 捕获该 `JSONDecodeError`（先断言本 cell 最后一次 `judge_calls()` 的 `json_valid is False`，否则按普通异常中止）：该 cell 记 `error.kind=judge_error`、`termination_reason=judge_json_invalid`，不写 reward、不计 `n_scored`，run 继续。V3 增加 `judge_error` 枚举、V11 把它计入覆盖集合与 `n_not_evaluated`、`n_infra_error` 只算真 infra（Reviewer 复核 18 MAJOR-1）；这样 M1-10 的「0 infra」不会被 judge 未评估污染。
+  3. 每条 simulation 结束立即追加 `trace.partial.jsonl`（flush+fsync）；SIGTERM/SIGINT 转 `KeyboardInterrupt`，`finally` 中写 `run_end(aborted=true, abort_reason=...)`、seal 并落 `trace.jsonl`/`frozen.json`，另写 `ABORTED.txt`，退出码 4。aborted run 是证据不是可评估结果，不做 V11 严格校验。失败 cell 已发生的 agent/user 调用由 `_GatewayHeaderCapture` 记 `reply.usage`，异常时按模型归到对应 role 计入 tokens/cost 与预算（复核 18 MINOR-1）。
   4. `judge.retry_policy()`（max_retries=1、retry_on、本文件 sha256、`is_upstream_default=false`）写入 frozen 的 judge block。
   5. `run_end` 增加 `n_judge_errors` / `n_judge_retries` / `n_judge_calls` / `aborted` / `abort_reason`；judge 重试率 >5% 写 `RETRY_RATE_EXCEEDED.txt`，需停跑复审。
 - 备选：① 不重试、直接把非法 JSON 当 FAIL（被否：把「没产生判定」误记成「判错」，污染分数）；② 新增 `judge_error` kind 并放宽 V11（被否：改动面更大，且与现有 infra 语义重叠）；③ 只在内存里继续、结束时一次写盘（被否：SIGKILL/OOM 仍全丢）。
