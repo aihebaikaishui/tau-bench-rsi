@@ -1697,3 +1697,30 @@ Dev 补 `TASK_IDS=$(python -c "...retail_50.json...['task_ids']")` + `--task-ids
 ### 结论
 
 M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标注暂不放行**，待 MAJOR-1/2 写入协议后复审。M1-9 证据待跑完后核。
+
+## M1-8 协议复核 17（`0360b3c` + `3fd0b0e`，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 2 MINOR）
+
+两条 MAJOR 均已实质修复：
+
+| 原问题 | 修复证据 |
+|---|---|
+| MAJOR-1 标定 5 条与 46 条关系未定 | `docs/EXPERIMENTS.md:809` 写明 task 0/2/3/4/5 即 46 条中的同一批，"不重跑、不重复付费，后续只跑剩余 41 条"，并给出 `m1-8-cal-pilot` 的 trace_sha 与 160 records |
+| MAJOR-2 标注人未定、仲裁不独立 | `:788` 改为 PM + Dev 两名非仲裁主标，Evaluator 只仲裁/抽样/算 κ，Reviewer 不参与标注；`:790-791` 增加盲标包（blind_id、目标、对话、nl_assertions、policy；不含 model/arm/group/run/reward/原生 success/Judge 结论）与 Dev 回避、Reviewer 10% 复核 |
+| MINOR 预算依据 | `:804` 改为实测均值 $0.077/任务、预估 $4.2、子上限 $9；$9/$4.2≈2.1× 表述正确 |
+| MINOR K3.1 记录 | `:782` 要求每次 Judge 调用落 usage/model/provider/wire/max_tokens/finish_reason/cost_usd，缺项停 |
+| MINOR M1-9 口径 | `:816` 注明输入来自冻结 Test50，仅用于 Judge 敏感性，不用于九维/调参 |
+
+我独立复核了 5 任务标定（不是采信汇报）：
+
+- `validate_trace('experiments/m1-8-cal-pilot/trace.jsonl', frozen)` → `n_records=160`、`n_simulations=5`、`trace_sha256=4b009786…f1fc621`，与 frozen/finish 一致；5 条 reward 全 1.0。
+- `scripts/recompute_costs.py --exp-id m1-8-cal-pilot` → total `$0.3851127`（agent 0.3241449 / user 0.0437636 / judge 0.0172042），`pricing_sha256_match=true`、`records_changed=0`；逐任务合计 0:$0.0657889、2:$0.0746554、3:$0.0957685、4:$0.0835335、5:$0.0653664，均值 $0.07702，最高 task 3 与汇报一致，均 < $0.19。
+- `trace.jsonl` 被 `.gitignore:53` 忽略、只有 frozen 入库，符合 ADR-0009。
+
+### MINOR（不阻塞剩余 41 条）
+
+1. 剩余 41 条必须与 `m1-8-cal-pilot` 的冻结参数逐字段一致（agent K3/4096/none、user GLM-5/1024、judge GLM-5/low/1024、max_steps 200、seed、api_base），否则 5+41 不能合并成 46；协议未写这条命令级约束，建议落盘并在 frozen 里对照。
+2. 盲标包不含 gold actions，D2「工具选择/参数是否正确」与 D6 只能依据用户目标与工具回执判断；请在报告「已知限制」里注明，或提供脱敏的 allowed-actions 清单。
+
+### 结论
+
+**0 BLOCKER / 0 MAJOR**，放行 M1-8 剩余 41 条（rollout + 原生 judge，仍受 $9 rollout 子项与 $16 总上限约束）。M1-9 的 $1.5 待其证据跑完后单独核；M1-10 继续独立抽查 frozen/trace/成本。
