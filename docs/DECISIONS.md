@@ -230,4 +230,4 @@
 - 负向测试（bridge spike 必做）：① 同一业务写操作只产生 1 次 DB 变更（对比单 Runtime 基线）；② DSH 只能看到 Retail MCP 工具，尝试读 `data/`/shell/file 必须失败并留证据；③ agent 试图直接调用环境函数被拒；④ 两个 Runtime 的 trace 能按 task/trial 对齐，且不重复计费；⑤ DSH 不执行时方案 B 的 tool-call 不得被 DSH 当成已执行回填。
 - 备选：① 让 DSH 执行、τ² orchestrator 也执行（被否：同一写操作双写，评分与 DB 状态都不可信）；② 把 τ² 工具结果 replay 进 orchestrator（ADR-0011 已否：replay 的 `ToolMessage` 会走 `environment.get_response` 再执行一次）；③ 为 M2 直接改造 DSH loop 暴露「不执行」钩子（被否：属修改 DSH 内部，超出 M2 范围且无上游支持）。
 - 影响：M2-1 不实现 DSH 适配；M2-4 的 B 组只跑 τ² 原生 loop。M3 开工前必须先用 bridge spike 证明「单执行者 + 单次 DB 写 + 隔离白名单」，否则 C/D 不启动；M0-2 的 go/no-go 结论以本 ADR 为准，不改写 M1 已验收产物。
-- 状态：PROPOSED（待 Reviewer 审核、用户拍板；不阻塞 M2-1 的 τ² 侧骨架）
+- 状态：**ACCEPTED（2026-11-27，用户拍板方案 A）**。M2 内「DSH 作纯决策者 NO-GO」不变；M3 的 C/D 按方案 A 走 bridge spike（DSH 拥有完整 loop，τ² 零售环境经 MCP 暴露为工具，DB 只在一边执行）；方案 B 保留为待验证备选，不作为默认路线。
