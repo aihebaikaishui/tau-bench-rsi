@@ -230,6 +230,75 @@ def test_override_installs_generate_hook_that_strips_fence(restore_judge, monkey
     assert calls[-1]["fence_stripped"] is True
 
 
+def test_generate_hook_retries_invalid_json_once(restore_judge, monkeypatch):
+    """Reviewer ceb6941：非法 JSON 同请求重试一次，两次调用都留 attempt/sha。"""
+    import json
+
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+    from tau2.data_model.message import AssistantMessage
+
+    judge.apply_judge_override()
+    judge.reset_calls()
+    replies = [
+        AssistantMessage(
+            role="assistant",
+            content='{"results": [',
+            usage={"prompt_tokens": 9, "completion_tokens": 3},
+            cost=0.0,
+            raw_data={"model": "zai.glm-5"},
+        ),
+        AssistantMessage(
+            role="assistant",
+            content='```json\n{"results": []}\n```',
+            usage={"prompt_tokens": 9, "completion_tokens": 5},
+            cost=0.0,
+            raw_data={"model": "zai.glm-5"},
+        ),
+    ]
+
+    def fake_generate(**kwargs):
+        return replies.pop(0)
+
+    monkeypatch.setattr(judge, "_original_generate", fake_generate)
+    reply = evaluator.generate(model="anthropic/zai.glm-5", call_name="nl_assertions_eval")
+
+    assert json.loads(reply.content) == {"results": []}
+    calls = judge.judge_calls()
+    assert len(calls) == 2
+    assert calls[0]["attempt"] == 1 and calls[0]["judge_retry"] is True
+    assert calls[0]["retry_reason"] == "invalid_json"
+    assert calls[0]["json_valid"] is False
+    assert calls[1]["attempt"] == 2 and calls[1]["json_valid"] is True
+    assert calls[0]["response_sha256"] != calls[1]["response_sha256"]
+
+
+def test_generate_hook_records_two_failures_for_not_evaluated(restore_judge, monkeypatch):
+    """两次都非法时 hook 不判 PASS，返回原文让上游报错，调用记录两次都 invalid。"""
+    import tau2.evaluator.evaluator_nl_assertions as evaluator
+    from tau2.data_model.message import AssistantMessage
+
+    judge.apply_judge_override()
+    judge.reset_calls()
+
+    def fake_generate(**kwargs):
+        return AssistantMessage(
+            role="assistant",
+            content='{"results": [',
+            usage={"prompt_tokens": 9, "completion_tokens": 3},
+            cost=0.0,
+            raw_data={"model": "zai.glm-5"},
+        )
+
+    monkeypatch.setattr(judge, "_original_generate", fake_generate)
+    reply = evaluator.generate(model="anthropic/zai.glm-5", call_name="nl_assertions_eval")
+
+    assert reply.content == '{"results": ['
+    calls = judge.judge_calls()
+    assert [c["attempt"] for c in calls] == [1, 2]
+    assert all(c["json_valid"] is False for c in calls)
+    assert calls[1]["judge_retry"] is False
+
+
 def test_generate_hook_is_idempotent_and_uninstalled(restore_judge):
     import tau2.evaluator.evaluator_nl_assertions as evaluator
 

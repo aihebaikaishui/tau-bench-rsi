@@ -242,6 +242,9 @@ FIELD_TABLE: dict[str, dict[str, str]] = {
         "provider_request_id": "str?",  # 可选
         "response_sha256": "str?",
         "gateway": "obj?",
+        "judge_retry": "bool?",
+        "json_valid": "bool?",
+        "retry_reason": "str?",
     },
     "assertion_eval": {
         **_COMMON,
@@ -456,7 +459,24 @@ ENUM_FIELDS: dict[tuple[str, str], frozenset[str]] = {
 OPTIONAL_FIELDS: dict[str, frozenset[str]] = {
     "message": frozenset({"usage_raw"}),
     "judge_call": frozenset(
-        {"provider_request_id", "cache_write_input_tokens", "gateway"}
+        {
+            "provider_request_id",
+            "cache_write_input_tokens",
+            "gateway",
+            "judge_retry",
+            "json_valid",
+            "retry_reason",
+            "attempt",
+        }
+    ),
+    "run_end": frozenset(
+        {
+            "n_judge_errors",
+            "n_judge_retries",
+            "n_judge_calls",
+            "aborted",
+            "abort_reason",
+        }
     ),
 }
 

@@ -201,3 +201,17 @@
   5. V17 对 verification 按 `evaluation.native.assertion_count > 0` 条件要求（a1 task 99 纯 DB reward 合法缺省）；tool_event 仍要求全 run 至少 1 条。
 - 影响：v1 与 frozen 不变；v2 是新增 sidecar，frozen 不记录其哈希（如需固定，由 Evaluator 在 EXPERIMENTS 引用其 sha）。导出物中 `context.system_prompt_sha256`、`correction`、`tool_event.candidates` 可能为 null/缺省，因为 v1 没有对应可观察字段——这是「只记可观察输入输出」的直接结果，不允许从记忆或推断补值。新增校验 E-V15/E-V16/E-V17；旧 trace 的 `metrics` 与 `validate_trace` 行为不变。
 - 状态：ACCEPTED
+
+## ADR-0019：judge 非法 JSON 只重试一次；trace 逐 cell 落盘并支持 aborted
+
+- 日期：2026-11-26（M1-10 熔断事件，Reviewer `ceb6941` 裁定）
+- 背景：M1-10 跑到约 21 分钟时因 judge 输出非法 JSON 抛 `JSONDecodeError` 中止；`scripts/run_trace.py` 只在全部 simulation 结束后 `write_trace`，导致已完成 cell 与逐条成本全部丢失。M1-8 dev 也因同一问题在第 7 个任务崩掉。
+- 决策：
+  1. `judge.install_generate_hook()` 对**只由 JSON 解析失败**的响应用同一 `kwargs` 重试 1 次；`judge_call` 记 `attempt`、`judge_retry`、`retry_reason="invalid_json"`、`json_valid`、两次 `response_sha256`。第二次仍非法则原样返回，由上游 `json.loads` 抛错，不伪造 verdict、不判 PASS。
+  2. `scripts/run_trace.py` 捕获该 `JSONDecodeError`：该 cell 记 `error.kind=infrastructure_error`、`termination_reason=judge_json_invalid`、message 带 `judge JSON`，不写 reward、不计 `n_scored`；run 继续。选 infra 而非新 kind，是因为 V11 要求每个 (task,trial) 恰有 reward 或 infra，否则整份 trace 不可校验；judge 两次非法属于该 cell 无法产出结果，按基础设施失败如实计数（`n_judge_errors` 另记）。
+  3. 每条 simulation 结束立即追加 `trace.partial.jsonl`（flush+fsync）；SIGTERM/SIGINT 转 `KeyboardInterrupt`，`finally` 中写 `run_end(aborted=true, abort_reason=...)`、seal 并落 `trace.jsonl`/`frozen.json`，另写 `ABORTED.txt`，退出码 4。aborted run 是证据不是可评估结果，不做 V11 严格校验。
+  4. `judge.retry_policy()`（max_retries=1、retry_on、本文件 sha256、`is_upstream_default=false`）写入 frozen 的 judge block。
+  5. `run_end` 增加 `n_judge_errors` / `n_judge_retries` / `n_judge_calls` / `aborted` / `abort_reason`；judge 重试率 >5% 写 `RETRY_RATE_EXCEEDED.txt`，需停跑复审。
+- 备选：① 不重试、直接把非法 JSON 当 FAIL（被否：把「没产生判定」误记成「判错」，污染分数）；② 新增 `judge_error` kind 并放宽 V11（被否：改动面更大，且与现有 infra 语义重叠）；③ 只在内存里继续、结束时一次写盘（被否：SIGKILL/OOM 仍全丢）。
+- 影响：重试只发生在「无 verdict」的解析失败上，不改官方评分语义；M1-10 需用新 run_id `m1-k3-A-002` 重跑，旧目录保留为 aborted 证据，已花成本按网关 usage 计入 `$42`/`$60`。
+- 状态：ACCEPTED

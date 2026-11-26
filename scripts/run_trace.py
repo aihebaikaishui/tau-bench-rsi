@@ -381,6 +381,7 @@ def build_frozen(
     # M1-6 复审 MAJOR-2：judge 也要有 region / max_tokens 证据。judge 目前不传
     # max_tokens（沿用上游默认），如实记 provider_default，不补 0、不猜值。
     judge_record = dict(judge_record)
+    judge_record["retry_policy"] = judge_mod.retry_policy()
     judge_record.setdefault("region", (gateway_region or {}).get("region"))
     judge_record.setdefault("region_source", (gateway_region or {}).get("source"))
     if judge_max_tokens is not None:
@@ -775,7 +776,11 @@ def judge_call_records(
                 "price_table_version": pricing["version"] if cost is not None else None,
                 "latency_ms": None,
                 "response_sha256": call.get("response_sha256"),
+                "attempt": call.get("attempt"),
                 "gateway": call.get("gateway"),
+                "judge_retry": call.get("judge_retry"),
+                "json_valid": call.get("json_valid"),
+                "retry_reason": call.get("retry_reason"),
             }
         )
     return records
@@ -965,12 +970,30 @@ def make_run_meta(
     }
 
 
-def make_run_end(*, records: list[dict], pricing: dict, cost_by_role: dict, tokens_by_role: dict) -> dict:
+def make_run_end(
+    *,
+    records: list[dict],
+    pricing: dict,
+    cost_by_role: dict,
+    tokens_by_role: dict,
+    aborted: bool = False,
+    abort_reason: str | None = None,
+    n_judge_errors: int = 0,
+    n_judge_retries: int = 0,
+    n_judge_calls: int = 0,
+) -> dict:
     rewards = [r for r in records if r["record_kind"] == "reward"]
     infra = [
         r for r in records if r["record_kind"] == "error" and r["kind"] == "infrastructure_error"
     ]
     errors = [r for r in records if r["record_kind"] == "error"]
+    # judge 两次非法 JSON 的 cell 没有 reward，按基础设施失败记（V11 要求
+    # 每个 cell 必须有 reward 或 infrastructure_error，否则整份 trace 不可校验）。
+    judge_errors = [
+        r
+        for r in infra
+        if "judge JSON" in str(r.get("message"))
+    ]
     totals = [cost_by_role.get(r) for r in ("agent", "user_simulator", "judge")]
     return {
         "record_kind": "run_end",
@@ -980,6 +1003,11 @@ def make_run_end(*, records: list[dict], pricing: dict, cost_by_role: dict, toke
         "n_not_evaluated": sum(1 for r in rewards if not r["evaluated"]),
         "n_infra_error": len(infra),
         "n_errors": len(errors),
+        "n_judge_errors": n_judge_errors,
+        "n_judge_retries": n_judge_retries,
+        "n_judge_calls": n_judge_calls,
+        "aborted": aborted,
+        "abort_reason": abort_reason,
         "tokens_by_role": tokens_by_role,
         "cost_by_role_usd": cost_by_role,
         "cost_total_usd": sum(totals) if all(v is not None for v in totals) else None,
@@ -1551,125 +1579,236 @@ def main(argv: list[str] | None = None) -> int:
     fx_cny_per_usd = float(load_fx()["fx_cny_per_usd"])
     budget_hit = False
     spent_at_stop: float | None = None
+    aborted_reason: str | None = None
+    n_judge_errors = 0
+    n_judge_retries = 0
+    n_judge_calls = 0
+    partial_path = trace_path.with_name("trace.partial.jsonl")
+    partial_fh = open(partial_path, "w", encoding="utf-8")  # noqa: SIM115
+    previous_signals = _install_abort_signals()
 
     # M1-6 复审 MAJOR-2：把每次模型调用的网关回显头（含 wire sha）挂到 trace 上。
     gateway_capture = _GatewayHeaderCapture()
     gateway_capture.install()
     judge_mod.set_gateway_lookup(lambda: gateway_capture.last_gateway)
-    for trial in range(args.num_trials):
-        for task in tasks:
-            judge_mod.reset_calls()
-            gateway_capture.drain()  # 清掉上一条 simulation 可能残留的调用
-            orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
-            run = run_simulation(orchestrator)
-            task_id = str(task.id)
+    _append_partial(partial_fh, records[:1], run_id)
+    try:
+        for trial in range(args.num_trials):
+            for task in tasks:
+                task_id = str(task.id)
+                cell_start = len(records)
+                judge_mod.reset_calls()
+                gateway_capture.drain()  # 清掉上一条 simulation 可能残留的调用
+                try:
+                    orchestrator = build_text_orchestrator(config, task, seed=args.seed + trial)
+                    run = run_simulation(orchestrator)
+                except json.JSONDecodeError as exc:
+                    # Reviewer ceb6941 ④：judge 两次非法 JSON 后，该 task 记
+                    # not_evaluated（不写 reward、不计 scored），不得判 PASS。
+                    n_judge_errors += 1
+                    calls = judge_mod.judge_calls()
+                    gateway_calls = gateway_capture.drain()
+                    if calls:
+                        gateway_calls = gateway_calls[: -len(calls)]
+                    cell_records: list[dict] = judge_call_records(
+                        calls,
+                        task_id=task_id,
+                        trial=trial,
+                        pricing=pricing,
+                        start_index=judge_call_seq,
+                    )
+                    judge_call_seq += len(cell_records)
+                    n_judge_calls += len(cell_records)
+                    n_judge_retries += sum(1 for r in cell_records if r.get("judge_retry"))
+                    cell_records.append(
+                        {
+                            "record_kind": "error",
+                            "kind": "infrastructure_error",
+                            "termination_reason": "judge_json_invalid",
+                            "missing_assertion_indices": None,
+                            "task_id": task_id,
+                            "trial": trial,
+                            "message": f"judge JSON 解析失败（重试一次后仍失败）：{exc}",
+                            "retryable": None,
+                            "at": _now(),
+                        }
+                    )
+                    records.extend(cell_records)
+                    _append_partial(partial_fh, records[cell_start:], run_id)
+                    _accumulate(tokens_by_role, costs_by_role, [], cell_records)
+                    print(
+                        f"[run_trace] judge JSON 两次非法，task={task_id} trial={trial} 记 not_evaluated",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
+                    if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
+                        budget_hit = True
+                        print(
+                            f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
+                            f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        break
+                    continue
 
-            # judge 调用发生在 run_simulation 内的评估阶段，顺序在会话之后；
-            # 它们已由 judge._record_call 单独记 gateway，这里从 message 池里剔掉，
-            # 避免与同模型（GLM-5）的 user 消息错配。
-            calls = judge_mod.judge_calls()
-            gateway_calls = gateway_capture.drain()
-            if calls:
-                gateway_calls = gateway_calls[: -len(calls)]
-            call_records = judge_call_records(
-                calls, task_id=task_id, trial=trial, pricing=pricing, start_index=judge_call_seq
-            )
-            judge_call_seq += len(call_records)
-            last_call = call_records[-1] if call_records else None
-
-            messages = message_records(
-                run,
-                task_id=task_id,
-                trial=trial,
-                pricing=pricing,
-                gateway_calls=gateway_calls,
-                agent_model=args.llm_agent,
-                user_model=args.llm_user,
-            )
-            assertions, assertion_errors = assertion_records(
-                run,
-                task=task,
-                task_id=task_id,
-                trial=trial,
-                call_id=last_call["call_id"] if last_call else None,
-                prompt_sha256=last_call["prompt_sha256"] if last_call else None,
-            )
-            if last_call:
-                for record in assertions:
-                    record["call_id"] = last_call["call_id"]
-            reward = reward_record(
-                run, task=task, task_id=task_id, trial=trial, pricing=pricing, messages=messages
-            )
-
-            records.extend(messages)
-            records.extend(call_records)
-            records.extend(assertions)
-            records.extend(assertion_errors)
-            if reward is not None:
-                records.append(reward)
-                records.append(
-                    db_snapshot_record(task_id=task_id, trial=trial, environment=orchestrator.environment)
+                # judge 调用发生在 run_simulation 内的评估阶段，顺序在会话之后；
+                # 它们已由 judge._record_call 单独记 gateway，这里从 message 池里剔掉，
+                # 避免与同模型（GLM-5）的 user 消息错配。
+                calls = judge_mod.judge_calls()
+                gateway_calls = gateway_capture.drain()
+                if calls:
+                    gateway_calls = gateway_calls[: -len(calls)]
+                call_records = judge_call_records(
+                    calls, task_id=task_id, trial=trial, pricing=pricing, start_index=judge_call_seq
                 )
-            else:
-                termination = _termination_value(run)
-                records.append(
-                    {
-                        "record_kind": "error",
-                        "kind": "infrastructure_error"
-                        if "infrastructure" in termination.lower()
-                        else "simulation_error",
-                        "termination_reason": termination,
-                        "missing_assertion_indices": None,
-                        "task_id": task_id,
-                        "trial": trial,
-                        "message": f"上游未给 RewardInfo（termination_reason={termination}）",
-                        "retryable": None,
-                        "at": _now(),
-                    }
+                judge_call_seq += len(call_records)
+                n_judge_calls += len(call_records)
+                n_judge_retries += sum(1 for r in call_records if r.get("judge_retry"))
+                last_call = call_records[-1] if call_records else None
+
+                messages = message_records(
+                    run,
+                    task_id=task_id,
+                    trial=trial,
+                    pricing=pricing,
+                    gateway_calls=gateway_calls,
+                    agent_model=args.llm_agent,
+                    user_model=args.llm_user,
+                )
+                assertions, assertion_errors = assertion_records(
+                    run,
+                    task=task,
+                    task_id=task_id,
+                    trial=trial,
+                    call_id=last_call["call_id"] if last_call else None,
+                    prompt_sha256=last_call["prompt_sha256"] if last_call else None,
+                )
+                if last_call:
+                    for record in assertions:
+                        record["call_id"] = last_call["call_id"]
+                reward = reward_record(
+                    run, task=task, task_id=task_id, trial=trial, pricing=pricing, messages=messages
                 )
 
-            _accumulate(tokens_by_role, costs_by_role, messages, call_records)
+                records.extend(messages)
+                records.extend(call_records)
+                records.extend(assertions)
+                records.extend(assertion_errors)
+                if reward is not None:
+                    records.append(reward)
+                    records.append(
+                        db_snapshot_record(
+                            task_id=task_id, trial=trial, environment=orchestrator.environment
+                        )
+                    )
+                else:
+                    termination = _termination_value(run)
+                    records.append(
+                        {
+                            "record_kind": "error",
+                            "kind": "infrastructure_error"
+                            if "infrastructure" in termination.lower()
+                            else "simulation_error",
+                            "termination_reason": termination,
+                            "missing_assertion_indices": None,
+                            "task_id": task_id,
+                            "trial": trial,
+                            "message": f"上游未给 RewardInfo（termination_reason={termination}）",
+                            "retryable": None,
+                            "at": _now(),
+                        }
+                    )
 
-            # M1-2 ④：硬上限在执行中生效（此前只写进 frozen、并不拦）。
-            # 每完成一条 simulation 结算一次；超限即不再开始下一条，最坏超支
-            # 上界是「单条 simulation 的成本」，而不是整批。
-            spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
-            if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
-                budget_hit = True
-                print(
-                    f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
-                    f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
-                    file=sys.stderr,
-                    flush=True,
-                )
+                _accumulate(tokens_by_role, costs_by_role, messages, call_records)
+                # 每条 simulation 结束即追加落盘，异常/被终止也不丢已完成 cell。
+                _append_partial(partial_fh, records[cell_start:], run_id)
+
+                # M1-2 ④：硬上限在执行中生效（此前只写进 frozen、并不拦）。
+                # 每完成一条 simulation 结算一次；超限即不再开始下一条，最坏超支
+                # 上界是「单条 simulation 的成本」，而不是整批。
+                spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
+                if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
+                    budget_hit = True
+                    print(
+                        f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
+                        f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    break
+            if budget_hit:
                 break
-        if budget_hit:
-            break
-
-    judge_mod.set_gateway_lookup(None)
-    gateway_capture.uninstall()
-    run_end = make_run_end(
-        records=records, pricing=pricing, cost_by_role=costs_by_role, tokens_by_role=tokens_by_role
-    )
-    records.append(run_end)
-    stamp_run_id(records, run_id)
-    seal_trace(records)
-    write_trace(trace_path, records)
-    finish_frozen(
-        frozen_path,
-        trace_sha256=records[0]["trace_sha256"],
-        n_records=len(records),
-        counters={
-            "n_scored": run_end["n_scored"],
-            "n_not_evaluated": run_end["n_not_evaluated"],
-            "n_infra_error": run_end["n_infra_error"],
-            "n_errors": run_end["n_errors"],
-        },
-    )
+    except KeyboardInterrupt as exc:
+        aborted_reason = f"收到中止信号：{exc}"
+    except BaseException as exc:  # noqa: BLE001 - 保留已有 cell 后继续抛
+        aborted_reason = f"{type(exc).__name__}: {exc}"
+    finally:
+        _restore_abort_signals(previous_signals)
+        judge_mod.set_gateway_lookup(None)
+        gateway_capture.uninstall()
+        partial_fh.close()
+        run_end = make_run_end(
+            records=records,
+            pricing=pricing,
+            cost_by_role=costs_by_role,
+            tokens_by_role=tokens_by_role,
+            aborted=aborted_reason is not None,
+            abort_reason=aborted_reason,
+            n_judge_errors=n_judge_errors,
+            n_judge_retries=n_judge_retries,
+            n_judge_calls=n_judge_calls,
+        )
+        records.append(run_end)
+        stamp_run_id(records, run_id)
+        seal_trace(records)
+        write_trace(trace_path, records)
+        finish_frozen(
+            frozen_path,
+            trace_sha256=records[0]["trace_sha256"],
+            n_records=len(records),
+            counters={
+                "n_scored": run_end["n_scored"],
+                "n_not_evaluated": run_end["n_not_evaluated"],
+                "n_infra_error": run_end["n_infra_error"],
+                "n_errors": run_end["n_errors"],
+                "n_judge_errors": run_end["n_judge_errors"],
+                "n_judge_retries": run_end["n_judge_retries"],
+                "aborted": run_end["aborted"],
+            },
+        )
+        partial_path.unlink(missing_ok=True)
 
     from retail_lab.trace import TraceValidationError, validate_trace
 
     print(f"[run_trace] wrote {trace_path} ({len(records)} records)", flush=True)
+    retry_rate = (n_judge_retries / n_judge_calls) if n_judge_calls else 0.0
+    print(
+        f"[run_trace] judge 调用 {n_judge_calls}，重试 {n_judge_retries}，重试率 {retry_rate:.2%}",
+        flush=True,
+    )
+    if retry_rate > 0.05:
+        marker = out_dir / "RETRY_RATE_EXCEEDED.txt"
+        marker.write_text(
+            f"judge 重试率 {retry_rate:.2%} > 5%（{n_judge_retries}/{n_judge_calls}）\n"
+            f"run_id={run_id}\ntrace_sha256={records[0]['trace_sha256']}\n",
+            encoding="utf-8",
+        )
+        print(f"[run_trace] 重试率超过 5%，标记写在 {marker}；需停跑复审", file=sys.stderr, flush=True)
+    if aborted_reason:
+        # 中止 run 是证据而不是可评估结果：cell 不完整，按定义无法通过 V11
+        # 的「每 cell 必有 reward/infra」检查，故不做严格校验，只落 ABORTED 标记。
+        marker = out_dir / "ABORTED.txt"
+        marker.write_text(
+            f"run 中止：{aborted_reason}\n"
+            f"n_scored={run_end['n_scored']} n_infra_error={run_end['n_infra_error']} "
+            f"n_errors={run_end['n_errors']}\n"
+            f"run_id={run_id}\ntrace_sha256={records[0]['trace_sha256']}\n",
+            encoding="utf-8",
+        )
+        print(f"[run_trace] run 已中止，证据写到 {marker}（aborted run 不做严格校验）", file=sys.stderr, flush=True)
+        return 4
     try:
         summary = validate_trace(trace_path, frozen_path)
     except TraceValidationError as exc:
@@ -1697,6 +1836,36 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[run_trace] 因预算上限提前停止，标记写在 {marker}；trace 本身已通过校验", flush=True)
         return 3
     return 0
+
+def _install_abort_signals() -> dict:
+    """SIGTERM/SIGINT 转成 KeyboardInterrupt，让 finally 仍能落盘。"""
+    import signal
+
+    previous: dict = {}
+
+    def _handler(signum, frame):  # noqa: ANN001
+        raise KeyboardInterrupt(f"signal {signum}")
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        previous[sig] = signal.getsignal(sig)
+        signal.signal(sig, _handler)
+    return previous
+
+
+def _restore_abort_signals(previous: dict) -> None:
+    import signal
+
+    for sig, handler in previous.items():
+        signal.signal(sig, handler)
+
+
+def _append_partial(fh, new_records: list[dict], run_id: str) -> None:
+    """每条 simulation 结束即追加到 trace.partial.jsonl（被 SIGKILL 也留底）。"""
+    for record in new_records:
+        record.setdefault("run_id", run_id)
+        fh.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    fh.flush()
+    os.fsync(fh.fileno())
 
 
 def _accumulate(

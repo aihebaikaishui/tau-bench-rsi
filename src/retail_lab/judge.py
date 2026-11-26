@@ -147,6 +147,28 @@ def strip_json_fence(text: str | None) -> str | None:
     return text.strip()
 
 
+def is_valid_json(text: str | None) -> bool:
+    """judge 输出能否被上游 `json.loads` 解析（先剥围栏）。"""
+    import json
+
+    stripped = strip_json_fence(text)
+    if not stripped:
+        return False
+    try:
+        json.loads(stripped)
+    except (json.JSONDecodeError, ValueError):
+        return False
+    return True
+
+
+def _content_sha256(text: str | None) -> str | None:
+    import hashlib
+
+    if text is None:
+        return None
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def _prompt_digest(messages, *, system_only: bool = False) -> str | None:
     """按 §5.3 的 canonical 口径对 prompt 做 sha256（system_only 只取 system 段）。"""
     import hashlib
@@ -225,7 +247,11 @@ def _record_call(kwargs: dict, reply) -> None:
             "api_model": kwargs.get("model"),
             "upstream_cost_usd": getattr(reply, "cost", None),
             "generation_time_seconds": getattr(reply, "generation_time_seconds", None),
+            "response_sha256": _content_sha256(getattr(reply, "content", None)),
             "fence_stripped": False,
+            "attempt": 1,
+            "judge_retry": False,
+            "json_valid": None,
             "gateway": gateway,
         }
     )
@@ -245,6 +271,17 @@ def install_generate_hook() -> None:
         reply = _original_generate(**kwargs)
         _record_call(kwargs, reply)
         stripped = strip_json_fence(reply.content)
+        valid = is_valid_json(stripped)
+        _calls[-1]["json_valid"] = valid
+        if not valid:
+            # Chief m01940：只对非法 JSON 重试一次同一请求，不改判定语义。
+            _calls[-1]["judge_retry"] = True
+            _calls[-1]["retry_reason"] = "invalid_json"
+            reply = _original_generate(**kwargs)
+            _record_call(kwargs, reply)
+            _calls[-1]["attempt"] = 2
+            stripped = strip_json_fence(reply.content)
+            _calls[-1]["json_valid"] = is_valid_json(stripped)
         if stripped != (reply.content or "").strip():
             reply.content = stripped
             _calls[-1]["fence_stripped"] = True
@@ -269,6 +306,24 @@ def provider_of(model: str | None) -> str:
 def revision() -> str:
     """当前生效的 judge 版本标识（未覆盖时为 `unknown`）。"""
     return _state["revision"] if _state else "unknown"
+
+
+def retry_policy() -> dict:
+    """非法 JSON 重试策略的版本证据（Reviewer ceb6941 ⑤）。
+
+    patch_sha256 是本文件（含 hook 实现）的 sha256，frozen 里与
+    `is_upstream_default=false` 一起写，证明这是本地鲁棒性 patch。
+    """
+    import hashlib
+    from pathlib import Path as _Path
+
+    source = _Path(__file__).resolve().read_bytes()
+    return {
+        "max_retries": 1,
+        "retry_on": "json_parse_error_only",
+        "patch_sha256": hashlib.sha256(source).hexdigest(),
+        "is_upstream_default": False,
+    }
 
 
 def judge_calls() -> list[dict]:

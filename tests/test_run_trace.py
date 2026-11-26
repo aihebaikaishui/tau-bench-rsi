@@ -579,6 +579,29 @@ def test_max_steps_defaults_to_locked_200(rt, monkeypatch, tmp_path):
     monkeypatch.setattr(judge_mod, "require_judge_override", lambda: None)
     monkeypatch.setattr(rt, "enforce_pricing_coverage", lambda *a, **k: None)
     monkeypatch.setattr(rt, "build_frozen", fake_build_frozen)
+    monkeypatch.setattr(
+        rt,
+        "make_run_meta",
+        lambda **k: {
+            "record_kind": "run_meta",
+            "schema_version": "m0-4/1",
+            "run_id": k["run_id"],
+            "exp_id": "abort-test",
+            "group": "g",
+            "mode": "experiment",
+            "data_source": "upstream",
+            "created_at": "2026-11-26T00:00:00Z",
+            "upstream_commit": "x",
+            "upstream_version": "x",
+            "task_split": "retail_50",
+            "task_ids": ["6", "46"],
+            "seed": 20261124,
+            "num_trials": 1,
+            "max_steps": 200,
+            "trace_sha256": "",
+            "frozen_sha256": "f",
+        },
+    )
     with pytest.raises(SystemExit):
         rt.main(
             [
@@ -1760,3 +1783,148 @@ def test_judge_call_record_carries_max_tokens(rt, pricing):
         pricing=pricing,
     )
     assert records[0]["max_tokens"] == 1024
+
+
+def test_frozen_records_judge_retry_policy(rt, pricing, judge_on):
+    """Reviewer ceb6941 ⑤：frozen 记 patch sha 与 is_upstream_default=false。"""
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    frozen = _frozen_for_audit(rt, pricing, task_set)
+
+    judge_block = frozen["judges"]["nl_assertions"]
+    policy = judge_block["retry_policy"]
+    assert policy["max_retries"] == 1
+    assert policy["retry_on"] == "json_parse_error_only"
+    assert policy["is_upstream_default"] is False
+    assert len(policy["patch_sha256"]) == 64
+    assert judge_block["is_upstream_default"] is False
+
+
+def test_run_end_counts_judge_json_error_as_not_evaluated(rt):
+    """Reviewer ceb6941 ④：二次非法 JSON 的 task 记 not_evaluated，不得计 scored。"""
+    error = {
+        "record_kind": "error",
+        "kind": "infrastructure_error",
+        "termination_reason": "judge_json_invalid",
+        "task_id": "3",
+        "trial": 0,
+        "message": "judge JSON 解析失败（重试一次后仍失败）：Expecting value",
+    }
+    end = rt.make_run_end(
+        records=[error],
+        pricing={"version": "test-1"},
+        cost_by_role={"agent": None, "user_simulator": None, "judge": None},
+        tokens_by_role={"agent": None, "user_simulator": None, "judge": None},
+        n_judge_errors=1,
+        n_judge_retries=1,
+        n_judge_calls=2,
+    )
+    assert end["n_scored"] == 0
+    assert end["n_not_evaluated"] == 0
+    assert end["n_infra_error"] == 1
+    assert end["n_judge_errors"] == 1
+    assert end["n_judge_retries"] == 1
+    assert end["n_judge_calls"] == 2
+    assert end["aborted"] is False
+
+
+def test_append_partial_writes_jsonl_with_run_id(rt, tmp_path):
+    path = tmp_path / "trace.partial.jsonl"
+    with path.open("w", encoding="utf-8") as fh:
+        rt._append_partial(fh, [{"record_kind": "run_meta"}, {"record_kind": "message"}], "rid-1")
+
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [line["record_kind"] for line in lines] == ["run_meta", "message"]
+    assert all(line["run_id"] == "rid-1" for line in lines)
+
+
+def test_interrupt_persists_aborted_trace(rt, monkeypatch, tmp_path):
+    """Reviewer ceb6941：异常/中止时 finally 也要 seal 出 aborted trace，不留半截。"""
+    from types import SimpleNamespace
+
+    out = tmp_path / "out"
+    frozen_path = out / "frozen.json"
+    calls = {"n": 0}
+
+    def fake_build_frozen(**kwargs):
+        frozen_path.parent.mkdir(parents=True, exist_ok=True)
+        frozen_path.write_text(
+            json.dumps({"frozen": {"run": {"exp_id": "x"}}, "frozen_sha256": "f"}), encoding="utf-8"
+        )
+        return {"run": {"exp_id": "x"}}
+
+    def fake_run_simulation(orchestrator):
+        calls["n"] += 1
+        if calls["n"] >= 2:
+            raise KeyboardInterrupt("signal 15")
+        return SimpleNamespace(messages=[], reward_info=None, termination_reason="user_stop")
+
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    monkeypatch.setattr(rt, "_check_subset", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "load_pricing", lambda: {"version": "x", "models": {}})
+    monkeypatch.setattr(judge_mod, "apply_judge_override", lambda *a, **k: {})
+    monkeypatch.setattr(judge_mod, "require_judge_override", lambda: None)
+    monkeypatch.setattr(judge_mod, "judge_calls", lambda: [])
+    monkeypatch.setattr(rt, "enforce_pricing_coverage", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "build_frozen", fake_build_frozen)
+    monkeypatch.setattr(
+        rt,
+        "make_run_meta",
+        lambda **k: {
+            "record_kind": "run_meta",
+            "schema_version": "m0-4/1",
+            "run_id": k["run_id"],
+            "exp_id": "abort-test",
+            "group": "g",
+            "mode": "experiment",
+            "data_source": "upstream",
+            "created_at": "2026-11-26T00:00:00Z",
+            "upstream_commit": "x",
+            "upstream_version": "x",
+            "task_split": "retail_50",
+            "task_ids": ["6", "46"],
+            "seed": 20261124,
+            "num_trials": 1,
+            "max_steps": 200,
+            "trace_sha256": "",
+            "frozen_sha256": "f",
+        },
+    )
+    import tau2.runner.build as tau2_build
+
+    monkeypatch.setattr(
+        tau2_build, "build_text_orchestrator", lambda *a, **k: SimpleNamespace(environment=None)
+    )
+    import tau2.runner.simulation as tau2_sim
+
+    monkeypatch.setattr(tau2_sim, "run_simulation", fake_run_simulation)
+    monkeypatch.setattr(rt, "message_records", lambda *a, **k: [])
+    monkeypatch.setattr(rt, "assertion_records", lambda *a, **k: ([], []))
+    monkeypatch.setattr(rt, "reward_record", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "_termination_value", lambda run: "user_stop")
+    monkeypatch.setattr(trace_mod, "validate_trace", lambda *a, **k: {"n_records": 3, "run_id": "r", "trace_sha256": "t"})
+
+    code = rt.main(
+        [
+            "--exp-id",
+            "abort-test",
+            "--group",
+            "g",
+            "--task-ids",
+            "6",
+            "46",
+            "--allow-partial",
+            "--output",
+            str(out),
+        ]
+    )
+
+    assert code == 4
+    lines = [
+        json.loads(line)
+        for line in (out / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert lines[-1]["record_kind"] == "run_end"
+    assert lines[-1]["aborted"] is True
+    assert "signal 15" in lines[-1]["abort_reason"]
+    assert (out / "ABORTED.txt").exists()
+    assert not (out / "trace.partial.jsonl").exists()

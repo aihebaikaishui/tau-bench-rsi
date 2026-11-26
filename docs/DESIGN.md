@@ -674,3 +674,11 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 **前置条件**：`compute_metrics` 的输入必须已过 `retail_lab.trace.validate_trace()`（V1–V14）；它只统计、不重复校验结构。P95 的代码路径保留但 `n≥100` 才启用（当前 smoke 样本 n=1–5，一律只报 p50/p90，M2 前补足）。
 
 **已知限制**：trace 里没有 `SimulationRun.duration`，wall 用消息时间差近似（不含 judge 时间，故比标定脚本报的 43.3s/56.9s 略小的差异属于口径差异）；`agent` 的写操作工具在 `rejected` 时同样计入 `tool_calls`（拒绝是模型行为的一部分，不是执行失败）。
+
+## 8. judge 鲁棒性与 trace 持久化（M1-10 熔断修复，ADR-0019）
+
+- judge hook：只对「`json.loads` 解析失败」的 judge 响应重试 1 次，`kwargs` 不变；两次调用都进 `judge_call`，带 `attempt` / `judge_retry` / `retry_reason` / `json_valid` / `response_sha256`。第二次仍非法时原样返回，由上游抛 `JSONDecodeError`，不生成 verdict。
+- `run_trace`：捕获该异常，单 cell 记 `infrastructure_error`（`termination_reason=judge_json_invalid`，message 含 `judge JSON`），不计 `n_scored`，run 继续；`run_end` 另记 `n_judge_errors/n_judge_retries/n_judge_calls`。
+- 持久化：每条 simulation 完成即写 `trace.partial.jsonl`（flush+fsync）；`SIGTERM/SIGINT` 转 `KeyboardInterrupt`，`finally` 写 `aborted=true` 的 `run_end`、seal 后落 `trace.jsonl` 与 frozen，写 `ABORTED.txt`，退出码 4。aborted trace 不做 V11 严格校验。
+- frozen：judge block 增 `retry_policy{max_retries,retry_on,patch_sha256,is_upstream_default=false}`；judge 重试率 >5% 写 `RETRY_RATE_EXCEEDED.txt` 并停跑复审。
+- 单测：`tests/test_judge.py::test_generate_hook_retries_invalid_json_once`、`tests/test_run_trace.py::test_interrupt_persists_aborted_trace` 等；全量 `pytest` 172 passed。
