@@ -1979,3 +1979,35 @@ M1-9 的 3 个 MINOR：
 ### MINOR-1（建议，不挡 DONE）
 
 `prompt_sha256` / `max_tokens` 是直接写进 `nine_dim_results_v2.json` 的，`experiments/m1-8/nine_dim.py` 里没有任何 sha256 代码（`grep -n sha256 experiments/m1-8/*.py` 无输出）。所以下一次重跑会用脚本重新覆盖产物、把这两个字段弄丢；而且 sha 目前只能靠外部重算验证。建议在 `main()` 写记录时加两行：`prompt_sha256=hashlib.sha256(json.dumps({"system":s,"user":u},ensure_ascii=False,separators=(",",":")).encode()).hexdigest()`、`max_tokens=JUDGE_MAX_TOKENS`，保证脚本自产、可复算。M1-4 引用这段时以本次已核的值为准。
+
+## 复核 25（M1-4 报告 `reports/baseline.md` 预审，2026-11-26）
+
+结论：**0 BLOCKER / 1 MAJOR / 5 MINOR**。主指标的分子分母、CI、成本主体和 Test 隔离都独立复算成立；MAJOR 在 §4 失败分类的一条归因，属文档结论错误，改完即可进 M1-5。
+
+### 独立核过
+
+- 原生指标：`experiments/m1-k3-A-002/trace.jsonl` 150 条 reward，120 通过；DB 122/150；NL 144/150（48 calls/81 assertions/16 tasks，75 met）；3/3 任务 28 个；0/3 只有 task 105；tool calls 1100、以 `Error:` 开头的 tool 消息 16 条（1.45%）。与 §2 和 §0 一致。
+- 复算脚本：`.venv/bin/python experiments/m1-k3-A-002/recompute_metrics.py` 跑通，`checks_vs_metrics_json` 5 项全 true；latency lower 次序统计量 44.9016/61.0951/66.3834，与 `metrics_evaluator.json` 一致；linear 45.0565/61.2193/66.9462 只作对照。§2/§7 口径自洽。
+- Test 隔离：46 条 rollouts 的任务 id 全部落在 `data/splits/retail50/dev.json`（30）+`regression.json`（16），与 `test.json`（50）交集为空；九维只读这 46 条，§1/§7 的「不跑 Test 九维」成立。
+- 九维分布：`nine_dim_results_v2.json` 现为 27/14/5，`native_by_class` 与 §3 表一致；`Improvable` 中 native=1 的 8 条正是 31/37/54/55/67/69/94/106；Bad 5 条 20/27/43/92/93 全部含 D1 FAIL；S0 原始命中 20/55/93，55 的 `manual_review` 保留了 `original_gate_flags` 与 `judge_case_class=Bad`。
+- task 55 撤销：证据与复核 23 一致（m12 balance 73.0、m39/m42 refund、m49 退货措辞、D4 无 PII），改判 Imp、D4→PASS，D2 S1 保留，逻辑自洽。
+- task 108：gold 只有一条 `return_delivered_order_items`（`upstream/tau2-bench/data/tau2/domains/retail/tasks.json` id=108），而对话里用户在最后明确「I'll think about it and call back if I want to move forward」，Agent 未执行退货是正确的，原生 0 由金标/User Sim 造成，O4/O5 成立。
+- 成本：`recompute_costs` 复算 cal-pilot $0.3851127、reg $1.2608161、dev2 $1.8403806，合计 3.4863094，+0.46 估算 = 3.9463；A-002 $10.3895075（agent 8.6779545/user 1.4602932/judge 0.2512598）与 §6 一致。
+- 失败样本数：46 条里 reward<1 的正好 13 条（20/27/35/41/43/46/72/91/92/93/108/109/111），与 §4 的 10+2+1 数量自洽。
+- 工程项：`nine_dim.py` 现由 `main()` 自产 `prompt_sha256`/`max_tokens`（`prompt_sha256(system,user)`，`sort_keys=True`），我按同式重算 46/46 一致；M1-10 frozen 的 `approved_at` 瑕疵已在 §6 末说明「不可作为批准时序证据」，未改 frozen。
+
+### MAJOR-1：task 72 不是「3 条 action 全 match 的 DB-only 差异」
+
+§4 表把 72 写成「未定位（DB-only 差异）：3 条 action 全 match 但 DB 不同，暂记环境/金标待查」。回到 trace 不成立：
+
+- 该任务 gold 只有 **2 条** action（`modify_pending_order_address`、`modify_pending_order_items`，后者 `payment_method_id=paypal_7729105`），不是 3 条。
+- Agent 实际执行了**多一步写操作**：`modify_pending_order_payment(order=#W5270061, paypal_7729105)`，然后才 `modify_pending_order_items(...)`。final DB 的 `payment_history` 因此多出一笔 626.94 的 paypal 支付 + 626.94 的 gift_card 退款；gold 只期望 items 调用产生的 10.84 差价。差异由这次额外写动作直接解释，不是「DB-only、action 全 match」。
+- 定性上用户确实说过「I'd like to use PayPal instead of the gift card for this one」，所以可争「Agent 多执行一步」还是「金标未含该口径」，但无论哪种都不是「未定位」；报告至少要写「多一次 modify_pending_order_payment，final DB 多一笔 626.94」，并把它从「环境/金标待查」里移出（建议归 Agent 执行错误，或单列「口径歧义待定」，两者都不该计入外部归因）。
+
+### MINOR
+
+1. 成本合计与其自身行项差 $0.0037：§6 行项 3.9463 加总为 $20.8704，但「已知合计」写 $20.8740（沿用了 Dashboard 的 3.95 取整）。建议统一用行项精确值，或把 rollout 行写成 3.95 并注明取整；M1-8+M1-9 同理（精确 $10.3252，报告/Dashboard 写 $10.3289）。
+2. D4 计数不一致：§3 写「D4 42/4」（55 改 PASS 后正确），`docs/EXPERIMENTS.md` §16.1 的分维行仍是「D4 41/5」，需同步。
+3. task 111 的归因：§3 只写 O4（金标遗漏），但 User Sim 说的「both orders should go to the NYC address」超出任务设定（任务只要求改笔记本订单地址），§4 写 O4/O5 更准确；建议 §3 与 §4 统一。
+4. Latency 冻结「lower 次序统计量」是事后选定的 estimator（此前文档写线性插值），换成 lower 后 P50/P90/P95 各降 0.1–0.6s。口径本身可复算，但报告没给选它的理由；建议一句说明（例如与 `metrics_evaluator.json`、`scripts/metrics.py` 的既有口径对齐），避免读成「为让数字好看而后选」。
+5. `manual_review`（55/108/111）只以手写字段存在 JSON 里，`nine_dim.py` 没有应用 override 的代码路径；下一次重跑会重新生成 27/13/6 并丢掉这三次复核。建议把复核决定单独落 `manual_review.json`（带原 verdict 与理由），或给脚本加 `--manual-review` 参数，保证「重跑也能复现 27/14/5」。
