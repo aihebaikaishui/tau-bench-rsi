@@ -2065,3 +2065,33 @@ M1-9 的 3 个 MINOR：
 
 1. **a1 的 $0.3977956 不能由 `recompute_costs --exp-id m1-smoke-a1` 直接复现**：a1 的 frozen 价目是 `2026-11-24.1`（只有 GLM-5），`recompute` 会拒绝；用该快照放行后得到的是代理价 **$0.5323374**（与 `prices_reconciliation.json` 的 proxy 一致）。$0.3977956 是缓存感知的 K3 重算，公式写在 `docs/EXPERIMENTS.md:685`，但命令不可直接跑。建议在最终台账行注明「见 `experiments/m1-smoke-a1/prices_reconciliation.json`」并附重算式，保证「任何数字可由命令复算」。
 2. **REPORT_STATE 仍是 Stage 3 快照**（`git_commit=c37f4b0`、14/21、M1-4 DRAFT、M1-8/9/10 DEVELOPING）。按所有权约定它只在「汇报成功后」更新，交付时同步即可；但 M1-5 DONE 前必须落到 19/21（M1-5 DONE、M1-3 历史 BLOCKED、M0-2 后置），否则第 8 项不算收口。
+
+## 复核 28（M1-5 最终判定：通过，2026-11-26）
+
+结论：**通过，0 BLOCKER / 0 MAJOR / 1 MINOR**。复核 27 的两条 MAJOR 已由 `db1501f`（Evaluator）与 `8b5cbb0`/`2893333`（PM）关闭，M1-5 可 DONE。全程零付费、未重跑任何实验。
+
+### MAJOR 关闭核验
+
+- **MAJOR-1（$0.46 重复计入）已关。** `experiments/m1-5/cost_reconciliation.json`：`known_total_corrected=21.6362728`、`total_with_estimates=[23.6362728, 24.3362728]`、`remaining_to_cap=[35.6637272, 36.3637272]`；`reports/m1-cost-reconciliation.md:7/29`、`reports/baseline.md:12/91`、`docs/EXPERIMENTS.md:949` 均为 **$23.64–24.34 / $60、余量 $35.66–36.36**，并写明 $0.46 已含在 rollout `3.9463094`。全库 grep `24.10|24.80|35.20|35.90` 除本文件历史记录外无残留。
+- **MAJOR-2（头版两套数）已关。** `reports/baseline.md` 已写成「旧台账 $20.8704 → 补计 $0.7659 → 已知应计 $21.6363 → 含 A-001 估 $23.64–24.34」，§6 保留旧台账行作审计对照并指向 `reports/m1-cost-reconciliation.md`；`docs/DASHBOARD.md:3/21/63`、`docs/TASKS.md:4/121/133`（§4.1.1 第 5 项）已是同一组数；`docs/PROGRESS.md:616/622/623` 记录同口径。复核 26 的 MINOR②（REPORT_STATE 旧快照）按约定留待 Chief 在 M1-5 关闭后落盘 19/21。
+
+### 剩余 MINOR（不阻塞 PASS）
+
+1. `docs/RISKS.md:8` R4 仍写「M1-8 total $9.2187、M1-8+M1-9 **$10.3289**」，是 3.95 取整口径；精确值应为 **$9.2150 / $10.3252**（差 $0.0037）。属活跃风险台账，应在关闭 M1-5 的同一提交里改成精确值（或加一句取整说明），否则与 Dashboard/TASKS/报告不一致。这条是 Chief 在 `m01329` 里问的那处：**算残留，要改**。
+2. `docs/PROGRESS.md:594` 是 2026-11-26 Stage 4 的历史日志条目，保留旧值 $20.8740/$10.3289 可接受（日志性质），但建议补一句「后由最终对账修正为 $21.6363/$10.3252」，避免被当成当前口径。
+
+### M1-5 九项最终状态
+
+| # | 项 | 结论 |
+|---|---|---|
+| 1 | 交付物 | ✅ 报告、A-002 frozen/trace、九维 v2、M1-9 recheck、成本对账与 JSON |
+| 2 | 原生指标 | ✅ TSR 80.00%、pass³ 56.00%，bootstrap CI 逐位复现 |
+| 3 | 九维分账 | ✅ 27/14/5，逐维重数与 §3 一致，13 条失败可追溯 |
+| 4 | Judge 敏感性 | ✅ 48/81、1 翻转、p=1.0，未写「一致/等价」 |
+| 5 | 成本对账 | ✅ known $21.6363、总 $23.64–24.34，余量充足，无未批付费 |
+| 6 | 数据隔离 | ✅ 九维 46 条 ∩Test=∅、∩Holdout=∅ |
+| 7 | 可复算/冻结 | ✅ frozen `588e157e…`、trace `85c7b4a4…`、50 id 与 split 同序 |
+| 8 | 文档收口 | ✅（R4 一处 MINOR 待关闭提交同步） |
+| 9 | 停止条件 | ✅ 未触发 |
+
+签收意见：M1-5 **通过**；Chief 可在 M1-5 置 DONE、PM 同步 19/21 后向用户交付 M1。交付前须完成：① R4 改精确值；② `REPORT_STATE.json` 落 19/21、M1 10/11、M1-3 历史 BLOCKED、M0-2 NO-GO；③ A-002 trace 按已定方案标注「本地产物、231,970,032 字节、sha256 `0c646b28…45fe`、禁删」。
