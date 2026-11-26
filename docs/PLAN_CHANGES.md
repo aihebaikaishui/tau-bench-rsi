@@ -307,3 +307,4 @@
 - 口径：Test 只报原生指标；九维 184 次 = B1–B4 各 46；Holdout 禁用；B0 10 条不作等价证明；LOO 限 2 模块且只生成假设。
 - 影响：`docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/M2_CHARTER.md`、`docs/REPORT_STATE.json`（Chief）；不改 `docs/DEVELOPMENT_PLAN_V2.md` 原件。
 - 状态：**APPROVED（用户，2026-11-26）**；M2 执行中，批准前未跑任何付费。
+- 追加（2026-11-27）：用户拍板 **ADR-0020 方案 A**（DSH 拥有 loop、MCP 暴露 τ² 零售工具），M2-0 置 DONE；M2-2 B0 冒烟由 **Dev 改派 Evaluator**（Dev 无 `KARE_GATEWAY_KEY`），10 条 `0/2/3/4/5/7/24/31/44/57`、上限 $1.0；M2-3 标定通过前不放 M2-4 全量。

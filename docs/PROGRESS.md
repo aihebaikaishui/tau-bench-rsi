@@ -649,3 +649,9 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 用户 2026-11-27 要求把「DSH 可方便使用」写成 **M3 硬验收**：核心逻辑不依赖 τ² 类型、两侧只留薄适配层、`policy_guard` 单模块 bridge spike 负向测试。已入 `docs/TASKS.md` §6「M3 模块可移植性」（`b16b29d`），DESIGN §9.1 由 Dev 补（`bf4c12f`）。
 - 按 Chief 要求，M2-4 验收追加「报告写清每模块可移植性边界（纯规则 vs 依赖 τ² 类型）」，供 M3 定 bridge 顺序。
 - 看板同步：M2-1 DONE、M2-0 REVIEW、M2 至今 $0；下一步 ADR-0020 拍板 → M2-2（≤$1）→ M2-3（≤$1.5）。
+
+## 2026-11-27 ADR-0020 方案 A 拍板；M2-2 改派 Evaluator（PM）
+
+- 用户 2026-11-27 拍板 **ADR-0020 方案 A**：DSH 拥有完整 loop，通过 MCP 把 τ² 零售环境暴露为工具，DB 只在一边执行；M2-0 置 **DONE**，C/D 留 M3 bridge spike。理由：顺着两边原生设计走，双写/重复执行风险最低；方案 B 需改 DSH 循环、上游不支持，暂列待验证。
+- M2-2 B0 冒烟原负责人 Dev 环境无 `KARE_GATEWAY_KEY`，按 Chief 改派 **Evaluator**（Export `DSH_SECRET_KARE_GATEWAY_KEY`）；10 条 `0/2/3/4/5/7/24/31/44/57`、预估 ≈$0.74、上限 $1.0；前 5 条 DB hash 或 1e-6 比对，后 5 条只验链路。M2-2 置 DEVELOPING。
+- 同步 `docs/TASKS.md` §4.3、`docs/DASHBOARD.md`、`docs/PLAN_CHANGES.md` PC-021 追加；本次零付费。
