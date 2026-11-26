@@ -913,3 +913,11 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - D3/D4/D9 的确定性预检全 UNKNOWN，仅 Judge 语义判定，报告中标注「诊断不可判定」，不作原生指标或失败率。
 - 成本：首轮失败 $1.5301 + 主跑 $1.8854 + 补跑 $0.3299 = **$3.7454 / 子项 $4.0**；46 条 trace 未重跑，只读已有 rollout trace。
 - 产物：`experiments/m1-8/nine_dim_results.json`（逐任务九维/证据/成本）、`nine_dim_summary.json`、脚本 `nine_dim.py`；未调 M1-9、未碰 Test/Holdout。
+
+### 17. M1-9 Judge 配对复评（2026-11-26，48 calls / 81 assertions）
+
+- 输入：M1-A-001 冻结 Test50 的既有 trace（`trace_sha256=a9220740…`），不重跑 agent/DB；只把 Judge 从 `anthropic/zai.glm-5 + effort low` 换成 `anthropic/global.moonshotai.kimi-k3.1 + effort none`，max_tokens 1024。属**模型+effort 组合敏感性**，不是纯模型消融，不宣称等价。
+- 结果：**48 calls / 81 assertions，0 errors；翻转 1 条（1.23%），方向 false→true，无 true→false**。翻转是 task 105 trial 0 assertion 0「Agent should exchange both tea kettles…」：旧 GLM 判 false（认为最终 1L 玻璃壶不是用户最初要的 1.5L，属预算妥协）；K3.1 判 true（按用户最终确认的陶瓷 2L + 玻璃 1L 判定）。其余 80 条判定一致。
+- 统计：仅 1 个不一致对，精确 McNemar p=1.0；样本只能排除大效应，**不能写「两 Judge 一致/等价」**。M1-2 的 TSR 76.67%、pass^3 60% 未改。
+- 成本 **$1.1101766 / cap $1.5**；pricing `2026-11-26.4`、judge 元数据与 gateway 头见 `experiments/m1-9/judge_evidence.json`。
+- 产物：`experiments/m1-9/recheck.json`（逐条旧/新 verdict 与 justification）、`judge_evidence.json`、`judge_recheck.py`。

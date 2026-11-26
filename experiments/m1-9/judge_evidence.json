@@ -1,0 +1,36 @@
+{
+ "purpose": "M1-9 judge recheck metadata (GLM-5+low -> K3.1+none)",
+ "generated_at": "2026-11-26T07:42:59.122413+00:00",
+ "judge": {
+  "model": "anthropic/global.moonshotai.kimi-k3.1",
+  "args": {
+   "api_base": "http://127.0.0.1:8787",
+   "reasoning_effort": "none",
+   "max_tokens": 1024
+  },
+  "provider": "anthropic",
+  "revision": "unknown",
+  "is_upstream_default": false,
+  "upstream_original": {
+   "model": "gpt-5.4-mini-2026-03-17",
+   "args": {
+    "reasoning_effort": "low"
+   }
+  },
+  "api_key_source": "env:KARE_GATEWAY_KEY",
+  "code_commit": "e94bebc64883a73d388e2e78f07b04fe0af86e56"
+ },
+ "pricing": {
+  "version": "2026-11-26.4",
+  "model": "global.moonshotai.kimi-k3.1",
+  "file_sha256": "144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f"
+ },
+ "run_scope": {
+  "source_trace": "experiments/m1-A-001/trace.jsonl",
+  "trace_sha256": "a9220740e9ac8e0d42c2d3c98c3aa8109083fdfdda97dbd4f3887b6e918a8381",
+  "label": "模型+effort 组合敏感性，非模型消融，不宣称等价",
+  "test_use": "冻结 Test50 输入仅用于 Judge 敏感性复评，不用于九维标定/调参"
+ },
+ "cap_usd": 1.5,
+ "note": "不修改 experiments/m1-A-001/frozen.json"
+}
