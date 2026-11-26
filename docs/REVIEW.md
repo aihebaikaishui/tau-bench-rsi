@@ -1658,3 +1658,42 @@ BLOCKER 修法核过：`trace.py:1005-1048` 的 `check_v16` 只在 `evaluation.n
 ### 结论
 
 BLOCKER 与 3 个 MAJOR 均已实质修复并有真实数据证据；旧 trace 仍可读、哈希与引用链自洽、测试独立复跑 166 passed。**0 BLOCKER / 0 MAJOR**，M1-7 可置 DONE（由 PM 按流程更新 TASKS/DASHBOARD）；4 个 MINOR 与 P0 #3/#5–#8/#11/#12 记入 M1-8 排期，不阻塞本任务。
+
+## M1-10 预检（首版命令，2026-11-26）— 不通过（1 BLOCKER）
+
+- **BLOCKER**：Dev 首版命令缺 `--task-ids`。`scripts/run_trace.py:1367` 该参数为必填，实测 `SystemExit 2`：`error: the following arguments are required: --task-ids`。
+- 其余 4 项预检通过：`experiments/m1-k3-A-001/` 不存在；`retail_50` 50 个 id 与 `data/splits/retail50/test.json` 逐 id 相同（FROZEN、role=final evaluation），upstream `task_subsets/retail_50.json` sha 与 manifest 一致；pricing `2026-11-26.4` / fx `2026-11-24.1`（7.25），$42×7.25=304.5；无 `--workers/--resume`，`trace.jsonl` 已存在才拒绝（`:1481`）。
+- 附带纠正：`--max-errors` 是单条 simulation 的工具错误上限（上游 `orchestrator.py:768` TOO_MANY_ERRORS），不是 run 级 infra 熔断，`<=0` 被 `batch.py:875` 拒绝；保持默认 10 与 M1-2 一致，infra 由 `n_infra_error` 记。
+
+## M1-10 复核 16（修正后命令，2026-11-26）— 通过（0 BLOCKER / 0 MAJOR / 0 MINOR）
+
+Dev 补 `TASK_IDS=$(python -c "...retail_50.json...['task_ids']")` + `--task-ids $TASK_IDS` 后，我按原命令逐项复核：
+
+| 项 | 证据 |
+|---|---|
+| 参数可解析 | `scripts/run_trace.py --help` 列出全部使用到的 flag：`--exp-id/--group/--mode/--task-ids/--subset/--num-trials/--max-steps/--seed/--agent/--llm-agent/--llm-user/--agent-reasoning-effort/--agent-max-tokens/--user-max-tokens/--judge-max-tokens/--api-base/--budget-cap-cny/--budget-approved-by/--budget-approved-at/--budget-scope`；Dev 自报 `PARSE OK ids 50 unique 50 trials 3 cells 150 cap 304.5` |
+| 分母 | `retail_50` = Test 50 条（n=50、3 trials → 150 cells），`--num-trials 3`，无 `--allow-partial` |
+| 成本上限 | `$42×7.25=304.5` CNY；`--budget-approved-by user`、`--budget-approved-at 2026-11-26T08:50:00+08:00`，落在 Stage 3 $60 与 M1-10 ≤$42 内 |
+| 隔离 | `m1-k3-A-001` 目录不存在；task_ids 顺序与 test.json 一致；无 workers/resume，串行 150 cells |
+| 模型 | agent `openai/global.moonshotai.kimi-k3`、user/judge 保持 `anthropic/zai.glm-5`，与 M1-2/M1-6 口径一致 |
+
+**结论：放行**（Evaluator 可用现有 key 启动 M1-10）。抽查要求：跑完交 150/150 scored、`n_infra_error=0`、frozen 的 pricing/split/commit、三段计价总额与 `cached+write≤input`。
+
+## M1-8 九维协议复核（`2d17d86`，2026-11-26）— 不通过（0 BLOCKER / 2 MAJOR / 3 MINOR）
+
+独立核过：46 = Dev 30 + Regression 16、与 Test/Holdout 互斥；按 gold actions 机械分类独立复算为 **action 30 / mixed 13 / info 3**，info 全部在 Dev（24/57/67），与 `docs/EXPERIMENTS.md:735` 一致（需把 `modify_user_address` 计入写操作）；预算分项 9.0+3.5+0.9+1.5+1.1=16.0；M1-9 的 48 calls / 81 assertions 可在 `docs/EXPERIMENTS.md:544,551` 追溯；`global.moonshotai.kimi-k3.1` 已在 `configs/pricing.yaml:80`（$4/$20、cache $0.20）。**5 条 smoke 的成本标定可先跑（只花 rollout 子项、不涉 judge/标注）**，但下列两项须在 judge 批量与人工标注前修正。
+
+### MAJOR
+
+1. **标定 5 条与 46 条 rollout 的关系未定义**：§6 写 smoke 用 task 0/2/3/4/5，§9 写"先跑 5 个 Dev 任务标定"但未写 id、未写是否计入 46 条。若标定单独跑再跑 46 条，会重复付约 $0.60，且 46 条口径掺入重复 run。要求明确：这 5 条就是 46 条中的 5 条，同 run 复用、不重跑，并在协议写明。
+2. **双人标注的两位标注人未指定，且仲裁人可能同时是标注人**：§7 写"双人标注 20%（32 单元）…分歧由我仲裁"，Evaluator 若参与标注，κ 的独立性不成立。要求指定两名非仲裁标注人（如 Dev + PM），Evaluator 只仲裁；或明确两名外部标注者。
+
+### MINOR
+
+1. **$5.5 的算术与"留 60% 余量"不符**：46×$0.091=$4.19，×1.6=$6.70；$5.5 只相当于 +31%。子上限 $9.0 仍覆盖，但预估依据要改对。
+2. **K3.1 judge 从未在本网关跑过**（M1-6 judge 仍是 GLM-5）：首次调用须落 usage/model/wire 并核对 pricing 命中；404/字段不符立即停并报。
+3. **M1-9 复用 Test50 的输入**（M1-A-001，split=retail_50）：goal 已列 M1-9，但报告与 frozen 必须注明"仅 Judge 模型+effort 敏感性，Test 原生指标不变、不得反向用于调 judge/agent"，避免与"Test 只报原生指标"口径冲突。
+
+### 结论
+
+M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标注暂不放行**，待 MAJOR-1/2 写入协议后复审。M1-9 证据待跑完后核。
