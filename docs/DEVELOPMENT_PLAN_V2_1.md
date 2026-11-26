@@ -90,10 +90,12 @@
 
 | 角色 | 模型 | effort | max_tokens | 入口 | 现状 |
 |---|---|---|---|---|---|
-| User Simulator | `zai.glm-5` | none | 1024 | `/v1/messages` | M1 已用 |
+| User Simulator | `anthropic/zai.glm-5` | none | 1024 | `/v1/messages` | M1 已用 |
 | Agent | `openai/global.moonshotai.kimi-k3` | none | 4096 | A1 路由 | M1 已用 |
-| 评测 Judge（目标） | `openai/global.moonshotai.kimi-k3.1` | none | 2048 | A1 路由 | M1-9 与九维已用 |
-| 原生评分 Judge（A-002 实际） | `zai.glm-5` | — | 1024 | `/v1/messages` | 见 §3.3 |
+| 原生评分 Judge（A-002 / M2 沿用） | `anthropic/zai.glm-5` | — | 1024 | `/v1/messages` | M1-10 实际；B1–B4 不得更换 |
+| 九维诊断 Judge（M2 协议） | `openai/global.moonshotai.kimi-k3.1` | none | 3072 | A1 路由 | EXPERIMENTS.md §6；$8.6 需按 3072 在 M2-3 复核 |
+| 九维 Judge（M1-8 实际） | `openai/global.moonshotai.kimi-k3.1` | none | 1024（前 39）/2048（后 7） | A1 路由 | 两段设置，不可当同一口径合并 |
+| Judge 复评（M1-9 实际） | `openai/global.moonshotai.kimi-k3.1` | none | 1024 | A1 路由 | 48 calls / 81 assertions |
 
 ### 3.3 已执行口径与偏离说明（**请拍板**）
 
@@ -327,22 +329,22 @@ B0 判据（10 条，与 charter §2 一致）：前 5 条 cal-pilot `0/2/3/4/5`
 
 | 任务 | 内容 | 负责人 | 验收要点 |
 |---|---|---|---|
-| M2-0 | M0-2（DSH 工具执行归属）go/no-go 决策 | 用户（Chief 组织） | 书面结论；$0 或 ≤¥20；或经同意重定到 M3 前并记 PLAN_CHANGES |
+| M2-0 | M0-2（DSH 工具执行归属）go/no-go 决策 | 组织：Chief/PM；决策：用户 | 书面结论；$0 或 ≤¥20；或经同意重定到 M3 前并记 PLAN_CHANGES |
 | M2-1 | 7 模块与配置骨架；逐模块 Bad Case 依据；trace 含模块/来源/self-check | Dev | 单测；每模块有 Dev/Reg 任务 ID；`register_all()` 覆盖 enhanced；TASKS §4.2 #8 已修；不读 Test/Holdout |
-| M2-2 | B0 冒烟/回归：cal-pilot 5 + Dev 5，各 1 trial | Dev | 10/10 无 infra；前 5 DB 1e-6 全等 + NL 解释；后 5 只验链路；≤$1.0；复核签字 |
+| M2-2 | B0 冒烟/回归：cal-pilot 5 + Dev 5，各 1 trial | Dev | 10/10 无 infra；前 5 DB 1e-6 全等 + NL 解释；后 5 只验链路；≤$1.0；Evaluator 复核签字 |
 | M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务、task 3 上界） | Evaluator | 实测 × 计划量 ≤ 分项上限；超预估 20% 重报；未批不得全量 |
 | M2-4 | B1–B4 全量（各 50×3）、配置冻结与出账 | Evaluator | 每组 150/150、0 infra/judge error；frozen 完整；触顶即停 |
 | M2-5 | 九维诊断：B1–B4 各 46 条（Dev 30 + Reg 16），共 184 次新调用 | Evaluator | 184/184；A 复用 M1、B0 不做；与 Test 交集 0；不做 Test 九维 |
 | M2-6 | 统计与报告 + LOO ≤2 模块（Dev 30×1） | Evaluator | 效应量/配对 Bootstrap/Wilson CI/pass^k/per-success；LOO 只作归因 |
 | M2-7 | 独立复核 | Reviewer | 0 BLOCKER；数字可复算；隔离/冻结有证据 |
-| M2-8 | M2 验收 | 用户 | 用户确认后进 M3 |
+| M2-8 | M2 验收 | 验收：用户；组织：PM | 用户确认后进 M3 |
 
 ### 8.5 设计约束
 
 - 预注册 B4 vs A；B1/B2/B3 vs A 标「探索性」，不做显著性宣称；不写「X 模块贡献 Y」。
 - 方向性判据：效应量 + 任务级配对 Bootstrap CI 下界 > 0；不设 5pp 硬门槛（5pp 只是方向性研究目标）。
 - LOO 至多 2 个模块、只生成假设，不进报告结论。
-- 所有组同模型、同参数、同 judge、同数据；A 复用冻结 A-002；仅当 M2-3 离线重评证明 DB 差异≠0 才重跑 A（≈$10.39，单独批、不纳入 $80；或把上限提到 $90.4）。
+- 所有组同模型、同参数、同 judge、同数据；A 复用冻结 A-002；仅当 M2-3 离线重评证明 DB 差异≠0，或 A-002 的 frozen/环境漂移，才重跑 A（≈$10.39，单独批、不纳入 $80；或把上限提到 $90.4）。
 - 停止条件：任一子项触顶；scored 单元 infra=0（1% 仅作告警）；数据泄漏；冻结后配置漂移；B0 DB 不一致无法解释——任一触发即停并报。
 
 ### 8.6 统计口径
@@ -357,7 +359,7 @@ B0 判据（10 条，与 charter §2 一致）：前 5 条 cal-pilot `0/2/3/4/5`
 | 项 | 上限 |
 |---|---:|
 | B1–B4 全量（600 条） | $58.4 |
-| 九维诊断（184 次） | $8.6 |
+| 九维诊断（184 次，3072 口径） | $8.6（M2-3 标定复核） |
 | B0 冒烟 10 条 + 成本标定 5 条 | $1.5 |
 | judge 稳定性探针（1 组 16 任务，可选） | $1.4 |
 | LOO（≤2 模块 × Dev 30×1） | $6.0 |
@@ -500,6 +502,8 @@ Reviewer 0 BLOCKER + 成本对账 + 数据隔离检查 + 可复现命令，四�
 | 5 | judge 稳定性探针（$1.4） | 保留在 $80 内／砍掉 | **保留** | 这是判断 judge 是否漂移的唯一直观测；16 任务 1 组 |
 | 6 | A-002 重跑预批 | 现在预批 $10.39（上限提到 $90.4）／触发时再报 | **触发时再报** | 只有 M2-3 离线重评证明 DB 差异才需要；不占本次预算 |
 | 7 | 计划命名 | 记为 V2.1 合并版／升为 V3 | **V2.1** | 沿用既有版本序列，避免与历史文档冲突 |
+
+> 本表 7 项与 M2 草案的待批项是同一组；B0 判据、LOO 限 2 模块、九维 3072 口径随本计划一并确认。
 
 ### 15.2 已定事项（不再讨论）
 
