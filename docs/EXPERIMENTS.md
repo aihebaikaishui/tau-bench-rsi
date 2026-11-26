@@ -779,11 +779,12 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - 输出严格 JSON：每维 `verdict/score/severity/confidence/evidence_refs/reason`，加 `gate_flags[]`、`disposition`；rubric 文件 sha256 与 judge 参数写入产物。
 - 截断（`finish_reason=length`）→ 该任务全部维度 UNKNOWN 并计数；传输错误最多重试 1 次，语义拒答不重试。
 - 5 条 smoke 先跑（task 0/2/3/4/5），检查 JSON 合法率与平均成本；不合法率 >10% 停，改 rubric 后重报。
+- 每次 Judge 调用必须落 `usage`（in/out/cached）、实际 `model`、provider、`x-kare-wire-sha256`、`max_tokens`、`finish_reason` 与 `cost_usd`；缺任一项该调用不计入成本，报告标「成本不完整」并停。
 
 ### 7. 人工金标与一致性
 
 - 分层抽 20 个任务（10 个 native success + 10 个 fail；action/mixed/info 按 13/5/2 分配），9 维全标；D7 全 N/A → 160 个有效判定单元。
-- 双人标注 20%（32 单元）+ 全部 S0 + 全部「Judge 与预检冲突」；Cohen's κ 报总体与分维；分歧由我仲裁并留痕。
+- 两名**非仲裁**标注人：PM 与 Dev；Evaluator 只做仲裁、抽样与 κ 计算，不参与主标注。双人标注 20%（32 单元）+ 全部 S0 + 全部「Judge 与预检冲突」；Cohen's κ 报总体与分维；分歧由 Evaluator 仲裁并留痕。Reviewer 不参与标注，保留独立审核。
 - 每维报 n、PASS/FAIL 数与 Wilson CI；**正负样本均 ≥10 的维度**才报 Accuracy/P/R/F1，其余标「探索性，不足以估准确率」。
 - 金标文件 `experiments/m1-8/gold/labels.jsonl` 只存任务/维度/标签/证据，不写 Test。
 
@@ -800,20 +801,21 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 
 | 子项 | 预估 | 子上限 |
 |---|---:|---:|
-| 46 任务 rollout（K3 agent + GLM user） | $5.5（按 a4 实测 $0.091/任务，留 60% 余量） | **$9.0** |
+| 46 任务 rollout（K3 agent + GLM user） | $4.2（5 任务标定实测均值 $0.077/任务；留约 2.1× 余量到子上限） | **$9.0** |
 | 九维 Judge 46 次（K3.1，含 20% 重试） | $3.0 | **$3.5** |
 | Stage-1 归因（失败/Improvable 约 15 次） | $0.7 | **$0.9** |
 | M1-9 48 calls / 81 assertions（K3.1） | $1.1 | **$1.5** |
 | 预备金（需 Chief 书面同意才动） | — | **$1.1** |
 | **合计** | **$10.3** | **$16.0** |
 
-- 先跑 5 个 Dev 任务标定：子上限 $0.60；实测单任务 >$0.19 即暂停重报，不自动跑满 46。
+- 5 任务成本标定已完成：task 0/2/3/4/5 各 1 trial，实际合计 **$0.3851127**，均值 **$0.07702254**，最高 task 3 **$0.0957685**；均低于 $0.19 阈值。这 5 条就是 46 条中的同一批（不重跑、不重复付费），后续只跑剩余 41 条；合并分析时按 run_id 分开做 frozen，不混 frozen。
+- 标定使用 `m1-8-cal-pilot`，trace_sha256 `4b0097864a2044e4c13accbaa579222dff58c51ddc30d983a600699b0f1fc621`，160 records，5/5 reward=1.0。
 - 任何子项到 95% 即停；infra error >0、Judge 截断率 >5%、发现 Test/Holdout 进入标定集，均立即停并报。
 - 全部为估算，实际按 frozen 内嵌 pricing 三段计价；未跑部分标「未测」。
 
 ### 10. M1-9 Judge 配对复评
 
-复用 M1-A-001 的 48 calls / 81 assertions 的**输入**，只把 Judge 从 GLM-5+low 换成 K3.1+none；不重跑 agent/DB，不改 M1-2 的 76.67%/60.0%。报告：实际调用数、assertion 数、翻转数/率（分母 81）、Wilson CI、精确 McNemar（配对）、FP/FN 抽检（task 3 假阴性必查）、人工复核、实际成本。标签固定为「模型+effort 组合敏感性」，不得写「模型消融」或「等价」。子上限 $1.5。
+复用 M1-A-001 的 48 calls / 81 assertions 的**输入**，只把 Judge 从 GLM-5+low 换成 K3.1+none；不重跑 agent/DB，不改 M1-2 的 76.67%/60.0%。这些输入来自冻结 Test50，**仅用于 Judge 敏感性复评**，不用于九维标定、不用于调参、不产生新的 Test 九维结论。报告：实际调用数、assertion 数、翻转数/率（分母 81）、Wilson CI、精确 McNemar（配对）、FP/FN 抽检（task 3 假阴性必查）、人工复核、实际成本。标签固定为「模型+effort 组合敏感性」，不得写「模型消融」或「等价」。子上限 $1.5。
 
 ### 11. 已知限制（写进报告，不隐藏）
 
