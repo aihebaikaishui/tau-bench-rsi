@@ -287,5 +287,5 @@
 - 决定：M1-8 九维子项 cap 由 **$3.5 调至 $4.0**；追加批 **$0.40**，只补 7 条，不重跑 39 条；M1-8+M1-9 总上限仍 **$16**，M1-9 **$1.06 不动**。九维实际已花 **$3.7454**（首轮 1.5301 + 主跑 1.8854 + 补跑 0.3299），在 $4.0 内。
 - 口径：39 条用 `max_tokens=1024`；7 条改用 `max_tokens=2048` + “no preamble, no analysis, JSON only” system prompt。两套设置不同，必须在 `docs/EXPERIMENTS.md` 记录，报告中分栏/标注，**不得合并成同一口径**。
 - 影响：`docs/TASKS.md` M1-8、`docs/DASHBOARD.md`、`docs/RISKS.md` R4；`docs/EXPERIMENTS.md` 由 Evaluator 补记；不改 V2 原件。本变更不启动 M1-9；M1-9 后续已另行执行，预算 $1.1102/上限 $1.5。
-- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 46/46 已完成，Reviewer `34773ba` 判 1 BLOCKER/2 MAJOR/3 MINOR，待 severity 重算与复审；M1-9 已 DONE。
+- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 46/46 已完成，Evaluator `8b74620` 按 severity 重算 28/14/4，待 Reviewer 复审；M1-9 已 DONE。
 
