@@ -2,13 +2,14 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-26T19:36:00+08:00",
-    "kind": "M1 收口交付：Reviewer PASS（M1-5 0 BLOCKER/0 MAJOR/1 MINOR），19/21 DONE、M1 10/11",
-    "git_commit": "398d646",
-    "data_cutoff": "2026-11-26T21:35:00+08:00",
+    "delivered_at": "2026-11-26T21:40:00+08:00",
+    "kind": "M1 已验收（用户 2026-11-26）；M2 立项草案 DRAFT（≤$72）待 Reviewer/Evaluator 复核与用户批预算",
+    "git_commit": "68aeaba",
+    "data_cutoff": "2026-11-26T21:40:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
-      "M1": "V2.1 完成（待用户验收）"
+      "M1": "ACCEPTED（2026-11-26，用户）",
+      "M2": "DRAFT（≤$72 待批）"
     },
     "tasks": {
       "M0-1": "DONE",
@@ -42,7 +43,9 @@
       "draft": 0
     },
     "open_items": [
-      "M1 结果待用户验收：19/21、M1 10/11、known $21.6363、含 A-001 估 $23.64–24.34 / $60；接受后才启 M2，Q7 未启动",
+      "M1 已验收（用户 2026-11-26）：19/21、M1 10/11、known $21.6363、含 A-001 估 $23.64–24.34 / $60；M1 结果不变，仅状态改为 ACCEPTED（68aeaba）",
+      "M2 立项草案 docs/M2_CHARTER.md（DRAFT，68aeaba）：M2-1…M2-8；A 复用冻结 m1-k3-A-002、B0 5 任务等价性 smoke、B1–B4 各 50×3=600 条、九维 46×4 仅 Dev+Reg；预算建议 ≤$72（B1–B4 $58、九维 $7、标定 $1、judge 探针 $1.2、储备 $4.8），待 Reviewer/Evaluator 复核与用户批预算",
+      "预算冲突待决：M1 的 $60 盘已用 $21.6363（含估 $23.64–24.34），余量 $35.66–36.36；M2 草案 $72 属于新增预算，须用户单独批准，批前不跑任何付费调用",
       "M1-5 DONE：Reviewer b438c36 复核 28 = 0 BLOCKER/0 MAJOR/1 MINOR PASS；唯一 MINOR（R4 M1-8 total $9.2187→$9.2150）已由 aa3f001 关闭",
       "M1-10 新 K3 A 基线：run_id m1-k3-A-002（run commit 9569174），150/150 scored、0 infra；TSR 80.00%（120/150）[72.67,86.67]、pass³ 56.0%（28/50）[42,70]、分 trial 78/84/78；A-001 aborted 不计入",
       "A-002 trace 本地产物：experiments/m1-k3-A-002/trace.jsonl，231,970,032 字节、file sha256 0c646b28…45fe、内部 trace_sha256 85c7b4a4…c0c9ef3ac1d2b9、.gitignore:53 排除、frozen file sha256 60ddcec3…ab4bc5；无法低成本重生成，禁止删除",
@@ -53,6 +56,6 @@
       "旧 M1-A-001 冻结为 legacy-glm5（TSR 76.67%、pass³ 60.0%、$14.9218），禁止与新 K3 横比",
       "未测/未对账：κ/P/R/F1 未测；A-001 与被 kill 的 dev 首跑无 trace 只能估算；未拉云账单（usage×价目应计）；DSH 能力未验证"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准（M1-3 已于 2026-11-26 改标 WITHDRAWN，21 分母与 19/21 不变）；M1-5 关闭后 19/21 DONE、M1 10/11；Stage 5 完成，M1 goal 达成待用户验收；M2 未启动、Q7 未启动、未改 frozen。"
+    "notes": "任务状态以 docs/TASKS.md 为准（M1-3 WITHDRAWN，21 分母与 19/21 不变）；M1 已于 2026-11-26 由用户验收（ACCEPTED），M1-5 关闭后 19/21 DONE、M1 10/11；M2 仅立项草案 DRAFT（≤$72 待批），Q7 未启动、未改 frozen、未跑 M2 付费调用。"
   }
 }
