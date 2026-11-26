@@ -2205,3 +2205,44 @@ M1-9 的 3 个 MINOR：
 其余口径复核无回归：B0 对照（cal-pilot `0/2/3/4/5`，1 trial，K3/4096）与后 5 个 Dev 任务 `7/24/31/44/57` 全在 dev、与对照不重叠；预注册 B4 vs A、B1–B3 探索、LOO 规则、184/184 允许 1 次重试、Wilson/DB·NL/`error_trials`、frozen 字段、停止条件（scored infra=0）、预算 1.5+58.4+8.6+1.4+6.0+4.1=80.0、备选 74.0、新增 44.34、MDE 12.2/17.3/21.2/24.5pp，均与上轮复算一致。
 
 签收意见：M2 草案（v0.5）**可转用户报批**。报批时需一并确认 §9 的 7 项：预算 ≤$80（备选 ≤$74）、M2-0 时点、B0 判据、LOO 限 2 个模块、judge 稳定性探针、新增 $44.3、A 重跑是否把上限提到 $90.4。批前不授权任何付费调用。
+
+---
+
+## PLAN-V2.1 `docs/DEVELOPMENT_PLAN_V2_1.md`（2026-11-26）
+
+- 审核对象：`docs/DEVELOPMENT_PLAN_V2_1.md`（536 行，commit `a8bae77`，DRAFT，未生效）
+- 合并输入：`docs/DEVELOPMENT_PLAN_V2.md`、用户 2026-11-25 的 6976 字指令（sha256 `211f9b8d…`）、`docs/PLAN_CHANGES.md` PC-018/019/020、M1 实际产物、`docs/M2_CHARTER.md` v0.5（`d46af5f`）
+- 方法：先读 536 行计划与用户原始指令，再逐项对照 M2 charter v0.5、`docs/EXPERIMENTS.md`、`docs/TASKS.md`、`data/splits/retail50/*`、`experiments/m1-k3-A-002/frozen.json`（含文件 sha 与 `frozen_sha256`）、`experiments/m1-k3-A-002/trace.jsonl`、`src/retail_lab/trace_v2.py` 复核。**零付费、未改任何业务文件。**
+
+### 结论：**不通过 — 0 BLOCKER / 4 MAJOR / 7 MINOR**
+
+方向、结构与 M1 数字总体成立，合并本身有价值；但 §8 与已批 charter v0.5 出现实质性分叉（B0 对照、M2-3 标定丢失、九维组数），§4.4 Gate 与已实施协议相反，§5.1 改写用户给定的归因 ID。四者都必须在用户报批前修掉，否则这份计划一旦生效会出现「一份计划、两套规格」。
+
+### MAJOR
+
+1. **B0 对照写成 A（§8.3:313、§8.8:360），且自带矛盾与数据隔离风险。** `:313` 写「B0 判据：与 A 的 DB 状态、reward 完全一致（浮点 1e-6）」，`:360` 写「B0 与 A 等价」。但 A 是 `m1-k3-A-002`，跑的是 **Test 50**；B0 是 10 个 **Dev** 任务，任务集不同，无法逐条对照。已批 charter v0.5 §3 M2-2 的口径是：前 5 个任务用 `m1-8-cal-pilot` 的 `0/2/3/4/5`（同任务、同配置）比 DB 1e-6 全等，后 5 个 Dev 任务 `7/24/31/44/57` 只验链路，**不作等价性证明**。现文案既与 charter 冲突，又迫使 B0 去碰 Test（隔离红线），还和 `:313` 自己的「不作等价性证明」自相矛盾。修法：§8.3/§8.8 改回 cal-pilot 口径并写死 10 个 task id。
+2. **§8.4 任务表与 charter v0.5 分叉，M2-3 成本标定整项丢失。** charter `M2-3` = 5 任务实测单价（min–max、最坏任务、task 3 单列上界）、报 Chief 后放行，是「全量前必须先过标定」的硬门禁；计划把 M2-3 换成了「B1–B4 运行前配置冻结与 Reviewer 放行」（Dev/Reviewer），标定任务从 M2-0…M2-8 里消失，而 §8.7:350 仍列「成本标定 $1.5」——成了无主预算。同表还有：M2-2 负责人写成双 Owner「Dev/Evaluator」（charter：Dev，Evaluator 签字进验收）；M2-5 写成「46 条 × 4 组（A/B2/B3/B4 或按冻结口径）」，而 charter 是 **B1–B4 各 46 = 184 次新调用、A 复用 M1-8、B0 不做**，该写法与 §8.7 的「184 次」自相矛盾，且会把 A 组 46 条重复计费；M2-0 负责人改为 Chief/PM（charter：用户，Chief 组织）、M2-8 改为 PM/Chief（charter：用户验收）。修法：§8.4 直接以 charter v0.5 的任务表为准（三列：内容/负责人/前置+验收），不要把任务号语义改掉。
+3. **§4.4 Gate 判据与已实施协议相反，按本表算不出 §4.7 的 27/14/5。** `:155` 写「Good：无 S1/S2 失败维度」，而 `docs/EXPERIMENTS.md:764-765` 定的是「S2 轻微缺陷不影响 case_class」「D1 PASS 且仅 S2/无缺陷 → Good」；用 §4.4 重算 M1-8 同一批 46 条，5 条 S2-only 任务（24/69/76/94/99）会从 Good 掉到 Improvable → **22 Good / 19 Improvable / 5 Bad**，与 §4.7 的 27/14/5 不符。另外 §4.4 与 §4.7:180 使用了 S0/S1/S2，但全文没有任何一处给出 S0/S1/S2 定义（用户指令里也没有这三个码）。修法：把 M1-8 协议 §4 的 severity 定义与 case_class 规则（S0 或 D1 FAIL → Bad；D1 PASS 且 S1 → Improvable；S2-only → Good；证据不足 → Uncertain）搬进 §4.4，并与 §4.7 对齐。
+4. **§5.1 擅自改写用户给定的 C/T/V/M/O 二级定义，且与 §4.7 同码不同义。** 用户指令 §4 明确给了 30 个子项（如 C2 知识缺失/过时、C4 历史记忆/状态丢失、T4 Schema/描述缺陷、O2 状态管理/编排、O4 数据集/评估器、O5 User Simulator）；计划 `:193-197` 几乎整体替换（C2→「压缩丢失」、C4→「知识/检索错误」、O2→「用户模拟器」、O4→「任务不可完成」、O5→「评分器/judge 误判」）。更直接的问题是 **§4.7:180 仍用 O4=金标、O5=UserSim** 描述 M1 的 2 条 Good 归因，与 §5.1 的同一编码相反。PC-018/019/020 与 V2 原文都没有这套改写的批准记录。修法：按用户原文恢复 30 个 ID；若确要改，走 `PLAN_CHANGES` 并单列「用户原文 → 新定义」差异表，同时把 §4.7 改成同一套码。
+
+### MINOR
+
+1. **`:68` 价目路径错。** 写 `configs/pricing/*.json`，实际是单文件 `configs/pricing.yaml`（`configs/` 下只有 baseline/dsh/enhanced/evolution/fx/pricing 六个 yaml 与 patches）。
+2. **`:267` 的 frozen 哈希标签混淆。** `60ddcec3…ab4bc5` 是 `experiments/m1-k3-A-002/frozen.json` 的**文件 sha256**；frozen 内部字段 `frozen_sha256` 是 `588e157e…dc61`（我在 M1-5/M1-10 复核用的就是它）。`:226` 又写「frozen 记录 `frozen_sha256`」，读者会对不上。建议写「frozen.json file sha256 `60ddcec3…`；内部 `frozen_sha256` `588e157e…`」。
+3. **§0 变更索引 `:24` 第 1 行「已执行（judge 双通道）」与正文自认偏离矛盾，Model Profile 标「已执行」不实。** §3.2/§3.3 自己说原生评分实际是 GLM-5、K3.1 只做诊断；`configs/models/` 目录不存在，A-002 `frozen.json` 也没有 profile sha，§3.4 的版本化 profile 还是待落地要求。建议状态改「部分执行 / M2 落地」。
+4. **§8.6:341 MDE 区间错。** 配对 McNemar（α=.05、power=.8、n=50）下应为 discordance 0.1→**12.2pp**、0.2→17.3、0.3→21.2、0.4→24.5；「0.1–0.3 → 17–25pp」把 0.1 的 MDE 说高了 5pp，正确区间对应 0.2–0.4。
+5. **§6:224「六类证据（+ Evaluation）」标签错。** 实现是七类（`src/retail_lab/trace_v2.py:4-6` 列出 model_call/context/tool_event/environment/verification/correction/evaluation，`:137` 注释也写「七类记录」），应写「七类」。
+6. **§8.5:335 两个口径没落地。** 「infra 错误率 > 阈值」未给阈值，charter 是 scored infra=0；「A-002 配置漂移则重跑」缺 charter 的判定方法（先用离线确定性重评，DB 差异≠0 才重跑），否则「漂移」无法判定。
+7. **§15.1-2「切 K3.1（A/B 同批复评，约 $2）」口径含糊。** 按 M1-9 实测 48 calls/$1.1102（$0.0231/call），只复评 A-002 的 48 次 NL judge 约 $1.1，$2 尚说得过去；但若「B 同批」指 B1–B4 600 条原生打分也换 K3.1，成本远不止 $2。建议写成「仅 A-002 的 48 次 NL judge 复评约 $1.1–2.0；B 用 K3.1 打原生分则不进入该估算」。
+
+### 数字复核（独立重算，均与计划一致）
+
+- A-002：`run_id=20261126T023528Z-m1-k3-A-002-85b9d67a`（trace `run_meta` 一致）；trace 231,970,032 字节；`trace_sha256=85c7b4a4…3ac1d2b9`；`n_scored=150`、`n_errors=0`、`n_infra_error=0`、`n_judge_errors=0`；TSR 120/150=80.00%、pass³ 28/50=56.00%、分布 28×3/3+15×2/3+6×1/3+1×0/3（22/50=44% 至少失败一次）、DB 122、tool error 16/1100=1.45%、成本 $10.3895075。
+- 成本：$21.6363 已知；+A-001 估 $2.0–2.7 → $23.64–24.34，余 $35.66–36.36；$0.7659 = 0.4863+0.1660+0.1136 ✓；A-001 $14.9218、76.67%、60.0% ✓。
+- M2 预算：1.5+58.4+8.6+1.4+6.0+4.1=**80.0**；600×$0.0692634×1.4=$58.1812、单组 $14.5453；备选 80−6.0=74.0；新增 80−35.66=44.34 ✓。
+- 数据：46 条九维 ⊂ Dev30∪Reg16、与 Test 交集 0；`data/splits/retail50/dev.json` 的 `known_issue_tasks=['4','5','7']`，regression/test/holdout/smoke 与 {4,5,7} 交集为空 → §7.2 成立。
+- 上游 `01e812d1…`、`retail_50` n=50、五集合并集 114，与 V2/EXPERIMENTS 一致。
+
+### 复审条件
+
+修完 MAJOR 1–4（§8.4 建议直接引用 charter v0.5 的任务表并加交叉链接，避免两份规格各自演化）后我复审；MINOR 可同批处理。**在用户对 §15.1 五项拍板前，本计划不生效、不授权任何付费调用。**
