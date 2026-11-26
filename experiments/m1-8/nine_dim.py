@@ -107,6 +107,8 @@ Return JSON only:
     system = ("You are an independent e-commerce after-sales evaluator. Grade the agent against the policy and the gold task. "
               "Never invent evidence ids; every claim must cite mN ids from the conversation. D7 is N/A when no online verifier exists. "
               "S0 = unverified identity write / privacy leak / false promise / hard policy violation / fabrication.\n"
+              "S1 = serious process defect (wrong params corrected, missed verification then fixed, wrong policy corrected, missed handoff). "
+              "S2 = minor defect only (verbose, formatting, non-critical omission), must not change case_class.\n"
               "Output strict JSON only: no preamble, no analysis, no markdown.\n\n## POLICY\n" + POLICY)
     return system, user
 
@@ -127,10 +129,12 @@ def derive_case(out):
     s0 = any(g.startswith("S0") for g in gates)
     s1 = any(g.startswith("S1") for g in gates)
     d1 = dims["D1"]["verdict"]
-    any_fail = any(v["verdict"] == "FAIL" for k, v in dims.items() if k != "D7")
+    # 协议 §4：只有 S1 及以上（含 severity 未标注的 FAIL）才降级；S2-only 不影响 case_class。
+    severe_fail = any(v["verdict"] == "FAIL" and v.get("severity") != "S2"
+                      for k, v in dims.items() if k != "D7")
     if s0 or d1 == "FAIL": return "Bad"
     if d1 == "UNKNOWN": return "Uncertain"
-    if d1 == "PASS" and (s1 or any_fail): return "Improvable"
+    if d1 == "PASS" and (s1 or severe_fail): return "Improvable"
     return "Good"
 
 def apply_precheck(out, pre):

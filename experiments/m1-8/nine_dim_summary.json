@@ -4,13 +4,13 @@
   "all46": {
     "n": 46,
     "classes": {
-      "Improvable": 20,
-      "Good": 22,
+      "Improvable": 14,
+      "Good": 28,
       "Bad": 4
     },
     "native_x_class": {
-      "Improvable|native1": 13,
-      "Good|native1": 20,
+      "Improvable|native1": 7,
+      "Good|native1": 26,
       "Improvable|native0": 7,
       "Bad|native0": 4,
       "Good|native0": 2
@@ -19,13 +19,13 @@
   "subset_39": {
     "n": 39,
     "classes": {
-      "Improvable": 17,
-      "Good": 20,
+      "Improvable": 11,
+      "Good": 26,
       "Bad": 2
     },
     "native_x_class": {
-      "Improvable|native1": 13,
-      "Good|native1": 19,
+      "Improvable|native1": 7,
+      "Good|native1": 25,
       "Improvable|native0": 4,
       "Bad|native0": 2,
       "Good|native0": 1
@@ -89,6 +89,7 @@
     "S0": 0,
     "S1": 0
   },
+  "case_rule": "S0 or D1 FAIL -> Bad; D1 UNKNOWN -> Uncertain; D1 PASS and S1-or-above FAIL -> Improvable; S2-only -> Good",
   "divergence": {
     "good_native0": [
       "108",
@@ -97,16 +98,10 @@
     "improvable_native1": [
       "0",
       "12",
-      "24",
-      "31",
       "37",
       "54",
       "55",
       "67",
-      "69",
-      "76",
-      "94",
-      "99",
       "106"
     ],
     "bad_native0": [
@@ -116,11 +111,14 @@
       "91"
     ]
   },
-  "cost": {
+  "cost_ledger": {
     "failed_first_run_usd": 1.5301,
     "main_run_usd": 1.8854,
     "resume_run_usd": 0.3299,
+    "results_artifact_usd": 1.7852,
+    "main_errored_tasks_usd": 0.43,
     "total_usd": 3.7454,
-    "subitem_cap_usd": 4.0
+    "subitem_cap_usd": 4.0,
+    "note": "$0.43 是主跑 1.8854 减去已完成任务 attempts 的残差（6 个从未通过 schema 的任务），无逐条产物。"
   }
 }
