@@ -600,3 +600,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - `docs/TASKS.md`：M1-8 最终分布改为 **27/14/5**；M1-4 由 DEVELOPING → **REVIEW**（报告已交付，待 Reviewer 预审）；M1-5 仍 DRAFT，§4.1.1 清单按 27/14/5 与 task72 单列更新；M1-5 不提前启动。
 - 工程项：`nine_dim.py` 在 `main()` 自产 `prompt_sha256`/`max_tokens`（self-test 通过）；`recompute_metrics.py` 复算 TSR/pass³/DB/NL/latency，5 checks 全 true；latency 冻结 lower；frozen 的 `budget.approved_at` 比 `created_at` 晚 32 秒，不能当批准时序证据（报告已写明）。
 - Dashboard 同步为 78 行/876 中文字；计数仍 **17/21 DONE、M1 8/11**，M1-4 待审、M1-5 DRAFT。下一步只等 Reviewer 对 M1-4 的 B/M 结论；0 BLOCKER 后才置 DONE 并启动 M1-5，不跑 Test 九维、不横比 legacy。
+
+## 2026-11-26 M1-4 预审 1 MAJOR/5 MINOR，退回 DEVELOPING（PM）
+
+- Reviewer `ae91b41` 预审 `reports/baseline.md` / §16.1：**0 BLOCKER / 1 MAJOR / 5 MINOR**，M1-4 退回修复，不进入 M1-5。主指标、CI、成本主体、Test 隔离已独立复算：150 reward→120、DB 122、NL 144（48 calls/81 assertions/75 met）、3/3 任务 28、0/3 仅 105、1100 calls/16 tool error=1.45%；`recompute_metrics.py` 5 checks 全 true；46 rollouts 全在 dev30+reg16、与 test50 交集为空；九维 27/14/5，8 条 native=1 Imp 为 31/37/54/55/67/69/94/106，Bad 5 条均含 D1 FAIL。
+- MAJOR：task72 不是“3 条 action 全 match 的 DB-only 差异”。gold 只有 2 条 action（改地址、改背包并指定 paypal），Agent 多执行 `modify_pending_order_payment(paypal_7729105)`，DB 多出 626.94 paypal 支付 + 626.94 gift_card 退款，gold 只期望 items 调用的 10.84 差价；应改“Agent 多一步/口径歧义待定”，不留环境/金标待查。
+- 5 MINOR：成本行项 **$20.8704**、M1-8+9 **$10.3252**（报告正文旧值待改）；`docs/EXPERIMENTS.md` §16.1 D4 应 42/4；task111 归因补 O4/O5；latency lower 补后验选择理由；`manual_review` 需独立落文件或加参数，避免重跑丢失。
+- 状态：`docs/TASKS.md` M1-4 由 REVIEW → **DEVELOPING**；仍 **17/21 DONE、M1 8/11**，M1-5 DRAFT；0 BLOCKER 后才置 DONE。Dashboard 同步为 81 行/929 中文字（本次更新）；只改 TASKS/Dashboard/PROGRESS，不重跑、不改 frozen、不纳入 experiments。
