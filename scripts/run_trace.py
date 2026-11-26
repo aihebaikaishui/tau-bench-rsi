@@ -1515,12 +1515,6 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["B0", "B1", "B2", "B3", "B4"],
         help="enhanced Agent 的消融组（仅 --agent enhanced 生效；默认 B0=模块全关）",
     )
-    parser.add_argument(
-        "--enhanced-modules",
-        nargs="+",
-        default=None,
-        help="覆盖消融组的模块列表（单测/手工用；不传则按 --enhanced-group）",
-    )
     parser.add_argument("--output", type=Path, default=None)
     return parser
 
@@ -1548,9 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
     agent_features: dict | None = None
     if args.agent == ENHANCED_AGENT_NAME:
         try:
-            feature_config = load_feature_config(
-                args.enhanced_group, args.enhanced_modules
-            )
+            feature_config = load_feature_config(args.enhanced_group)
             observed = validate_feature_config(feature_config)
         except ValueError as exc:
             print(f"enhanced 配置校验失败：{exc}", file=sys.stderr)
@@ -1567,9 +1559,6 @@ def main(argv: list[str] | None = None) -> int:
             f"bad_cases(dev/reg)={len(observed['dev'])}/{len(observed['regression'])}",
             file=sys.stderr,
         )
-    elif args.enhanced_modules:
-        print("--enhanced-modules 只能与 --agent enhanced 一起用", file=sys.stderr)
-        raise SystemExit(2)
 
     pricing = load_pricing()
     judge_args = dict(judge_mod.JUDGE_ARGS_DEFAULT)

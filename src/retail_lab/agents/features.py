@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -183,7 +184,7 @@ def load_feature_config(
     """读取模块登记表与组开关；`modules` 非空时覆盖组定义（单测/手工用）。"""
     modules_doc = yaml.safe_load(modules_path.read_text(encoding="utf-8")) or {}
     groups_doc = yaml.safe_load(groups_path.read_text(encoding="utf-8")) or {}
-    all_modules = modules_doc.get("modules") or {}
+    all_modules = copy.deepcopy(modules_doc.get("modules") or {})
     if not isinstance(all_modules, dict):
         raise ValueError(f"{modules_path} 的 modules 必须是映射")
     groups = groups_doc.get("groups") or {}
@@ -199,6 +200,19 @@ def load_feature_config(
     if any(name not in MODULE_ORDER for name in enabled):
         # 保持固定顺序，避免提示词因配置书写顺序而漂移。
         raise ValueError("模块不在固定顺序表内")
+
+    group_options = groups_doc.get("group_options") or {}
+    if not isinstance(group_options, dict):
+        raise ValueError(f"{groups_path} 的 group_options 必须是映射")
+    overrides = group_options.get(group) or {}
+    for name, options in overrides.items():
+        if name not in all_modules:
+            raise ValueError(f"group_options[{group}] 引用了未知模块 {name!r}")
+        if name not in enabled:
+            raise ValueError(f"group_options[{group}] 给未启用模块 {name!r} 配了选项")
+        if not isinstance(options, dict):
+            raise ValueError(f"group_options[{group}][{name}] 必须是映射")
+        all_modules[name].setdefault("options", {}).update(options)
 
     modules_text = modules_path.read_text(encoding="utf-8")
     groups_text = groups_path.read_text(encoding="utf-8")
@@ -285,6 +299,7 @@ def _dedupe(items: list[str]) -> list[str]:
 def _collect_state(ctx: FeatureContext) -> None:
     """从对话与工具回执中提取确定性状态（不读 task 金标）。"""
     state = ctx.state
+    state.update(_empty_state())  # 每轮从完整历史重建，避免列表跨轮重复累积
     by_id: dict[str, str] = {}
     texts: list[str] = []
     for message in ctx.messages:
@@ -320,8 +335,23 @@ def _collect_state(ctx: FeatureContext) -> None:
     state["confirmed"] = _has_confirmation(last_text)
 
 
+_NEGATION_PATTERNS = (
+    r"\bnot\b",
+    r"\bnever\b",
+    r"\bno\b",
+    r"n't\b",
+    "不",
+    "没",
+    "别",
+    "无需",
+    "不用",
+)
+
+
 def _has_confirmation(text: str) -> bool:
-    """英文按词边界、中文按子串判断，避免 "book" 命中 "ok"。"""
+    """英文按词边界、中文按子串判断，且出现否定词时一律不算确认。"""
+    if any(re.search(pattern, text) for pattern in _NEGATION_PATTERNS):
+        return False
     for word in CONFIRM_WORDS:
         if word.isascii():
             if re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", text):
@@ -723,7 +753,10 @@ def validate_feature_config(
     errors: list[str] = []
     observed_dev: set[str] = set()
     observed_reg: set[str] = set()
-    for name in config.enabled:
+    for name in MODULE_ORDER:
+        if name not in config.modules:
+            errors.append(f"{name}: 模块登记表缺失")
+            continue
         bad_cases = config.modules.get(name, {}).get("bad_cases") or {}
         module_dev = {str(x) for x in bad_cases.get("dev", [])}
         module_reg = {str(x) for x in bad_cases.get("regression", [])}

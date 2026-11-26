@@ -30,3 +30,16 @@ groups:
     - state_tracking
     - policy_guard
     - self_check
+
+# 组级选项覆盖：只覆盖本组已启用的模块，写进 config_sha256 与 frozen。
+# B3 起 policy_guard 真正拦截未认证/未确认的写调用；B4 起 self_check 真正
+# 修改输出（给未获回执的金额/动作加自检提示）。这样 B3、B4 不是同一行为。
+group_options:
+  B3:
+    policy_guard:
+      enforce: true
+  B4:
+    policy_guard:
+      enforce: true
+    self_check:
+      enforce: true

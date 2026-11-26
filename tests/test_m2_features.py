@@ -193,28 +193,42 @@ def test_b0_input_is_identical_to_upstream(monkeypatch):
     captured = {}
 
     def fake_generate(**kwargs):
-        captured["messages"] = kwargs["messages"]
-        captured["tools"] = kwargs["tools"]
+        captured["kwargs"] = kwargs
         return AssistantMessage.text("ok")
 
+    llm_args = {"max_tokens": 123, "temperature": 0.2}
     monkeypatch.setattr("tau2.agent.llm_agent.generate", fake_generate)
-    upstream = LLMAgent(tools=_tools("get_order_details"), domain_policy=POLICY, llm="x")
+    upstream = LLMAgent(
+        tools=_tools("get_order_details"),
+        domain_policy=POLICY,
+        llm="x",
+        llm_args=llm_args,
+    )
     state = upstream.get_init_state()
     upstream.generate_next_message(UserMessage.text("hello"), state)
-    upstream_calls = [(m.role, m.content) for m in captured["messages"]]
+    upstream_kwargs = captured["kwargs"]
 
     monkeypatch.setattr("retail_lab.agents.generate", fake_generate)
     enhanced = agents_mod.EnhancedLLMAgent(
         tools=_tools("get_order_details"),
         domain_policy=POLICY,
         llm="x",
+        llm_args=llm_args,
         feature_config=load_feature_config("B0"),
     )
     state2 = enhanced.get_init_state()
     enhanced.generate_next_message(UserMessage.text("hello"), state2)
-    enhanced_calls = [(m.role, m.content) for m in captured["messages"]]
-    assert enhanced_calls == upstream_calls
-    assert [t.name for t in captured["tools"]] == ["get_order_details"]
+    enhanced_kwargs = captured["kwargs"]
+
+    assert set(enhanced_kwargs) == set(upstream_kwargs)
+    for key in ("model", "call_name", "max_tokens", "temperature"):
+        assert enhanced_kwargs[key] == upstream_kwargs[key]
+    assert [(m.role, m.content) for m in enhanced_kwargs["messages"]] == [
+        (m.role, m.content) for m in upstream_kwargs["messages"]
+    ]
+    assert [t.name for t in enhanced_kwargs["tools"]] == [
+        t.name for t in upstream_kwargs["tools"]
+    ]
     assert state2.messages[-1].raw_data["retail_lab_features"]["enabled_modules"] == []
 
 
@@ -312,3 +326,61 @@ def test_confirmation_word_boundary():
     assert _has_confirmation("yes, please do it") is True
     assert _has_confirmation("I booked a return") is False
     assert _has_confirmation("对的，换货") is True
+
+
+def test_b3_and_b4_are_not_same_behavior():
+    """B3 只记录，B4 的 self_check enforce 会改输出。"""
+    assistant_b3 = AssistantMessage.text("I have refunded you $99.99.")
+    runtime_b3 = _runtime("B3")
+    _, ctx_b3 = _prepare(runtime_b3, _auth_messages())
+    runtime_b3.post(ctx_b3, assistant_b3)
+
+    assistant_b4 = AssistantMessage.text("I have refunded you $99.99.")
+    runtime_b4 = _runtime("B4")
+    _, ctx_b4 = _prepare(runtime_b4, _auth_messages())
+    runtime_b4.post(ctx_b4, assistant_b4)
+
+    assert assistant_b3.content == "I have refunded you $99.99."
+    assert "self-check" in assistant_b4.content
+    assert load_feature_config("B3").to_frozen()["module_options"]["policy_guard"][
+        "enforce"
+    ] is True
+    assert load_feature_config("B4").to_frozen()["module_options"]["self_check"][
+        "enforce"
+    ] is True
+
+
+def test_negated_confirmation_is_not_confirmation():
+    from retail_lab.agents.features import _has_confirmation
+
+    assert _has_confirmation("i'm not sure") is False
+    assert _has_confirmation("that's not correct") is False
+    assert _has_confirmation("no, don't do it") is False
+    assert _has_confirmation("yes, please do it") is True
+
+
+def test_state_does_not_duplicate_across_turns():
+    runtime = _runtime("B3")
+    messages = _auth_messages() + [UserMessage.text("yes, please do it")]
+    _prepare(runtime, messages)
+    first = (
+        len(runtime.state["write_receipts"]),
+        len(runtime.state["write_calls"]),
+        len(runtime.state["tool_names"]),
+    )
+    _prepare(runtime, messages)
+    second = (
+        len(runtime.state["write_receipts"]),
+        len(runtime.state["write_calls"]),
+        len(runtime.state["tool_names"]),
+    )
+    assert second == first
+
+
+def test_validation_covers_disabled_modules():
+    config = load_feature_config("B0")
+    module = dict(config.modules["self_check"])
+    module["bad_cases"] = {"dev": ["6"], "regression": ["92"]}
+    config.modules["self_check"] = module
+    with pytest.raises(ValueError, match="Test/Holdout"):
+        validate_feature_config(config)
