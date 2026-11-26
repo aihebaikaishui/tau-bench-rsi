@@ -1,0 +1,57 @@
+{
+  "probe": "judge_json_stability_combined",
+  "judge": {
+    "model": "anthropic/zai.glm-5",
+    "args": {
+      "reasoning_effort": "low",
+      "max_tokens": 1024,
+      "api_base": "http://127.0.0.1:8787"
+    },
+    "system_prompt_sha256": "994b7abd2d3d869adbc2ce1dce85be5b2ab0243e04f086994737e4fc5e5fd24b",
+    "template": "tau2 NLAssertionsEvaluator (copied verbatim)"
+  },
+  "scope": {
+    "splits": [
+      "dev",
+      "regression"
+    ],
+    "distinct_tasks": 15,
+    "reps": 4,
+    "conversation": "fixed synthetic; assertions vary",
+    "test_or_holdout": false
+  },
+  "batches": [
+    {
+      "file": "judge_stability_run1.json",
+      "calls": 60,
+      "retries": 1,
+      "errors": 0,
+      "cost_usd": 0.0379608,
+      "tokens": {
+        "input": 16940,
+        "output": 6569
+      }
+    },
+    {
+      "file": "judge_stability_run2.json",
+      "calls": 60,
+      "retries": 1,
+      "errors": 0,
+      "cost_usd": 0.0377112,
+      "tokens": {
+        "input": 16940,
+        "output": 6491
+      }
+    }
+  ],
+  "n_calls": 120,
+  "n_retries": 2,
+  "n_errors": 0,
+  "retry_rate": 0.0167,
+  "tokens": {
+    "input": 33880,
+    "output": 13060
+  },
+  "cost_usd": 0.075672,
+  "note": "另有 1 批 60 次在剥围栏修复前执行，usage 未捕获、按同规模估 $0.038，不计入本表；fence-only 输出不算 retry，与 run_trace judge hook 口径一致。"
+}
