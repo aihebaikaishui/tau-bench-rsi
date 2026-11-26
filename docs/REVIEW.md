@@ -1898,3 +1898,39 @@ M1-9 的 3 个 MINOR：
 
 - **M1-9 通过**，可置 DONE（3 个 MINOR 在 M1-4 报告前处理即可）。
 - **M1-8 不通过**：按协议重算分布并修正结论（BLOCKER-1，零成本）；judge prompt 的 S1/S2 语义与 65% 自洽率必须披露（MAJOR-1）；补成本 ledger（MAJOR-2）。修完我复审，不重跑则不产生付费。
+
+## 复核 22（M1-8 九维 `8b74620` 复审，2026-11-26）
+
+结论：**不通过（1 BLOCKER / 1 MAJOR / 2 MINOR）**。M1-9 已按复核 21 置 DONE，不在本复核范围。
+
+### 已核通过
+
+- 成本台账可逐项追溯：$1.5301（首轮失败）+ $1.8854（主跑：已完成 attempts $1.4554 + 6 个未过 schema 约 $0.43）+ $0.3299（补跑）= **$3.7454**；`results` 内 attempts 合计 $1.7852 = $1.4554+$0.3299，账能对上，`nine_dim_summary.json.cost_ledger` 已落。MAJOR-2 关闭。
+- judge prompt 已补 S1/S2 定义（`experiments/m1-8/nine_dim.py:110-111`），§6 写明「case_class 只由 severity 与 D1 推导」；但见 MAJOR-1（只对以后生效）。
+- 108/111 已在 §16 与 `divergence` 标「待人工复核」，明确不得当「九维优于原生」证据。
+- 5 条 S2-only（24/69/76/94/99）回 Good 正确；重算代码 `derive_case` 用 severity 判定，独立复现 28/14/4。
+
+### BLOCKER-1：task 31 不能按 S2 回 Good，且同一预检证据被两种口径处理
+
+- 事实：task 31 的 `prechecks.D2 = FAIL, reason="tool_error=1"`；对话里 agent 说 "modify the boot order to remove just the boots" 后调用 `modify_pending_order_items`，环境返回 **`Error: The number of items to be exchanged should match`**，agent 道歉后放弃该动作。协议 §4 的 S1 原文就包含「**参数错误但被纠正**」，这与该轨迹一一对应，不是 S2「表达啰嗦/格式不佳」。
+- 该 S2 标签是旧 prompt 产出的（旧 prompt 只定义 S0，见复核 21），而新 prompt 自己写的 S1 定义就是 "wrong params corrected"（`nine_dim.py:110`）——按项目自己的 rubric，31 就是 S1。
+- 内部不一致：另外 9 条（27/37/46/54/55/67/72/106/109）的预检 FAIL 因 judge 没给 severity（`none`）被代码当 S1 处理；31 是同一类确定性证据，却因 judge 恰好写了 `S2` 被判 Good。同样的 `tool_error` 不能两种结论。
+- 修法（零成本）：`apply_precheck` 覆盖为 FAIL 时，若原 severity 是 `S2`/`none`/空，统一提升为 `S1`（或加显式规则「预检 D2 FAIL ⇒ 至少 S1」），重算。预期：**Good 27 / Improvable 15 / Bad 4**，native=1 Improvable **8 条（0/12/31/37/54/55/67/106）**。§16 的「六条回 Good」「7 条 native=1」两处随之改；31 的复核备注写「参数错误未完成、被纠正后放弃」。
+
+### MAJOR-1：46 条 judge 输出是旧 prompt 产物，severity 未校准
+
+- 修好的 prompt 只影响以后；`nine_dim_results.json` 的 46 条是旧 prompt（无 S1/S2 定义、无分类规则）产出的，severity 列的自洽性没有依据——46 条 judge 自报 class 与按协议推导只有 30/46 一致，S0/S1 gate 旗标 46/46 为空（协议里的 S1 门没生效）。
+- 子项只剩 $4.0−$3.7454≈$0.25，重跑 46 条（≈$2.2）必须重新审批。建议二选一并在 §16 写死：
+  - 把九维定位为**低置信诊断**：只报修正后的分布、标注 65% 自洽率、不支撑任何「九维优于原生」或 B/C/D 结论，M1-4 引用时带此限制；
+  - 或改完 prompt 后申请重跑 46 条（需新预算），拿到可校准的 severity 再用于报告。
+
+### MINOR
+
+1. `nine_dim_results.json` 逐条没有 `judge_max_tokens` / prompt 版本 / `prompt_sha256`，39/7 两段只能靠 task id 反查；建议逐条记（复核 21 MINOR-1 未修）。
+2. `apply_precheck` 覆盖 judge PASS 时不保留原 verdict/reason 与「被覆盖」标记，审计时无法区分 judge 判 FAIL 与预检覆盖（复核 21 MINOR-3 未修）。
+
+### 复核命令
+
+- `python -c "import nine_dim; ..."` 独立重算 46 条 → Good 28 / Improvable 14 / Bad 4，与 §16 一致。
+- 逐条打印 FAIL severity：仅 31 同时满足「预检 D2 FAIL」与「S2-only」；其余 9 条预检 FAIL 的 severity 为 `none`，被当 S1。
+- `nine_dim_summary.json` 台账三项加总复算 = $3.7454。
