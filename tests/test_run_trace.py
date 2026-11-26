@@ -1949,3 +1949,49 @@ def test_sigterm_handler_translates_to_keyboardinterrupt():
     assert proc.returncode != 0
     assert "KeyboardInterrupt" in proc.stderr
     assert "signal 15" in proc.stderr
+
+
+def test_failed_cell_usage_is_sliced_attributed_and_accumulated(rt, pricing):
+    """复核 18 MINOR-1 / 复核 19 MINOR-1：失败 cell 的 agent/user 用量端到端记账。"""
+    agent_model, user_model = "openai/agent-m", "anthropic/user-m"
+    gateway_calls = [
+        {"model": agent_model, "usage": {"input_tokens": 100, "output_tokens": 50}},
+        {"model": agent_model, "usage": {"input_tokens": 100, "output_tokens": 50}},
+        {"model": user_model, "usage": {"input_tokens": 200, "output_tokens": 20}},
+        # judge 与 user 同模型：靠尾部长度切片，不能让 judge 记到 user 上。
+        {"model": user_model, "usage": {"input_tokens": 900, "output_tokens": 90}},
+    ]
+    judge_calls = [{"json_valid": False}]
+    agent_user_calls = gateway_calls[: -len(judge_calls)]
+    failed_messages = []
+    for call in agent_user_calls:
+        role = rt._role_of_model(
+            call["model"], agent_model=agent_model, user_model=user_model
+        )
+        assert role is not None
+        usage = call["usage"]
+        failed_messages.append(
+            {
+                "actor": role,
+                "usage": usage,
+                "cost_usd": rt.message_cost(
+                    pricing,
+                    role,
+                    usage["input_tokens"],
+                    usage["output_tokens"],
+                ),
+            }
+        )
+    tokens = {"agent": None, "user_simulator": None, "judge": None}
+    costs = {"agent": None, "user_simulator": None, "judge": None}
+    rt._accumulate(tokens, costs, failed_messages, [])
+    assert tokens["agent"]["input_tokens"] == 200
+    assert tokens["agent"]["output_tokens"] == 100
+    assert tokens["user_simulator"]["input_tokens"] == 200
+    assert costs["agent"] == pytest.approx(
+        rt.message_cost(pricing, "agent", 200, 100)
+    )
+    assert costs["user_simulator"] == pytest.approx(
+        rt.message_cost(pricing, "user_simulator", 200, 20)
+    )
+    assert tokens["judge"] is None
