@@ -18,7 +18,10 @@ from tau2.registry import registry
 
 import retail_lab.agents as agents_mod
 from retail_lab.agents.features import (
+    FeatureConfig,
     FeatureRuntime,
+    _GUARD_BLOCKED_MESSAGE,
+    _SELF_CHECK_MESSAGE,
     load_feature_config,
     validate_feature_config,
 )
@@ -328,35 +331,70 @@ def test_confirmation_word_boundary():
     assert _has_confirmation("对的，换货") is True
 
 
-def test_b3_and_b4_are_not_same_behavior():
-    """B3 只记录，B4 的 self_check enforce 会改输出。"""
-    assistant_b3 = AssistantMessage.text("I have refunded you $99.99.")
-    runtime_b3 = _runtime("B3")
-    _, ctx_b3 = _prepare(runtime_b3, _auth_messages())
-    runtime_b3.post(ctx_b3, assistant_b3)
+def test_b2_allows_write_but_b3_blocks_it():
+    """B2 只提示，B3 真正拦截，且拦截语是英文、不含内部诊断串。"""
+    call = ToolCall(
+        id="c2", name="cancel_pending_order", arguments={"order_id": "W1234567"}
+    )
+    messages = _auth_messages()  # 已认证，但没有明确确认
 
+    assistant_b2 = AssistantMessage.text("I will cancel it.", tool_calls=[call])
+    runtime_b2 = _runtime("B2")
+    _, ctx_b2 = _prepare(runtime_b2, messages)
+    runtime_b2.post(ctx_b2, assistant_b2)
+    assert assistant_b2.tool_calls == [call]
+
+    assistant_b3 = AssistantMessage.text("I will cancel it.", tool_calls=[call])
+    runtime_b3 = _runtime("B3")
+    _, ctx_b3 = _prepare(runtime_b3, messages)
+    event = runtime_b3.post(ctx_b3, assistant_b3)
+    assert assistant_b3.tool_calls is None
+    assert assistant_b3.content == _GUARD_BLOCKED_MESSAGE
+    assert "身份" not in assistant_b3.content
+    assert event["policy_guard"]["status"] == "violation"
+
+
+def test_b4_self_check_does_not_leak_internal_diagnostics():
+    """B4 的 self_check enforce 改输出，但不得把 issue 串拼给用户。"""
     assistant_b4 = AssistantMessage.text("I have refunded you $99.99.")
     runtime_b4 = _runtime("B4")
     _, ctx_b4 = _prepare(runtime_b4, _auth_messages())
-    runtime_b4.post(ctx_b4, assistant_b4)
+    event = runtime_b4.post(ctx_b4, assistant_b4)
 
-    assert assistant_b3.content == "I have refunded you $99.99."
-    assert "self-check" in assistant_b4.content
+    assert assistant_b4.content == _SELF_CHECK_MESSAGE
+    assert "self-check" not in assistant_b4.content
+    assert "$99.99" not in assistant_b4.content
+    assert event["self_check"]["status"] == "warn"
     assert load_feature_config("B3").to_frozen()["module_options"]["policy_guard"][
         "enforce"
     ] is True
     assert load_feature_config("B4").to_frozen()["module_options"]["self_check"][
         "enforce"
     ] is True
+    assert load_feature_config("B3").to_frozen()["module_options"]["self_check"][
+        "enforce"
+    ] is False
 
 
 def test_negated_confirmation_is_not_confirmation():
     from retail_lab.agents.features import _has_confirmation
 
     assert _has_confirmation("i'm not sure") is False
+    assert _has_confirmation("I'm NOT sure") is False
+    assert _has_confirmation("I am Not sure") is False
+    assert _has_confirmation("NEVER do that") is False
     assert _has_confirmation("that's not correct") is False
     assert _has_confirmation("no, don't do it") is False
     assert _has_confirmation("yes, please do it") is True
+
+
+def test_positive_negation_idioms_still_confirm():
+    from retail_lab.agents.features import _has_confirmation
+
+    assert _has_confirmation("no problem, go ahead") is True
+    assert _has_confirmation("that's not a problem, yes go") is True
+    assert _has_confirmation("I don't mind, yes please") is True
+    assert _has_confirmation("没问题，可以") is True
 
 
 def test_state_does_not_duplicate_across_turns():
@@ -384,3 +422,21 @@ def test_validation_covers_disabled_modules():
     config.modules["self_check"] = module
     with pytest.raises(ValueError, match="Test/Holdout"):
         validate_feature_config(config)
+
+
+def test_skills_snapshot_survives_frozen_roundtrip():
+    config = load_feature_config("B1")
+    frozen = config.to_frozen()
+    assert frozen["skills_snapshot"]
+    restored = FeatureConfig.from_frozen(frozen)
+    assert restored.skills_snapshot == config.skills_snapshot
+    runtime = FeatureRuntime(restored)
+    _, ctx = _prepare(runtime, [UserMessage.text("I want to exchange this item")])
+    assert "skill:exchange-delivered" in ctx.sources
+
+
+def test_frozen_without_skills_snapshot_is_rejected():
+    frozen = load_feature_config("B1").to_frozen()
+    frozen.pop("skills_snapshot")
+    with pytest.raises(ValueError, match="skills_snapshot"):
+        FeatureConfig.from_frozen(frozen)

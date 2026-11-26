@@ -121,6 +121,7 @@ class FeatureConfig:
     groups_sha256: str
     skills_sha256: str
     config_sha256: str
+    skills_snapshot: list[dict] = field(default_factory=list)
 
     def to_frozen(self) -> dict:
         bad_cases = {
@@ -138,6 +139,7 @@ class FeatureConfig:
             "modules_sha256": self.modules_sha256,
             "groups_sha256": self.groups_sha256,
             "skills_sha256": self.skills_sha256,
+            "skills_snapshot": copy.deepcopy(self.skills_snapshot),
             "config_sha256": self.config_sha256,
             "module_bad_cases": bad_cases,
             "module_options": {
@@ -161,9 +163,13 @@ class FeatureConfig:
                 "options": options.get(name, {}),
                 "sources": sources.get(name, []),
             }
+        skills_snapshot = list(data.get("skills_snapshot") or [])
+        enabled = tuple(data.get("enabled_modules") or ())
+        if "skills" in enabled and not skills_snapshot:
+            raise ValueError("frozen 缺少 skills_snapshot，无法仅凭 frozen 复现 skills 模块")
         return cls(
             group=str(data.get("group") or "B0"),
-            enabled=tuple(data.get("enabled_modules") or ()),
+            enabled=enabled,
             modules=modules,
             modules_path=str(data.get("modules_path") or ""),
             groups_path=str(data.get("groups_path") or ""),
@@ -171,6 +177,7 @@ class FeatureConfig:
             groups_sha256=str(data.get("groups_sha256") or ""),
             skills_sha256=str(data.get("skills_sha256") or ""),
             config_sha256=str(data.get("config_sha256") or ""),
+            skills_snapshot=skills_snapshot,
         )
 
 
@@ -217,6 +224,10 @@ def load_feature_config(
     modules_text = modules_path.read_text(encoding="utf-8")
     groups_text = groups_path.read_text(encoding="utf-8")
     skills_text = DEFAULT_SKILLS_PATH.read_text(encoding="utf-8")
+    skills_doc = yaml.safe_load(skills_text) or {}
+    skills_snapshot = skills_doc.get("skills") or []
+    if not isinstance(skills_snapshot, list):
+        raise ValueError(f"{DEFAULT_SKILLS_PATH} 的 skills 必须是列表")
     return FeatureConfig(
         group=group,
         enabled=tuple(name for name in MODULE_ORDER if name in enabled),
@@ -233,6 +244,7 @@ def load_feature_config(
                 "skills_sha256": _sha256_text(skills_text),
             }
         ),
+        skills_snapshot=skills_snapshot,
     )
 
 
@@ -347,10 +359,23 @@ _NEGATION_PATTERNS = (
     "不用",
 )
 
+# 这些短语虽然带否定词，但语义是肯定/不介意，先从中性化文本里移除。
+_POSITIVE_NEGATION_IDIOMS = (
+    r"\bno problem\b",
+    r"\bnot a problem\b",
+    r"\b(?:do not|don't) mind\b",
+    "没问题",
+    "没有问题",
+)
+
 
 def _has_confirmation(text: str) -> bool:
-    """英文按词边界、中文按子串判断，且出现否定词时一律不算确认。"""
-    if any(re.search(pattern, text) for pattern in _NEGATION_PATTERNS):
+    """英文按词边界、中文按子串判断；先做大小写归一与肯定习语白名单。"""
+    text = text.lower()
+    scrubbed = text
+    for pattern in _POSITIVE_NEGATION_IDIOMS:
+        scrubbed = re.sub(pattern, " ", scrubbed)
+    if any(re.search(pattern, scrubbed) for pattern in _NEGATION_PATTERNS):
         return False
     for word in CONFIRM_WORDS:
         if word.isascii():
@@ -408,11 +433,12 @@ class DynamicContextModule(_Module):
 class SkillsModule(_Module):
     name = "skills"
 
-    def __init__(self, options: dict, skills_path: Path = DEFAULT_SKILLS_PATH):
+    def __init__(self, options: dict, skills: Optional[list[dict]] = None):
         super().__init__(options)
-        doc = yaml.safe_load(skills_path.read_text(encoding="utf-8")) or {}
-        self.skills = list(doc.get("skills") or [])
-        self.skills_sha256 = _sha256_text(skills_path.read_text(encoding="utf-8"))
+        if skills is None:
+            doc = yaml.safe_load(DEFAULT_SKILLS_PATH.read_text(encoding="utf-8")) or {}
+            skills = list(doc.get("skills") or [])
+        self.skills = list(skills)
 
     def _match(self, text: str) -> list[dict]:
         lowered = text.lower()
@@ -566,6 +592,18 @@ class StateTrackingModule(_Module):
         return text, ["conversation:entities", "tools:receipts"]
 
 
+# 所有 M2 run 的 user simulator 都按 language="en" 工作，内部诊断串绝不能写进
+# 对用户可见的 content；否则会污染评分。中文兜底只作为代码注释保留，不再使用。
+_GUARD_BLOCKED_MESSAGE = (
+    "Before I can make that change, I need to verify your identity and get your "
+    "explicit confirmation. Could you confirm that you want me to proceed?"
+)
+_SELF_CHECK_MESSAGE = (
+    "I need to verify those details before I can confirm anything further. "
+    "Let me check the order information first."
+)
+
+
 class PolicyGuardModule(_Module):
     name = "policy_guard"
     _REQUIRE_AUTH = WRITE_TOOLS
@@ -590,10 +628,7 @@ class PolicyGuardModule(_Module):
             kept = [call for call in (assistant.tool_calls or []) if call.name not in blocked]
             assistant.tool_calls = kept or None
             if not kept:
-                assistant.content = (
-                    "在办理写操作前，我需要先完成身份核验并取得您的明确确认。"
-                    "请确认是否继续。"
-                )
+                assistant.content = _GUARD_BLOCKED_MESSAGE
         return result
 
 
@@ -641,11 +676,8 @@ class SelfCheckModule(_Module):
             "enforced": bool(self.options.get("enforce", False)),
         }
         if issues and self.options.get("enforce", False):
-            note = "；".join(
-                f"{issue['kind']}" + (f"={issue.get('value')}" if issue.get("value") else "")
-                for issue in issues
-            )
-            assistant.content = (content + f"\n\n[self-check: {note}]").strip()
+            # 不把内部 issue 串拼进用户可见文本；失败详情只留在 features 事件里。
+            assistant.content = _SELF_CHECK_MESSAGE
         return result
 
 
@@ -667,7 +699,12 @@ class FeatureRuntime:
         }
         for name in config.enabled:
             options = dict(config.modules.get(name, {}).get("options") or {})
-            self._modules[name] = classes[name](options)
+            if name == "skills":
+                self._modules[name] = SkillsModule(
+                    options, skills=config.skills_snapshot
+                )
+            else:
+                self._modules[name] = classes[name](options)
 
     def prepare(
         self,
