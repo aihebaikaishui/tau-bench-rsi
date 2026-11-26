@@ -1,0 +1,224 @@
+{
+  "finish": {
+    "finished_at": "2026-11-26T00:54:11Z",
+    "n_errors": 0,
+    "n_infra_error": 0,
+    "n_not_evaluated": 0,
+    "n_records": 160,
+    "n_scored": 5,
+    "trace_sha256": "4b0097864a2044e4c13accbaa579222dff58c51ddc30d983a600699b0f1fc621",
+    "verdicts_sha256": null
+  },
+  "frozen": {
+    "agent": {
+      "api_base": "http://127.0.0.1:8787/v1",
+      "implementation": "llm_agent",
+      "is_upstream_default": false,
+      "max_tokens": 4096,
+      "max_tokens_source": "cli:--agent-max-tokens",
+      "model": "openai/global.moonshotai.kimi-k3",
+      "patch_sha256": null,
+      "prompt_sha256": "4cf6e44236a35dda69511c196e882c7465b547e942bd9d26984ab6eb4d28ef83",
+      "prompt_sha256_scope": "上游 agent system prompt（domain policy + 固定指令）",
+      "provider": "openai",
+      "reasoning_effort": "none",
+      "region": "us-west-2",
+      "region_source": "http://127.0.0.1:8787/health",
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "llm_agent",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    },
+    "budget": {
+      "approved_at": "2026-11-26T08:52:00+08:00",
+      "approved_by": "user",
+      "cap_amount": 4.35,
+      "cap_currency": "CNY",
+      "cap_usd": 0.6,
+      "fx": {
+        "as_of": "2026-11-24",
+        "file_sha256": "baeb0964c693f5784e65a8ed8aa59142469ae0b774b7e5b9f789f539c45dde03",
+        "fx_cny_per_usd": 7.25,
+        "source": "M0 报批口径：用户批准的 M0 总花费硬上限 ¥20，按 1 USD = 7.25 CNY 折算； 与 docs/EXPERIMENTS.md 的 ¥0.75/任务、¥3.41、累计 ¥5.5 同一汇率。",
+        "version": "2026-11-24.1"
+      },
+      "scope": "M1-8 5-task cost calibration"
+    },
+    "code": {
+      "project_commit": "2d17d8612816883c2f640ab4c7ce78a1ad8aea3d",
+      "project_dirty": false,
+      "project_status_excluded": [
+        "experiments/**"
+      ],
+      "project_status_n": 0,
+      "project_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "created_at": "2026-11-26T00:50:09Z",
+    "exp_id": "m1-8-cal-pilot",
+    "group": "A",
+    "judges": {
+      "nl_assertions": {
+        "api_key_present": true,
+        "api_key_source": "env:KARE_GATEWAY_KEY",
+        "applied_at": [
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.generate"
+        ],
+        "applied_at_utc": "2026-11-26T00:50:09Z",
+        "args": {
+          "api_base": "http://127.0.0.1:8787",
+          "max_tokens": 1024,
+          "reasoning_effort": "low"
+        },
+        "code_commit": "2d17d8612816883c2f640ab4c7ce78a1ad8aea3d",
+        "file_patch": null,
+        "is_upstream_default": false,
+        "max_tokens": 1024,
+        "max_tokens_source": "cli:--judge-max-tokens",
+        "model": "anthropic/zai.glm-5",
+        "prompt_sha256": null,
+        "provider": "anthropic",
+        "purpose": "nl_assertions",
+        "region": "us-west-2",
+        "region_source": "http://127.0.0.1:8787/health",
+        "revision": "unknown",
+        "source": "runtime_override",
+        "upstream_original": {
+          "args": {
+            "reasoning_effort": "low"
+          },
+          "model": "gpt-5.4-mini-2026-03-17"
+        }
+      }
+    },
+    "max_steps": 200,
+    "mode": "experiment",
+    "num_trials": 1,
+    "pricing": {
+      "effective_date": "2026-11-26",
+      "file_sha256": "144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f",
+      "version": "2026-11-26.4"
+    },
+    "run": {
+      "argv": [
+        "scripts/run_trace.py",
+        "--exp-id",
+        "m1-8-cal-pilot",
+        "--group",
+        "A",
+        "--mode",
+        "experiment",
+        "--subset",
+        "dev",
+        "--allow-partial",
+        "--task-ids",
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "--num-trials",
+        "1",
+        "--max-steps",
+        "200",
+        "--seed",
+        "20261124",
+        "--agent",
+        "llm_agent",
+        "--llm-agent",
+        "openai/global.moonshotai.kimi-k3",
+        "--llm-user",
+        "anthropic/zai.glm-5",
+        "--agent-reasoning-effort",
+        "none",
+        "--agent-max-tokens",
+        "4096",
+        "--user-max-tokens",
+        "1024",
+        "--judge-max-tokens",
+        "1024",
+        "--api-base",
+        "http://127.0.0.1:8787",
+        "--budget-cap-cny",
+        "4.35",
+        "--budget-approved-by",
+        "user",
+        "--budget-approved-at",
+        "2026-11-26T08:52:00+08:00",
+        "--budget-scope",
+        "M1-8 5-task cost calibration"
+      ],
+      "command": "python scripts/run_trace.py --exp-id m1-8-cal-pilot --group A --mode experiment --subset dev --allow-partial --task-ids 0 2 3 4 5 --num-trials 1 --max-steps 200 --seed 20261124 --agent llm_agent --llm-agent openai/global.moonshotai.kimi-k3 --llm-user anthropic/zai.glm-5 --agent-reasoning-effort none --agent-max-tokens 4096 --user-max-tokens 1024 --judge-max-tokens 1024 --api-base http://127.0.0.1:8787 --budget-cap-cny 4.35 --budget-approved-by user --budget-approved-at 2026-11-26T08:52:00+08:00 --budget-scope 'M1-8 5-task cost calibration'",
+      "cwd": "/Users/ghhe/Projects/my_github/retail-agent-evolution-lab",
+      "execution": "in-process sequential",
+      "gateway_key_source": "env:KARE_GATEWAY_KEY",
+      "python": "3.12.4",
+      "workers": 0
+    },
+    "seed": 20261124,
+    "tasks": {
+      "n": 5,
+      "split": "dev",
+      "task_ids": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "task_ids_sha256": "3fb4136b5d85a7b85a62a7db7f94cc95bbe20f150e4252aa26369e3b2cae2b7f",
+      "tasks_sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+    },
+    "upstream": {
+      "commit": "768f3d8fe8528b4f32a5096f9ed008ae50f48ead",
+      "commit_committed_at": "2026-11-20T23:12:57-08:00",
+      "dirty": false,
+      "repo": "https://github.com/sierra-research/tau2-bench",
+      "version": "2.0.0"
+    },
+    "user_simulator": {
+      "api_base": "http://127.0.0.1:8787",
+      "implementation": "user_simulator",
+      "is_upstream_default": false,
+      "max_tokens": 1024,
+      "max_tokens_source": "cli:--user-max-tokens",
+      "model": "anthropic/zai.glm-5",
+      "patch_sha256": null,
+      "prompt_sha256": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec",
+      "prompt_sha256_by_task": {
+        "0": "9bd836b850c1eaade0540bd8ef4f1492bd278d272c6e8d706b77385867af685b",
+        "2": "de51ddb6a01ed1f2b97d10253adcb60788031765689c66dff5af79a565faaf89",
+        "3": "fabf39800b4738921546bad6fc7846319c3d00488553716fa8b505328c138de2",
+        "4": "7e4b188f461f97cb066f000669a48bae8780cb310a5170c5cbac130275371851",
+        "5": "6ef6b95a41c312981e6c06a562c43716f8e81f1ab75a78745a5e6d6266201dd0"
+      },
+      "prompt_sha256_files": {
+        "guidelines.py": "6545ae179b31cc0c58361175eaa150ba5a00d76b6b2170404e510ad7a995aeea",
+        "user_simulator.py": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec"
+      },
+      "prompt_sha256_scope": "模板文件 sha256（upstream/tau2-bench/src/tau2/user/user_simulator.py:29 SYSTEM_PROMPT + :40 build_user_system_prompt）；逐任务 instructions 见 prompt_sha256_by_task",
+      "provider": "anthropic",
+      "reasoning_effort": null,
+      "region": "us-west-2",
+      "region_source": "http://127.0.0.1:8787/health",
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "user_simulator",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    }
+  },
+  "frozen_sha256": "afa861a7cfaab736cd59a1c3afaece7838cf68723b907b4c9eeaf7f555dbeb1f"
+}
