@@ -593,3 +593,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - M1-5 仍 DRAFT，验收清单已写入 `docs/TASKS.md` §4.1.1（9 项：交付物、原生指标、九维分账、Judge 敏感性、成本对账、数据隔离、可复算/冻结、文档收口、停止条件）；Reviewer 主验，PM 只维护清单与状态。
 - 预算：已知实际 **$20.8740**；M1-6 $0.1556326、M1-8 $9.2187、M1-9 $1.1101766、M1-10 $10.3895075；加 A-001 aborted 约 **$22.87–23.57**；M1-8/M1-9 $10.3289/≤$16，总盘 ≤$60。旧 ≤$21/≤$0.54 不继承。
 - 下一步：等 M1-4 报告与 Reviewer 预审；不在报告完成前启动 M1-5，不跑 Test 九维，不横比 legacy。
+
+## 2026-11-26 M1-4 报告交付，转 REVIEW（PM）
+
+- Evaluator 提交 `reports/baseline.md`（105 行，commit `3b08a0e`，$0、未重跑、未改 frozen）。A-002 原生 TSR **80.00%**（120/150）[72.67,86.67]、pass³ **56.0%**（28/50）[42,70]、分 trial 78/84/78%；Dev/Reg 46 条原生 71.74%，九维复核 **27/14/5**；task55 S0 撤销（保留 D2 tool_error S1）、108/111 维持 Good 归 O4/O5；13 条失败=Agent 10 + 金标/UserSim 2 + DB-only 1（task72 未定位）。成本已知 $20.8740，含 A-001 约 $22.87–23.57。
+- `docs/TASKS.md`：M1-8 最终分布改为 **27/14/5**；M1-4 由 DEVELOPING → **REVIEW**（报告已交付，待 Reviewer 预审）；M1-5 仍 DRAFT，§4.1.1 清单按 27/14/5 与 task72 单列更新；M1-5 不提前启动。
+- 工程项：`nine_dim.py` 在 `main()` 自产 `prompt_sha256`/`max_tokens`（self-test 通过）；`recompute_metrics.py` 复算 TSR/pass³/DB/NL/latency，5 checks 全 true；latency 冻结 lower；frozen 的 `budget.approved_at` 比 `created_at` 晚 32 秒，不能当批准时序证据（报告已写明）。
+- Dashboard 同步为 78 行/876 中文字；计数仍 **17/21 DONE、M1 8/11**，M1-4 待审、M1-5 DRAFT。下一步只等 Reviewer 对 M1-4 的 B/M 结论；0 BLOCKER 后才置 DONE 并启动 M1-5，不跑 Test 九维、不横比 legacy。
