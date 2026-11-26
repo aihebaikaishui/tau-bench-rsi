@@ -585,3 +585,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 实际结果：**0 次判定、成本 $0**，未产生翻转数据，M1-2 的 76.67%/60.0% 未动；失败产物未入库，仓库未被污染。Evaluator 停止重试，等 key。
 - 状态：`docs/TASKS.md:108` M1-3 由 **DEVELOPING → BLOCKED（缺 KARE_GATEWAY_KEY）**；`docs/RISKS.md` R7 记该阻塞；Dashboard 同步。**不是预算或口径问题**；key 到位后恢复 DEVELOPING，上限仍 ¥3.92。
 - 计数：12/16 DONE + 1 BLOCKED + 2 DRAFT（M1-4、M1-5）；下一步只等 key，不重试、不重跑 agent。
+
+## 2026-11-26 Stage 4 启动：M1-4 报告、M1-5 验收清单（PM）
+
+- Stage 3 收口：**17/21 DONE，M1 8/11**；M1-8 DONE（Reviewer `8af04a4` 0/0/1；v2 27/13/6 暂定，task55 待人工复核，若 S0 不成立 27/14/5）；M1-9 DONE（48/81，1 翻转，p=1.0，$1.1102）；M1-10 DONE（`m1-k3-A-002`，150/150，TSR 80.00%，$10.3895）；M1-6/M1-7 DONE；M1-2 legacy；M1-3 历史 BLOCKED。
+- Stage 4：`docs/TASKS.md` M1-4 由 DRAFT → **DEVELOPING**（Evaluator），只读 frozen/trace，不跑新付费；范围：原生/九维分账、成本对账、task55/108/111 人工复核、41/91 不跨版、M1-9/M1-10 MINOR、`nine_dim.py` 自产 `prompt_sha256`/`max_tokens`（零成本，不重跑）。
+- M1-5 仍 DRAFT，验收清单已写入 `docs/TASKS.md` §4.1.1（9 项：交付物、原生指标、九维分账、Judge 敏感性、成本对账、数据隔离、可复算/冻结、文档收口、停止条件）；Reviewer 主验，PM 只维护清单与状态。
+- 预算：已知实际 **$20.8740**；M1-6 $0.1556326、M1-8 $9.2187、M1-9 $1.1101766、M1-10 $10.3895075；加 A-001 aborted 约 **$22.87–23.57**；M1-8/M1-9 $10.3289/≤$16，总盘 ≤$60。旧 ≤$21/≤$0.54 不继承。
+- 下一步：等 M1-4 报告与 Reviewer 预审；不在报告完成前启动 M1-5，不跑 Test 九维，不横比 legacy。
