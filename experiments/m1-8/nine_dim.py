@@ -21,6 +21,7 @@ SOURCE_TRACES = {
     "m1-8-rollout-dev2": ROOT / "experiments/m1-8-rollout-dev2/trace.jsonl",
 }
 JUDGE_MODEL = "anthropic/global.moonshotai.kimi-k3.1"
+PROMPT_VERSION = "nine-dim-v2-2026-11-26"
 JUDGE_MODEL_ID = "global.moonshotai.kimi-k3.1"
 JUDGE_BASE = "http://127.0.0.1:8787"
 JUDGE_MAX_TOKENS = 2048
@@ -141,7 +142,11 @@ def apply_precheck(out, pre):
     """Deterministic FAIL overrides judge PASS for D2/D3/D6."""
     for d in ("D2", "D3", "D6"):
         if pre[d]["verdict"] == "FAIL":
-            out["dimensions"][d] = {"verdict": "FAIL", "severity": out["dimensions"][d].get("severity", "S1"),
+            # 确定性预检 FAIL 属“参数错误/流程错误”，协议 §4 的 S1；judge 的 S2/none 不得降级。
+            sev = out["dimensions"][d].get("severity")
+            if sev not in ("S0", "S1"):
+                sev = "S1"
+            out["dimensions"][d] = {"verdict": "FAIL", "severity": sev,
                                     "evidence": out["dimensions"][d].get("evidence") or [], "confidence": 1.0,
                                     "reason": pre[d]["reason"]}
     return out
@@ -217,6 +222,7 @@ def main():
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--out", default="experiments/m1-8/nine_dim_dryrun.json")
+    ap.add_argument("--run-id", default=None)
     a = ap.parse_args()
     plan = build_plan()
     in_tok, out_tok, base, est = estimate(plan)
@@ -302,7 +308,7 @@ def main():
         results.append({"task_id":p["task_id"],"run":p["run"],"case_type":p["case_type"],
                         "native_reward":p["native_reward"],"dimensions":out["dimensions"],
                         "gate_flags":out.get("gate_flags",[]),"judge_case_class":out.get("case_class"),
-                        "case_class":case,"one_line":out.get("one_line"),
+                        "case_class":case,"one_line":out.get("one_line"),"run_id":a.run_id,"prompt_version":PROMPT_VERSION,
                         "prechecks":p["prechecks"],"attempts":attempts,
                         "cost_usd":round(sum(x.get("cost_usd") or 0 for x in attempts),7)})
         print(f"[{i}/{len(plan)}] task {p['task_id']} {case} native={p['native_reward']} ${spent:.4f}", flush=True)
@@ -313,6 +319,7 @@ def main():
                                      "native_pass":sum(r["native_reward"] for r in results if r["case_class"]==c)} for c in ("Good","Bad","Improvable","Uncertain")},
                "cost_usd":round(spent,7),"cap_usd":a.cap_usd,"errors":errors,
                "judge":{"model":JUDGE_MODEL,"max_tokens":JUDGE_MAX_TOKENS,"reasoning_effort":"none","temperature":None},
+               "run_id":a.run_id or ("nine-dim-"+time.strftime("%Y%m%dT%H%M%S")),"prompt_version":PROMPT_VERSION,
                "created_at":time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     Path(a.out).write_text(json.dumps({"summary":summary,"results":results}, indent=2, ensure_ascii=False))
     print(json.dumps({k:summary[k] for k in ("n_done","n_errors","classes","cost_usd")}, indent=1))

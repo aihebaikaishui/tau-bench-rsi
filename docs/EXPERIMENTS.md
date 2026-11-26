@@ -891,30 +891,49 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 
 ### 16. M1-8 九维批量结果（2026-11-26，46/46；两段设置，不可当同一口径合并）
 
-**设置**：Agent K3、User GLM-5、九维 Judge K3.1（effort none、temperature 不传、只读 trace）。**前 39 条**用 `max_tokens=1024` + 原 system prompt；**后 7 条**（task 5/35/41/43/91/109/111）因 1024 截断重跑，改用 `max_tokens=2048` + system 增「no preamble / JSON only」。两段设置不同，报告分开列；46 条合计只作描述，不作同口径推断。
+**设置**：Agent K3、User GLM-5、九维 Judge K3.1（effort none、temperature 不传、只读 trace）。**前 39 条**用 `max_tokens=1024` + **旧 prompt（无 S1/S2 定义）**；**后 7 条**（task 5/35/41/43/91/109/111）因 1024 截断重跑，改用 `max_tokens=2048` + system 增「no preamble / JSON only」。两段设置不同；且整个旧 run 的 severity 未按新定义校准，**该 run 已标 `superseded`，不用于结论**；新 run 见 §16.1。
 
 | 集合 | n | Good | Improvable | Bad |
 |---|---:|---:|---:|---:|
-| 39 条（1024） | 39 | 26 | 11 | 2 |
+| 39 条（1024） | 39 | 25 | 12 | 2 |
 | 7 条补跑（2048） | 7 | 2 | 3 | 2 |
-| 合计 | 46 | **28** | **14** | **4** |
+| 合计 | 46 | **27** | **15** | **4** |
 
-分类按协议 §4 用 severity 推导：S0 或 D1 FAIL→Bad；D1 PASS 且存在 S1 及以上失败→Improvable；**S2-only 不影响 case_class，回 Good**。依此重算，task 24/31/69/76/94/99 六条从 Improvable 回 Good（Reviewer 列了其中 5 条，task 31 也是全 S2）。judge 自报的 `case_class` 不作为分类依据。
+分类按协议 §4 用 severity 推导：S0 或 D1 FAIL→Bad；D1 PASS 且存在 S1 及以上失败→Improvable；**S2-only 不影响 case_class，回 Good**。依此重算，task 24/69/76/94/99 五条 S2-only 回 Good；task 31 虽是全 S2，但 D2 预检 FAIL（`modify_pending_order_items` 参数错误）按 §4 属 S1，由 `apply_precheck` 统一提升，仍判 Improvable。确定性预检 FAIL 一律按 S1，不受 judge 自报 severity 影响。judge 自报的 `case_class` 不作为分类依据。
 
 原生 success × 九维 case_class（46 条）：
 
 | | native=1 | native=0 |
 |---|---:|---:|
-| Good | 26 | **2**（task 108/111，待人工复核） |
-| Improvable | 7 | 7 |
+| Good | 25 | **2**（task 108/111，待人工复核） |
+| Improvable | 8 | 7 |
 | Bad | 0 | 4（task 27/93/41/91） |
 
 - 分维 verdict（46）：D1 42 PASS/4 FAIL；D2 28/17/1 N/A；D3 38/7/1 N/A；D4 39/7；D5 40/6；D6 34/11/1 N/A；D7 46 N/A；D8 35/11；D9 40/6。S0/S1 旗标 0；4 条 Bad 均由 D1 FAIL 触发。
 - **需人工复核的分歧**：task 108、111 native=0 但九维判 Good。111 的 Judge 称「正确完成两单修改与地址更新」，与 DB 失败矛盾，存在被 agent 自述误导的风险；108 全程只有读工具，D2/D3/D6 判 N/A（动作任务不应全 N/A）。**这两条不得写成「九维优于原生」的证据**。
-- 7 条 native=1 但判 Improvable（0/12/37/54/55/67/106），说明原生 reward 不覆盖部分过程/表达缺陷；其中 severity 未标注的 FAIL 按 S1 处理（协议只豁免 S2）。
+- 8 条 native=1 但判 Improvable（0/12/31/37/54/55/67/106），说明原生 reward 不覆盖部分过程/表达缺陷；其中 severity 未标注的 FAIL 按 S1 处理（协议只豁免 S2）。
 - D3/D4/D9 的确定性预检全 UNKNOWN，仅 Judge 语义判定，报告中标注「诊断不可判定」，不作原生指标或失败率。
 - **成本台账**：首轮失败 **$1.5301**（29 条，无逐条产物）+ 主跑 **$1.8854**（其中已完成任务 attempts $1.4554、6 个始终未过 schema 的任务约 **$0.4300** 残差，无逐条产物）+ 补跑 **$0.3299** = **$3.7454 / 子项 $4.0**。results 文件内 attempts 合计 $1.7852，与台账差额即上述失败尝试；明细见 `nine_dim_summary.json.cost_ledger`。
 - 产物：`experiments/m1-8/nine_dim_results.json`（逐任务九维/证据/成本）、`nine_dim_summary.json`、脚本 `nine_dim.py`；未调 M1-9、未碰 Test/Holdout。
+
+### 16.1 M1-8 九维重跑（新 prompt，supersede §16）
+
+**run_id `nine-dim-v2-20261126`、prompt `nine-dim-v2-2026-11-26`、46/46、0 error、8 次首调无效后重试（均第二次通过）、成本 $1.5233252 / cap $2.4**。设置：Judge K3.1、effort none、`max_tokens=2048`（全 46 条）、temperature 不传；只读 46 条 Dev/Regression trace，未碰 Test/Holdout。旧 §16 的 run 已标 `superseded`，只作追溯，不用于结论。
+
+| 集合 | n | Good | Improvable | Bad |
+|---|---:|---:|---:|---:|
+| v2 全量 | 46 | **27** | **13** | **6** |
+
+原生 success × case_class：Good 25 native=1 / 2 native=0；Improvable 7 native=1 / 6 native=0；**Bad 1 native=1（task 55）/ 5 native=0**。
+
+- **task 55 是原生 reward 漏掉硬违规的实例**：D1 PASS（取消/退货都执行了），但 S0 门禁抓到「承诺立即退礼品卡、编造精确余额与退款时效」，按 Gate 判 Bad。这正是九维相对原生 TSR 的增量证据，但单例不足以谈总体优越性。
+- 6 条 Bad：20、27、43、55、92、93。20/93 触发 S0（编造流程/错误换货），27/43/92 是 D1 FAIL（S1：先退货导致换货失败、地址改成非金标、漏退第二单）。S0 门禁共命中 3 条（20/55/93）。
+- 8 条 native=1 但 Improvable：31/37/54/67/69/94/106；与旧 run 相比 69/94 从 Good 变为 Improvable，55 从 Good 变 Bad，41/91 从 Bad 变 Improvable——说明 severity 校准后分类变化真实存在，不是纯口径游戏。
+- **108/111 仍判 Good 但 native=0**：111 的 judge 称「两单修改与地址更新都完成、退款正确」，与 DB 失败直接矛盾，人工复核前按 judge 误判风险处理；108 仍是全读工具、D2/D3/D6 预检未覆盖到动作缺失。两条均不得作为「九维优于原生」的证据。
+- 分维 verdict（46）：D1 41/5；D2 32/14；D3 39/6/1 N/A；D4 41/5；D5 38/8；D6 40/6；D7 46 N/A；D8 33/13；D9 34/12。
+- judge 自报 case_class 与协议推导一致 **33/46**；分类仍以 severity+D1+预检推导为准。
+- 成本台账：v2 $1.5233252；M1-8 九维累计 **$5.2687**（旧 $3.7454 + v2 $1.5233），超过原子项 $4.0，系 Chief 批准的重跑；M1-8+M1-9 合计约 **$10.33 / $16**（含 rollout $3.4863、首跑失败估 $0.46、M1-9 $1.1102）。
+- 产物：`experiments/m1-8/nine_dim_results_v2.json`、`nine_dim.py`（`--run-id`、prompt_version 落盘）。
 
 ### 17. M1-9 Judge 配对复评（2026-11-26，48 calls / 81 assertions）
 
