@@ -869,3 +869,22 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - 失败任务 22 个（0/3 仅 task 105；2/3 15 个；1/3 6 个）；详细逐 trial 在 trace。
 - 与 `legacy-glm5`（M1-A-001，TSR 76.67%）**不做显著性比较**：agent 模型不同，只作历史对照；不写「提升 3.3pp」。
 - 旧 `m1-k3-A-001` 为 aborted 证据（无 trace、估算已花 $2.0–2.7），不计入本表。
+
+### 15. M1-8 九维批量 dry-run（2026-11-26，零成本）
+
+实现：`experiments/m1-8/nine_dim.py`（--dry-run 不调模型）。输入为 46 条已完成 rollout 的原生 trace（pilot 5 / reg 16 / dev2 25），每任务 1 次 judge 调用；Judge K3.1、只读 trace，不重跑 agent。Test/Holdout 不在 `SOURCE_TRACES` 中。
+
+| 项 | 值 |
+|---|---:|
+| 任务 / 调用 | 46 / **46** |
+| 分类 action / mixed / info | **30 / 13 / 3**（与协议一致） |
+| 预估输入 / 输出 token | 277,150 / 41,400 |
+| 预估成本（无重试 / 含 20% 重试） | **$1.9366 / $2.3239** |
+| 子上限 | $3.5 |
+| 证据 id 最少一条轨迹 | 16 个 |
+| D7=N/A | 46/46 |
+| schema stub 校验 | 通过 |
+
+- 确定性预检（dry-run 实算）：D2 PASS 37 / FAIL 9（轨迹内有 tool_error）；D3 全 UNKNOWN（未发现「写操作前无身份核验」的机械违规，语义仍交 Judge）；D6 FAIL 2（task 46、109：无任何写工具调用却声称已完成）；D4/D9 全 UNKNOWN（v1 trace 不足以机械判定）。
+- 成本估算按 K3.1 单价 in $4 / out $20 per 1M、chars/4 估 token、输出固定 900 tokens，再乘 1.2 重试系数；实际以 usage 为准。
+- 未跑：付费批量需 Chief 批准后执行；执行模式待补（本轮只做 dry-run）。
