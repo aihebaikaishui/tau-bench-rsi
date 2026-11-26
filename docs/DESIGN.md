@@ -694,3 +694,20 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - **面向用户的文案**：M2 所有 run 的 user simulator 都是 `language="en"`；`policy_guard` 拦截语与 `self_check` 兜底句都用英文，且不把 `violation`/`issue` 等内部诊断串、金额、工具名拼进 assistant content。诊断细节只写 `features.policy_guard` / `features.self_check`，供 trace 与报告使用。
 - **B4 已知限制**：`self_check` enforce 使用固定英文兜底句整段替换，可能丢掉原回复中正确的部分；M2-4 报告必须统计 B4 的 self-check 连续触发率与替换占比，若过高再评估改为「按问题清单重生成一次」的方案。
 - **入口**：`scripts/run_trace.py` 在 `ensure_locked()` 后、构建 orchestrator 前调用 `register_all()`（修 TASKS §4.2 #8）；`scripts/run_tau2.py` 原有注册保留。
+
+### 9.1 Runtime 可移植性（2026-11-27，零成本文档）
+
+**现状**：7 个模块的**判断逻辑**只依赖对话、工具回执、`domain_policy` 与配置，不读 τ² 的 task 金标、reward、gold actions 或私有状态；但**接线仍是 τ² 专用**——`features.py` 直接使用 `AssistantMessage`、`ToolMessage`、`Tool` 等 τ² 类型，`FeatureContext` 持有 τ² 消息对象，`EnhancedLLMAgent` 挂在 τ² 的 `_generate_next_message` 前后。因此当前实现不能直接搬到 DSH 的 TypeScript loop。
+
+**边界**：
+- B0 全关时模型输入与原生 `LLMAgent` 逐字一致（已有单测），说明模块没有暗中依赖 τ² 的模型调用行为。
+- `dynamic_context` / `skills` / `rag` / `tool_routing` / `state_tracking` / `policy_guard` / `self_check` 的判定规则本身是确定性的，可归纳为「普通消息/工具回执/政策文本 → addendum、工具选择、拦截结果、自检结果」；τ² 类型只应出现在适配层。
+- 模块的 Bad Case、配置、frozen 契约与 trace 事件格式与 runtime 无关，可复用。
+
+**目标（M3 硬验收）**：
+1. 模块核心逻辑不依赖任何 τ² 类型；τ² 侧保留薄适配层，把 τ² 消息/工具转成普通结构并回写 `AssistantMessage`。
+2. DSH 侧只写薄适配层（MCP 钩子或 loop 中间件），不复制 7 份模块逻辑；同一输入在两侧产出同一 addendum、同一工具选择、同一 guard/self-check 判定与同一 trace 事件结构。
+3. bridge spike 先只移植 `policy_guard` 一个模块，用负向测试证明：未认证/未确认的写调用在 DSH 侧同样被拦截；通过后再评估其余 6 个。
+4. 不改 M2 已批准的 B0–B4 语义、frozen 字段和已完成的 M2 实验；DSH 接线不得改变 τ² 原生 loop 的工具执行归属（ADR-0011/ADR-0020）。
+
+**非目标（本次）**：不重构已 DONE 的 M2-1，不新增付费调用；M2-2/M2-3 仍按已批预算由 Evaluator 执行。
