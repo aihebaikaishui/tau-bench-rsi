@@ -183,6 +183,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M2 预算 | Enhanced 与消融规模按 PC-004 三张规模表，报批后才跑 | PC-004 |
 | M3 模型后端 | **写定 Bedrock GLM-5 网关**（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`），Agent/User/Judge 统一；两套 Runtime 同网关同参数，M3 开工前交「参数对照表」；不可用则提替代方案另报 | PC-008 / QA Q10 |
 | M3 工具归属 | 以 M0-2 spike 的 go/no-go 结论写进 DESIGN；禁止两个 Runtime 重复执行同一业务工具 | M0-2 / V2 §6.4 |
+| M3 模块可移植性 | 7 个模块核心判断逻辑不得依赖 τ² 类型（`AssistantMessage`/`ToolMessage`/`ToolCall`/`Tool`/`FeatureContext` 中的 τ² 对象）；τ² 侧只留薄适配层，DSH 侧只写薄适配层。M3 先用 `policy_guard` 单模块做 bridge spike：负向测试证明同一未认证/未确认写调用在 DSH 侧同样被拦截，判定与 trace 事件与 τ² 一致；通过后再评估其余 6 个。**验收：核心代码不 import τ² 类型；单模块可移植验证通过。** | ADR-0020 / Chief 2026-11-27 |
 | M3 隔离 | DSH profile 只挂 Retail MCP 工具、禁用 shell/file 工具；验收含**负向测试**「agent 尝试读 `data/` 必须失败」，白名单入 trace | PLAN-003 M1 / PLAN-001 MAJOR 2 |
 | M3 并发 | 默认 `--workers 0`（released 模式实际为 1 个 worker 进程，`DEFAULT_BENCHMARK_WORKERS=1`）；启用多进程须先证明进程内 MCP 与 per-task DB 路由不失效 | V2 §4.2 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
