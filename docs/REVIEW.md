@@ -1784,3 +1784,17 @@ M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标�
 1. **先花 ≤$0.2 跑 1–2 个 Test cell 探重试率**（计入 M1-10 已花）：dev pilot 7 条里已出现 1 次非法 JSON，若重试率 >5%，按裁定停跑、先修 judge 输出稳定性或抬 effort，别拿 $39 去赌 150 条全过。
 2. M1-10 通过的前提是 **150/150 scored 且 `n_judge_errors=0`**；一旦出现 judge 未评估，该 run 不合格、按 not_evaluated 报告，不得用 `n_infra_error` 掩成 infra。
 3. MAJOR-1 在 M1-10 置 DONE 前关闭；MINOR-1/2 同批修。
+
+## 复核 19（`770ecd0`，2026-11-26）— MAJOR-1 关闭；通过（0 BLOCKER / 0 MAJOR / 2 MINOR）
+
+- `src/retail_lab/trace.py:448` 枚举新增 `judge_error`；`check_v11`（`:756-843`）把 judge_error 纳入覆盖集合、禁止与 reward/infra 同 cell、重复检查、`n_simulations`/`n_not_evaluated`/`n_judge_errors` 逐项对账；旧 trace 无 `n_judge_errors` 字段则跳过该校验。
+- 我重跑 4 条旧 trace（a1/a2/a3/a4）`python -m retail_lab.trace` 全部 rc=0，sha 与入库记录一致，说明 V11 收紧没误伤旧数据。
+- `scripts/run_trace.py:1636-1697`：二次非法 JSON 的 cell 写 `kind=judge_error`，`n_infra_error` 只数真 infra；MINOR-2 加了「本 cell 最后一次 judge 调用 `json_valid is False`」守卫，其它 JSON 异常仍中止。
+- MINOR-1 落地：`_GatewayHeaderCapture.wrapped` 把 `reply.model_dump().usage` 存进 `calls`；失败 cell 从 `gateway_calls[:-len(judge_calls)]` 里按模型名归到 agent/user，走 `message_cost` 入账；`_accumulate` 的 usage 求和与 `cost_usd` 累加口径和正常路径一致。
+- `_model_basename` 按首个 `/` 切分（`scripts/run_trace.py:679-680`），agent 侧 `openai/global.moonshotai.kimi-k3` 与 `global.moonshotai.kimi-k3` 都能对上；judge 与 user 同为 GLM-5 的歧义由「judge 调用在尾部、先切片」消解。
+- `pytest` 我本地实跑 **175 passed**；真实子进程 SIGTERM 测试已补（`tests/test_run_trace.py` 末尾），我另行手工验证过 handler。
+
+### MINOR（不阻塞 1–2 cell 探针）
+
+1. **失败 cell 记账路径只有半条测试**：`test_gateway_header_capture_collects_then_restores` 只断言 wrapper 里存了 usage；`gateway_calls` 切片、`_role_of_model` 归属、`_accumulate` 累加三件事没有端到端用例。这正是修复的目的，建议补一条合成 case（agent K3 + user GLM-5 + 2 次 judge，断言 tokens/cost 只算 agent+user、judge 不重复）。
+2. **judge_error 的 trace 无法导出 v2**：`export_from_v1` 的 `check_v16` 按 task×trial 全覆盖，judge_error cell 没有 evaluation/verification → 导出抛 E-V17。作为 aborted/失败产物可接受，但报告与工具别把这类 trace 当可导出输入；若 M1-4 需要，再单独放宽。
