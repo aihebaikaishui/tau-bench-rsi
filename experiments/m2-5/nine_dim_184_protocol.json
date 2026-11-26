@@ -1,0 +1,73 @@
+{
+  "status": "READY_FOR_REVIEW",
+  "executed": false,
+  "cost_usd": 0,
+  "purpose": "M2-5 九维诊断：B1–B4 各 46 条（Dev 30 + Regression 16），共 184 次新 judge 调用；只诊断，不进原生 reward，不碰 Test/Holdout。",
+  "arms": [
+    "B1",
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "tasks": {
+    "dev": 30,
+    "regression": 16,
+    "total_per_arm": 46,
+    "total_calls": 184,
+    "test_intersection": 0
+  },
+  "judge": {
+    "model": "anthropic/global.moonshotai.kimi-k3.1",
+    "reasoning_effort": "none",
+    "max_tokens": 3072,
+    "temperature": null,
+    "api_base": "http://127.0.0.1:8787",
+    "pricing_version": "2026-11-26.4"
+  },
+  "prompt": {
+    "version": "m2-nine-dim-v1",
+    "freeze_before_run": true,
+    "per_call_prompt_sha256": true,
+    "scope": "sha256(canonical_json({system,user}))",
+    "changes_from_m1": "S1/S2 定义已固化；D7 适用性按 M2-1 冻结的在线质检机制判定"
+  },
+  "inputs": {
+    "trace_schema": "v2",
+    "gate_inputs": [
+      "tool_calls",
+      "tool_errors",
+      "execution_status",
+      "db_snapshot",
+      "policy/SOP 证据",
+      "claims↔tool_call_id"
+    ],
+    "no_test": true
+  },
+  "outputs": [
+    "per-task D1–D9 verdict/score/severity/evidence_refs/confidence",
+    "case_class（S0/D1→Bad；S1→Improvable；S2-only→Good；D1 UNKNOWN→Uncertain）",
+    "native_success×case_class 2×2",
+    "per-arm 分布",
+    "judge 调用/重试/成本/wire 头",
+    "prompt_sha256/max_tokens 由脚本自产"
+  ],
+  "d7_policy": "仅对启用了在线 verifier/corrector 的组计分；B1–B3 若 M2-1 未定义在线机制则 D7=N/A；B4 Self-check 是否算在线质检须在 M2-1 设计冻结时书面确认，未确认前全部 N/A，不进分母。",
+  "budget": {
+    "cap_usd": 8.6,
+    "estimate_usd": 7.07,
+    "estimate_basis": "M1 实测 54 attempts：input 275,996、output 36,495；按 184 call、avg input 5,111、output 900 估算：184×(5111×$4 + 900×$20)/1e6 = $7.07；若 output 均值到 1,300，成本约 $8.62，触顶。"
+  },
+  "guard": {
+    "stop_at_usd": 8.6,
+    "early_stop": "跑到 150/184 时若累计 > $7.2 即停并重报",
+    "retry": "schema/JSON 失败最多重试 1 次，重试计入 cap",
+    "no_concurrency": "一次一个 arm，避免网关争用"
+  },
+  "acceptance": [
+    "184/184 有结果或明确 judge_error 分类",
+    "0 Test/Holdout 任务",
+    "prompt_sha 唯一且可复算",
+    "每 arm 46 条、分类可复算",
+    "成本 ≤$8.6"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "status": "READY_FOR_REVIEW",
+  "executed": false,
+  "cost_usd": 0,
+  "purpose": "M2-3 成本标定：在 B4（模块全开、最坏 prompt 开销）上跑 5 条 Dev 任务，实测单价并外推 M2-4 的 600 条与 M2-5 的 184 次；超过上限 20% 重报。",
+  "arm": "B4",
+  "arm_reason": "B4 模块最多，prompt/工具上下文开销最大，用作保守上界；若 B1 实测更高，以实测最大值为准。",
+  "tasks": [
+    {
+      "task_id": "0",
+      "case_type": "action",
+      "why": "M1 cal-pilot 同任务，可对账"
+    },
+    {
+      "task_id": "2",
+      "case_type": "action",
+      "why": "M1 cal-pilot 同任务"
+    },
+    {
+      "task_id": "3",
+      "case_type": "mixed",
+      "why": "M1 最贵任务（$0.0958），用作上界"
+    },
+    {
+      "task_id": "4",
+      "case_type": "action",
+      "why": "M1 cal-pilot 同任务"
+    },
+    {
+      "task_id": "5",
+      "case_type": "action",
+      "why": "M1 cal-pilot 同任务"
+    }
+  ],
+  "run": {
+    "num_trials": 1,
+    "max_steps": 200,
+    "seed": 20261124,
+    "pricing_version": "2026-11-26.4",
+    "api_base": "http://127.0.0.1:8787"
+  },
+  "measure": [
+    "逐任务 cost_usd（agent/user/judge 分账）",
+    "tokens in/out/cache read/write",
+    "per-scored 与 per-success",
+    "min/max/均值",
+    "task 3 的单价作为单任务上界"
+  ],
+  "projection": {
+    "M2-4_600_runs": "600 × max(实测单任务价) ≤ $58.4，否则重报",
+    "M2-5_184_judge_calls": "184 × 实测九维单 call 价（K3.1 3072 口径） ≤ $8.6，否则重报",
+    "M2-6_LOO_60_runs": "60 × 实测单任务价 ≤ $6.0，否则重报"
+  },
+  "budget": {
+    "cap_usd": 1.5,
+    "scope": "B0 10 条 + 本标定 5 条合计；B0 估 $0.74，本项估 $0.50（5×$0.10 上界），余量 $0.26。"
+  },
+  "stop": "任一条超 $0.12 或累计超 $0.60 即停并重报；不得用标定结果反推已批预算。"
+}

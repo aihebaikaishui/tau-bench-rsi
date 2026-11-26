@@ -1,0 +1,27 @@
+{
+  "status": "ZERO_COST_ESTIMATE",
+  "executed": false,
+  "source": "experiments/m1-8/nine_dim_results_v2.json",
+  "m1_observed": {
+    "tasks": 46,
+    "attempts": 54,
+    "input_tokens": 275996,
+    "output_tokens": 36495,
+    "cache_tokens": 81726,
+    "cost_usd": 1.5233252,
+    "avg_input_per_attempt": 5111.037,
+    "avg_output_per_attempt": 675.833,
+    "per_completed_call_usd": 0.0331158
+  },
+  "m2_estimate_3072": {
+    "calls": 184,
+    "planning_output_tokens_per_call": 900,
+    "planning_usd": 7.07,
+    "formula": "184 × (5111×4/1e6 + 900×20/1e6) = 7.07",
+    "break_even_output_tokens": 1315,
+    "worst_case_output_3072_usd": 15.07,
+    "note": "3072 是上限不是期望；按 M1 输出 p90=2048 偏保守。若实测 output 均值 >1,300，预算被击穿，必须停下重报。",
+    "break_even_note": "按 $8.6/184 反解，output 均值约 1,315 tokens；1,300 时约 $8.55。"
+  },
+  "conclusion": "$8.6 只能覆盖 output 均值约 ≤1,300 tokens 的情况；不是无条件上界。协议要求 150 条时早停检查，实际支出以网关 usage 为准。"
+}

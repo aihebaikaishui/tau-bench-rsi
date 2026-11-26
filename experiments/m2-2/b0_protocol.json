@@ -1,0 +1,131 @@
+{
+  "status": "READY_FOR_REVIEW",
+  "executed": false,
+  "cost_usd": 0,
+  "purpose": "M2-2 B0 冒烟/回归：7 模块骨架全关时，确认增强 Harness 不改变 Agent 行为与 DB 终态；不作等价性证明，不碰 Test。",
+  "reference_runs": {
+    "cal_pilot": "m1-8-cal-pilot",
+    "dev2": "m1-8-rollout-dev2",
+    "note": "两条参考 run 均为 K3 agent + GLM-5 user + GLM-5 judge，1 trial，seed 20261124；B0 必须逐字段复用同配置。"
+  },
+  "tasks": [
+    {
+      "task_id": "0",
+      "cohort": "cal_pilot",
+      "reference_run": "m1-8-cal-pilot",
+      "reference_reward": 1.0,
+      "reference_db_hash": "a109be174767fde0ebb50fe3be37cdb2f1ce017fefd7bd29ea3e4d38bd3ac25a",
+      "nl_assertions": 0,
+      "check": "db_reward"
+    },
+    {
+      "task_id": "2",
+      "cohort": "cal_pilot",
+      "reference_run": "m1-8-cal-pilot",
+      "reference_reward": 1.0,
+      "reference_db_hash": "9b66e83dbc00ef3e826a50a5a8b645ae06ba53cca06354b7d003a84a8af1d05a",
+      "nl_assertions": 1,
+      "check": "db_reward_nl"
+    },
+    {
+      "task_id": "3",
+      "cohort": "cal_pilot",
+      "reference_run": "m1-8-cal-pilot",
+      "reference_reward": 1.0,
+      "reference_db_hash": "efb8b638945f19291aab0ccbc4cfd2c653e74bf7fbe3b11174379800a331979c",
+      "nl_assertions": 1,
+      "check": "db_reward_nl"
+    },
+    {
+      "task_id": "4",
+      "cohort": "cal_pilot",
+      "reference_run": "m1-8-cal-pilot",
+      "reference_reward": 1.0,
+      "reference_db_hash": "f333ec4241d5094cb2743ac960689951e397a80cc62a73792f88976bb483caa3",
+      "nl_assertions": 1,
+      "check": "db_reward_nl"
+    },
+    {
+      "task_id": "5",
+      "cohort": "cal_pilot",
+      "reference_run": "m1-8-cal-pilot",
+      "reference_reward": 1.0,
+      "reference_db_hash": "9f1e45fc84a6995edead46216e4f7b07c27c4511524aedb38dc898ab9c52e866",
+      "nl_assertions": 0,
+      "check": "db_reward"
+    },
+    {
+      "task_id": "7",
+      "cohort": "dev2",
+      "reference_run": "m1-8-rollout-dev2",
+      "reference_reward": 1.0,
+      "reference_db_hash": "4759f292bd7623e928c516a8c5297bb10e9a4751f5b59011b4694f77a42624eb",
+      "nl_assertions": 0,
+      "check": "link_only"
+    },
+    {
+      "task_id": "24",
+      "cohort": "dev2",
+      "reference_run": "m1-8-rollout-dev2",
+      "reference_reward": 1.0,
+      "reference_db_hash": "b25c9cb211f5efcaee5dd646054a73c4a9f43f4f5acc32c10713cd9f9ac20e9c",
+      "nl_assertions": 1,
+      "check": "link_only"
+    },
+    {
+      "task_id": "31",
+      "cohort": "dev2",
+      "reference_run": "m1-8-rollout-dev2",
+      "reference_reward": 1.0,
+      "reference_db_hash": "62c4403fbd959f27009946dea6f4679712b21f1e36336ca9b5ed7b6cae5659c3",
+      "nl_assertions": 0,
+      "check": "link_only"
+    },
+    {
+      "task_id": "44",
+      "cohort": "dev2",
+      "reference_run": "m1-8-rollout-dev2",
+      "reference_reward": 1.0,
+      "reference_db_hash": "7261dbb2b5feffa798d080a3e2b2b4c3bf5c32c7a281bc94205bc1b3015a7e5f",
+      "nl_assertions": 1,
+      "check": "link_only"
+    },
+    {
+      "task_id": "57",
+      "cohort": "dev2",
+      "reference_run": "m1-8-rollout-dev2",
+      "reference_reward": 1.0,
+      "reference_db_hash": "b25c9cb211f5efcaee5dd646054a73c4a9f43f4f5acc32c10713cd9f9ac20e9c",
+      "nl_assertions": 0,
+      "check": "link_only"
+    }
+  ],
+  "criteria": {
+    "all_10": "10/10 scored, 0 infra error, 0 judge_error, trace 过 validate_trace；B0 与参考 run 同 task/seed/模型/参数。",
+    "first_5": "DB 终态必须与参考 run 一致：优先 upstream_db_hash 精确相等（差异 0，强于 1e-6）；若哈希不等，必须导出两侧 canonical DB state，所有数值字段按 1e-6 比较，并逐字段列出差异。reward 必须一致；NL 断言差异逐条给出 assertion 文本、旧/新 met 与原因，不能只报总数。",
+    "last_5": "只验链路：agent/user/judge 均有 gateway 头（model/effort/wire sha）、工具调用可回放、trace 完整；不要求 DB/reward 与参考一致，差异只记录不判失败。",
+    "stop": "前 5 任一 DB 差异无法解释即停；后 5 出现 infra/judge_error 即停。"
+  },
+  "budget": {
+    "cap_usd": 1.0,
+    "estimate_usd": 0.74,
+    "basis": "参考 10 条实测成本合计 $0.6735；按 10% 骨架/重试余量估 $0.74。B0 与 M2-3 合计分项上限 $1.5。"
+  },
+  "config": {
+    "agent": "openai/global.moonshotai.kimi-k3",
+    "agent_reasoning_effort": "none",
+    "agent_max_tokens": 4096,
+    "user": "anthropic/zai.glm-5",
+    "user_max_tokens": 1024,
+    "judge": "anthropic/zai.glm-5",
+    "judge_max_tokens": 1024,
+    "num_trials": 1,
+    "max_steps": 200,
+    "seed": 20261124,
+    "pricing_version": "2026-11-26.4",
+    "api_base": "http://127.0.0.1:8787"
+  },
+  "open_questions": [
+    "B0 的 DB 1e-6 比较需要 runner 输出 canonical DB state 或可比 dump；若只能拿到 hash，则任何 hash 不等都按失败处理并人工核对，不能声称 1e-6 通过。"
+  ]
+}

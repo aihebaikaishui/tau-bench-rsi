@@ -947,3 +947,32 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 ## 18. M1 最终成本对账（2026-11-26）
 
 详见 `reports/m1-cost-reconciliation.md` 与 `experiments/m1-5/cost_reconciliation.json`。结论：旧台账 $20.8704 少计 $0.7659（M1-6 a1/a2 与探针 $0.4863、M1-10 Test 探针 $0.1660、judge 稳定性探针 $0.1136），**已知应计 $21.6363**，加 A-001 估算后 **$23.64–24.34 / $60**（$0.46 已含在已知应计内，不重复加）；M1-8+M1-9 $10.3252 ≤$16，M1-10 $10.3895 ≤$42。46 条九维全部在 Dev30+Regression16，与 Test50 交集为空，**无 Test 九维**。成本为 usage×价目计算，非云账单；A-001 与失败 dev 首跑为估算。
+
+## 19. M2 零成本准备（2026-11-26，未执行）
+
+M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议与估算，**未调任何付费接口，未产生 M2 费用**。
+
+### 19.1 M2-2 B0 判据与 10 条任务
+
+- 任务：cal-pilot `0/2/3/4/5` + Dev2 `7/24/31/44/57`，各 1 trial；配置与参考 run 逐字段一致（K3/none/4096、GLM-5 user 1024、GLM-5 judge low/1024、seed 20261124、pricing 2026-11-26.4）。
+- 前 5 条：DB 终态与参考 `m1-8-cal-pilot` 一致——优先 `upstream_db_hash` 精确相等（差异 0，强于 1e-6）；若 hash 不等，导出两侧 canonical DB state 按 1e-6 比较并逐字段列差；reward 必须一致；NL 差异逐条列 assertion 文本与原因。
+- 后 5 条：只验链路（三类 gateway 头、工具回放、trace 完整），不要求 DB/reward 与参考一致。
+- 参考：`experiments/m2-2/b0_protocol.json`（含 10 条 hash、reward、NL 数）。成本估 **$0.74**（参考 10 条实测 $0.6735 + 10% 余量），分项上限 $1.0；与 M2-3 合计 $1.5。
+- 未决：若 runner 只能给 hash、不能给可比 DB dump，则 hash 不等即按失败处理并人工核对，不能声称“1e-6 通过”。
+
+### 19.2 M2-3 成本标定方案
+
+- 在 **B4**（模块全开，最坏 prompt 开销）上跑 Dev `0/2/3/4/5` 各 1 trial；task 3 作为单任务上界（M1 实测 $0.0958）。
+- 产出逐任务 agent/user/judge 分账、tokens、per-scored/per-success；用 `600×max` 外推 M2-4（≤$58.4）、`184×judge单价` 外推 M2-5（≤$8.6）、`60×max` 外推 LOO（≤$6.0）；超预估 20% 重报。
+- 成本估 **$0.50**（5×$0.10），与 B0 合计 $1.5；单条 >$0.12 或累计 >$0.60 即停。
+- 参考：`experiments/m2-3/calibration_plan.json`。
+
+### 19.3 M2-5 九维 184 次协议与 3072 口径复核
+
+- B1–B4 各 46 条（Dev30 + Reg16），共 **184 次新 judge 调用**；A 复用 M1，B0 不做；Test/Holdout 交集 0。
+- Judge `anthropic/global.moonshotai.kimi-k3.1`、effort `none`、max_tokens **3072**、无 temperature；prompt 版本 `m2-nine-dim-v1`，跑前冻结，逐 call 落 `prompt_sha256`。
+- 成本复核：M1 v2 实测 54 attempts，input 275,996 / output 36,495；按 avg input 5,111、output 900 估 **184×$0.038444≈$7.07**，在 $8.6 内。**但 $8.6 不是无条件上界**：按 $8.6/184 反解，output 均值到 **约 1,315 tokens** 就触顶；3072 全用满的最坏值约 **$15.07**。因此协议要求跑到 150/184 时若累计 >$7.2 立即停并重报，实际以网关 usage 为准。
+- D7：仅对启用了在线 verifier/corrector 的组计分；B1–B3 若 M2-1 未定义在线机制则 N/A；B4 Self-check 是否算在线质检需在 M2-1 设计冻结时书面确认，未确认前全部 N/A、不进分母。
+- 参考：`experiments/m2-5/nine_dim_184_protocol.json`、`experiments/m2-5/cost_estimate_3072.json`。
+
+**结论**：三份协议可交 Reviewer 预审；$8.6 在“output 均值 ≤1,315”的前提下成立，不能写成“已证明够用”。M2 仍为 APPROVED 但未执行，任何付费 run 需按 M2-3 标定后另报。
