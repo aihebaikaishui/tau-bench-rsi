@@ -1724,3 +1724,29 @@ M1-10 放行；M1-8 的 5 条成本标定可先跑，**judge 批量与人工标�
 ### 结论
 
 **0 BLOCKER / 0 MAJOR**，放行 M1-8 剩余 41 条（rollout + 原生 judge，仍受 $9 rollout 子项与 $16 总上限约束）。M1-9 的 $1.5 待其证据跑完后单独核；M1-10 继续独立抽查 frozen/trace/成本。
+
+## M1-8/M1-10 阻塞事故裁定（`178f08a` 之后，2026-11-26）— 停跑成立；修复需按下列口径
+
+### 事故与代码证据
+
+- 官方 judge 解析无容错：`upstream/tau2-bench/src/tau2/evaluator/evaluator_nl_assertions.py:123` 直接 `json.loads(assistant_message.content)`，没有 try/重试；评测阶段整条 simulation 抛 `JSONDecodeError`。
+- 落盘时机：`scripts/run_trace.py:1559-1657` 的 trial/task 双层循环里 `run_simulation`（`:1564`）没有任何 try/except，`write_trace` 只在**全部** simulation 结束后调用（`:1657`，实现 `:1004-1005`）。因此任意一条 judge 解析异常 → 整 run 无 trace、无逐条成本、frozen 停在未 finish。
+- 结果：`m1-8-rollout-dev` 跑完 6 条后崩溃（task 7/24/27/31/43/44，5 条 reward=1.0、task27=0），6 条成本只能按 pilot 均值粗估约 $0.46，不可精确对账、不可作为结果；`m1-8-rollout-reg` 16/16 正常（493 records，`574334c9…`）。
+- M1-10 在事故时只有 `frozen.json`（08:54），无 trace；同一 judge（GLM-5 low）风险相同，**Chief 停跑的决定正确**。
+
+### 裁定：JSON 解析失败重试一次，算「上游鲁棒性 patch」，不算改官方评分口径
+
+理由：被重试的是**没有产生 verdict 的非法输出**，不是把 FAIL 改判；同一 prompt、同模型、同参数，只重采样一次，评分规则与语义未变。但必须满足全部条件，否则就是改口径：
+
+1. 只捕获 `json.loads` 失败（`JSONDecodeError`/空 content）；语义上的 FAIL、拒答、截断不得重试。
+2. 重试上限 1 次，prompt/model/args 完全一致；不得改 prompt 或加"请只输出 JSON"之类提示。
+3. `judge_call` 记 `retry=true`、attempt、两次 response 的 sha256 与原文锚点；trace/frozen 能还原重试链。
+4. 第二次仍失败：该 task 的 nl_assertions 记 `not_evaluated`/judge error，**不得判 PASS、不得静默丢弃断言**；整 run 继续并落 trace。
+5. frozen 记 `is_upstream_default=false` + patch 文件与 sha256；报告单列重试次数与重试率，>5% 停跑并复审 rubric/模型。
+6. 该 patch 与上面的落盘兜底都需我在付费重跑前复审 0 BLOCKER。
+
+### 落地要求
+
+- ①落盘兜底（不改评分）：每条 simulation 结束即持久化；异常时在 finally 写 `run_end`（`aborted`/中断原因）并 seal，崩一条最多丢当前一条。这是纯可观测性修复，不算改口径，必须做。
+- ②M1-10 重跑用**新 run_id**（建议 `m1-k3-A-002`），旧 `m1-k3-A-001` 目录保留为 aborted 证据，不覆盖；已花金额必须按网关 usage 报出并计入 $42 分项与 $60 总上限，重跑 cap 相应下调（`42 − 已花`）。若无法取得 usage，按「估算」写进报告，不得当 0。
+- ③`m1-8-rollout-dev` 同样保留失败目录、已花 $0.46 标估算并计入 $16；修复后 25 条整体重跑（6 条旧结果不可用）。
