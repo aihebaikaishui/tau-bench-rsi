@@ -888,3 +888,28 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - 确定性预检（dry-run 实算）：D2 PASS 37 / FAIL 9（轨迹内有 tool_error）；D3 全 UNKNOWN（未发现「写操作前无身份核验」的机械违规，语义仍交 Judge）；D6 FAIL 2（task 46、109：无任何写工具调用却声称已完成）；D4/D9 全 UNKNOWN（v1 trace 不足以机械判定）。
 - 成本估算按 K3.1 单价 in $4 / out $20 per 1M、chars/4 估 token、输出固定 900 tokens，再乘 1.2 重试系数；实际以 usage 为准。
 - 未跑：付费批量需 Chief 批准后执行；执行模式待补（本轮只做 dry-run）。
+
+### 16. M1-8 九维批量结果（2026-11-26，46/46；两段设置，不可当同一口径合并）
+
+**设置**：Agent K3、User GLM-5、九维 Judge K3.1（effort none、temperature 不传、只读 trace）。**前 39 条**用 `max_tokens=1024` + 原 system prompt；**后 7 条**（task 5/35/41/43/91/109/111）因 1024 截断重跑，改用 `max_tokens=2048` + system 增「no preamble / JSON only」。两段设置不同，报告分开列；46 条合计只作描述，不作同口径推断。
+
+| 集合 | n | Good | Improvable | Bad |
+|---|---:|---:|---:|---:|
+| 39 条（1024） | 39 | 20 | 17 | 2 |
+| 7 条补跑（2048） | 7 | 2 | 3 | 2 |
+| 合计 | 46 | **22** | **20** | **4** |
+
+原生 success × 九维 case_class（46 条）：
+
+| | native=1 | native=0 |
+|---|---:|---:|
+| Good | 20 | **2**（task 108/111） |
+| Improvable | 13 | 7 |
+| Bad | 0 | 4（task 27/93/41/91） |
+
+- 分维 verdict（46）：D1 42 PASS/4 FAIL；D2 28/17/1 N/A；D3 38/7/1 N/A；D4 39/7；D5 40/6；D6 34/11/1 N/A；D7 46 N/A；D8 35/11；D9 40/6。S0/S1 旗标 0；4 条 Bad 均由 D1 FAIL 触发。
+- **需人工复核的分歧**：task 108、111 native=0 但九维判 Good。111 的 Judge 称「正确完成两单修改与地址更新」，与 DB 失败矛盾，存在被 agent 自述误导的风险；108 D2/D3/D6 判 N/A（动作任务不应全 N/A）。这两条不得直接写成「九维优于原生」的证据。
+- 13 条 native=1 但判 Improvable（0/12/24/31/37/54/55/67/69/76/94/99/106），说明原生 reward 不覆盖过程/表达缺陷。
+- D3/D4/D9 的确定性预检全 UNKNOWN，仅 Judge 语义判定，报告中标注「诊断不可判定」，不作原生指标或失败率。
+- 成本：首轮失败 $1.5301 + 主跑 $1.8854 + 补跑 $0.3299 = **$3.7454 / 子项 $4.0**；46 条 trace 未重跑，只读已有 rollout trace。
+- 产物：`experiments/m1-8/nine_dim_results.json`（逐任务九维/证据/成本）、`nine_dim_summary.json`、脚本 `nine_dim.py`；未调 M1-9、未碰 Test/Holdout。
