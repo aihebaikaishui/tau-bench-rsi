@@ -785,6 +785,8 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 
 - 分层抽 20 个任务（10 个 native success + 10 个 fail；action/mixed/info 按 13/5/2 分配），9 维全标；D7 全 N/A → 160 个有效判定单元。
 - 两名**非仲裁**标注人：PM 与 Dev；Evaluator 只做仲裁、抽样与 κ 计算，不参与主标注。双人标注 20%（32 单元）+ 全部 S0 + 全部「Judge 与预检冲突」；Cohen's κ 报总体与分维；分歧由 Evaluator 仲裁并留痕。Reviewer 不参与标注，保留独立审核。
+- **盲标包**：每任务只给 `blind_id`、用户目标、完整对话（role/content/tool_calls/回执）、nl_assertions 与 policy 原文；不含 model、arm、group、run_id、exp_id、reward、原生 success、Judge 结论、我方假设。`blind_id = sha256(task_id + salt)[:12]`，映射表由 Evaluator 单独保管，标注结束后才解盲。
+- Dev 作为 M1-10/实现方，若某任务在开发中已见过其期望标签，须声明回避，由 Evaluator 改派 Reviewer 补标该任务的第二份；Reviewer 另抽 10% 盲标包复核并单独报一致率。
 - 每维报 n、PASS/FAIL 数与 Wilson CI；**正负样本均 ≥10 的维度**才报 Accuracy/P/R/F1，其余标「探索性，不足以估准确率」。
 - 金标文件 `experiments/m1-8/gold/labels.jsonl` 只存任务/维度/标签/证据，不写 Test。
 
