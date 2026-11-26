@@ -288,5 +288,5 @@
 - 口径：39 条用 `max_tokens=1024`；7 条改用 `max_tokens=2048` + “no preamble, no analysis, JSON only” system prompt。两套设置不同，必须在 `docs/EXPERIMENTS.md` 记录，报告中分栏/标注，**不得合并成同一口径**。
 - 追加（2026-11-26）：Reviewer `3146f72` 判 task 31 预检 D2 FAIL 属 S1、不回 Good；旧 46 条 judge prompt 无 S1/S2 定义、severity 未校准。Chief 批新 prompt 重跑 46 条，独立 run_id、cap **$2.4**、逐条落盘；旧结果标 `superseded`，不作结论；M1-8+M1-9 总上限仍 $16。v2 `nine-dim-v2-20261126` 已完成：46/46、0 error、$1.5233252、27/13/6；九维累计 **$5.2687**（旧 $3.7454 + v2 $1.5233），超旧子项 $4.0 但属本次批准重跑；M1-8+M1-9 约 **$10.33/≤$16**。
 - 影响：`docs/TASKS.md` M1-8、`docs/DASHBOARD.md`、`docs/RISKS.md` R4；`docs/EXPERIMENTS.md` 由 Evaluator 补记；不改 V2 原件。本变更不启动 M1-9；M1-9 后续已另行执行，预算 $1.1102/上限 $1.5。
-- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 旧 46 条已 `superseded`，v2 27/13/6 已完成，待 Reviewer 复审；M1-9 已 DONE。
+- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 旧 46 条已 `superseded`，v2 27/13/6 暂定，Reviewer `cf4aa38` 0 BLOCKER/1 MAJOR/2 MINOR；task55 待人工复核（若 S0 不成立 27/14/5）；M1-9 已 DONE。
 
