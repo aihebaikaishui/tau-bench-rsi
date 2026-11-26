@@ -642,3 +642,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 用户确认**接受 M1 结果**，M1 里程碑记为 **ACCEPTED（2026-11-26）**；计数仍 19/21 DONE、M1 10/11（M0-2 后置、M1-3 已归档）。同步 `docs/TASKS.md` §4 头与第 4 行、`docs/DASHBOARD.md` §1/§2/§6/§7。
 - 起草 `docs/M2_CHARTER.md`（DRAFT，未授权付费）：范围按计划 V2「Enhanced Agent + B0–B4 消融 + 效应量/CI 报告」；含任务拆分 M2-1…M2-8、验证口径（Test 仅确认性对比、Holdout 禁用、配对 Bootstrap 10k/seed 20261124、成本分账）、预算分项与硬上限建议 **≤$72**、验收标准与停止条件。
 - 草案已交 Reviewer 与 Evaluator 复核；复核意见回来后由 Chief 转用户报批，批准前不跑任何付费调用。
+
+## 2026-11-27 M2-1 DONE；M3 可移植性验收入档（PM）
+
+- M2-1 七模块开关骨架经 Reviewer 复核 35（`1b9a2fb`）**0 BLOCKER/0 MAJOR/0 MINOR**，提交 `8fa8972`，置 **DONE**；M2-0 已完成 go/no-go 结论并出 ADR-0020（纯决策者 **NO-GO**），状态 **REVIEW**，方案 A/B 待用户拍板。
+- 用户 2026-11-27 要求把「DSH 可方便使用」写成 **M3 硬验收**：核心逻辑不依赖 τ² 类型、两侧只留薄适配层、`policy_guard` 单模块 bridge spike 负向测试。已入 `docs/TASKS.md` §6「M3 模块可移植性」（`b16b29d`），DESIGN §9.1 由 Dev 补（`bf4c12f`）。
+- 按 Chief 要求，M2-4 验收追加「报告写清每模块可移植性边界（纯规则 vs 依赖 τ² 类型）」，供 M3 定 bridge 顺序。
+- 看板同步：M2-1 DONE、M2-0 REVIEW、M2 至今 $0；下一步 ADR-0020 拍板 → M2-2（≤$1）→ M2-3（≤$1.5）。
