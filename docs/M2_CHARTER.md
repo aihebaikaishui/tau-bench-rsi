@@ -1,6 +1,6 @@
 # M2 立项草案 — Enhanced Agent（B0–B4 消融）
 
-状态：**DRAFT v0.4（2026-11-26，PM 起草；已并入 Evaluator `d2efadc`、Reviewer `05dad98` 与终审 `7c681dc`；待 Reviewer PASS、用户批预算）**
+状态：**DRAFT v0.5（2026-11-26，PM 起草；已并入 Evaluator `d2efadc`、Reviewer `05dad98`/`7c681dc`/`5918e12`；待 Reviewer PASS、用户批预算）**
 依据：`docs/DEVELOPMENT_PLAN.md` §5、`docs/DEVELOPMENT_PLAN_V2.md` §5/§8.5、`docs/TASKS.md` M1 收口。范围：计划 V2 的「Enhanced Agent：增强模块 + B0–B4 消融 + 效应量/CI 报告」。本草案**不授权任何付费调用**。
 
 ## 1. 目标与预注册
@@ -22,7 +22,7 @@
 | B3 | B2 + State Tracking / Policy Guard | 50×3=150 | 探索性消融 |
 | B4 | B3 + Self-check | 50×3=150 | 主对照（vs A） |
 
-- 7 个模块必须配置化、可独立开关；启用须由 M1 真实 Bad Case 驱动，逐模块写明对应失败任务 ID。
+- 7 个模块必须配置化、可独立开关；启用须由 **Dev 30 + Regression 16 的九维 Bad Case** 驱动，逐模块写明对应失败任务 ID；Test 失败不得作模块依据。
 - RAG/Skills 只来自合法业务政策与开发经验，**不得读取 Test/Holdout 金标或失败轨迹**。
 - **B0 判据**：前 5 个任务用 `m1-8-cal-pilot` 的 `0/2/3/4/5`（dev，K3/4096、user GLM-5/1024、judge GLM-5/1024、1 trial、seed 20261124，与 cal-pilot 同配置），对照 cal-pilot 的同一批 trace，**DB 分量逐任务全等（`1e-6`）**，NL 差异逐条列断言与原因；后 5 个 Dev 任务固定为 `7/24/31/44/57`，只验 infra/工具/评分链路。任一 DB 不一致且无法解释即 B0 不通过、立即停。B0 **不作等价性证明**；若证明采样不可复现，停止并报告，不得改判据放行。`A-002` 是 Test 50、与 smoke 无交集，不能当 B0 对照。
 - **Test 前冻结**：B1–B4 配置在第一组 Test 运行前冻结（`project_commit` + 配置 sha 写入 frozen）；之后任何配置改动必须新 run 并单列成本，结果不得回流。
@@ -35,7 +35,7 @@
 |---|---|---|---|---|
 | M2-0 | M0-2 DSH 工具执行归属 go/no-go 决策 | 用户（Chief 组织） | M1 验收 | 书面结论；$0 或 ≤¥20；或经用户同意重定至 M3 前并记 `PLAN_CHANGES` |
 | M2-1 | 增强模块与配置骨架：7 模块实现、开关、逐模块 Bad Case 依据 | Dev | M2-0、M1 验收 | 单测通过；每模块有对应 Dev/Reg 失败任务 ID（Test 失败不得作依据）；不读 Test/Holdout；trace 含模块/来源/self-check；`register_all()` 覆盖 enhanced 且 `run_trace.py --agent enhanced` 冒烟回归通过；TASKS §4.2 #8 已修 |
-| M2-2 | B0 冒烟/回归检查：cal-pilot 5 任务 `0/2/3/4/5` + Dev `7/24/31/44/57`×1；Dev 跑、Evaluator 复核产物 | Dev（跑）/Evaluator（复核） | M2-1 | 10/10 无 infra；前 5 任务 DB 1e-6 全等、NL 差异逐条解释；后 5 只验链路；不作等价性证明；成本 ≤$1.0；复核签字后才算通过 |
+| M2-2 | B0 冒烟/回归检查：cal-pilot 5 任务 `0/2/3/4/5` + Dev `7/24/31/44/57`×1 | Dev | M2-1 | 10/10 无 infra；前 5 任务 DB 1e-6 全等、NL 差异逐条解释；后 5 只验链路；不作等价性证明；成本 ≤$1.0；复核签字后才算通过 |
 | M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务；task 3 单列上界），报 Chief 后放行 | Evaluator | M2-2 | 实测单价 × 计划量 ≤ 分项上限；不报 CI；超预估 20% 重报；未批不得全量 |
 | M2-4 | B1–B4 全量运行（各 50×3），配置冻结与出账 | Evaluator | M2-3 放行 | 每组 150/150 scored、0 infra/judge error；trace 过 `validate_trace`；frozen 完整（含 leave-one-out 模块选择）；触顶即停并报 Chief；Dev 只修代码缺陷、不得自行重跑 |
 | M2-5 | 九维诊断：B1–B4 各 46 条（Dev 30 + Regression 16），共 184 次新调用 | Evaluator | M2-4 | 184/184（每条至多 1 次 JSON 解析失败重试，重试单独计数）；A 复用 M1、B0 不做；与 Test 交集为 0；不做 Test 九维 |
@@ -51,10 +51,10 @@
 - **主统计**：任务级配对 Bootstrap 10,000 次、seed=20261124，报 95% CI 与下界是否 >0；pass³ 另报分布（3/3、2/3、1/3、0/3）。
 - **统计限制**：配对 McNemar、α=.05、power=.8、n=50 时，不一致率 20%/30%/40% 对应 MDE 约 **17.3/21.2/24.5pp**，统一写 **MDE≈17–25pp**；12.5pp 只在 10% 不一致率下成立；5pp 不可判定，不写「显著提升 5pp」。
 - **过程与合规**：tool error 率、违规办理、虚假承诺、轮次；DB 与 NL 分量分列，不给 DB accuracy 单列；九维只作诊断不改官方分。
-- **Judge**：沿用 M1 冻结的 kimi-k3.1 与 prompt；如需换 judge 必须重新冻结并全量复评，不在 M2 中途切换。
+- **Judge（两条通道，互不替换）**：**原生评分 judge** 沿用 A-002 的 `anthropic/zai.glm-5`（max_tokens 1024），B1–B4 不得更换；**九维诊断 judge** 沿用 M1-8 的 `kimi-k3.1`（2048、effort none、prompt sha 固定）。确需更换须 A/B 同批重评并重新冻结，另报批。
 - **frozen 字段**：独立 `run_id`、`project_commit`+`dirty=false`、agent/user/judge 三角色参数、`pricing` 版本、judge `retry_policy`、`prompt_sha256`。
 - **停止条件**：任一子项触顶；**scored 单元 infra = 0**（1% 仅作评估质量告警）；数据泄漏；配置冻结后漂移；B0 DB 不一致无法解释——任一出现即停并报。
-- **A 重跑条款**：仅当 M2-3 证明环境漂移（离线重评 DB 差异≠0）才重跑 A，约 **$10.39**（150×3×$0.0692634）；**不纳入 $80**，触发即停，单独报批（或把硬上限提到 **$90.4**）。
+- **A 重跑条款**：仅当 M2-3 证明环境漂移（离线重评 DB 差异≠0）才重跑 A，约 **$10.3895**（50×3=150 条 × $0.0692634）；**不纳入 $80**，触发即停，单独报批（或把硬上限提到 **$90.4**）。
 
 ## 5. 预算分项与硬上限建议（建议值，待批）
 
@@ -68,7 +68,7 @@
 | M2-6 | judge 稳定性探针（1 组 16 任务，可选） | **≤$1.4** |
 | M2-6 | leave-one-out：至多 2 个模块 × Dev30×1 | **≤$6.0** |
 | 储备 | 经批准的重跑/补跑 | **≤$4.1** |
-| A 重跑（仅漂移触发） | 150×3 原生，不纳入本表上限 | **≈$10.39，单独批** |
+| A 重跑（仅漂移触发） | 50×3=150 条原生，不纳入本表上限 | **≈$10.39，单独批** |
 | **合计** | 不含 A 重跑 | **硬上限 ≤$80.0** |
 
 - **备选（不推荐）**：不做 leave-one-out，硬上限 **≤$74.0**，并在 `docs/PLAN_CHANGES.md` 记「单模块移除后移至 M3」。
