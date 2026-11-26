@@ -846,3 +846,26 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - 结果：两批各 60 次，**120 calls / 2 retries / 0 errors，重试率 1.67%**；重试任务分别为 108、67（各 1 次，均第二次通过）。成本 **$0.075672**（input 33,880、output 13,060）。
 - 口径说明：fence-only 输出先按 `retail_lab.judge.strip_json_fence` 剥离再判 JSON，与 `run_trace` judge hook 一致；不剥围栏的 60 次预实验不计入（usage 未捕获，估 $0.038），仅作方法调试。
 - 限制：15 个不同 prompt、每 prompt 重复 4 次，rule-of-three 的置信区间按独立 prompt 数算会偏宽；结论只用于放行 M1-10，不作 judge 质量评价。
+
+### 14. M1-10 新 K3 A 基线（`m1-k3-A-002`，2026-11-26，正式，A 组）
+
+命令：50 个 Test 冻结任务 ×3 trial，串行、无 resume；agent `openai/global.moonshotai.kimi-k3`（effort none、max 4096）、user `anthropic/zai.glm-5`（1024）、judge `anthropic/zai.glm-5` low（1024）、seed 20261124、pricing `2026-11-26.4`、cap 284.925 CNY（$39.3）。HEAD 启动时 `9569174`。
+
+| 指标 | 值 | 口径 |
+|---|---:|---|
+| scored / error / infra | **150 / 0 / 0** | run_end |
+| TSR | **80.00%（120/150）** | 官方 pass_hat_1 任务 macro |
+| TSR 95% CI | **[72.67, 86.67]** | 任务级 cluster bootstrap，B=10000，seed=20261124 |
+| pass^3 | **56.00%（28/50）** | 官方 pass_hat_3 |
+| pass^3 95% CI | **[42.0, 70.0]** | 同上 |
+| 分 trial TSR | t0 78% / t1 84% / t2 78% | 每 trial 50 条 |
+| 成本 | **$10.3895075** | agent $8.6779545 / user $1.4602932 / judge $0.2512598 |
+| 每 scored | $0.0692634 | — |
+| judge 调用 / 重试 / judge_error | **48 / 0 / 0** | 与 60×2 探针 1.67% 重试率一致或更好 |
+| tool calls / error | 1100 / 16（98.55% 成功） | — |
+| latency n=150 | mean 44.70s / P50 44.90 / P90 61.10 / P95 66.38 | 线性插值 |
+| trace_sha256 | `85c7b4a4ed198b221fc2db846b63ed1f0f7671d1daf28c0c4880c9ef3ac1d2b9` | 4473 records，`validate_trace OK` |
+
+- 失败任务 22 个（0/3 仅 task 105；2/3 15 个；1/3 6 个）；详细逐 trial 在 trace。
+- 与 `legacy-glm5`（M1-A-001，TSR 76.67%）**不做显著性比较**：agent 模型不同，只作历史对照；不写「提升 3.3pp」。
+- 旧 `m1-k3-A-001` 为 aborted 证据（无 trace、估算已花 $2.0–2.7），不计入本表。

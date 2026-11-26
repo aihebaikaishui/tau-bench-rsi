@@ -1,0 +1,87 @@
+{
+  "exp_id": "m1-k3-A-002",
+  "run_id": "20261126T023528Z-m1-k3-A-002-85b9d67a",
+  "trace_sha256": "85c7b4a4ed198b221fc2db846b63ed1f0f7671d1daf28c0c4880c9ef3ac1d2b9",
+  "n_tasks": 50,
+  "n_trials": 3,
+  "n_scored": 150,
+  "n_tools": 1100,
+  "tsr": 0.8,
+  "tsr_task_cluster_ci95": [
+    0.726667,
+    0.866667
+  ],
+  "pass_hat_3": 0.56,
+  "pass_hat_3_task_cluster_ci95": [
+    0.42,
+    0.7
+  ],
+  "per_trial": {
+    "0": 0.78,
+    "1": 0.84,
+    "2": 0.78
+  },
+  "tasks_all3": 28,
+  "tasks_any0": 1,
+  "cost_usd": 10.3895075,
+  "cost_by_role": {
+    "agent": 8.6779545,
+    "user_simulator": 1.4602932,
+    "environment": 0.0,
+    "judge": 0.2512598
+  },
+  "cost_per_scored": 0.0692634,
+  "tokens": {
+    "agent": {
+      "in": 11569899,
+      "out": 225745,
+      "cached": 10895525,
+      "cache_write": 0
+    },
+    "user_simulator": {
+      "in": 1307778,
+      "out": 47661,
+      "cached": 0,
+      "cache_write": 0
+    },
+    "environment": {
+      "in": 0,
+      "out": 0,
+      "cached": 0,
+      "cache_write": 0
+    },
+    "judge": {
+      "in": 224943,
+      "out": 8224,
+      "cached": 0
+    }
+  },
+  "latency_s": {
+    "n": 150,
+    "mean": 44.705,
+    "p50": 44.902,
+    "p90": 61.095,
+    "p95": 66.383,
+    "max": 91.018
+  },
+  "tool_error_rate": 0.014545,
+  "judge": {
+    "calls": 48,
+    "retries": 0,
+    "invalid": 0,
+    "model": "anthropic/zai.glm-5"
+  },
+  "run_end": {
+    "n_simulations": 150,
+    "n_scored": 150,
+    "n_errors": 0,
+    "n_infra_error": 0,
+    "n_not_evaluated": 0,
+    "n_judge_errors": 0,
+    "aborted": false
+  },
+  "notes": [
+    "TSR/pass^3 区间为任务级非配对 cluster bootstrap（B=10000，seed=20261124，percentile 线性）；每任务 3 trial 非独立。",
+    "与 legacy-glm5 基线不做显著性比较：agent 模型不同。"
+  ]
+}
