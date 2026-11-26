@@ -630,3 +630,9 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - A-002 trace 按 Chief 决定标注：`experiments/m1-k3-A-002/trace.jsonl`，231,970,032 字节、file sha256 `0c646b28…45fe`、内部 `trace_sha256 85c7b4a4…`、`.gitignore:53` 排除、本地产物禁删，已写入 TASKS M1-10 行与 Dashboard §5。
 - `docs/TASKS.md §4.2` 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#8/#9/#10/#11/#12）；其中 #8 `register_all()` 须在 M2-1 前修，已入看板下一步。
 - 本次只改 `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/RISKS.md`；`REPORT_STATE` 由 Chief 落盘，PM 不写。
+
+## 2026-11-26 M1-3 改标 WITHDRAWN（PM，用户确认）
+
+- 用户确认后，M1-3 由“历史 BLOCKED”改标 **WITHDRAWN（已归档，不再跟踪）**，只改文档措辞、不碰实验产物；M1 任务总数仍 21、计数仍 **19/21 DONE、M1 10/11**。
+- 保留 `d9eddf8`、预检 48/48、0 判定/$0、“本任务不再执行”；旧 GLM-5 judge 稳定性从未验证，legacy 数字只作审计附录；judge 复评由 M1-9（kimi-k3.1，48 calls/81 assertions，$1.1102）承担。
+- 同步 `docs/TASKS.md` 第 4/81/108 行与 `docs/DASHBOARD.md` 第 3/10/19/57 行；`REPORT_STATE` 计数（blocked_or_deferred=1、withdrawn=1）由 Chief 改。
