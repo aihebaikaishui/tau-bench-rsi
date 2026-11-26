@@ -1,6 +1,6 @@
 # Human Dashboard
 
-> 数据截止：2026-11-26 19:35；**Stage 5**：M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **REVIEW**（Reviewer `07f985f` 0 BLOCKER/2 MAJOR/2 MINOR；成本已对账，待最终 PASS）；18/21 DONE、M1 9/11。M1-2 frozen `legacy-glm5`；M1-3 仅历史 BLOCKED；known 成本 **$21.6363**。
+> 数据截止：2026-11-26 19:31；**Stage 5**：M1-4 **DONE**（Reviewer `9d2ff10` 0/0/2）；M1-5 **REVIEW**（Reviewer `07f985f` 0 BLOCKER/2 MAJOR/2 MINOR；成本已对账，待最终 PASS）；18/21 DONE、M1 9/11。M1-2 frozen `legacy-glm5`；M1-3 仅历史 BLOCKED；known 成本 **$21.6363**。
 
 ## 1. 整体进度
 

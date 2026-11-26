@@ -613,5 +613,12 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - M1-4 按 Reviewer `9d2ff10`（0 BLOCKER/0 MAJOR/2 MINOR）置 **DONE**；`c54e045` 已关闭 `ae91b41` 的 1 MAJOR/5 MINOR，报告 `reports/baseline.md` 105 行、$0、未重跑。A-002 TSR 80.00%、pass³ 56.0%；Dev/Reg 46 条原生 71.74%、九维 27/14/5；13 失败=Agent 10 + O4/O5 2 + task72 1；task55 S0 撤销，108/111 归 O4/O5。
 - M1-5 进入 **REVIEW**（Reviewer 终审 9 项）；两个 MINOR 记已知瑕疵，不退回报告：① 成本严格值 $20.8703（报告行项 $20.8704，差 $0.00001）；② `--self-test` 未覆盖 `apply_manual_review`，override 键名错误会静默不生效。
 - 计数：**18/21 DONE、M1 9/11**；M1-3 历史 BLOCKED、M0-2 后置；M1-5 待 Reviewer 0 BLOCKER 后关闭。
-- 预算证据：行项 $20.8704（严格 $20.8703）；M1-8+9 $10.3252；M1-10 $10.3895075；加 A-001 aborted 约 $22.87–23.57；总盘 $60。
+- 预算证据：旧台账行项 $20.8704 已由最终对账替代为 known **$21.6363**（补计 $0.7659）；含 A-001 估 **$23.64–24.34 / $60**、余量 **$35.66–36.36**；$0.46 已含在 rollout `3.9463094`，不得重复加。
 - 本阶段只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`；Dashboard 66 行/575 中文字。`REPORT_STATE` 按所有权由 Chief 落盘，PM 不写。
+
+## 2026-11-26 Stage 5 终审：M1-5 2 MAJOR/2 MINOR 与成本口径统一（PM）
+
+- Reviewer `07f985f` 对 M1-5 终审 **0 BLOCKER / 2 MAJOR / 2 MINOR**：九项中 2/3/4/6/7 独立复算通过；MAJOR 均为文本口径冲突（成本重复计入、头版两套数），不重跑、不花钱，改完即 PASS。已写 `docs/REVIEW.md` 复核 27。
+- Evaluator `db1501f` 修正：删除重复计入的 $0.46（它已含在 rollout `3.9463094` 的 dev 首跑估算内），总区间改为 **$23.64–24.34 / $60**、余量 **$35.66–36.36**；`reports/baseline.md:12` 头版改为「旧台账 $20.8704 → 补计 $0.7659 → known $21.6363 → 含 A-001 估 $23.64–24.34」，§6 保留旧台账行作审计对照并指向 `reports/m1-cost-reconciliation.md`。
+- PM 同步（提交 `8b5cbb0`）：`docs/DASHBOARD.md:21` 与 `docs/TASKS.md` §4.1.1 第 5 项统一为同口径；`docs/PROGRESS.md`、`docs/RISKS.md R4` 一并清除 `$20.8740 / $22.87–23.57` 旧值，保留为历史审计说明。
+- 计数不变：**18/21 DONE、M1 9/11**；M1-5 保持 **REVIEW**，等 Reviewer 对 `db1501f` 给最终 PASS 后才关闭；`REPORT_STATE` 仍由 Chief 落盘（目标 19/21、M1 10/11）。
