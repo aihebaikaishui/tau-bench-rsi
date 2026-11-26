@@ -2029,3 +2029,39 @@ M1-9 的 3 个 MINOR：
 
 1. **M1-6 行项仍带 1e-5 取整**：§6 写 0.1556326，但 a3 的精确成本是 0.0646945，a3+a4=0.1556271；0.1556326 是 a3 取 4 位 0.0647 后加 a4 0.0909326。因此「行项精确加总」严格应为 **$20.8703**（差 $0.00001，对 $60 判定无影响）。建议要么改成 0.1556271，要么注明 a3 取 4 位。
 2. **override 无自动化测试、无 schema 校验**：`--self-test` 只跑 S0/clean 两条合成与 46 条 stub，不覆盖 `apply_manual_review`；`apply_manual_review` 对键名/verdict/severity 也不校验，`manual_review_v2.json` 写错会静默不生效。建议把 55 的 Bad→Improvable 断言加进 `--self-test`，并在数错时抛错。
+
+## 复核 27（M1-5 终审：§4.1.1 九项，2026-11-26）
+
+结论：**0 BLOCKER / 2 MAJOR / 2 MINOR**。九项里 2/3/4/6/7 独立复算通过；第 5 项（成本对账）与第 8 项（文档收口）有硬数字冲突，属纯文本修复，不重跑、不花一分钱。修完这两处即 0 BLOCKER 通过。
+
+### 逐项核查
+
+| # | 检查项 | 结论 | 证据 |
+|---|---|---|---|
+| 1 | 交付物完整 | ✅ | `reports/baseline.md` 105 行（`3b08a0e`，`c54e045` 后续修改 8 行）；`experiments/m1-k3-A-002/{frozen.json,trace.jsonl}`；`experiments/m1-8/nine_dim_results_v2.json`；`experiments/m1-9/recheck.json`；`reports/m1-cost-reconciliation.md` + `experiments/m1-5/cost_reconciliation.json` |
+| 2 | 原生指标 | ✅ | 见下「独立复算」1 |
+| 3 | 九维分账 | ✅ | 见下「独立复算」2 |
+| 4 | Judge 敏感性 | ✅ | 见下「独立复算」3 |
+| 5 | 成本对账 | ❌ 2 MAJOR | 见下「MAJOR」 |
+| 6 | 数据隔离 | ✅ | 九维 46 条 = Dev30+Reg16，∩Test=∅、∩Holdout=∅；所有 `experiments/*/frozen.json` ∩Holdout 全为 0；Test 只用于原生基线（A-001 legacy、A-002、两次 probe）与 M1-9 judge 复评 |
+| 7 | 可复算/冻结 | ✅ | 见下「独立复算」4 |
+| 8 | 文档收口 | ❌ 与第 5 项同源 | Dashboard/TASKS/baseline 仍用旧台账 $20.8704；REPORT_STATE 仍是 Stage 3 快照（14/21） |
+| 9 | 停止条件 | ✅ 未触发 | 无 Test 九维、无 legacy 横比、无 frozen/trace 缺失；成本越界项只发生在 smoke-a2 的计价 bug（ADR-0017 复算后 $0.0827106，非实际超额） |
+
+### 独立复算（我跑的命令与输出）
+
+1. **A-002 原生**：`python -m retail_lab.trace experiments/m1-k3-A-002/trace.jsonl` → `OK: 1 run, 4473 records, trace_sha256=85c7b4a4…ac1d2b9`。从 trace 逐条重算：150 rewards（120 个 1.0 / 30 个 0）；per-trial 39/42/39；TSR 120/150=**80.00%**；pass^3 28/50=**56.00%**；`record_kind=error` 0 条；48 judge_call、0 retry、48 json_valid。自己按任务级 bootstrap（`np.random.default_rng(20261124)`，B=10000）得 TSR CI **[0.7267, 0.8667]**、pass^3 CI **[0.42, 0.70]**，与报告 [72.67,86.67]、[42.0,70.0] 一致。
+2. **九维**：`nine_dim_results_v2.json` 46 条，逐维重数 D1 41/5、D2 32/14、D3 39/6/1、D4 42/4、D5 38/8、D6 40/6、D7 46 N/A、D8 33/13、D9 34/12，与 §3 完全一致；分类 27/14/5；46 条 cost 加总 $1.5233252。13 条 native=0 的任务 id 正好是 20/27/35/41/43/46/72/91/92/93/108/109/111；其中 10 条 Agent 错误 = 5 Bad（20/27/43/92/93）+ 5 Improvable（35/41/46/91/109），与 §4 一致。
+3. **M1-9**：`recheck.json` 48 calls、81 assertions、0 errors、16 个任务、48/48 `response_model=global.moonshotai.kimi-k3.1`、48/48 `max_tokens=1024`/`effort=none`；flips 1 条（105/0/0，false→true），1/81=**1.23%**，p=1.0；gateway 48 条全 null（与 M1-9 已知 MINOR 一致，报告未声称有头）。
+4. **冻结/可复算**：用库函数 `compute_frozen_sha256(frozen["frozen"])` 复算 **588e157e…dc61**，与 `frozen_sha256` 一致；`frozen.tasks.task_ids` 50 个与 `data/splits/retail50/test.json` **同序相同**；`task_ids_sha256=0d164511…`；`validate_trace` rc=0。旧 legacy `m1-A-001` frozen 未被覆盖。
+
+### MAJOR
+
+**MAJOR-1｜$24.10–24.80 重复计入 $0.46 估算。** `reports/m1-cost-reconciliation.md` 的已知应计 $21.6363 已包含 M1-8 rollout 行里的「首跑失败估 $0.46」（3.9463094=3.4863094+0.46），但总计区间又把它加了一次：21.6363+2.0+0.46=24.0963、21.6363+2.7+0.46=24.7963。正确区间是 **$23.64–24.34**，余量 **$35.66–36.36**。我逐行加过一遍：0.3977956+0.0827106+0.1556271+0.005796+3.9463094+3.7454+1.5233252+1.1101766+0.165992+10.3895075+0.1136328=**21.6362728**，与文件里 `known_total_corrected` 一致。
+
+**MAJOR-2｜同一件事有两个头版数字，文档未收口。** 新对账给已知应计 **$21.6363**（旧台账少计 $0.7659：a1/a2 与探针 $0.4805+$0.0058、M1-10 Test 探针 $0.1660、judge 稳定性探针 $0.1136）；但 `reports/baseline.md:12/85/87`、`docs/DASHBOARD.md:21`、`docs/TASKS.md:4/121/133`（§4.1.1 第 5 项）仍写 **$20.8704/20.8703 + A-001 22.87–23.57**，且没有指向新对账文件。验收第 5 项是拿旧台账写的，等于验收标准本身与最新对账矛盾。两项都远低于 $60，所以不构成 BLOCKER，但必须统一到一个数字再交付。建议：以 $21.6363 为准，总区间 $23.64–24.34，`baseline.md` §6 加一行「完整对账见 `reports/m1-cost-reconciliation.md`」，Dashboard/TASKS §4.1.1 第 5 项同步。
+
+### MINOR
+
+1. **a1 的 $0.3977956 不能由 `recompute_costs --exp-id m1-smoke-a1` 直接复现**：a1 的 frozen 价目是 `2026-11-24.1`（只有 GLM-5），`recompute` 会拒绝；用该快照放行后得到的是代理价 **$0.5323374**（与 `prices_reconciliation.json` 的 proxy 一致）。$0.3977956 是缓存感知的 K3 重算，公式写在 `docs/EXPERIMENTS.md:685`，但命令不可直接跑。建议在最终台账行注明「见 `experiments/m1-smoke-a1/prices_reconciliation.json`」并附重算式，保证「任何数字可由命令复算」。
+2. **REPORT_STATE 仍是 Stage 3 快照**（`git_commit=c37f4b0`、14/21、M1-4 DRAFT、M1-8/9/10 DEVELOPING）。按所有权约定它只在「汇报成功后」更新，交付时同步即可；但 M1-5 DONE 前必须落到 19/21（M1-5 DONE、M1-3 历史 BLOCKED、M0-2 后置），否则第 8 项不算收口。
