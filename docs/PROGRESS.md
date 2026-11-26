@@ -607,3 +607,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - MAJOR：task72 不是“3 条 action 全 match 的 DB-only 差异”。gold 只有 2 条 action（改地址、改背包并指定 paypal），Agent 多执行 `modify_pending_order_payment(paypal_7729105)`，DB 多出 626.94 paypal 支付 + 626.94 gift_card 退款，gold 只期望 items 调用的 10.84 差价；应改“Agent 多一步/口径歧义待定”，不留环境/金标待查。
 - 5 MINOR：成本行项 **$20.8704**、M1-8+9 **$10.3252**（报告正文旧值待改）；`docs/EXPERIMENTS.md` §16.1 D4 应 42/4；task111 归因补 O4/O5；latency lower 补后验选择理由；`manual_review` 需独立落文件或加参数，避免重跑丢失。
 - 状态：`docs/TASKS.md` M1-4 由 REVIEW → **DEVELOPING**；仍 **17/21 DONE、M1 8/11**，M1-5 DRAFT；0 BLOCKER 后才置 DONE。Dashboard 同步为 81 行/929 中文字（本次更新）；只改 TASKS/Dashboard/PROGRESS，不重跑、不改 frozen、不纳入 experiments。
+
+## 2026-11-26 Stage 5 启动：M1-4 DONE、M1-5 REVIEW（PM）
+
+- M1-4 按 Reviewer `9d2ff10`（0 BLOCKER/0 MAJOR/2 MINOR）置 **DONE**；`c54e045` 已关闭 `ae91b41` 的 1 MAJOR/5 MINOR，报告 `reports/baseline.md` 105 行、$0、未重跑。A-002 TSR 80.00%、pass³ 56.0%；Dev/Reg 46 条原生 71.74%、九维 27/14/5；13 失败=Agent 10 + O4/O5 2 + task72 1；task55 S0 撤销，108/111 归 O4/O5。
+- M1-5 进入 **REVIEW**（Reviewer 终审 9 项）；两个 MINOR 记已知瑕疵，不退回报告：① 成本严格值 $20.8703（报告行项 $20.8704，差 $0.00001）；② `--self-test` 未覆盖 `apply_manual_review`，override 键名错误会静默不生效。
+- 计数：**18/21 DONE、M1 9/11**；M1-3 历史 BLOCKED、M0-2 后置；M1-5 待 Reviewer 0 BLOCKER 后关闭。
+- 预算证据：行项 $20.8704（严格 $20.8703）；M1-8+9 $10.3252；M1-10 $10.3895075；加 A-001 aborted 约 $22.87–23.57；总盘 $60。
+- 本阶段只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`；Dashboard 66 行/575 中文字。`REPORT_STATE` 按所有权由 Chief 落盘，PM 不写。
