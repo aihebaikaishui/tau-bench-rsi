@@ -2,13 +2,13 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-26T08:50:00+08:00",
-    "kind": "M1-7 DONE，Stage 3：M1-10/M1-8/M1-9 并行开工",
-    "git_commit": "c37f4b0",
-    "data_cutoff": "2026-11-26T08:50:00+08:00",
+    "delivered_at": "2026-11-26T19:36:00+08:00",
+    "kind": "M1 收口交付：Reviewer PASS（M1-5 0 BLOCKER/0 MAJOR/1 MINOR），19/21 DONE、M1 10/11",
+    "git_commit": "aa3f001",
+    "data_cutoff": "2026-11-26T19:35:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
-      "M1": "V2.1 执行中"
+      "M1": "V2.1 完成（待用户验收）"
     },
     "tasks": {
       "M0-1": "DONE",
@@ -25,34 +25,33 @@
       "M1-1": "DONE",
       "M1-2": "DONE",
       "M1-3": "BLOCKED",
-      "M1-4": "DRAFT",
-      "M1-5": "DRAFT",
+      "M1-4": "DONE",
+      "M1-5": "DONE",
       "M1-6": "DONE",
       "M1-7": "DONE",
-      "M1-8": "DEVELOPING",
-      "M1-9": "DEVELOPING",
-      "M1-10": "DEVELOPING"
+      "M1-8": "DONE",
+      "M1-9": "DONE",
+      "M1-10": "DONE"
     },
     "counts": {
       "total": 21,
-      "done": 14,
-      "in_progress": 3,
+      "done": 19,
+      "in_progress": 0,
       "blocked_or_deferred": 2,
-      "draft": 2
+      "draft": 0
     },
     "open_items": [
-      "M1-10 已开工：K3 A 组 50×3=150 条，独立 run_id（建议 m1-k3-A-001），冻结 Test 50，硬上限 $42，不重试；等 Dev 交 frozen/trace/成本/失败清单",
-      "M1-8 已开工：Evaluator 先交九维协议与分项预算（Dev30/Regression16/M1-9），合计硬上限 $16；只用 Dev/Regression，不碰 Test/Holdout",
-      "M1-9 已开工：48 calls/81 assertions 组合敏感性，复用缓存判定，不重跑已缓存；等 M1-8 协议确认后执行",
-      "M1-7 DONE：Dev 370e9d3 修 V17 条件化、v1 tool schema、model/provider、evidence_refs；Reviewer 3585d4c 0 BLOCKER/0 MAJOR/4 MINOR，a1 213/a2 48/a3 40/a4 44，345 条 record_sha256 全过，166 passed；4 MINOR 转 M1-8",
-      "M1-7 4 MINOR：tool_event.call_id 跨 task 撞键、context.system_prompt_sha256 仍 null、assertion_count 漏填会静默关 verification、回执 arguments_sha256=sha256({}) 语义误导",
-      "M1-4/M1-5 仍 DRAFT：M1-4 依赖 M1-8/9/10，M1-5 需 Reviewer 对 M1-4 判 0 BLOCKER；Test 只报原生指标，九维只用 Dev30/Regression16",
-      "M1-6 DONE：smoke-a4 34 records、agent 11/11、user 6/6、judge 1/1 有 wire 头、reward=1.0、0 error/infra、$0.0909326；a3+a4 累计 $0.1556",
-      "M1-3 档③仍为历史 BLOCKED：0 判定/$0；2026-11-25 缺 KARE_GATEWAY_KEY 401，key 后续已生效但历史 run 不恢复",
-      "旧 M1-A-001 冻结为 legacy-glm5：150 trials、TSR 76.67%、pass³ 60.0%、$14.9218；不得与新 K3 基线横比",
-      "V2.1 已确认：保留已批 V2 原件、只改变更节；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 本轮不启动",
-      "M0-2 DSH 能力未实测：NO-GO 后置，C/D 组前最迟 M2-1 重新决策"
+      "M1 结果待用户验收：19/21、M1 10/11、known $21.6363、含 A-001 估 $23.64–24.34 / $60；接受后才启 M2，Q7 未启动",
+      "M1-5 DONE：Reviewer b438c36 复核 28 = 0 BLOCKER/0 MAJOR/1 MINOR PASS；唯一 MINOR（R4 M1-8 total $9.2187→$9.2150）已由 aa3f001 关闭",
+      "M1-10 新 K3 A 基线：run_id m1-k3-A-002（run commit 9569174），150/150 scored、0 infra；TSR 80.00%（120/150）[72.67,86.67]、pass³ 56.0%（28/50）[42,70]、分 trial 78/84/78；A-001 aborted 不计入",
+      "A-002 trace 本地产物：experiments/m1-k3-A-002/trace.jsonl，231,970,032 字节、file sha256 0c646b28…45fe、内部 trace_sha256 85c7b4a4…c0c9ef3ac1d2b9、.gitignore:53 排除、frozen file sha256 60ddcec3…ab4bc5；无法低成本重生成，禁止删除",
+      "成本口径（aa3f001）：known $21.6363（旧台账 $20.8704 + 补计 $0.7659）；$0.46 已含在 rollout 3.9463094 不得重复加；M1-8+9 $10.3252/≤16、M1-10 $10.3895/≤42、M1-9 $1.1102/≤1.5；余量 $35.66–36.36",
+      "M1-8 九维 27/14/5（Dev30+Regression16 共 46 条，与 Test/Holdout 交集为空）；Test 九维未跑、只报原生指标；41/91 不跨 v1/v2 合并",
+      "§4.2 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#8/#9/#10/#11/#12），#8 B/C/D register_all() 须 M2-1 前修",
+      "M1-3 历史 BLOCKED（0 判定/$0，不恢复 GLM-5 judge 重跑）；M0-2 NO-GO 后置，最迟 M2-1 重决",
+      "旧 M1-A-001 冻结为 legacy-glm5（TSR 76.67%、pass³ 60.0%、$14.9218），禁止与新 K3 横比",
+      "未测/未对账：κ/P/R/F1 未测；A-001 与被 kill 的 dev 首跑无 trace 只能估算；未拉云账单（usage×价目应计）；DSH 能力未验证"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；M1-7 c37f4b0 已 DONE，14/21；Stage 3 已开工，M1-8/9/10 均 DEVELOPING；总预算 $60，已花 $0.1556；旧 M1 ≤$21 与 ≤$0.54 不继承；Test 九维不做。"
+    "notes": "任务状态以 docs/TASKS.md 为准；M1-5 关闭后 19/21 DONE、M1 10/11；Stage 5 完成，M1 goal 达成待用户验收；M2 未启动、Q7 未启动、未改 frozen。"
   }
 }
