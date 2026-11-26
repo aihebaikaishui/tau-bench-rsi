@@ -284,8 +284,8 @@
 - 日期：2026-11-26
 - 提出人：PM（记录 Chief 2026-11-26 批准；依据 Evaluator 第二轮 39/46 结果）
 - 背景：九维首轮 29/46 主动停止，失败成本 $1.5301；第二轮 39/46 落盘，$1.8854，cap 保护在 task 108 后触发；缺的 7 条（5/35/41/43/91/109/111）是 `max_tokens=1024` 截断，不是网络故障。
-- 决定：M1-8 九维子项 cap 由 **$3.5 调至 $4.0**；追加批 **$0.40**，只补 7 条，不重跑 39 条；M1-8+M1-9 总上限仍 **$16**，M1-9 **$1.06 不动**。九维已花 $3.4155，补跑后上限 $3.8155。
+- 决定：M1-8 九维子项 cap 由 **$3.5 调至 $4.0**；追加批 **$0.40**，只补 7 条，不重跑 39 条；M1-8+M1-9 总上限仍 **$16**，M1-9 **$1.06 不动**。九维实际已花 **$3.7454**（首轮 1.5301 + 主跑 1.8854 + 补跑 0.3299），在 $4.0 内。
 - 口径：39 条用 `max_tokens=1024`；7 条改用 `max_tokens=2048` + “no preamble, no analysis, JSON only” system prompt。两套设置不同，必须在 `docs/EXPERIMENTS.md` 记录，报告中分栏/标注，**不得合并成同一口径**。
-- 影响：`docs/TASKS.md` M1-8、`docs/DASHBOARD.md`、`docs/RISKS.md` R4；`docs/EXPERIMENTS.md` 由 Evaluator 补记；不改 V2 原件、不启动 M1-9。
-- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 保持 DEVELOPING，待 7 条补跑与 46 条分类。
+- 影响：`docs/TASKS.md` M1-8、`docs/DASHBOARD.md`、`docs/RISKS.md` R4；`docs/EXPERIMENTS.md` 由 Evaluator 补记；不改 V2 原件。本变更不启动 M1-9；M1-9 后续已另行执行，预算 $1.1102/上限 $1.5。
+- 状态：**APPROVED（Chief，2026-11-26）**；M1-8 46/46 已完成，保持 DEVELOPING，待 Reviewer 0 BLOCKER。
 
