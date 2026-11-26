@@ -591,7 +591,7 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - Stage 3 收口：**17/21 DONE，M1 8/11**；M1-8 DONE（Reviewer `8af04a4` 0/0/1；v2 27/13/6 暂定，task55 待人工复核，若 S0 不成立 27/14/5）；M1-9 DONE（48/81，1 翻转，p=1.0，$1.1102）；M1-10 DONE（`m1-k3-A-002`，150/150，TSR 80.00%，$10.3895）；M1-6/M1-7 DONE；M1-2 legacy；M1-3 历史 BLOCKED。
 - Stage 4：`docs/TASKS.md` M1-4 由 DRAFT → **DEVELOPING**（Evaluator），只读 frozen/trace，不跑新付费；范围：原生/九维分账、成本对账、task55/108/111 人工复核、41/91 不跨版、M1-9/M1-10 MINOR、`nine_dim.py` 自产 `prompt_sha256`/`max_tokens`（零成本，不重跑）。
 - M1-5 仍 DRAFT，验收清单已写入 `docs/TASKS.md` §4.1.1（9 项：交付物、原生指标、九维分账、Judge 敏感性、成本对账、数据隔离、可复算/冻结、文档收口、停止条件）；Reviewer 主验，PM 只维护清单与状态。
-- 预算：已知实际 **$20.8740**；M1-6 $0.1556326、M1-8 $9.2187、M1-9 $1.1101766、M1-10 $10.3895075；加 A-001 aborted 约 **$22.87–23.57**；M1-8/M1-9 $10.3289/≤$16，总盘 ≤$60。旧 ≤$21/≤$0.54 不继承。
+- 预算：已知实际 **$20.8740**；M1-6 $0.1556326、M1-8 $9.2187、M1-9 $1.1101766、M1-10 $10.3895075；加 A-001 aborted 约 **$22.87–23.57**；M1-8/M1-9 $10.3289/≤$16，总盘 ≤$60。旧 ≤$21/≤$0.54 不继承。（后由最终对账修正为 known $21.6363 / $23.64–24.34 / M1-8+9 $10.3252）
 - 下一步：等 M1-4 报告与 Reviewer 预审；不在报告完成前启动 M1-5，不跑 Test 九维，不横比 legacy。
 
 ## 2026-11-26 M1-4 报告交付，转 REVIEW（PM）
@@ -622,3 +622,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - Evaluator `db1501f` 修正：删除重复计入的 $0.46（它已含在 rollout `3.9463094` 的 dev 首跑估算内），总区间改为 **$23.64–24.34 / $60**、余量 **$35.66–36.36**；`reports/baseline.md:12` 头版改为「旧台账 $20.8704 → 补计 $0.7659 → known $21.6363 → 含 A-001 估 $23.64–24.34」，§6 保留旧台账行作审计对照并指向 `reports/m1-cost-reconciliation.md`。
 - PM 同步（提交 `8b5cbb0`）：`docs/DASHBOARD.md:21` 与 `docs/TASKS.md` §4.1.1 第 5 项统一为同口径；`docs/PROGRESS.md`、`docs/RISKS.md R4` 一并清除 `$20.8740 / $22.87–23.57` 旧值，保留为历史审计说明。
 - 计数不变：**18/21 DONE、M1 9/11**；M1-5 保持 **REVIEW**，等 Reviewer 对 `db1501f` 给最终 PASS 后才关闭；`REPORT_STATE` 仍由 Chief 落盘（目标 19/21、M1 10/11）。
+
+## 2026-11-26 Stage 5 关闭：M1-5 DONE，M1 10/11（PM）
+
+- Reviewer `b438c36` 复核 28 对 M1-5 判 **0 BLOCKER / 0 MAJOR / 1 MINOR，PASS**：复核 27 的 2 MAJOR 已由 `db1501f`（成本重复计入与头版统一）、`8b5cbb0`/`2893333`（Dashboard/TASKS/PROGRESS/RISKS 口径）、`b16a6b7`（R4 $10.3252）关闭；九项逐条通过，$0、未重跑。唯一 MINOR（R4 `M1-8 total` $9.2187）本轮改为精确 **$9.2150**（9.2150+1.1102=10.3252）。
+- M1-5 置 **DONE**；计数 **19/21 DONE、M1 10/11**（剩 M1-3 历史 BLOCKED、M0-2 后置）。
+- A-002 trace 按 Chief 决定标注：`experiments/m1-k3-A-002/trace.jsonl`，231,970,032 字节、file sha256 `0c646b28…45fe`、内部 `trace_sha256 85c7b4a4…`、`.gitignore:53` 排除、本地产物禁删，已写入 TASKS M1-10 行与 Dashboard §5。
+- `docs/TASKS.md §4.2` 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#8/#9/#10/#11/#12）；其中 #8 `register_all()` 须在 M2-1 前修，已入看板下一步。
+- 本次只改 `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/RISKS.md`；`REPORT_STATE` 由 Chief 落盘，PM 不写。
