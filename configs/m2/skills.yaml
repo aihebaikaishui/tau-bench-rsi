@@ -1,0 +1,62 @@
+# 零售客服 SOP 片段（M2-1 骨架，Dev Owner）。
+#
+# 只从官方零售政策与开发经验提炼，不读取任何 Test/Holdout 金标或失败轨迹。
+# policy_refs 仅指向 `upstream/tau2-bench/data/tau2/domains/retail/policy.md`
+# 的小节标题，便于报告里追溯，不复制金标答案。
+version: 1
+skills:
+  - id: exchange-delivered
+    intent: exchange
+    triggers: ["exchange", "swap", "换货", "换一个", "different size", "different color"]
+    policy_refs: ["Exchange delivered order items", "Authenticate"]
+    steps:
+      - "先完成身份认证（邮箱或 name+zip 定位用户，再 get_user_details）"
+      - "确认订单已 delivered，并确认要换的 item / 新 variant 有库存"
+      - "向用户复述旧 item 与新 item、差额与支付方式，取得明确 yes"
+      - "确认后才调用 exchange_delivered_order_items"
+
+  - id: return-delivered
+    intent: return
+    triggers: ["return", "refund", "退货", "退款", "send it back"]
+    policy_refs: ["Return delivered order items", "Authenticate"]
+    steps:
+      - "先完成身份认证"
+      - "确认订单 delivered、item 属于该订单、支付方式支持退款"
+      - "复述退回商品与退款路径，取得明确 yes"
+      - "确认后才调用 return_delivered_order_items"
+
+  - id: cancel-pending
+    intent: cancel
+    triggers: ["cancel", "取消", "do not want it", "changed my mind"]
+    policy_refs: ["Cancel pending order", "Authenticate"]
+    steps:
+      - "先完成身份认证"
+      - "确认订单状态为 pending；已 delivered 的不能取消"
+      - "选择政策允许的取消原因，复述后取得明确 yes"
+      - "确认后才调用 cancel_pending_order"
+
+  - id: modify-pending
+    intent: modify
+    triggers: ["modify", "change", "修改", "改地址", "改支付", "change address", "payment method"]
+    policy_refs: ["Modify pending order", "Authenticate"]
+    steps:
+      - "先完成身份认证"
+      - "确认订单仍为 pending，并确认要改的是 items / address / payment"
+      - "复述修改内容与影响，取得明确 yes 后再调用对应 modify_* 工具"
+
+  - id: modify-user-address
+    intent: address
+    triggers: ["default address", "my address", "默认地址", "改地址"]
+    policy_refs: ["Modify user address", "Authenticate"]
+    steps:
+      - "先完成身份认证"
+      - "确认要改的是用户默认地址（不是某个 pending 订单）"
+      - "复述新地址，取得明确 yes 后调用 modify_user_address"
+
+  - id: transfer-human
+    intent: transfer
+    triggers: ["human", "agent", "转人工", "真人", "supervisor"]
+    policy_refs: ["Transfer to human"]
+    steps:
+      - "只有政策范围内确实无法处理时才转人工"
+      - "先调用 transfer_to_human_agents，再发送固定的转接提示"

@@ -1,0 +1,15 @@
+# Enhanced（B 组）默认配置 — M2-1 骨架。
+#
+# 真正的模块开关与消融矩阵在 configs/m2/：
+#   - modules.yaml：7 个模块的 Bad Case 依据、来源与选项；
+#   - groups.yaml：B0–B4 的启用集合；
+#   - skills.yaml：零售 SOP 片段（只来自官方政策与开发经验）。
+#
+# run_trace.py 通过 --agent enhanced --enhanced-group B0..B4 选择组；
+# 本文件只是人类可读入口，不参与运行时解析，避免两套开关来源分叉。
+version: 1
+agent: enhanced
+default_group: B0
+modules_config: configs/m2/modules.yaml
+groups_config: configs/m2/groups.yaml
+skills_config: configs/m2/skills.yaml

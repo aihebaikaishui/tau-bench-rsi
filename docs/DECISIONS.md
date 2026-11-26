@@ -215,3 +215,19 @@
 - 备选：① 不重试、直接把非法 JSON 当 FAIL（被否：把「没产生判定」误记成「判错」，污染分数）；② 新增 `judge_error` kind 并放宽 V11（被否：改动面更大，且与现有 infra 语义重叠）；③ 只在内存里继续、结束时一次写盘（被否：SIGKILL/OOM 仍全丢）。
 - 影响：重试只发生在「无 verdict」的解析失败上，不改官方评分语义；M1-10 需用新 run_id `m1-k3-A-002` 重跑，旧目录保留为 aborted 证据，已花成本按网关 usage 计入 `$42`/`$60`。
 - 状态：ACCEPTED
+
+## ADR-0020：M2-0 工具执行归属 — DSH 作纯决策者 NO-GO，C/D 需独立 bridge spike
+
+- 日期：2026-11-26（M2-0，零成本）
+- 背景：M2 要决定 C（DSH）/D（自进化）能否把 DSH 直接嵌进 τ² 的原生 loop。`docs/M2_CHARTER.md` M2-0 要求写清两个 Runtime 各自的工具执行路径、冲突处置与负向测试，再 no-go/go。
+- 事实（以锁定源码 file:line 为证）：
+  1. τ² 侧：`upstream/tau2-bench/src/tau2/agent/llm_agent.py:115-123` 的 `generate_next_message` 只拿模型返回的 `AssistantMessage`；`orchestrator.py:931` 调 `self._execute_tool_calls(self.message.tool_calls)`，`:327-339` 再走 `environment.get_response(tool_call)`，`environment.py:473/483` 执行并同步 DB。执行权在 **orchestrator**，Agent 只产出调用意图。
+  2. DSH 侧：`dsh-agent-loop/src/agent.ts:592-599` 在 assistant 消息后直接 `this.loopCtx.tools.execute({ calls: toolCalls, ... })`；`dsh-agent-loop/README.zh.md:75` 明确「循环把完整的原始调用批次传给 `ctx.tools.execute()`」；`dsh-tool-executor-native/README.zh.md:28,44` 说明执行器在 DSH 作用域内解析/调度/执行并返回结果。执行权在 **DSH loop**。
+  3. 两者都把「模型返回 tool-call → 执行 → 把 tool result 回填」当成自己 loop 的一步。没有现成的「只返回 tool-call、不执行」模式；`dsh-tool-executor-native` 是可替换的执行器，但替换品仍必须把结果交回 DSH loop，DSH 不会把控制权交还给 τ² orchestrator。
+- 决策：**NO-GO（M2 内）**：不把 DSH 作为 τ² 原生 loop 里的“纯决策 Agent”，也不让两个 Runtime 同时执行同一业务工具。M2 的 B 组继续用 τ² 原生 `LLMAgent` + `EnhancedLLMAgent`，不受影响。若 M3 仍要做 C/D，另立 **bridge spike**，二选一并只选一个执行者：
+  - 方案 A（推荐）：DSH 拥有完整 loop 与工具执行，通过 MCP 把 τ² retail environment 暴露成工具，DB 只在 τ² environment 侧执行一次；τ² 只提供 task/DB/user-sim，评估器读 DSH 侧 trace，另写消息/评估适配层。
+  - 方案 B：DSH 只做决策、不执行。需要自定义 DSH executor 捕获 tool-call 后**不执行**并提前结束 DSH turn，再由 τ² orchestrator 执行；这实际上要改/绕 DSH loop 的控制流，证据不足，列为待验证，不作为默认路线。
+- 负向测试（bridge spike 必做）：① 同一业务写操作只产生 1 次 DB 变更（对比单 Runtime 基线）；② DSH 只能看到 Retail MCP 工具，尝试读 `data/`/shell/file 必须失败并留证据；③ agent 试图直接调用环境函数被拒；④ 两个 Runtime 的 trace 能按 task/trial 对齐，且不重复计费；⑤ DSH 不执行时方案 B 的 tool-call 不得被 DSH 当成已执行回填。
+- 备选：① 让 DSH 执行、τ² orchestrator 也执行（被否：同一写操作双写，评分与 DB 状态都不可信）；② 把 τ² 工具结果 replay 进 orchestrator（ADR-0011 已否：replay 的 `ToolMessage` 会走 `environment.get_response` 再执行一次）；③ 为 M2 直接改造 DSH loop 暴露「不执行」钩子（被否：属修改 DSH 内部，超出 M2 范围且无上游支持）。
+- 影响：M2-1 不实现 DSH 适配；M2-4 的 B 组只跑 τ² 原生 loop。M3 开工前必须先用 bridge spike 证明「单执行者 + 单次 DB 写 + 隔离白名单」，否则 C/D 不启动；M0-2 的 go/no-go 结论以本 ADR 为准，不改写 M1 已验收产物。
+- 状态：PROPOSED（待 Reviewer 审核、用户拍板；不阻塞 M2-1 的 τ² 侧骨架）

@@ -1,0 +1,71 @@
+# M2-1 Enhanced Agent 模块登记表（Dev Owner）。
+#
+# 每个模块必须能独立开关，且 `bad_cases` 只能引用 Dev 30 / Regression 16 的
+# 九维失败任务；Test 50（retail_50 test）与 Holdout 18 一律不得出现在这里。
+# 数据依据：experiments/m1-8/nine_dim_results_v2.json（M1-8 冻结结果）。
+version: 1
+modules:
+  dynamic_context:
+    description: "把最近对话与已跟踪的订单/认证状态压成每轮动态上下文"
+    bad_cases:
+      dev: ["93", "43"]
+      regression: ["92", "35"]
+    sources: ["conversation:recent", "state:tracked"]
+    options:
+      recent_messages: 8
+      max_chars: 2400
+
+  skills:
+    description: "按用户意图检索可复用的业务 SOP（退换/取消/改址/支付）"
+    bad_cases:
+      dev: ["27", "93"]
+      regression: ["91"]
+    sources: ["skill:retail-sop", "policy:retail"]
+    options:
+      max_skills: 2
+
+  rag:
+    description: "在零售政策原文内做关键词检索，返回带 section id 的政策片段"
+    bad_cases:
+      dev: ["93"]
+      regression: ["20", "55"]
+    sources: ["policy:retail#section"]
+    options:
+      top_k: 3
+      max_chars_per_section: 700
+
+  tool_routing:
+    description: "按意图给出工具使用提示；strict 模式才真正裁剪工具集合"
+    bad_cases:
+      dev: ["27", "93"]
+      regression: ["91"]
+    sources: ["tools:catalog", "intent:rules"]
+    options:
+      strict: false
+
+  state_tracking:
+    description: "跟踪订单号、认证是否完成、用户是否明确确认等对话状态"
+    bad_cases:
+      dev: ["43"]
+      regression: ["41", "92"]
+    sources: ["conversation:entities", "tools:receipts"]
+    options:
+      max_orders: 8
+
+  policy_guard:
+    description: "检查写操作前的认证与显式确认；默认只记录，不拦截"
+    bad_cases:
+      dev: ["27", "43"]
+      regression: ["20", "55"]
+    sources: ["policy:retail#write-actions", "state:tracked"]
+    options:
+      enforce: false
+
+  self_check:
+    description: "回答前核对金额/订单号是否有工具回执支撑，并检查无回执的动作承诺"
+    bad_cases:
+      dev: ["93"]
+      regression: ["20", "55", "92"]
+    sources: ["conversation:tool-receipts", "state:tracked"]
+    options:
+      enforce: false

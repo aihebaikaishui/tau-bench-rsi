@@ -45,6 +45,11 @@ from retail_lab.trace import (  # noqa: E402
     sha256_text,
 )
 from retail_lab.upstream import UPSTREAM_DIR, ensure_locked  # noqa: E402
+from retail_lab.agents import ENHANCED_AGENT_NAME, register_all  # noqa: E402
+from retail_lab.agents.features import (  # noqa: E402
+    load_feature_config,
+    validate_feature_config,
+)
 
 DEFAULT_SUBSET = "retail_50"
 PRICING_PATH = REPO_ROOT / "configs" / "pricing.yaml"
@@ -369,6 +374,7 @@ def build_frozen(
     agent_max_tokens: int | None = None,
     user_max_tokens: int | None = None,
     judge_max_tokens: int | None = None,
+    agent_features: dict | None = None,
     run_argv: list[str] | None = None,
     policy_path: Path = POLICY_PATH,
 ) -> dict:
@@ -465,6 +471,7 @@ def build_frozen(
             "upstream_original": dict(agent_default),
             "patch_sha256": None,
         },
+        "agent_features": agent_features,
         "user_simulator": {
             "implementation": "user_simulator",
             "provider": llm_user.split("/")[0] if "/" in llm_user else "unknown",
@@ -738,29 +745,34 @@ def message_records(
             gateway = _take_gateway(pending, actor_model=agent_model)
         elif has_usage and actor == "user_simulator":
             gateway = _take_gateway(pending, actor_model=user_model)
-        records.append(
-            {
-                "record_kind": "message",
-                "task_id": task_id,
-                "trial": trial,
-                "turn_idx": turn_idx,
-                "role": role,
-                "actor": actor,
-                "content": getattr(message, "content", None),
-                "tool_calls": _tool_calls_of(message),
-                "tool_call_id": getattr(message, "id", None) if role == "tool" else None,
-                "tool_error": getattr(message, "error", None) if role == "tool" else None,
-                "execution_status": getattr(message, "execution_status", None) if role == "tool" else None,
-                "usage": usage if any(v is not None for v in usage.values()) else None,
-                "usage_raw": (getattr(message, "raw_data", None) or {}).get("usage") or None,
-                "generation_time_seconds": getattr(message, "generation_time_seconds", None),
-                "timestamp": getattr(message, "timestamp", None),
-                "cost_usd": cost,
-                "upstream_cost_usd": getattr(message, "cost", None) if cost_role else None,
-                "price_table_version": pricing["version"] if cost is not None else None,
-                "gateway": gateway,
-            }
-        )
+        record = {
+            "record_kind": "message",
+            "task_id": task_id,
+            "trial": trial,
+            "turn_idx": turn_idx,
+            "role": role,
+            "actor": actor,
+            "content": getattr(message, "content", None),
+            "tool_calls": _tool_calls_of(message),
+            "tool_call_id": getattr(message, "id", None) if role == "tool" else None,
+            "tool_error": getattr(message, "error", None) if role == "tool" else None,
+            "execution_status": getattr(message, "execution_status", None) if role == "tool" else None,
+            "usage": usage if any(v is not None for v in usage.values()) else None,
+            "usage_raw": (getattr(message, "raw_data", None) or {}).get("usage") or None,
+            "generation_time_seconds": getattr(message, "generation_time_seconds", None),
+            "timestamp": getattr(message, "timestamp", None),
+            "cost_usd": cost,
+            "upstream_cost_usd": getattr(message, "cost", None) if cost_role else None,
+            "price_table_version": pricing["version"] if cost is not None else None,
+            "gateway": gateway,
+        }
+        if role == "assistant":
+            features = (getattr(message, "raw_data", None) or {}).get(
+                "retail_lab_features"
+            )
+            if features:
+                record["features"] = features
+        records.append(record)
     return records
 
 
@@ -997,6 +1009,7 @@ def make_run_meta(
         "seed": seed,
         "num_trials": frozen_block["num_trials"],
         "max_steps": frozen_block["max_steps"],
+        "agent_features": frozen_block.get("agent_features"),
         "trace_sha256": "",
         "frozen_sha256": compute_frozen_sha256(frozen_block),
     }
@@ -1496,6 +1509,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=f"允许 task_ids 少于 {DEFAULT_SUBSET} 全量（成本标定/冒烟用，不得当 Test 结果报）",
     )
+    parser.add_argument(
+        "--enhanced-group",
+        default="B0",
+        choices=["B0", "B1", "B2", "B3", "B4"],
+        help="enhanced Agent 的消融组（仅 --agent enhanced 生效；默认 B0=模块全关）",
+    )
+    parser.add_argument(
+        "--enhanced-modules",
+        nargs="+",
+        default=None,
+        help="覆盖消融组的模块列表（单测/手工用；不传则按 --enhanced-group）",
+    )
     parser.add_argument("--output", type=Path, default=None)
     return parser
 
@@ -1513,6 +1538,38 @@ def main(argv: list[str] | None = None) -> int:
 
     ensure_locked()
     _check_subset(args.task_ids, args.subset, allow_partial=args.allow_partial)
+
+    # TASKS §4.2 #8：trace 入口也必须注册自定义 Agent，否则 `--agent enhanced`
+    # 在 build orchestrator 时才报 factory not found。注册必须早于任何构建。
+    registered = register_all()
+    if registered:
+        print(f"注册自定义 Agent：{', '.join(registered)}", file=sys.stderr)
+
+    agent_features: dict | None = None
+    if args.agent == ENHANCED_AGENT_NAME:
+        try:
+            feature_config = load_feature_config(
+                args.enhanced_group, args.enhanced_modules
+            )
+            observed = validate_feature_config(feature_config)
+        except ValueError as exc:
+            print(f"enhanced 配置校验失败：{exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        agent_features = feature_config.to_frozen()
+        os.environ["RETAIL_LAB_FEATURES"] = json.dumps(
+            agent_features, ensure_ascii=False, sort_keys=True
+        )
+        print(
+            "enhanced 模块："
+            f"group={agent_features['group']} "
+            f"enabled={','.join(agent_features['enabled_modules']) or '(none)'} "
+            f"config_sha256={agent_features['config_sha256'][:12]} "
+            f"bad_cases(dev/reg)={len(observed['dev'])}/{len(observed['regression'])}",
+            file=sys.stderr,
+        )
+    elif args.enhanced_modules:
+        print("--enhanced-modules 只能与 --agent enhanced 一起用", file=sys.stderr)
+        raise SystemExit(2)
 
     pricing = load_pricing()
     judge_args = dict(judge_mod.JUDGE_ARGS_DEFAULT)
@@ -1575,6 +1632,7 @@ def main(argv: list[str] | None = None) -> int:
         agent_max_tokens=args.agent_max_tokens,
         user_max_tokens=args.user_max_tokens,
         judge_max_tokens=args.judge_max_tokens,
+        agent_features=agent_features,
     )
     write_frozen(frozen_path, frozen)
 

@@ -682,3 +682,13 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - 持久化：每条 simulation 完成即写 `trace.partial.jsonl`（flush+fsync）；`SIGTERM/SIGINT` 转 `KeyboardInterrupt`，`finally` 写 `aborted=true` 的 `run_end`、seal 后落 `trace.jsonl` 与 frozen，写 `ABORTED.txt`，退出码 4。aborted trace 不做 V11 严格校验。
 - frozen：judge block 增 `retry_policy{max_retries,retry_on,patch_sha256,is_upstream_default=false}`；judge 重试率 >5% 写 `RETRY_RATE_EXCEEDED.txt` 并停跑复审。
 - 单测：`tests/test_judge.py::test_generate_hook_retries_invalid_json_once`、`tests/test_run_trace.py::test_interrupt_persists_aborted_trace` 等；全量 `pytest` 172 passed。
+
+## 9. M2-1 Enhanced 模块与配置骨架（ADR-0020）
+
+- **7 模块固定顺序**：`dynamic_context → skills → rag → tool_routing → state_tracking → policy_guard → self_check`；顺序只影响提示词拼装，不影响启用集合。
+- **配置单一来源**：`configs/m2/modules.yaml`（模块描述、Dev/Regression Bad Case、来源、选项）与 `configs/m2/groups.yaml`（B0–B4 启用集合）；`configs/enhanced.yaml` 只是人读入口，不参与运行时解析。`run_trace.py --agent enhanced --enhanced-group B0..B4` 读取前两份，计算 `config_sha256`（含 `skills.yaml` 的 sha）写入 frozen 的 `agent_features`。
+- **B0 等价性**：模块全关时 `EnhancedLLMAgent._generate_next_message` 与上游 `LLMAgent` 的模型输入逐字一致（system + messages + tools + 生成参数），唯一差异是 assistant 的 `raw_data.retail_lab_features={enabled_modules: []}`，不进入模型。
+- **只读边界**：模块只消费对话、工具回执、`domain_policy`、`configs/m2/**`；不读 task 的 `evaluation_criteria`/reward/gold actions，不读 `experiments/**` 轨迹，不读 Test/Holdout。配置校验 `validate_feature_config()` 强制所有 Bad Case 落在 `data/splits/retail50/dev.json` 或 `regression.json`，与 test/holdout 交集必须为空，否则 run 启动前 exit 2。
+- **trace 契约**：assistant `message` 记录新增可选 `features`（`enabled_modules`、`context_sources`、`tool_routing`、`state_tracking`、`policy_guard`、`self_check`）；`run_meta.agent_features` 与 frozen 同源，含 group、enabled modules、两份配置 sha、`skills_sha256`、逐模块 Bad Case 与选项。旧 trace 不带该字段仍通过 V1–V14；v2 导出不受影响。
+- **安全默认**：`policy_guard`/`self_check` 的 `enforce` 默认 `false`（只记录、不改模型输出）；`tool_routing.strict` 默认 `false`（只给提示、不裁剪工具）。是否开启由 B1–B4 的预注册配置决定，不在代码里按任务类型硬编码。
+- **入口**：`scripts/run_trace.py` 在 `ensure_locked()` 后、构建 orchestrator 前调用 `register_all()`（修 TASKS §4.2 #8）；`scripts/run_tau2.py` 原有注册保留。

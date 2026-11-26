@@ -1,0 +1,32 @@
+# M2 消融组开关矩阵（Dev Owner）。
+#
+# 组名与 docs/M2_CHARTER.md §2 一致：
+#   B0 全关（行为等价原生 LLMAgent）；B1 动态上下文+技能；B2 再加 RAG+工具路由；
+#   B3 再加状态跟踪+策略守卫；B4 再加 self-check（主对照）。
+# 顺序只影响提示词拼装顺序，实际启用集合以本文件为准。
+version: 1
+groups:
+  B0: []
+  B1:
+    - dynamic_context
+    - skills
+  B2:
+    - dynamic_context
+    - skills
+    - rag
+    - tool_routing
+  B3:
+    - dynamic_context
+    - skills
+    - rag
+    - tool_routing
+    - state_tracking
+    - policy_guard
+  B4:
+    - dynamic_context
+    - skills
+    - rag
+    - tool_routing
+    - state_tracking
+    - policy_guard
+    - self_check
