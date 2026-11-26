@@ -1,7 +1,7 @@
 # TASKS — 任务、负责人与验收标准
 
 状态：TODO / DESIGN / DEVELOPING / REVIEW / EVALUATION / ACCEPTANCE / DONE
-所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（M1-6 **DONE**；M1-7 已转 **DEVELOPING**：Dev 实现 Trace v2/recorder 与 `docs/M1-7-TRACE-V2.md`，Evaluator 出字段缺口 review，不产生费用；13/21 DONE、进行中 1、DRAFT 5；M1-2 legacy、M1-3 历史 BLOCKED）。
+所有任务单一负责人；验收标准可执行、可核对。最后更新：2026-11-26（M1-7 **DONE**：Reviewer `3585d4c` 终判 0/0/4，166 passed；14/21 DONE、进行中 0、DRAFT 5；M1-6/M1-7 DONE，M1-8/9/10 待启动；M1-2 legacy、M1-3 历史 BLOCKED）。
 
 ## 0. 状态口径与更新规则
 
@@ -78,7 +78,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
-> **状态：M0 已验收（2026-11-25，用户）；goal 新盘 ≤$60，旧 M1 ≤$21 不继承 V2.1；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 保留 BLOCKED 历史；M1-4/5 重设；M1-6 **DONE（2026-11-26）**；M1-7 **DEVELOPING（2026-11-26）**：Trace v2 + 九维契约，Dev 实现、Evaluator 出字段缺口，零付费；M1-8/9/10 已纳入 $60、M1-7 后启动。** 2026-11-26 PM 依 `docs/REVIEW.md` `af8d073`、`experiments/m1-smoke-a4/`、group goal 更新；V2.1 已由用户确认。
+> **状态：M0 已验收（2026-11-25，用户）；goal 新盘 ≤$60，旧 M1 ≤$21 不继承 V2.1；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 保留 BLOCKED 历史；M1-4/5 重设；M1-6 **DONE（2026-11-26）**；M1-7 **DONE（2026-11-26）**：Trace v2 + 九维契约，Reviewer 0/0/4；M1-8/9/10 已纳入 $60、M1-7 后启动。** 2026-11-26 PM 依 `docs/REVIEW.md` `3585d4c`、`experiments/m1-smoke-a4/`、group goal 更新；V2.1 已由用户确认。
 > **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；新 K3 基线另立 run_id，旧 M1-A-001 仅作历史附录。B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
 
 ### 4.0 M1 预算拆分（按 A 组，单价 $0.0941 × 1.3 = $0.1223/任务，汇率 7.25）
@@ -109,12 +109,14 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M1-4 | **新基线报告 + 基础失败分类** | Evaluator | ← M1-8/9/10 | **DRAFT** | ① 新 K3 基线指标表：原生 TSR/reward/pass^k 与 D1–D9 分栏，旧 `legacy-glm5` 只作附录；② 失败分类区分 Agent/环境/User Sim/Evaluator，不把现象当根因；③ 汇总脚本按 `group` 过滤，calibration 不进指标；④ 成本按角色分账，缺测标 N/A；⑤ 不碰 Test/Holdout 调参；⑥ Test 只报原生指标，九维仅用 Dev/Regression，不做 Test 九维。 |
 | M1-5 | **M1 V2 审核与验收** | Reviewer | ← M1-4 | **DRAFT** | ① `docs/REVIEW.md` 0 BLOCKER，MAJOR/MINOR 逐条处置；② 新 K3 基线已冻结，旧 M1-2 只作历史；③ 任何数字可由 `frozen.json` + trace 独立复算；④ 预算、版本、D7 组别与 Q7 状态均有书面结论；⑤ Test 九维范围按 2026-11-26 goal 关闭，报告不含 Test 九维。 |
 | M1-6 | **Model Profile + 三角色兼容性** | Dev | ← 用户批准；A1 路由 | **DONE（2026-11-26）**：`4f4702f` 已修 LiteLLM Anthropic 非流式头捕获，frozen 记 `be890e7`（仅多 REVIEW 文档）；Reviewer `be890e7` 复审 0/0/3、`9d95708` 记录复核 0/0/2；`m1-smoke-a4` 达标：agent 11/11、user 6/6、judge 1/1 有 wire 头；成本 **$0.0909326**（agent 0.0754686/user 0.0097288/judge 0.0057352）；34 records；validate OK；reward=1.0；trace `90bbb54e…`；frozen commit `be890e7`。3 code MINOR 由 `07562ef` 关闭（158 passed）；2 记录 MINOR 已修正；Reviewer `af8d073` 终判 **0 BLOCKER / 0 MAJOR / 2 MINOR 通过**，不重跑 smoke。剩余非阻塞 MINOR：`67717fd` 已修（route 文档 frozen commit 改 `be890e7`、header 统一 `key.lower()`，158 passed），待 Reviewer 快确认 | ① 三角色实际请求带 model/provider/region/api/reasoning/temperature/max_tokens；② `reasoning_effort=none` 到达最终 wire，并有 wire 哈希；③ 无静默删参/fallback；④ 多轮、工具、结构化输出、usage/cache 逐项取证；⑤ 先做零成本检查，付费探针另批；⑥ 客户端必须显式 `allowed_openai_params=["reasoning_effort"]`、禁用 `drop_params`，请求 body 可见 `reasoning_effort`，并有单测/证据；⑦ 补 K3/K3.1 AWS Bedrock 官方价目并升 pricing version；角色映射模型≠实际模型或实际模型无价目时启动即 fail-closed，单测覆盖两条拒绝路径；`message_cost` 按 cache read/write（含 `cache_write_input_tokens`）三段计价，重算与 trace 对账；⑧ judge 链路可审计：`judge_call.gateway` 非 null，frozen judge `max_tokens` 非 null（model/region 已存在不重复要求）；user_simulator 真实消息 gateway 非 null；task 3 用 `--subset dev`；重跑前报 Chief 确认余量；⑨ agent/user/judge 三类真实非流式集成测试；最后 1 条 task3 smoke 在 $0.36 内，user_simulator 4/4、judge 1/1 有 wire 头；Reviewer 0 BLOCKER 后才置 DONE；⑩ 修完 Reviewer `be890e7` 的 3 code MINOR：`uninstall` 恢复 `AnthropicConfig.transform_response` + 嵌套测试、judge 真实 `AssistantMessage` 端到端、补头按 allowlist 合并；同步修 `9d95708` 的 2 记录 MINOR：frozen commit 记 `be890e7`、`approved_at` 晚 46 秒按真实值记录；复审 0 BLOCKER。 |
-| M1-7 | **Trace v2 + 九维契约** | Dev | ← M1-6 | **DEVELOPING（2026-11-26）**：Dev 实现 schema/recorder + `docs/M1-7-TRACE-V2.md`，用 smoke-a4 trace 与合成数据补单测，零付费；Evaluator 同步出 `docs/reviews/M1-7-Evaluator.md` 字段缺口；两份产出到齐后转 REVIEW | ① 覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation；② 每维带 evidence_refs 与哈希；③ 不存内部推理；④ 旧 trace 只读兼容，不覆盖 frozen；⑤ 新字段过 `validate_trace`。 |
+| M1-7 | **Trace v2 + 九维契约** | Dev | ← M1-6 | **DONE（2026-11-26）**：Dev `370e9d3` 修复 Reviewer `d5f366c` 的 1 BLOCKER + 3 MAJOR；Reviewer `3585d4c` 终判 **0 BLOCKER / 0 MAJOR / 4 MINOR** 通过；166 passed；a1 v2 213 条 `9c465644…f872`、a4 44 条 `8c3bd9f9…a5eb`、a2/a3 48/40 条；旧 v1 167/38/30/34 条 validate 全过；零付费、未改 v1/frozen。4 MINOR 转 M1-8，不挡 DONE | ① 覆盖 Model Call/Context/Tools/Environment/Verification/Correction/Evaluation；② 每维带 evidence_refs 与哈希；③ 不存内部推理；④ 旧 trace 只读兼容，不覆盖 frozen；⑤ 新字段过 `validate_trace`。 |
 | M1-8 | **九维协议 + 小标定集** | Evaluator | ← M1-7；D7 已定：B 计分，A/D N/A，C 到 M3 再核 | **DRAFT（M1-8/9 合计 ≤$16，已纳入 goal）** | ① D1–D9、任务类型、Gate 规则、PASS/FAIL/UNKNOWN/N/A 完整；② 人工金标、κ/P/R/F1、低置信复核；③ D7 无在线纠正的组记 N/A；④ 只用 Dev/Regression，不碰 Test/Holdout；⑤ 不替换原生指标/分母。 |
 | M1-9 | **Judge 配对复评（K3.1）** | Evaluator | ← M1-6、M1-2 | **DRAFT（M1-8/9 合计 ≤$16，已纳入 goal；M1-6 收口后启动）** | ① 复用 48 calls/81 assertions 与旧 trace；② 报告实际调用、翻转数/率、CI、FP/FN 抽检、一致性、人工复核、成本；task 3 假阴性必须纳入抽检；③ 标为“模型+effort 组合敏感性”，不叫纯模型消融；④ 不改 M1-2 的 76.67%/60.0%；⑤ 预算不超 M1-8/9 合计 $16；不继承旧 $0.54。 |
 | M1-10 | **K3 新 Baseline 50×3** | Dev | ← M1-6/7；$42 已纳入 goal | **DRAFT（$42 已纳入 goal；M1-6/7 后启动）** | ① 独立 run_id，50 题 × 3 trials；② TSR/pass³/CI/成本/异常完整；③ 与旧 `legacy-glm5` 分开存档，不混合；④ 只跑 A 组，frozen/split 不变；⑤ 新 A 基线冻结前不得启动 B/C/D 正式对比。 |
 
-> **V2.1 已确认（2026-11-25）**：保留已批 V2 原件，增量修订；M1-1/M1-2 标 `legacy-glm5`；M1-3 仅历史；M1-6 已 DONE（2026-11-26），M1-7 已转 DEVELOPING，M1-8/9/10 已纳入 2026-11-26 goal（$60 总盘；M1-8/9 ≤$16、M1-10 ≤$42），M1-7 后启动；旧 ≤$21/≤$0.54 不继承；Test 九维不做；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 不启动。依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`、用户 2026-11-25 确认。
+> **M1-7 收尾（2026-11-26）**：Reviewer `3585d4c` 0/0/4 通过，M1-7 DONE；4 MINOR 转入 M1-8 排期，不挡 DONE：① `tool_event.call_id` 仍用上游原始 id，跨 task 撞键（文档 §8 前缀只对 model_call 成立）；② `context.system_prompt_sha256` 仍 null，frozen 有 agent/user_simulator 真值可填；③ `assertion_count` 漏填会静默关闭 verification 要求；④ 回执 `arguments_sha256=sha256({})` 语义误导，`check_v16` docstring 与逐 trial 条件不一致。
+>
+> **V2.1 已确认（2026-11-25）**：保留已批 V2 原件，增量修订；M1-1/M1-2 标 `legacy-glm5`；M1-3 仅历史；M1-6/M1-7 已 DONE（2026-11-26），M1-8/9/10 已纳入 2026-11-26 goal（$60 总盘；M1-8/9 ≤$16、M1-10 ≤$42），M1-7 后启动；旧 ≤$21/≤$0.54 不继承；Test 九维不做；D7 只 B 计分（A/D N/A，C 到 M3 再核）；Q7 不启动。依据 `docs/V2_CHANGE_REPORT.md` `b358e7c`、用户 2026-11-25 确认。
 
 ### 4.2 M0 复核遗留 MINOR（计入 M1 跟踪，不阻塞 M0-8）
 
