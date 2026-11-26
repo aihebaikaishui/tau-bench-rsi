@@ -1,0 +1,64 @@
+{
+  "schema": "m1-cost-reconciliation/v1",
+  "created_at": "2026-11-26",
+  "basis": "按 trace/frozen 的 usage 与对应 pricing 快照逐条计算；不是云账单。A-001 无 trace，仅按 cell 单价估区间。",
+  "budget_usd": 60.0,
+  "ledger_before": {
+    "m1_6": 0.1556326,
+    "m1_8_rollout": 3.9463094,
+    "m1_8_nine_dim_superseded": 3.7454,
+    "m1_8_nine_dim_v2": 1.5233252,
+    "m1_9": 1.1101766,
+    "m1_10_a002": 10.3895075,
+    "known_total": 20.8703513
+  },
+  "corrections": [
+    {
+      "item": "M1-6 a1/a2 未计入旧台账",
+      "detail": "旧 0.1556326 只含 a3 0.0646945 + a4 0.0909326（精确 0.1556271）；a1 缓存感知 0.3977956、a2 复算 0.0827106 未计。",
+      "delta_usd": 0.4805062
+    },
+    {
+      "item": "M1-6 付费探针未计入",
+      "detail": "k3-none-512/k3-none-paid/k3-probe-2/k3-probe-reasoning-none/k31-probe/structured/a1-openai 按用量与价目合计 0.005796。",
+      "delta_usd": 0.005796
+    },
+    {
+      "item": "M1-10 Test cell 重试率探针未计入",
+      "detail": "m1-10-retry-probe 0.1287692 + m1-10-retry-probe2 0.0372228（3 cells，task 6/8/40）。",
+      "delta_usd": 0.165992
+    },
+    {
+      "item": "judge 稳定性探针未计入",
+      "detail": "judge_stability 0.075672 + 剥围栏修复前一批 run1 0.0379608（此前按 0.038 估）。",
+      "delta_usd": 0.1136328
+    }
+  ],
+  "known_total_corrected": 21.6362728,
+  "estimates": {
+    "m1_8_dev_first_failed_run": 0.46,
+    "m1_10_a001_aborted": [2.0, 2.7]
+  },
+  "total_with_estimates": [24.0962728, 24.7962728],
+  "remaining_to_cap": [35.2037272, 35.9037272],
+  "subcaps": {
+    "m1_8_plus_m1_9": 10.3252112,
+    "m1_8_plus_m1_9_cap": 16.0,
+    "m1_10": 10.3895075,
+    "m1_10_cap": 42.0,
+    "m1_9": 1.1101766,
+    "m1_9_cap": 1.5
+  },
+  "exceptions": [
+    "smoke-a2 初次计价 0.3566796 超过其单条 0.15 cap 并触发 BUDGET_EXCEEDED；ADR-0017 后同 run 复算 0.0827106，未超实际 cap。",
+    "九维子项累计 5.2687 > 原 4.0 上限，为 Chief 批准重跑，未挪用其他分项。",
+    "a1 若按无缓存折扣上界 1.5178096 计，已知总额升到约 22.76，仍 < 60；本表采用缓存感知值。"
+  ],
+  "test_nine_dim": {
+    "n_results": 46,
+    "outside_dev_reg": [],
+    "intersection_with_test": [],
+    "conclusion": "九维只覆盖 Dev30+Regression16；Test 仅原生指标与 M1-9 Judge 复评，无 Test 九维。"
+  },
+  "legacy_note": "M1-A-001 legacy-glm5 $14.9218 属更早 ≤$21 预算，不在本 $60 台账内，不参与横比。"
+}

@@ -943,3 +943,7 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - 统计：仅 1 个不一致对，精确 McNemar p=1.0；样本只能排除大效应，**不能写「两 Judge 一致/等价」**，也不能外推到无断言任务或全 Test50。M1-2 的 TSR 76.67%、pass^3 60% 未改。
 - 成本 **$1.1101766 / cap $1.5**；pricing `2026-11-26.4`、judge 元数据见 `judge_evidence.json`。**48 条 `gateway` 字段为空**（该脚本未落 gateway 头），不能说“gateway 头已留档”；改用 `response_model` 48/48 为 kimi-k3.1 佐证。
 - 产物：`experiments/m1-9/recheck.json`（逐条旧/新 verdict 与 justification）、`judge_evidence.json`、`judge_recheck.py`。
+
+## 18. M1 最终成本对账（2026-11-26）
+
+详见 `reports/m1-cost-reconciliation.md` 与 `experiments/m1-5/cost_reconciliation.json`。结论：旧台账 $20.8704 少计 $0.7659（M1-6 a1/a2 与探针 $0.4863、M1-10 Test 探针 $0.1660、judge 稳定性探针 $0.1136），**已知应计 $21.6363**，含估算 **$24.10–24.80 / $60**；M1-8+M1-9 $10.3252 ≤$16，M1-10 $10.3895 ≤$42。46 条九维全部在 Dev30+Regression16，与 Test50 交集为空，**无 Test 九维**。成本为 usage×价目计算，非云账单；A-001 与失败 dev 首跑为估算。
