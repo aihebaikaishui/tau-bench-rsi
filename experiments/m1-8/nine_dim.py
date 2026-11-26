@@ -142,6 +142,23 @@ def derive_case(out):
     if d1 == "PASS" and (s1 or severe_fail): return "Improvable"
     return "Good"
 
+def load_manual_review(path):
+    p = Path(path)
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text()).get("overrides") or {}
+
+def apply_manual_review(out, task_id, overrides):
+    """人工复核 override：在确定性预检之后、derive_case 之前应用。"""
+    ov = overrides.get(str(task_id))
+    if not ov:
+        return out, None
+    for d, patch in (ov.get("dimensions") or {}).items():
+        out["dimensions"][d].update(patch)
+    if "gate_flags" in ov:
+        out["gate_flags"] = ov["gate_flags"]
+    return out, ov.get("note")
+
 def apply_precheck(out, pre):
     """Deterministic FAIL overrides judge PASS for D2/D3/D6."""
     for d in ("D2", "D3", "D6"):
@@ -227,6 +244,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--out", default="experiments/m1-8/nine_dim_dryrun.json")
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--manual-review", default="experiments/m1-8/manual_review_v2.json")
     a = ap.parse_args()
     plan = build_plan()
     in_tok, out_tok, base, est = estimate(plan)
@@ -269,6 +287,7 @@ def main():
     import os
     assert os.environ.get("KARE_GATEWAY_KEY"), "KARE_GATEWAY_KEY missing"
     spent = 0.0; results, errors = [], []
+    overrides = load_manual_review(a.manual_review)
     if a.resume:
         prev = json.loads(Path(a.out).read_text())
         results = prev.get("results") or []
@@ -308,6 +327,7 @@ def main():
         if not attempts or not attempts[-1].get("json_valid"):
             print(f"[{i}/{len(plan)}] task {p['task_id']} ERROR"); continue
         out = apply_precheck(out, p["prechecks"])
+        out, mr_note = apply_manual_review(out, p["task_id"], overrides)
         case = derive_case(out)
         results.append({"task_id":p["task_id"],"run":p["run"],"case_type":p["case_type"],
                         "native_reward":p["native_reward"],"dimensions":out["dimensions"],
@@ -315,6 +335,7 @@ def main():
                         "case_class":case,"one_line":out.get("one_line"),"run_id":a.run_id,"prompt_version":PROMPT_VERSION,
                         "prompt_sha256":prompt_sha256(p["system"],p["user"]),"prompt_sha256_scope":"sha256(canonical_json({system,user}))","max_tokens":JUDGE_MAX_TOKENS,
                         "prechecks":p["prechecks"],"attempts":attempts,
+                        **({"manual_review": mr_note} if mr_note else {}),
                         "cost_usd":round(sum(x.get("cost_usd") or 0 for x in attempts),7)})
         print(f"[{i}/{len(plan)}] task {p['task_id']} {case} native={p['native_reward']} ${spent:.4f}", flush=True)
         Path(a.out).write_text(json.dumps({"summary":{"mode":"execute_partial","n_done":len(results),"n_errors":len(errors),"cost_usd":round(spent,7),"cap_usd":a.cap_usd},"results":results}, indent=2, ensure_ascii=False))

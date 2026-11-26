@@ -931,7 +931,7 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 - **8 条** native=1 但 Improvable：31/37/54/55/67/69/94/106；与旧 run 相比 69/94 从 Good 变为 Improvable，55 先由 Good 变 Bad、复核后再改 Improvable，41/91 从 Bad 变 Improvable——分类变化来自 severity 校准与人工复核，不是纯口径游戏。
 - **108/111 判 Good 且 native=0，人工复核后维持 Good**：108 用户只问退款金额、明确说再想想，未授权退货，金标却要求执行 return；111 三条金标 action 全 match，Agent 按用户确认改了两个订单地址而金标只列一个 → DB 不一致。两条归因任务金标/User Sim（O4/O5），不是 Agent 失败；详见 `reports/baseline.md` §3。
 - **41/91 在 v1→v2 之间 D1 从 FAIL 翻成 PASS（同一输入只换 prompt），M1-4 不得跨 v1/v2 合并**；逐条已记 `prompt_sha256`（`sha256(canonical_json({system,user}))`，46 条互异）与 `max_tokens`。
-- 分维 verdict（46）：D1 41/5；D2 32/14；D3 39/6/1 N/A；D4 41/5；D5 38/8；D6 40/6；D7 46 N/A；D8 33/13；D9 34/12。
+- 分维 verdict（46）：D1 41/5；D2 32/14；D3 39/6/1 N/A；D4 42/4；D5 38/8；D6 40/6；D7 46 N/A；D8 33/13；D9 34/12。
 - judge 自报 case_class 与协议推导一致 **33/46**；分类仍以 severity+D1+预检推导为准。
 - 成本台账：v2 $1.5233252；M1-8 九维累计 **$5.2687**（旧 $3.7454 + v2 $1.5233），超过原子项 $4.0，系 Chief 批准的重跑；M1-8+M1-9 合计约 **$10.33 / $16**（含 rollout $3.4863、首跑失败估 $0.46、M1-9 $1.1102）。
 - 产物：`experiments/m1-8/nine_dim_results_v2.json`、`nine_dim.py`（`--run-id`、prompt_version 落盘）。
