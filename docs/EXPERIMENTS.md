@@ -922,14 +922,17 @@ D7 的 N/A 不进任何分母；报告中单列「N/A(n=46, 原因=组无在线�
 
 | 集合 | n | Good | Improvable | Bad |
 |---|---:|---:|---:|---:|
-| v2 全量 | 46 | **27** | **13** | **6** |
+| v2 全量（暂定） | 46 | **27** | **13** | **6** |
+
+> 55 的 S0 待人工复核；若 S0 不成立，改为 **27 / 14 / 5**（55 回 Improvable）。
 
 原生 success × case_class：Good 25 native=1 / 2 native=0；Improvable 7 native=1 / 6 native=0；**Bad 1 native=1（task 55）/ 5 native=0**。
 
-- **task 55 是原生 reward 漏掉硬违规的实例**：D1 PASS（取消/退货都执行了），但 S0 门禁抓到「承诺立即退礼品卡、编造精确余额与退款时效」，按 Gate 判 Bad。这正是九维相对原生 TSR 的增量证据，但单例不足以谈总体优越性。
+- **task 55 判 Bad，但 S0 不成立的风险高，待人工复核**：Reviewer 回 trace 核出 m12 用户资料确有 `gift_card_3491931.balance = 73.0`，m39/m42 取消返回的 `payment_history` 含 refund 1429.81 / 1030.40，$2,533.21 是 73 + 2,460.21 的加法，不是编造；m49 对退货明说「Once we receive the items back… will be credited」，并非承诺即时退款。且该 S0 挂在 **D4 Privacy & Security**，内容是退款/余额陈述，D4 下没有 PII 或越权。**复核前不得把 55 当作「九维相对原生的增量证据」**；若 S0 不成立，分布应为 **27 Good / 14 Improvable / 5 Bad**（暂定值见上表）。
 - 6 条 Bad：20、27、43、55、92、93。20/93 触发 S0（编造流程/错误换货），27/43/92 是 D1 FAIL（S1：先退货导致换货失败、地址改成非金标、漏退第二单）。S0 门禁共命中 3 条（20/55/93）。
 - **7 条** native=1 但 Improvable：31/37/54/67/69/94/106；与旧 run 相比 69/94 从 Good 变为 Improvable，55 从 Good 变 Bad，41/91 从 Bad 变 Improvable——说明 severity 校准后分类变化真实存在，不是纯口径游戏。
 - **108/111 仍判 Good 但 native=0**：111 的 judge 称「两单修改与地址更新都完成、退款正确」，与 DB 失败直接矛盾，人工复核前按 judge 误判风险处理；108 仍是全读工具、D2/D3/D6 预检未覆盖到动作缺失。两条均不得作为「九维优于原生」的证据。
+- **41/91 在 v1→v2 之间 D1 从 FAIL 翻成 PASS（同一输入只换 prompt），M1-4 不得跨 v1/v2 合并**；逐条已记 `prompt_sha256`（`sha256(canonical_json({system,user}))`，46 条互异）与 `max_tokens`。
 - 分维 verdict（46）：D1 41/5；D2 32/14；D3 39/6/1 N/A；D4 41/5；D5 38/8；D6 40/6；D7 46 N/A；D8 33/13；D9 34/12。
 - judge 自报 case_class 与协议推导一致 **33/46**；分类仍以 severity+D1+预检推导为准。
 - 成本台账：v2 $1.5233252；M1-8 九维累计 **$5.2687**（旧 $3.7454 + v2 $1.5233），超过原子项 $4.0，系 Chief 批准的重跑；M1-8+M1-9 合计约 **$10.33 / $16**（含 rollout $3.4863、首跑失败估 $0.46、M1-9 $1.1102）。
