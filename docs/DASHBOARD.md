@@ -20,7 +20,7 @@
 - **M0-2（后置）**：要验证 DSH 工具执行归属；未做，最迟 M2-1 重决，M1 不受影响。
 - **M1-3（已归档）**：原计划离线复算旧 GLM-5 三档；因缺网关 key 停摆，旧数据不重评，judge 稳定性风险由 M1-9 在新基线上覆盖，不再跟踪。
 - **花费**：M0/M1 已知 $21.64（含 A-001 估 $23.64–24.34）；M2 已花 **$79.99 / $100**。
-- **M2 进度**：M2-0…M2-4 DONE；M2-5 **REVIEW**：四组 rollout + 184 次九维 + A 重判全跑完，**$28.6028/$29.8**；等 Reviewer 复审两条 MAJOR 修复后置 DONE。
+- **M2 进度**：M2-0…M2-5 **DONE**（M2-5 复核 49 结项 0/0/0）；M2-6 报告与拆模块待启动；九维五组已同口径。
 
 ## 3. 最新变化
 
@@ -65,8 +65,8 @@
 
 **结论：M2-4 四组齐，等 Reviewer 抽查；随后九维与报告。**
 
-1. **M2-5 复审｜Reviewer**：`3db9c59` 的 `cost_unaccounted`、`retries_records` 与 §21.3/§21.6，0 BLOCKER 后 PM 置 DONE。
-2. **M2-6 报告｜Evaluator**：效应量、配对 Bootstrap CI、Wilson CI、pass^k、per-success 成本；Test50 与 Dev/Reg 两套结果分开写；B4 vs A「8 好/10 差/28 同」如实写；3072 截断（A task92、B1 task43）入已知偏差；523 `unsupported_number` 与 112 `claim_without_receipt` 分开。
+1. **M2-6 报告｜Evaluator**：效应量、配对 Bootstrap CI、Wilson CI、pass^k、per-success 成本；Test50 与 Dev/Reg 两套结果分开写；B4 vs A「8 好/10 差/28 同」如实写；3072 截断（A task92、B1 task43）入已知偏差；523 `unsupported_number` 与 112 `claim_without_receipt` 分开。
+2. **M2-6 拆模块｜Evaluator**：LOO 只作归因、不进 Test，≤$7.0。
 3. **M2-7 复核｜Reviewer**：报告数字可复算、隔离与冻结有证据、0 BLOCKER。
 
 ## 7. 待用户决策
