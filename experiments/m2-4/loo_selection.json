@@ -1,0 +1,142 @@
+{
+ "generated_at": "2026-11-27T00:51:13.014368+00:00",
+ "purpose": "M2-6 leave-one-out 模块预注册；charter 要求 M2-4 首跑前定稿并写入 frozen，之后不得改",
+ "rule": "模块×Dev-Bad 覆盖数降序，并列按 MODULE_ORDER 编号升序（src/retail_lab/agents/features.py:43-51）",
+ "source": "configs/m2/groups.yaml 的 module_bad_cases.dev（frozen 亦记录：experiments/m2-3-calib2/frozen.json）",
+ "table": [
+  {
+   "module": "dynamic_context",
+   "module_no": 1,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "93",
+    "43"
+   ]
+  },
+  {
+   "module": "skills",
+   "module_no": 2,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "93"
+   ]
+  },
+  {
+   "module": "rag",
+   "module_no": 3,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "27"
+   ]
+  },
+  {
+   "module": "tool_routing",
+   "module_no": 4,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "93"
+   ]
+  },
+  {
+   "module": "state_tracking",
+   "module_no": 5,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "43"
+   ]
+  },
+  {
+   "module": "policy_guard",
+   "module_no": 6,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "43"
+   ]
+  },
+  {
+   "module": "self_check",
+   "module_no": 7,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "93"
+   ]
+  }
+ ],
+ "ranking": [
+  {
+   "module": "dynamic_context",
+   "module_no": 1,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "93",
+    "43"
+   ]
+  },
+  {
+   "module": "skills",
+   "module_no": 2,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "93"
+   ]
+  },
+  {
+   "module": "tool_routing",
+   "module_no": 4,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "93"
+   ]
+  },
+  {
+   "module": "policy_guard",
+   "module_no": 6,
+   "dev_bad_count": 2,
+   "dev_bad_ids": [
+    "27",
+    "43"
+   ]
+  },
+  {
+   "module": "rag",
+   "module_no": 3,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "27"
+   ]
+  },
+  {
+   "module": "state_tracking",
+   "module_no": 5,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "43"
+   ]
+  },
+  {
+   "module": "self_check",
+   "module_no": 7,
+   "dev_bad_count": 1,
+   "dev_bad_ids": [
+    "93"
+   ]
+  }
+ ],
+ "selected_loo_modules": [
+  "dynamic_context",
+  "skills"
+ ],
+ "not_selected": {
+  "tool_routing": "dev_bad_count=2, module_no=4",
+  "policy_guard": "dev_bad_count=2, module_no=6",
+  "rag": "dev_bad_count=1, module_no=3",
+  "state_tracking": "dev_bad_count=1, module_no=5",
+  "self_check": "dev_bad_count=1, module_no=7"
+ },
+ "note": "只作归因、不进 Test、不写单模块贡献；LOO 运行在 M2-6 用 Dev30×1，预算 ≤$6.0"
+}
