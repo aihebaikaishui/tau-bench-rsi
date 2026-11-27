@@ -60,7 +60,7 @@
 **结论：M2-4 四组全量进行中，逐组记 run_id 与成本。**
 
 1. **B1 合并复核｜Reviewer**：单 `run_meta`/`run_end`、call_id 唯一、sha 与 frozen.finish 重算、V1/V2/V6/V13 通过。
-2. **B2 补格｜Evaluator**：补 task112 trial2（≤$0.35），合并后 E-V11 须过；Reviewer 抽查同源/call_id/汇总后再起 B3（cap $20.5）。
+2. **B2 补格｜Evaluator**：整任务 task112×3 重跑（cap **$1.0**，A 方案，主 run t0/t1 作废），合并后 E-V11 须过；Reviewer 抽查来源/call_id/汇总后再起 B3（cap $20.5，跑完停一次）。
 3. **B3/B4｜Evaluator/PM**：同参数；差 ≤3 格先停报，PM 逐组更新台账。
 
 ## 7. 待用户决策
