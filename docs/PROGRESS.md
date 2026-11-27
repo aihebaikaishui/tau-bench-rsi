@@ -767,3 +767,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 九维（46×4，K3.1/3072/effort none）：B1 **30/11/5**、B2 **26/16/4**、B3 **28/11/7**、B4 **26/15/5**；成本 **$5.4878**、1 次重试、0 error、每 arm 46 条 `prompt_sha256` 唯一；S0 gate：B1 task43、B3 task34、B4 task57。M2-5 合计 **$27.0564**。
 - 预算：原 cap $28.9 跑满会超约 $0.8，Chief 批（用户同意）**提到 $29.8**（例外 6）；A 的 46 条原为 M1-8 v2/2048，与 B 组 v1/3072 不同口径，Chief 批 A 按 v1/3072 重判 **$1.4**（标 `M2-5-A-rejudge`，不覆盖旧结果），M2-5 累计约 **$28.46**。
 - 遗留：B4 native judge 16 次调用 1 次重试（6.25% > 5%），`RETRY_RATE_EXCEEDED.txt` 已写，待 Reviewer 判「保留/重跑」；Dev/Reg 上 B1=B2=B4、B3 最低，与 Test50 顺序不同，报告分开写、不混平均；约 **$0.09** 计量缺口列为「估」、不进台账。M2-5 置 **REVIEW**。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`，零付费。
+
+## 2026-11-28 A 重判完成，五组同口径；M2-5 等复核 48（PM）
+
+- A 重判（`20261128T0745Z-m2-5-a-rejudge`，`m2-nine-dim-v1/3072`，cap $2.3）：**46/46、0 error、$1.5465**，超原批 $1.4 的 **$0.147** 记例外 7；结果标 `M2-5-A-rejudge`，不覆盖 M1-8 v2 旧数。
+- 五组同口径分布（Good/Improvable/Bad）：A **29/11/6**、B1 30/11/5、B2 26/16/4、B3 28/11/7、B4 26/15/5。配对 n=46：B1 33 同/7 好/6 差；B2 32 同/7 好/7 差；B3 33 同/6 好/7 差；**B4 28 同/8 好/10 差**——Dev/Reg 上模块链没有正收益，M2-6 如实写。
+- 成本复算：B1 $0.30873、A $0.13648 为截断调用有费用但未进 `attempts`，标「不可复算」；B2/B3/B4 差额 0。重试按记录：B1 6 / B2 4 / B3 6 / B4 3（19/203），A 5/51；`summary.retries` 改 `retries_records`。
+- B4 6.25% 重试经 Reviewer 判**保留**（task54 `invalid_json` 格式重试，只引用 `call-9`，该任务 reward 0 不受影响）；3072 截断（A task92、B1 task43）入 §21.6 已知偏差。M2-5 账 **$28.6028/$29.8**，M2 累计约 **$108.59**。M2-5 保持 **REVIEW**，等 Reviewer 复审 48 的 0 BLOCKER 后再置 DONE。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`，零付费。
