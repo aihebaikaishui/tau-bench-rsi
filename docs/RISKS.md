@@ -54,6 +54,7 @@
 - 影响：保留预注册 50×3 全设计则总盘需从 $80 提到约 $94；否则只能减 trial/任务数，破坏预注册配对。
 - 缓解：用户 2026-11-27 选 A——**M2-4 ≤$75、总盘 ≤$94**；**停跑阈值单组 $18.6 / 总盘 $74.5**（Reviewer 建议、Chief 采纳，2% 余量）；M2-5 ≤$7.5、M2-6 ≤$7.0、judge 探针 $1.4，分项不挪用。
 - 例外 1（2026-11-27 用户批）：B1 主跑 149/150 触顶，补 task112 三次 ≤$0.35，B1 封顶 **$18.97**（超 $0.37）；B2–B4 仍 $18.6，差 ≤3 格先停报、不自行补跑。
+- 例外 2（2026-11-27 Chief 批）：精确补跑后 B1 实际 **$19.0957**（主跑越 ¥0.16 + 补充越 ¥0.129 = **$0.126**），接受、不追补；B2–B4 额度不变。
 - 状态：OPEN（监控），owner Chief（预算）/ PM（台账）；超限立即停。
 
 ## R22 B1 出现 judge 空断言（`judge_missing_assertion`）
@@ -64,4 +65,4 @@
 - 缓解：整组重跑 150 条（`--max-errors 10` 显式入 argv、新 run_id/frozen、cap $13.7115、HEAD `54b6e48`）；B2–B4 同参。`run_trace.py` 未评估改记 `assertion_not_evaluated`（`54b6e48`，217 passed）；frozen 落 `run.max_errors`。
 - 后续（Reviewer 复核 42，`067e4d6`，**不阻塞 B1 出数**）：`54b6e48` 的未评估判据取错字段——`run_trace.py:845` 用 `reward_info is None`，但线上 `too_many_errors` cell 的 `reward_info` 存在、只是 `nl_assertions=[]`，仍会误报 `judge_missing_assertion`。四组跑完再修：判据结合 `termination_reason`（非 agent_stop/user_stop 不产断言记录），并补「reward_info 存在 + too_many_errors」回归测试。
 - 报告口径：judge 错误数按 `reward.evaluated`/`termination_reason` 统计，**不得按 `error.kind`**，否则重演把未评估读成 judge 故障。
-- 状态：OPEN（等 B1 重跑出齐复核后关），owner Evaluator（重跑）/ Reviewer（复核）；分类修复挂 M2-7 MINOR。
+- 状态：CLOSED（2026-11-27，B1 merged 150/150、0 infra 后关闭）；未评估分类 MAJOR（复核 42）挂 M2-7 MINOR，报告按 `reward.evaluated/termination_reason` 统计 judge 错误。

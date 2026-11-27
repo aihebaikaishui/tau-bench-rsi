@@ -717,3 +717,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 触顶原因：单价 $0.09217/条（比 59 条 partial 的 $0.0817 高 12.8%，因 max_errors=10 让仿真跑完整），日志「已花 ¥99.56 > ¥99.40」断在最后一格。
 - 处置（用户 2026-11-27 选 A）：补 `--task-ids 112 --num-trials 3`（≤$0.35），同 HEAD `54b6e48`/argv/frozen、新 run_id；task112 三 trial 全由补充 run，分母仍 150；B1 封顶 **$18.97**（超 $18.6 的 $0.37 批例外）；B2–B4 额度不动，差 ≤3 格先停报。
 - M2 累计约 **$21.71**（含 B1 主跑 $13.7329190；旧 B1 $4.8885 作废但计返修）；均值 preview：149 格 mean reward 0.8121，不作结论。
+
+## 2026-11-27 B1 合并出数：150/150、mean 0.8067（PM）
+
+- 补充 run `20261127T042025Z-m2-4-b1-task112-28d40386`：task112 三 trial 全跑完（0/1/0，全 `user_stop`），成本 **$0.4742269**（超 ¥2.5 cap 约 $0.129，未造成损失）；trace 128 records。
+- 合并（`ccbe7ca`，`experiments/m2-4-b1-merged/`）：task112 主跑 102 条整段丢弃、三 trial 全来自补充 run；只留一条 `run_meta`/`run_end`，按 150 格重算 scored/tokens/成本，`call_id` 全 trace 唯一，`run_meta.trace_sha256` 与 `frozen.finish` 重算。代码同 `54b6e48`、HEAD 字面 `d4a6511`。
+- B1 最终：**150/150**、0 infra/error/judge_error、全 `user_stop`；成本 **$14.2071459**（主 $13.7329190 + 补充 $0.4742269），B1 合计 **$19.0957**（含旧作废 $4.8885），超 $18.97 **$0.126** 经 Chief 批例外；合并 trace 4539 records，sha `339291c5a8561fccdfb70931e0b17901f7f6d88c3cb21ff0926c886e1f3c228c`，`validate_trace` OK；mean reward **0.8067**（n=150），全 0 任务 18/71/105。
+- M2 累计 **$22.18**；B2–B4 仍单组 $18.6、总盘 $74.5，差 ≤3 格先停报；R22 关闭，分类修复挂 M2-7。

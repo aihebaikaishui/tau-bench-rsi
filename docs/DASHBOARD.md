@@ -20,15 +20,15 @@
 - **M0-2（后置）**：要验证 DSH 工具执行归属；未做，最迟 M2-1 重决，M1 不受影响。
 - **M1-3（已归档）**：原计划离线复算旧 GLM-5 三档；因缺网关 key 停摆，旧数据不重评，judge 稳定性风险由 M1-9 在新基线上覆盖，不再跟踪。
 - **花费**：M0/M1 已知 $21.64（含 A-001 估 $23.64–24.34）；M2 已花 **$3.0852**（总盘 ≤$94）。
-- **M2 进度**：M2-0…M2-3 DONE，M2-4 DEVELOPING；B1 主跑 149/150（差 task112 trial2），正在补 3 格；B1 封顶 $18.97（用户批例外）；已花约 **$21.71**。
+- **M2 进度**：M2-0…M2-3 DONE，M2-4 DEVELOPING；B1 已出数 **150/150**（merged，mean 0.8067），待 Reviewer 复核后放 B2；B1 合计 **$19.0957**；已花约 **$22.18**。
 
 ## 3. 最新变化
 
-**结论：B1 主跑 149/150，只差 task 112 一格触顶；用户批 $0.35 补 3 格，分母仍 150。**
+**结论：B1 合并后 150/150、0 infra、mean 0.8067；合并口径待 Reviewer 复核。**
 
-- **B1 主跑**：`20261127T014634Z-m2-4-b1-aba4fbea`，149/150（缺 task112 trial2），0 error/infra/judge_error、全 `user_stop`，成本 **$13.7329190**，trace 4515 records sha `1145d774…9884`；`E-V11` 因缺 1 格 FAIL。
-- **处置（用户选 A）**：补 `--task-ids 112 --num-trials 3`（≤$0.35），同 HEAD/argv/frozen 新 run；task112 三 trial 全由补充 run，分母仍 150，合并后重验。
-- **预算**：B1 封顶 **$18.97**（超 $18.6 的 $0.37 已批例外）；M2 已花约 $21.71；B2–B4 仍单组 $18.6、总盘 $74.5。
+- **B1 结果**：主跑 149/150 + 补充 run task112×3 合并 → **150/150 scored**、0 infra/error/judge_error、全 `user_stop`；成本 **$14.2071459**，B1 合计 **$19.0957**；合并 trace 4539 records、sha `339291c5…228c`、`validate_trace` OK；mean reward **0.8067**（全 0：task 18/71/105）。
+- **口径**：task112 三 trial 全来自补充 run（同源）；代码同 `54b6e48`、HEAD 字面 `d4a6511`；只留一条 `run_meta`/`run_end`，`call_id` 全 trace 唯一，sha/frozen.finish 按 150 格重算。
+- **预算**：B1 超 $18.97 的 **$0.126** 经 Chief 批例外；M2 已花约 **$22.18**；B2–B4 仍单组 $18.6、总盘 $74.5。
 
 ## 4. 关键问题
 
@@ -59,9 +59,9 @@
 
 **结论：M2-4 四组全量进行中，逐组记 run_id 与成本。**
 
-1. **B1 补格｜Evaluator**：补 task112 三 trial（≤$0.35），合并 149+3 后重跑校验，报 B1 mean/成本/trace sha。
-2. **B1 合并口径复核｜Reviewer**：同 frozen/HEAD/argv、只 task-ids 不同、task112 三 trial 同源。
-3. **B2–B4｜Evaluator/PM**：仍单组 $18.6、总盘 $74.5；差 ≤3 格先停报，不自行补跑。
+1. **B1 合并复核｜Reviewer**：单 `run_meta`/`run_end`、call_id 唯一、sha 与 frozen.finish 重算、V1/V2/V6/V13 通过。
+2. **B2｜Evaluator**：HEAD `d4a6511`、`--max-errors 10`、cap $18.6、新 run_id；出齐报 150 scored/成本/trace sha。
+3. **B3/B4｜Evaluator/PM**：同参数；差 ≤3 格先停报，PM 逐组更新台账。
 
 ## 7. 待用户决策
 
