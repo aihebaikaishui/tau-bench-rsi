@@ -1079,3 +1079,14 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **附带发现（报 Dev，非本次修复）**：`scripts/run_trace.py:844-884` 的 `assertion_records` 在 `run.reward_info is None`（未评估）时也会落 `judge_missing_assertion`（「judge 回显 0 条」），把「仿真未评估」误标成「judge 缺断言」，误导了本次排查；建议对 `reward_info is None` 单独记 `kind=not_evaluated`。
 - **成本**：B1 首跑 $4.8178846（agent $4.2377244 / user $0.5255762 / judge $0.054584）+ 被 kill 的 $0.0706325 = **$4.8885** 计入 M2-4；M2-4 尚未产出任何可用数据。
 - **处置**：B1 用默认 `--max-errors 10`（与 A-002 完全一致）整组重跑；「infra>0 即停」改为**盯 `n_infra_error`/`n_errors` 计数与日志，而不是压 `max_errors`**。台账 `experiments/m2-4/ledger.md`。
+
+### 20.2 B1 重跑 + task112 补充 run 合并（2026-11-27，B1 最终 $19.0957，已付费）
+
+- **重跑**：HEAD `54b6e48`（含 `max_errors` 不再假报 judge 错误、`frozen.max_errors` 落盘两处修复），`--max-errors 10` 显式、cap `¥99.4`（$13.7115，= $18.6 − $4.8885，Chief m00400 批），run_id `20261127T014634Z-m2-4-b1-aba4fbea`，日志 `experiments/m2-4-logs/b1-rerun.log`。
+- **结果**：**149/150** scored，0 error / 0 infra / 0 judge_error，150 条全部 `user_stop`（`max_errors=10` 生效，无 `too_many_errors`）；4515 records；成本 **$13.7329190**（agent $11.9871288 / user $1.5056232 / judge $0.240167）；trace sha `1145d77490d75b1bbfbc13bbc1b5b3e36213ef8141ff6f7d6f89a8f5b4879884`。
+- **cap 触顶**：日志 `预算超限：已花费 ¥99.56 > 上限 ¥99.40（task=107 trial=2），停止后续任务`，缺 task112 trial2 → 自校验 **E-V11** 失败（`experiments/m2-4-b1/VALIDATION_FAILED.txt`）。单价 **$0.09217/cell**，比 59 条 partial 的 $0.0817 高 12.8%，原因是 `max_errors=10` 后仿真正常跑完、不再早停。
+- **补充 run**（用户 2026-11-27 选 A，Chief m00588 批 ≤$0.35）：`--task-ids 112 --num-trials 3 --allow-partial`，cap `¥2.5`，HEAD `d4a6511`（`git diff 54b6e48 d4a6511 -- scripts src configs tests` 为空，只有文档/台账提交），run_id `20261127T042025Z-m2-4-b1-task112-28d40386`，3/3 scored、0 error、0 judge 调用，成本 **$0.4742269**（agent $0.4316349 / user $0.0425920），trace sha `f76c300b1f642ed56466ec30507b68b7b9ad42a84ac463854d5b054ca1e01f15`。实际 ¥3.44 超 cap ¥2.5 共 **$0.129**：task112 是长对话（3 trial 共 120 条 message），单价约全局均值 2 倍。
+- **合并**（Reviewer 复核三条：同源 trial、配置逐项相同、合并后重过校验）：脚本 `experiments/m2-4/merge_b1.py`，产物 `experiments/m2-4-b1-merged/`。丢弃主 run 中 task112 全部记录（102 条），追加补充 run 中间记录（126 条并改签 `run_id`），保留一条 `run_meta` 与一条 `run_end`（按 150 格重算 `n_scored`/`n_simulations`/`tokens_by_role`/`cost_by_role_usd`/`cost_total_usd`），重算 `run_meta.trace_sha256`、同步 `frozen.finish`。补充 run 0 次 judge 调用 ⇒ judge 成本取主 run 的 $0.240167（「无调用」而非未知）。
+- **B1 最终值**：**150/150 scored**、0 infra/error/judge_error、全部 `user_stop`，4539 records，成本 **$14.2071459**（agent $12.4187637 / user $1.5482152 / judge $0.240167），单价 $0.09471/cell，合并 trace sha `339291c5a8561fccdfb70931e0b17901f7f6d88c3cb21ff0926c886e1f3c228c`；`validate_trace` OK。**mean reward 0.8067**（n=150，50 task × 3 trial 等权）；全 0 task 为 18、71、105。
+- **B1 成本合计 $19.0956630**（$4.8885 首跑 + $14.2071459 合并），比批准的 $18.97 高 **$0.126**，已如实报 Chief；B2–B4 额度不变（单组 $18.6、总盘 $74.5）。
+- **口径提醒（Reviewer 复核 42）**：报告中的「judge 错误数」必须按 `reward.evaluated` / `termination_reason` 统计，不能按 `error.kind`；`assertion_records` 的未评估分类 MAJOR 在四组跑完后由 Dev 修，不阻塞出数。
