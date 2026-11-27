@@ -44,5 +44,6 @@
 
 - 发现：2026-11-27 M2-3 `m2-3-calib`（Evaluator/Dev 复核，`ca58a74`/`5d9366d`）。
 - 影响：B4 5/5 reward=0、DB 全初始 hash；agent 卡在 `_SELF_CHECK_MESSAGE` 固定句、无 tool call，确定性死循环；`system_messages[0]` 每轮被 addendum 改写，prefix cache 全失效（cached=0），单任务 $0.16–0.47，外推 600 条 $282 ≫ $58.4。分项 $1.544915 超 $1.5 共 $0.044915（储备可覆盖，不挪用其他分项）。
-- 缓解：Dev 零成本修 self_check 覆写/限次、addendum 移出 system 首条、trace 补 features 事件；修完 1 条 task0 探针（≤$0.35，reward=1.0 且 cached>0）→ 5 条标定（新 cap $2.0 从储备出）→ 通过才放行 M2-4。若外推仍超 20%，停并报用户定 M2-4 cap。
-- 状态：OPEN，owner Dev（修复）/ Evaluator（重跑与放行）；M2-4 暂停。
+- 进展（2026-11-27）：self_check 覆写/限次与 features 事件已修（复核 36/37/38）；探针 #1 过——reward=1.0、DB 与 B0 精确同、cached 39,666（61.1%）、$0.1158834、0 infra；但 cached 封顶 4,448，`47cbfcf`+`b444dc7` 持久化 addendum 待 Reviewer。
+- 缓解：探针 #2（≤$0.35，报 prompt_tokens/逐轮 cached/成本/reward/DB/self_check 计数；cached 逐轮增长且单条 ≤$0.10 才进 5 条标定）→ 5 条标定（分项 cap **$3.0** 储备出，2026-11-27 Chief 提）→ 通过才放行 M2-4。若 600×max 仍超 20%，报用户定 M2-4 cap/trial 数。
+- 状态：OPEN，owner Dev（缓存修复）/ Reviewer（审）/ Evaluator（探针与标定）；M2-4 暂停。

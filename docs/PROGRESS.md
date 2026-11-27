@@ -670,3 +670,12 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - task3 的「47 t-shirt options」经 Dev 定位是 turn1 的 user simulator 消息被 judge 记到 agent 头上，属 judge 角色归因问题，不是采样；报告按此写。
 - Chief 决定：M2-4 暂停；Dev 零成本修三处（self_check 不覆写、addendum 移出 system 首条、trace 补 features 事件）；修完先跑 1 条 task0 付费探针（≤$0.35，验 reward=1.0 且 cached>0），再以 **$2.0**（储备）重跑 5 条标定。
 - 台账口径（Chief 2026-11-27 确认）：**M2 累计 $2.2794 / $80**；超支 $0.0449 记账不追；重跑标定新 cap **$2.0 从储备出**，不动 M2-4/5/6 分项；M2-4 暂停，修好 + Reviewer 过 + Chief 核测试输出后才放重跑。
+
+## 2026-11-27 M2-3 返修：探针 #1 通过、缓存封顶、cap 提到 $3.0（PM）
+
+- 修复链：复核 36 BLOCKER（self_check 裸数字/千分位）→ `5dbf129`+`9fb0d2b`，Reviewer 复核 37（0/0/2）放行探针；`e9ad8c0` 把「agent 自算差额/合计」改为只诊断不反馈 → Reviewer 复核 38（0/0/2）。
+- 探针 #1（task0/B4，Evaluator `304c11f`）：reward=1.0、DB `a109be17…` 与 B0/参考三同、0 infra、25 records、`validate_trace OK`；成本 **$0.1158834**（≤$0.35）；cached 39,666/64,910（61.1%），但逐次封顶 4,448（4,228→4,302→4,448 后不动）。
+- 缓存修复：`47cbfcf`（addendum 持久化进 `state.messages`、append-only）+`b444dc7`（addendum 不回读），全量 pytest 216 passed；待 Reviewer 审后跑探针 #2。
+- 预算：M2-3 分项 cap 由 $2.0 提至 **$3.0**（2026-11-27 Chief，储备出，不动 M2-4/5/6）；已花 **$1.6608**（$1.544915+$0.1158834）；M2 累计 **$2.3953 / $80**。
+- 探针 #2 判据：≤$0.35；报 prompt_tokens、逐轮 cached、总成本、reward、DB hash、self_check 的 warn/feedback/released；cached 逐轮增长且单条 ≤$0.10 才进 5 条标定；标定照预注册报 600×max，同时报 mean/P95；Reviewer 两条 MINOR（金额-only 计数语义、B4 warn/feedback/released 分列）进 M2-4 报告要求。
+- 本次只改 `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/RISKS.md`；未发起付费调用，`REPORT_STATE` 归 Chief。
