@@ -753,3 +753,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 给 M2-6 的两条口径：B3/B4 同为 0.8133 是配对后 15 好/15 差/120 同的巧合，只写点估计；B4 的 523 个 `unsupported_number` 只诊断，真正进反馈的是 119 个 `claim_without_receipt`（feedback 112 / released 7）。
 - 遗留：复核 42 的 MAJOR（`run_trace.py` `assertion_records` 的 `reward_info is None` 判据不覆盖真实形状）未关，四组全 `user_stop` 未触发；**M2-6 出数前 Dev 必须修掉**。
 - M2-5 置 **DEVELOPING**：184 条九维（46 条 × B1–B4），K3.1/3072、effort none，独立 run_id，cap $7.5，累计 150 条超 $7.2 即停，只用 Dev30+Reg16，不碰 Test/Holdout。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`，零付费。
+
+## 2026-11-28 M2-5 改方案 2（总盘 ≤$120 例外）（PM）
+
+- 阻塞：M2-4 四组 trace 各 50 条全在 Test50，Dev 0 / Reg 0；九维禁碰 Test → 原「B1–B4 各 46 条」无输入。Reviewer 复核 47（`5d2af60`）独立确认，并复算四档成本。
+- 用户 2026-11-28 选 **方案 2**（不考虑花费）：B1–B4 各补 **46 条 Dev30+Reg16 rollout**（1 trial、seed 20261124、`max_errors=10`、`max_steps=200`、每组独立 run_id）+ **184 次九维**（K3.1/3072、effort none）；A 复用 `m1-8` 46 条；B0 不做；四组同 46 任务配对。约 **$28.9**。
+- 预算：M2-5 cap **$28.9**；M2 已花 $79.99，预计累计 **≤$117.3**；总盘按用户拍板改记 **≤$120 例外口径**，报告单列、不混进原 $100。已记 `docs/PLAN_CHANGES.md` **PC-022（APPROVED）**、RISKS R21 例外 5。
+- 隔离：只用 Dev30+Reg16，Test/Holdout 不碰，`(want∩Test)=0`；先 401/200 探测。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`、`docs/PLAN_CHANGES.md`，零付费。

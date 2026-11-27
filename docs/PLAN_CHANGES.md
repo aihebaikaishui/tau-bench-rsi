@@ -308,3 +308,15 @@
 - 影响：`docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/M2_CHARTER.md`、`docs/REPORT_STATE.json`（Chief）；不改 `docs/DEVELOPMENT_PLAN_V2.md` 原件。
 - 状态：**APPROVED（用户，2026-11-26）**；M2 执行中，批准前未跑任何付费。
 - 追加（2026-11-27）：用户拍板 **ADR-0020 方案 A**（DSH 拥有 loop、MCP 暴露 τ² 零售工具），M2-0 置 DONE；M2-2 B0 冒烟由 **Dev 改派 Evaluator**（Dev 无 `KARE_GATEWAY_KEY`），10 条 `0/2/3/4/5/7/24/31/44/57`、上限 $1.0；M2-3 标定通过前不放 M2-4 全量。
+
+## PC-022 M2-5 改方案 2：四组补 46 条 Dev/Reg rollout + 184 次九维，总盘 ≤$120 例外
+
+- 日期：2026-11-28
+- 提出人：PM（记录用户 2026-11-28 回复「2」、Chief 改 goal；依据 Reviewer 复核 47 `5d2af60` 与 Evaluator 阻塞报告）
+- 问题：M2-5 原协议假设 B1–B4 在 Dev30+Reg16 上已有 46 条 trace；实际 M2-4 四组 canonical trace 各 50 条**全在 Test**，Dev 0 / Reg 0，而九维禁碰 Test → 184 次调用无法执行。现有非 Test trace 只有 B0 10 条、calib2 5 条、`m1-8-rollout-reg` 16 条 A 组。
+- 可选（Reviewer 按实测单价重算）：1) 只补 B4 46 条 ≈$7.63；3+) 四组 Reg16 + A 补判 ≈$10.65（judge 未测，最坏 ~$11.3）；3-) B1+B4 Reg16 ≈$5.36；2) 四组各 46 条 + 184 次九维 ≈**$28.86**；4) 九维全标未测 $0。
+- 决定（用户 2026-11-28「2」，明确不考虑花费）：**方案 2**——B1–B4 各补 46 条 Dev30+Reg16 rollout（1 trial、seed 20261124、`--max-errors 10`、`--max-steps 200`）+ 184 次九维（K3.1/3072、effort none）；A 复用 `m1-8` 46 条不重跑；B0 不做；四组同 46 任务配对，B1→B4 模块链与 B4 vs A 可算。
+- 预算：M2-5 cap **$28.9**；M2 已花 $79.99，预计累计 ≤$117.3；**总盘改记 ≤$120 例外口径**，报告单列、不混进原 $100。
+- 隔离：只用 Dev30+Regression16，Test50/Holdout18 一律不碰，`want` 与 Test 交集须为 0；先做 401/200 探测，key 不落盘。
+- 影响：`docs/TASKS.md` M2-5/§4.3、`docs/DASHBOARD.md`、`docs/RISKS.md` R21；`docs/EXPERIMENTS.md` 由 Evaluator 补记；`REPORT_STATE` 由 Chief 更新。
+- 状态：**APPROVED（用户，2026-11-28）**；付费前已冻结清单与 frozen，未产生调用。
