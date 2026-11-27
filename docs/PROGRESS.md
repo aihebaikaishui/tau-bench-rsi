@@ -702,3 +702,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 正式 B1 cap `--budget-cap-cny 134.85`（$18.6），参数对齐 A-002（retail_50/50 Test/3 trials/seed 20261124/max-steps 200/max-errors 1）；跑到 59/150 时发现 **7 次 `judge_missing_assertion`**（task 19/36/38/39/47/68，19 两次），judge 回显 0 断言、reward 记 0；A-002 同类为 0。
 - 处置：B1 停跑、**不记合格**，B2 不启动；Dev 查根因（retry 只接 `json_parse_error`），Reviewer 定「重判 or 整组重跑」；成本约 $10.4 待对账。
 - 文档：TASKS §4.3 B1 行改「暂停待定性」、Dashboard §2/§3/§6/§7、RISKS 新增 **R22**。只改文档，未发起付费调用。
+
+## 2026-11-27 B1 定性：`--max-errors 1` 配置漂移，整组重跑（PM）
+
+- 根因（Dev/Evaluator/Reviewer 一致）：B1 的 7 条 `judge_missing_assertion` 实为 `termination_reason=too_many_errors`、`evaluated=false`、`judge_call=0`；`--max-errors` 是单条 simulation 的工具错误上限（上游默认 10、A-002 未传），B1 传 1，普通业务报错即终止。`assertion_records` 把「未评估」误标为 judge 缺断言。
+- 口径：重判不可行（episode 已终止、DB 不完整）→ **整组重跑 150 条**；旧 partial 与 aborted 只归档，不参与统计；`--max-errors 10` 显式写进 argv，B2–B4 同 HEAD `54b6e48`；新 cap **$13.7115**（$18.6−$4.8885），不借 B2–B4；infra 守卫看 `n_infra_error`/日志。
+- 成本：旧 B1 实际 **$4.8885171**（partial $4.8178846 + aborted $0.0706325）；M2 累计 **$7.9737**。按 59 条实测 $0.0817/条，重跑 150 条约 $12.25、累计约 $17.14；单价 >$0.0914/条会触顶。
+- 代码（零成本）：`54b6e48` 让未评估 cell 不再报 `judge_missing_assertion`、frozen 落 `run.max_errors`，217 passed；`groups.yaml` 注释仍留 M2-7 MINOR。
+- 文档：TASKS §4.3 B1 行与台账、Dashboard §2/§3/§6/§7、RISKS R22 更新。只改文档，零付费。

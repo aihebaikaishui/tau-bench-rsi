@@ -57,7 +57,8 @@
 
 ## R22 B1 出现 judge 空断言（`judge_missing_assertion`）
 
-- 发现：2026-11-27 B1 partial trace（59/150，`experiments/m2-4-logs/b1.log`）：7 次 `judge_missing_assertion`，task 19/36/38/39/47/68（19 两次），judge 回显 0 条断言、reward 直接记 0；A-002 同类为 0。
-- 影响：约占 12%，系统性压低 B1，不能带病续跑；B1 未记合格，B2 暂停启动。
-- 缓解：Dev 零成本查根因（现 retry 只接 `json_parse_error`，空断言不重试）；Reviewer 定口径——单条重判还是整组重跑；结论落 docs/ 后再动 run。
-- 状态：OPEN，owner Dev（根因）/ Reviewer（口径）；B2 等结论。
+- 发现：2026-11-27 B1 partial trace（59/150）：7 次 `judge_missing_assertion`，task 19/36/38/39/47/68（19 两次）。
+- 根因（Dev/Evaluator/Reviewer 一致）：**不是 judge 丢断言**，是 B1 传了 `--max-errors 1`（上游默认 10、A-002 未传），普通工具报错即 `too_many_errors` 终止、judge 从未调用；`assertion_records` 把未评估误标成 judge 错误。
+- 影响：旧 B1 partial 作废，产出为零，花费 $4.8178846（+aborted $0.0706325 = $4.8885171）计入 M2-4 返修成本；B1 未记合格。
+- 缓解：整组重跑 150 条（`--max-errors 10` 显式入 argv、新 run_id/frozen、cap $13.7115、HEAD `54b6e48`）；B2–B4 同参。`run_trace.py` 未评估改记 `assertion_not_evaluated`（`54b6e48`，217 passed）；frozen 落 `run.max_errors`。
+- 状态：OPEN（等 B1 重跑出齐复核后关），owner Evaluator（重跑）/ Reviewer（复核）。
