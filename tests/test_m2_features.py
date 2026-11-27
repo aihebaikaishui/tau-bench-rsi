@@ -562,3 +562,21 @@ def test_find_user_id_by_name_zip_counts_as_authentication():
     addendum, ctx = _prepare(runtime, messages)
     assert ctx.state["auth_ok"] is True
     assert "authenticated: yes" in addendum
+
+
+def test_self_check_accepts_bare_json_amount():
+    runtime = _runtime("B4")
+    receipt = ToolMessage(id="t2", role="tool", content='{"amount": 342.81}')
+    assistant = AssistantMessage.text("Your refund is $342.81.")
+    _, ctx = _prepare(runtime, _auth_messages() + [receipt])
+    event = runtime.post(ctx, assistant)
+    assert event["self_check"]["status"] == "pass"
+
+
+def test_self_check_normalizes_thousands_separator():
+    runtime = _runtime("B4")
+    receipt = ToolMessage(id="t3", role="tool", content='{"amount": 1234.56}')
+    assistant = AssistantMessage.text("Your refund is $1,234.56.")
+    _, ctx = _prepare(runtime, _auth_messages() + [receipt])
+    event = runtime.post(ctx, assistant)
+    assert event["self_check"]["status"] == "pass"

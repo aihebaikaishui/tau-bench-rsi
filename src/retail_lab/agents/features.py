@@ -688,7 +688,14 @@ class SelfCheckModule(_Module):
 
     @staticmethod
     def _numbers(text: str) -> list[str]:
+        """待检金额：用户可见文本里带 $ 的金额（保留 $1,234.56 归一化）。"""
         values = re.findall(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)", text)
+        return _dedupe([v.replace(",", "") for v in values])
+
+    @staticmethod
+    def _bare_numbers(text: str) -> list[str]:
+        """支撑集：工具回执是 JSON，金额通常不带 $，必须用裸数字提取。"""
+        values = re.findall(r"(?<![\w.])(\d[\d,]*(?:\.\d{1,2})?)(?![\w.])", text)
         return _dedupe([v.replace(",", "") for v in values])
 
     def post(self, ctx: FeatureContext, assistant: AssistantMessage) -> dict:
@@ -696,7 +703,7 @@ class SelfCheckModule(_Module):
         support = "\n".join(
             [_text(m) for m in ctx.messages if isinstance(m, (ToolMessage, UserMessage))]
         )
-        support_numbers = set(self._numbers(support))
+        support_numbers = set(self._bare_numbers(support))
         issues = []
         for value in self._numbers(content):
             if value not in support_numbers:
@@ -812,8 +819,9 @@ class FeatureRuntime:
                         )
                         self._self_check_feedback = (
                             "<self_check_feedback>\n"
-                            f"上一版回答有未经工具回执支撑的内容：{details}。"
-                            "请先用工具核实，或改用已核实的事实；不要重复同一句确认语。\n"
+                            f"Your previous reply contained unsupported details: {details}. "
+                            "Verify them with the tools or use only confirmed facts; "
+                            "do not repeat the same confirmation sentence.\n"
                             "</self_check_feedback>"
                         )
                         result["feedback_sent"] = True

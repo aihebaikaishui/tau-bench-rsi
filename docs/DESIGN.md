@@ -693,6 +693,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - **提示词拼装与缓存（2026-11-27 修复）**：增强 addendum 不再拼进 `system_messages[0]`，而是作为**末尾临时 SystemMessage** 追加到本次 `generate` 的 messages；该消息不写回 `state.messages`。因此 system + 历史对话的前缀逐轮稳定，prompt prefix cache 可命中；B0 模块全关时不追加，输入仍与上游逐字一致。
 - **安全默认**：`policy_guard`/`self_check` 的 `enforce` 默认 `false`（只记录、不改模型输出）；`tool_routing.strict` 默认 `false`（只给提示、不裁剪工具）。是否开启由 B1–B4 的预注册配置决定：B3 的 `group_options` 打开 `policy_guard.enforce`（拦截未认证/未确认写调用），B4 再打开 `self_check.enforce`（发现未获回执的金额/动作时，把问题写进下一轮的临时反馈，**不覆写**模型原文）；`max_feedback` 默认 2，连续命中达到上限后停止反馈并放行，避免固定句死循环。
 - **认证判定**：`find_user_id_by_name_zip`、`find_user_id_by_email` 与 `get_user_details` 的成功回执都算完成认证；此前只认 `get_user_details`，会让按官方 policy 用 name+zip 认证的轨迹在 `policy_guard` 里一直显示未认证。
+- **金额支撑集（2026-11-27 修复）**：`self_check` 待检金额取用户可见文本里带 `$` 的数字，支撑集对工具/用户原文用**裸数字正则**提取（工具回执是 JSON，金额通常不带 `$`）；两侧都去掉千分位后比对，`$1,234.56` 与回执里的 `1234.56` 视为同一金额。此前两侧都用 `$` 正则，导致任何报价都被误判 unsupported。
 - **面向用户的文案**：M2 所有 run 的 user simulator 都是 `language="en"`；`policy_guard` 拦截语为英文且不含内部诊断串；`self_check` 不再改写 assistant content，诊断只写 `features.self_check` 与下一轮临时反馈，不进用户可见文本。
 - **B4 已知限制**：`self_check` 的反馈是提示性 system 尾注，模型仍可能忽略并重复；M2-4 报告必须统计 `feedback_sent` 与 `released` 比例、连续触发率，若过高再评估按问题清单重生成一次。
 - **入口**：`scripts/run_trace.py` 在 `ensure_locked()` 后、构建 orchestrator 前调用 `register_all()`（修 TASKS §4.2 #8）；`scripts/run_tau2.py` 原有注册保留。
