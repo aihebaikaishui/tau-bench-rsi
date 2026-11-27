@@ -662,3 +662,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - DB 终态 **10/10 与参考精确相等**（前 5 对 cal-pilot、后 5 对 dev2），无需 1e-6；gateway 头 agent 111/121、user 64/64、judge 5/5，缺的 10 条为固定开场白（无模型调用）。
 - 唯一 deviation：task3 首跑 reward 1→0（说 47 个选项），补跑同 frozen 得 10 个、reward 1.0；DB hash 相同，判定为 **LLM 采样非确定性**，保留在 `EXPERIMENTS.md §19.4`，不事后改协议。
 - Stage 1 由 Chief 判定通过；Stage 2 **M2-3** 启动（B4 5 条，≤$1.5），标定放行前不跑 M2-4。
+
+## 2026-11-27 M2-3 标定 FAILED：B4 功能缺陷 + 超支（PM）
+
+- M2-3 `m2-3-calib` 实测 **$1.544915**，超分项 $1.5 共 **$0.044915**，预算护栏在 ¥11.20 > ¥10.88 时停；M2 累计 **$2.2794**。
+- B4 5/5 reward=0、DB 全为初始 hash `b25c9cb…`；根因两条：`features.py:678-698` `SelfCheckModule.post` 命中时覆写固定句且无 tool call，形成确定性死循环；`agents/__init__.py:77-85` 每轮把 addendum 拼进 `system_messages[0]`，prefix cache 全失效（cached=0）。外推 600 条 $282，M2-4 不可放行。
+- task3 的「47 t-shirt options」经 Dev 定位是 turn1 的 user simulator 消息被 judge 记到 agent 头上，属 judge 角色归因问题，不是采样；报告按此写。
+- Chief 决定：M2-4 暂停；Dev 零成本修三处（self_check 不覆写、addendum 移出 system 首条、trace 补 features 事件）；修完先跑 1 条 task0 付费探针（≤$0.35，验 reward=1.0 且 cached>0），再以 **$2.0**（储备）重跑 5 条标定。
+- 台账核对：M1 $21.6363 + M2 $2.2794 = **$23.9157 / $80**，剩余 **$56.08**；Chief 消息里的「78.68/80」与此不一致，已回群请确认口径，未写入文档。

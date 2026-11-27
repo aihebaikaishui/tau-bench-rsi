@@ -78,7 +78,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ## 4. M1 Baseline 复现（M0 验收 + 预算批准后）
 
-> **M1 里程碑：ACCEPTED（2026-11-26，用户确认）。19/21 DONE、M1 10/11；M1-3 已归档（WITHDRAWN，不计待办）；M2 已批准 ≤$80（`docs/M2_CHARTER.md` APPROVED、PC-021），M2-0 **DONE（ADR-0020 方案 A）**、M2-1 **DONE（`1b9a2fb` 0/0/0）**、M2-2 **DONE（10/10、0 infra、$0.7345）**、M2-3 **DEVELOPING（成本标定）**、付费按分项放行。**
+> **M1 里程碑：ACCEPTED（2026-11-26，用户确认）。19/21 DONE、M1 10/11；M1-3 已归档（WITHDRAWN，不计待办）；M2 已批准 ≤$80（`docs/M2_CHARTER.md` APPROVED、PC-021），M2-0 **DONE（ADR-0020 方案 A）**、M2-1 **DONE（`1b9a2fb` 0/0/0）**、M2-2 **DONE（$0.7345）**、M2-3 **FAILED（B4 5/5 reward=0、$1.5449 超 $1.5 达 $0.0449）**、返修中；M2 累计 **$2.2794 / $80**。**
 >
 > **状态：M0 已验收（2026-11-25，用户）；goal 新盘 ≤$60，旧 M1 ≤$21 不继承 V2.1；M1-2 DONE 并冻结为 `legacy-glm5`；M1-3 已归档（WITHDRAWN，不计待办）；M1-4 **DONE（2026-11-26，Reviewer `9d2ff10` 0/0/2）**；M1-5 **DONE（2026-11-26，Reviewer `b438c36` 复核 28，0 BLOCKER/0 MAJOR/1 MINOR，PASS）**；M1-6 **DONE（2026-11-26）**；M1-7 **DONE（2026-11-26）**：Trace v2 + 九维契约，Reviewer 0/0/4；M1-8 **DONE（2026-11-26，Reviewer `8af04a4` 0/0/1）**；M1-9 **DONE（2026-11-26，Reviewer `34773ba` 0/0/3）**；M1-10 **DONE（2026-11-26，`m1-k3-A-002`，Reviewer `c3785ff` 0/0/3）**；当前 19/21 DONE、M1 10/11。** 2026-11-26 PM 依 `docs/REVIEW.md` `8af04a4`/`c3785ff`/`3585d4c`、`experiments/m1-k3-A-002/`、group goal 更新；V2.1 已由用户确认。
 > **M1 = 只跑 A 组 Baseline（50 题 × 3 trials = 150 条轨迹）**；新 K3 基线另立 run_id，旧 M1-A-001 仅作历史附录。B/C/D 组分别属 M2/M3/M4，本阶段不得混入。
@@ -162,14 +162,14 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ### 4.3 M2 任务板（2026-11-26 批准，PC-021）
 
-> 预算硬上限 **≤$80**（新增 $44.34）；M2-0/M2-1/M2-2 **DONE**，M2-3 **DEVELOPING**；M2 累计 **$0.7345**；标定通过才允许 M2-4 全量。规格以 `docs/M2_CHARTER.md`（APPROVED）为准，二者分叉以 charter 为准。
+> 预算硬上限 **≤$80**（新增 $44.34）；M2-0/M2-1/M2-2 **DONE**，M2-3 **FAILED 返修**；M2 累计 **$2.2794**；修完先跑 1 条 task0 探针（≤$0.35），再以 **$2.0**（储备）重跑标定，通过才允许 M2-4。规格以 `docs/M2_CHARTER.md`（APPROVED）为准，二者分叉以 charter 为准。
 
 | ID | 任务 | 负责人 | 前置 | 状态 | 验收标准 |
 |---|---|---|---|---|---|
 | M2-0 | DSH 能力核实与工具执行归属 go/no-go（书面结论 + ADR） | Dev | M2 批准 | **DONE（2026-11-27）**：纯决策者 NO-GO；ADR-0020 方案 A（DSH 拥有 loop、MCP 暴露 τ² 工具）经用户拍板 **ACCEPTED**；C/D 留 M3 bridge spike | $0；结论、冲突处置、负向测试建议齐备；Reviewer 审核通过；用户已拍板 |
 | M2-1 | 7 模块开关骨架、配置与单测 | Dev | ← M2-0 | **DONE（2026-11-27，Reviewer `1b9a2fb` 复核 35，0/0/0；`8fa8972`）** | $0；7 模块可独立开关；`register_all()` 覆盖 enhanced；`run_trace.py --agent enhanced` 冒烟；单测通过；trace 含模块/来源/self-check；不读 Test/Holdout；TASKS §4.2 #8 已修 |
 | M2-2 | B0 冒烟/回归 10 条（cal-pilot `0/2/3/4/5` + Dev `7/24/31/44/57`×1） | Evaluator（2026-11-27 由 Dev 改派） | ← M2-1 | **DONE（2026-11-27）**：10/10 scored、0 error/infra；成本 **$0.7345**（首跑 $0.6569489 + task3 补跑 $0.0775）≤$1.0 | ≤$1.0；10/10 无 infra；DB 10/10 与参考精确相等、NL 差异逐条解释；task3 deviation 保留 §19.4；不作等价证明；Evaluator 签名。证据 `experiments/m2-2-b0/`（trace `fd1c399f…`）、补跑 `53843e49…` |
-| M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务、task 3 上界），报批后放行 | Evaluator | ← M2-2 | **DEVELOPING**（B4 5 条，≤$1.5） | ≤$1.5；不报 CI；实测×计划量 ≤ 分项上限；超预估 20% 重报；未批不得全量 |
+| M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务、task 3 上界），报批后放行 | Evaluator | ← M2-2 | **FAILED（2026-11-27，返修后重跑）**：B4 5/5 reward=0、DB 全初始 hash、cached=0；实际 **$1.544915**，超分项 $1.5 **$0.044915**；run `20261127T000246Z-m2-3-calib-f0f7a39b`，154 records，sha `4ed45887…cbd3` | ≤$1.5（重跑新 cap **$2.0** 从储备出）；不报 CI；实测×计划量 ≤ 分项上限，超 20% 重报；修完先 1 条 task0 探针 ≤$0.35 验 reward=1.0 且 cached>0；M2-4 暂停 |
 | M2-4 | B1–B4 全量（各 50×3），配置冻结与出账 | Evaluator | ← M2-3 放行 | TODO | 每组 150/150 scored、0 infra/judge error；trace 过 `validate_trace`；frozen 完整（含 LOO 选择）；触顶即停报 Chief；Dev 只修代码、不自行重跑；报告写清每个模块的可移植性边界（纯规则 vs 依赖 τ² 类型），供 M3 定 bridge 顺序 |
 | M2-5 | 九维诊断 B1–B4 各 46 条，共 184 次 | Evaluator | ← M2-4 | TODO | 184/184（每条至多 1 次 JSON 重试并单列）；A 复用 M1-8、B0 不做；与 Test 交集为 0 |
 | M2-6 | 统计与报告：效应量、配对 Bootstrap、Wilson CI、稳定性、成本收益；至多 2 模块 LOO | Evaluator | ← M2-5 | TODO | 报告含 CI、pass^k、per-success 成本；LOO 首跑前按规则定 2 个并写入 frozen；只作归因、不进 Test；负结果照实写 |

@@ -39,3 +39,10 @@
 - 影响：已闭环。`07562ef` 修完 3 个 code MINOR（uninstall 恢复、judge 真实 `AssistantMessage` 端到端、allowlist 合并，158 passed）；`9d95708` 的 2 个记录 MINOR 已修；Reviewer `af8d073` 终判 0/0/2 通过，M1-6 DONE。仅剩 2 个非阻塞 MINOR：路由文档 frozen commit 误写、header 小写建议。
 - 缓解：Dev 顺手改 `docs/M1-6-OPENAI-ROUTE.md:85` 与 `_merge_gateway_headers` 小写建议；不影响 M1-6 验收，不重跑 smoke。
 - 状态：CLOSED（M1-6 DONE；2 个非阻塞 follow-up），owner Dev/PM。
+
+## R20 M2-3 标定失败：B4 死循环与缓存失效、分项超支
+
+- 发现：2026-11-27 M2-3 `m2-3-calib`（Evaluator/Dev 复核，`ca58a74`/`5d9366d`）。
+- 影响：B4 5/5 reward=0、DB 全初始 hash；agent 卡在 `_SELF_CHECK_MESSAGE` 固定句、无 tool call，确定性死循环；`system_messages[0]` 每轮被 addendum 改写，prefix cache 全失效（cached=0），单任务 $0.16–0.47，外推 600 条 $282 ≫ $58.4。分项 $1.544915 超 $1.5 共 $0.044915（储备可覆盖，不挪用其他分项）。
+- 缓解：Dev 零成本修 self_check 覆写/限次、addendum 移出 system 首条、trace 补 features 事件；修完 1 条 task0 探针（≤$0.35，reward=1.0 且 cached>0）→ 5 条标定（新 cap $2.0 从储备出）→ 通过才放行 M2-4。若外推仍超 20%，停并报用户定 M2-4 cap。
+- 状态：OPEN，owner Dev（修复）/ Evaluator（重跑与放行）；M2-4 暂停。
