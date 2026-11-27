@@ -306,6 +306,47 @@ def test_assertion_records_skip_when_no_reward_info(rt):
     assert errors == []
 
 
+def test_assertion_records_skip_non_evaluated_with_reward_info(rt):
+    """真实形状：RewardInfo 存在但 nl_assertions 为空、终止原因是 too_many_errors。"""
+    task = _task(["A 断言", "B 断言"])
+    info = SimpleNamespace(
+        reward=0.0,
+        reward_basis=None,
+        reward_breakdown=None,
+        db_check=None,
+        action_checks=None,
+        communicate_checks=None,
+        env_assertions=None,
+        nl_assertions=[],
+    )
+    run = _run([], info, termination="too_many_errors")
+    records, errors = rt.assertion_records(
+        run, task=task, task_id="6", trial=0, call_id=None, prompt_sha256=None
+    )
+    assert records == []
+    assert errors == []
+
+
+def test_assertion_records_skip_max_steps_with_reward_info(rt):
+    task = _task(["A 断言"])
+    info = SimpleNamespace(
+        reward=0.0,
+        reward_basis=None,
+        reward_breakdown=None,
+        db_check=None,
+        action_checks=None,
+        communicate_checks=None,
+        env_assertions=None,
+        nl_assertions=[],
+    )
+    run = _run([], info, termination="max_steps")
+    records, errors = rt.assertion_records(
+        run, task=task, task_id="6", trial=0, call_id=None, prompt_sha256=None
+    )
+    assert records == []
+    assert errors == []
+
+
 def test_assertion_records_ignore_extra_checks(rt, judge_on):
     task = _task(["只有一条"])
     checks = [

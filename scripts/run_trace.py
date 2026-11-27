@@ -842,10 +842,13 @@ def assertion_records(
     prompt_sha256: str | None,
 ) -> tuple[list[dict], list[dict]]:
     """`reward_info.nl_assertions` → `assertion_eval` + 缺失断言 `error`（§5.5.4 位置映射）。"""
-    # 只有真正进入评估（RewardInfo 存在）才谈 judge 回显条数；MAX_STEPS /
-    # TOO_MANY_ERRORS 等未评估 cell 由 reward/error 记录覆盖，不能误报成
-    # judge_missing_assertion（Reviewer 复核 18 MINOR-5）。
+    # 只有真正进入评估（终止原因 agent_stop/user_stop 且 RewardInfo 存在）
+    # 才谈 judge 回显条数；MAX_STEPS / TOO_MANY_ERRORS 等未评估 cell 即使
+    # 带 RewardInfo（nl_assertions 为空）也由 reward/error 记录覆盖，不能
+    # 误报成 judge_missing_assertion（Reviewer 复核 18 MINOR-5、复核 42 MAJOR）。
     if run.reward_info is None:
+        return [], []
+    if _termination_value(run) not in ("agent_stop", "user_stop"):
         return [], []
     assertions = list(getattr(task.evaluation_criteria, "nl_assertions", None) or [])
     checks = list((getattr(run.reward_info, "nl_assertions", None) or []) if run.reward_info else [])
