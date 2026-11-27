@@ -9,5 +9,7 @@
 | B1 首跑 | 20261127T005243Z-m2-4-b1-0a83fd88 | ABORTED（59/150，`--max-errors 1` 致 7 条 too_many_errors） | $4.8178846 | 作废，见 EXPERIMENTS.md §20.1 |
 | B1 重跑（主） | 20261127T014634Z-m2-4-b1-aba4fbea | 149/150（cap 触顶停，缺 task112 trial2；全部 user_stop，0 infra/error） | $13.7329190 | trace sha `1145d774…9884`；E-V11 完整性自校验失败 |
 | B1 补充 run（task112×3） | 20261127T042025Z-m2-4-b1-task112-28d40386 | 3/3 scored，0 infra/error；cap ¥2.5 实际 ¥3.44（超 $0.129） | $0.4742269 | 长对话单价约均值 2 倍；trace sha `f76c300b…1f15` |
-| B1 合并（最终） | 20261127T014634Z-m2-4-b1-aba4fbea | **150/150 scored**，0 infra/error/judge_error，validate OK | **$14.2071459** | 合并 trace sha `339291c5…c228c`；见 `experiments/m2-4-b1-merged/MERGE.md` |
-| B1 合计 | — | — | **$19.0956630** | 超批准 $18.97 共 $0.126（cap 越限 ¥0.16 + ¥3.44），已报 Chief |
+| B1 合并（最终） | 20261127T014634Z-m2-4-b1-aba4fbea | **150/150 scored**，0 infra/error/judge_error，validate OK | **$13.8181696**（记录口径，单价 $0.09212/cell） | 合并 trace sha `9deae77d…af1c`；见 `experiments/m2-4-b1-merged/MERGE.md`；复核 43 MAJOR 修正后 |
+| B1 实花合计 | — | — | **$19.0956630** | = $4.8885 + $13.7329190 + $0.4742269；其中被丢弃的 task112 trial0/1 $0.3889763 不进合并 trace 汇总 |
+| B2 首次启动（cap ¥134.85） | 20261127T042823Z-m2-4-b2-959b5b00 | ABORTED（sig15，改 cap 前主动停，0 格） | $0 | 归档 `experiments/m2-4-b2-aborted-cap186/`；改用 $18.4 重启（Chief m00709） |
+| B2 | 运行中（cap ¥133.4=$18.4） | — | 待填 | HEAD d4a6511，`--max-errors 10`，logs `experiments/m2-4-logs/b2.log` |

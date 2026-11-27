@@ -58,24 +58,38 @@ def main() -> int:
     judge_errors = [r for r in errors if r.get("kind") == "judge_error"]
     judge_calls = [r for r in merged if r["record_kind"] == "judge_call"]
 
-    main_end, sup_end = main_records[-1], sup_records[-1]
-    cost_by_role = {}
-    for role in ("agent", "user_simulator", "judge"):
-        parts = [main_end["cost_by_role_usd"].get(role), sup_end["cost_by_role_usd"].get(role)]
-        known = [p for p in parts if p is not None]
-        # supplement 的 judge 是 None（0 次调用 ⇒ 成本 0，不是未知）
-        cost_by_role[role] = sum(known) if known else None
-    tokens_by_role = {}
-    for role in ("agent", "user_simulator", "judge"):
-        sums = {}
-        for end in (main_end, sup_end):
-            block = (end.get("tokens_by_role") or {}).get(role)
-            if not block:
-                continue
-            for key, value in block.items():
-                sums[key] = sums.get(key, 0) + (value or 0)
-        tokens_by_role[role] = sums or None
+    # 汇总必须**从记录重算**，不能把两个 run_end 相加——主 run 的 run_end 里
+    # 仍含 task112 trial0/1 的成本与 token，而这两格已被丢弃（复核 43 MAJOR）。
+    # 口径与 scripts/run_trace.py:1984 _accumulate 一致。
+    def aggregate_message(records: list[dict]) -> tuple[dict, dict, dict]:
+        costs = {role: None for role in ("agent", "user_simulator", "judge")}
+        tokens = {role: None for role in ("agent", "user_simulator", "judge")}
+        for role, actor in (("agent", "agent"), ("user_simulator", "user_simulator")):
+            usage = [r["usage"] for r in records if r.get("record_kind") == "message" and r.get("actor") == actor and r.get("usage")]
+            if usage:
+                agg = tokens[role] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0, "cache_write_input_tokens": 0}
+                for item in usage:
+                    for key in ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"):
+                        if item.get(key) is not None:
+                            agg[key] = (agg[key] or 0) + item[key]
+                tokens[role] = agg
+            values = [r["cost_usd"] for r in records if r.get("record_kind") == "message" and r.get("actor") == actor and r.get("cost_usd") is not None]
+            costs[role] = sum(values) if values else None
+        calls = [r for r in records if r.get("record_kind") == "judge_call"]
+        if calls:
+            agg = tokens["judge"] or {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0, "cache_write_input_tokens": 0}
+            for call in calls:
+                for key in ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"):
+                    if call.get(key) is not None:
+                        agg[key] = (agg[key] or 0) + call[key]
+            tokens["judge"] = agg
+            values = [c["cost_usd"] for c in calls if c.get("cost_usd") is not None]
+            costs["judge"] = sum(values) if values else None
+        return costs, tokens, {"n_judge_calls": len(calls), "n_judge_retries": sum(1 for c in calls if c.get("judge_retry"))}
 
+    cost_by_role, tokens_by_role, judge_stats = aggregate_message(merged)
+
+    main_end, sup_end = main_records[-1], sup_records[-1]
     run_end = json.loads(json.dumps(main_end))
     run_end.update(
         {
@@ -86,8 +100,8 @@ def main() -> int:
             "n_infra_error": len(infra),
             "n_errors": len(errors),
             "n_judge_errors": len(judge_errors),
-            "n_judge_retries": sum(1 for r in judge_calls if r.get("judge_retry")),
-            "n_judge_calls": len(judge_calls),
+            "n_judge_retries": judge_stats["n_judge_retries"],
+            "n_judge_calls": judge_stats["n_judge_calls"],
             "aborted": False,
             "abort_reason": None,
             "tokens_by_role": tokens_by_role,
