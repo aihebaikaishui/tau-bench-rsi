@@ -7,3 +7,5 @@
 - 合并结果：4532 records、**150/150 scored**、0 infra/error/judge_error、全部 `user_stop`；成本（记录口径）**$18.7468226**（agent $17.0211492 / user $1.4791282 / judge $0.2465452）；单价 **$0.12498/cell**；mean reward **0.8467**（n=150）；trace sha **`26d1349eaf01affb5b303ae7d6d7596ad10fded2a61a2a2aaa1f87a87058a951`**。
 - 校验：`validate_trace` OK；`recompute_costs --exp-id m2-4-b2-merged` → `ratio 1.0`、`records_changed=0`。
 - 实花口径：主 run $18.5365817 + 补充 run $0.7665058 = **$19.3030875**；被丢弃的 task112 t0/t1 $0.5563 只计实花、不进本 trace 的 `run_end`（记录口径与实花差 $0.5563）。
+- 代码版本说明（复核 44 MINOR ①）：补充 run 的 `frozen.code.project_commit` 是 `bc177d6c`，主 run 冻结的是 `d9482edb`；`git diff bc177d6c d9482edb -- scripts src configs tests` 为空（只差文档提交），代码等价。
+- 单价说明（复核 44 MINOR ②）：B2 记录口径单价 $0.12498/cell，比 B1 的 $0.09212 高 35.7%；B3/B4 若有缺格补跑会贴近单组 cap $20.5，补跑仍走 Chief 单独批准。
