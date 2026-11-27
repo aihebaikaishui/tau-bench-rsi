@@ -355,6 +355,7 @@ def build_frozen(
     seed: int | None,
     num_trials: int,
     max_steps: int,
+    max_errors: int = 10,
     pricing: dict,
     agent_impl: str,
     llm_agent: str,
@@ -523,6 +524,7 @@ def build_frozen(
         "seed": seed,
         "num_trials": num_trials,
         "max_steps": max_steps,
+        "max_errors": max_errors,
         "budget": budget
         if budget is not None
         else build_budget(
@@ -840,6 +842,11 @@ def assertion_records(
     prompt_sha256: str | None,
 ) -> tuple[list[dict], list[dict]]:
     """`reward_info.nl_assertions` → `assertion_eval` + 缺失断言 `error`（§5.5.4 位置映射）。"""
+    # 只有真正进入评估（RewardInfo 存在）才谈 judge 回显条数；MAX_STEPS /
+    # TOO_MANY_ERRORS 等未评估 cell 由 reward/error 记录覆盖，不能误报成
+    # judge_missing_assertion（Reviewer 复核 18 MINOR-5）。
+    if run.reward_info is None:
+        return [], []
     assertions = list(getattr(task.evaluation_criteria, "nl_assertions", None) or [])
     checks = list((getattr(run.reward_info, "nl_assertions", None) or []) if run.reward_info else [])
     judge_triple = {
@@ -1009,6 +1016,7 @@ def make_run_meta(
         "seed": seed,
         "num_trials": frozen_block["num_trials"],
         "max_steps": frozen_block["max_steps"],
+        "max_errors": frozen_block.get("max_errors"),
         "agent_features": frozen_block.get("agent_features"),
         "trace_sha256": "",
         "frozen_sha256": compute_frozen_sha256(frozen_block),
@@ -1600,6 +1608,7 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         num_trials=args.num_trials,
         max_steps=args.max_steps,
+        max_errors=args.max_errors,
         pricing=pricing,
         agent_impl=args.agent,
         llm_agent=args.llm_agent,

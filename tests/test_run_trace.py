@@ -296,6 +296,16 @@ def test_assertion_records_use_task_text_and_judge_triple(rt, judge_on):
     assert errors[0]["missing_assertion_indices"] == [2]
 
 
+def test_assertion_records_skip_when_no_reward_info(rt):
+    task = _task(["A 断言"])
+    run = _run([], None, termination="too_many_errors")
+    records, errors = rt.assertion_records(
+        run, task=task, task_id="6", trial=0, call_id=None, prompt_sha256=None
+    )
+    assert records == []
+    assert errors == []
+
+
 def test_assertion_records_ignore_extra_checks(rt, judge_on):
     task = _task(["只有一条"])
     checks = [
@@ -375,6 +385,7 @@ def test_frozen_two_phase_and_trace_roundtrip(rt, pricing, judge_on, tmp_path, m
     assert frozen["judges"]["nl_assertions"]["model"] == "anthropic/zai.glm-5"
     assert frozen["tasks"]["n"] == 1
     assert frozen["pricing"]["version"] == pricing["version"]
+    assert frozen["max_errors"] == 10
 
     frozen_path = tmp_path / "frozen.json"
     rt.write_frozen(frozen_path, frozen)

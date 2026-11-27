@@ -697,6 +697,7 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - **金额支撑集与反馈边界（2026-11-27 修复）**：`self_check` 待检金额取用户可见文本里带 `$` 的数字，支撑集对工具/用户原文用**裸数字正则**提取（工具回执是 JSON，金额通常不带 `$`）；两侧都去掉千分位后比对，`$1,234.56` 与回执里的 `1234.56` 视为同一金额。金额类告警只记 `features.self_check.issues`，`feedback_required=false`、不进入下一轮反馈——计算得出的差额/合计无法从回执逐字验证，让它触发反馈会给每笔报价多烧两轮。只有 `claim_without_receipt`（声称已执行写操作但无写回执）才反馈。
 - **面向用户的文案**：M2 所有 run 的 user simulator 都是 `language="en"`；`policy_guard` 拦截语为英文且不含内部诊断串；`self_check` 不再改写 assistant content，诊断只写 `features.self_check` 与下一轮临时反馈，不进用户可见文本。
 - **B4 已知限制**：`self_check` 的反馈是提示性 system 尾注，模型仍可能忽略并重复；金额类问题现在只诊断不反馈，报告需统计 `feedback_sent`/`released` 与 `feedback_suppressed_reason=number_is_diagnostic_only` 的比例。
+- **未评估 cell 与 `max_errors`（2026-11-27 B1 预检暴露）**：`run.reward_info is None` 的 cell（`max_steps`、`too_many_errors` 等）不再生成 `judge_missing_assertion`——它没有发生 judge 调用，由 reward 的 `evaluated=false` / 后续 `error` 覆盖；只有真正进入评估、judge 回显条数少于任务定义时才记 `judge_missing_assertion`。`frozen.run.max_errors` 与 `run_meta.max_errors` 记录该参数，默认 10；`--max-errors 1` 是单条 simulation 的工具错误上限，不是 infra 熔断，不能拿来当基础设施停跑开关。
 - **入口**：`scripts/run_trace.py` 在 `ensure_locked()` 后、构建 orchestrator 前调用 `register_all()`（修 TASKS §4.2 #8）；`scripts/run_tau2.py` 原有注册保留。
 
 ### 9.1 Runtime 可移植性（2026-11-27，零成本文档）
