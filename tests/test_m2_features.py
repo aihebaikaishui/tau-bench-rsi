@@ -12,6 +12,7 @@ from tau2.agent.llm_agent import LLMAgent
 from tau2.data_model.message import (
     AssistantMessage,
     MultiToolMessage,
+    SystemMessage,
     ToolCall,
     ToolMessage,
     UserMessage,
@@ -538,6 +539,22 @@ def test_cache_prefix_survives_tool_turn_and_last_message_is_tool(monkeypatch):
     assert state.messages[-3].role == "system"
     assert state.messages[-2].role == "tool"
     assert state.messages[-1].role == "assistant"
+
+
+def test_persisted_addendum_is_not_read_back_as_dialogue_fact():
+    runtime = _runtime("B2")
+    addendum = SystemMessage(
+        role="system",
+        content="<dynamic_context>orders: W999999</dynamic_context>",
+    )
+    _, ctx = runtime.prepare(
+        [addendum, UserMessage.text("hello")],
+        _tools("get_order_details"),
+        POLICY,
+        "6",
+    )
+    assert "W999999" not in ctx.state["orders"]
+    assert "W999999" not in runtime.state["orders"]
 
 
 def test_b4_self_check_feedback_limited_then_released():

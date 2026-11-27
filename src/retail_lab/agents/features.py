@@ -339,6 +339,10 @@ def _collect_state(ctx: FeatureContext) -> None:
     by_id: dict[str, str] = {}
     texts: list[str] = []
     for message in ctx.messages:
+        # 持久化的增强 addendum 是 SystemMessage；它不是对话事实，不参与
+        # 状态抽取，否则会把自己生成的订单号/金额再读回来形成回环。
+        if isinstance(message, SystemMessage):
+            continue
         texts.append(_text(message))
         if isinstance(message, AssistantMessage):
             for call in message.tool_calls or []:
@@ -430,6 +434,9 @@ class DynamicContextModule(_Module):
         recent = ctx.messages[-int(self.options.get("recent_messages", 8)) :]
         lines = []
         for message in recent:
+            # 同上：addendum 本身不进“最近消息”，否则每轮引用上一轮提示词。
+            if isinstance(message, SystemMessage):
+                continue
             role = getattr(message, "role", "")
             text = re.sub(r"\s+", " ", _text(message)).strip()
             if not text:
