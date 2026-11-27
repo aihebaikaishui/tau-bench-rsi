@@ -746,3 +746,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - B4（`20261127T133049Z-m2-4-b4-4f7c9ef5`，七模块、self_check enforce）：**150/150**、0 infra/error/judge_error、未触顶，**$19.1084579**、$0.12739/cell，4522 records、sha `8b9e6501…f658`，mean **0.8133**（n=150），全 0 共 17 个 task。
 - 预算：M2-4 实花 **$76.9028 / $81**，记录口径 **$71.0690**；M2 累计约 **$79.99 / $100**。B3 比 B2 低 0.033 **不可归因 policy_guard**（配对后 26 个拦截 cell 19 vs 20，全量 −5 中拦截占 −1）；拦截后确认完成比例标「未测」。
 - 处置：M2-4 置 **REVIEW**，等 Reviewer 四组总抽查（分母、frozen、成本对齐、配对口径）；0 BLOCKER 后起 M2-5 九维 184 次（≤$7.5）。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`，零付费。
+
+## 2026-11-28 M2-4 抽查通过，M2-5 九维启动（PM）
+
+- Reviewer 复核 46（`f831032`）对 B4 与四组总抽查判 **0 BLOCKER / 0 MAJOR / 3 MINOR**：B4 `validate_trace` OK、4522 records、`run_end` $19.1084579 与记录求和精确相等、150/150、0 infra、`self_check` 1839 条全 `overwritten=False`；四组 150 格 `(task,trial)` 逐格相同、任务集与 A-002 的 50 条 Test 一致、组间 `module_options` 仅 policy_guard/self_check 差异、四组 commit 对 `62fdb1fb` 的 scripts/src/configs/tests diff 全空；记录口径合计 $71.0690、实花 $76.9029/$81。M2-4 置 **DONE**。
+- 给 M2-6 的两条口径：B3/B4 同为 0.8133 是配对后 15 好/15 差/120 同的巧合，只写点估计；B4 的 523 个 `unsupported_number` 只诊断，真正进反馈的是 119 个 `claim_without_receipt`（feedback 112 / released 7）。
+- 遗留：复核 42 的 MAJOR（`run_trace.py` `assertion_records` 的 `reward_info is None` 判据不覆盖真实形状）未关，四组全 `user_stop` 未触发；**M2-6 出数前 Dev 必须修掉**。
+- M2-5 置 **DEVELOPING**：184 条九维（46 条 × B1–B4），K3.1/3072、effort none，独立 run_id，cap $7.5，累计 150 条超 $7.2 即停，只用 Dev30+Reg16，不碰 Test/Holdout。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`，零付费。

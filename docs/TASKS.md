@@ -162,7 +162,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ### 4.3 M2 任务板（2026-11-26 批准，PC-021）
 
-> 预算硬上限 **≤$100**（用户 2026-11-27 二次选 A）；M2-0…M2-3 **DONE**；M2-4 **REVIEW**（B1–B4 各 150/150、0 infra、0 触顶）。**M2-4 实花 $76.9028 / $81**、记录口径 $71.0690；**M2 累计约 $79.99 / $100**。B3/B4 单组 cap $20.5；已批例外：B1 $0.126、B2 超 cap $0.1366、B2 补跑 cap $1.0（实花 $0.7665）。正式 run 必须 `--seed 20261124`、`--max-errors 10` 显式入 argv。
+> 预算硬上限 **≤$100**（用户 2026-11-27 二次选 A）；M2-0…M2-3 **DONE**；M2-4 **DONE**（Reviewer 复核 46，0/0/3，`f831032`）；M2-5 **DEVELOPING**（184 条，≤$7.5）。**M2-4 实花 $76.9028 / $81**、记录口径 $71.0690；**M2 累计约 $79.99 / $100**。B3/B4 单组 cap $20.5；已批例外：B1 $0.126、B2 超 cap $0.1366、B2 补跑 cap $1.0（实花 $0.7665）。正式 run 必须 `--seed 20261124`、`--max-errors 10` 显式入 argv。
 >
 > LOO 预注册：`experiments/m2-4/loo_selection.json`（`48e9fc1`，早于首个 B 组 run）= `dynamic_context` + `skills`。calib2 的 `seed=0` 仅影响标定单价，不作精确基准。`groups.yaml` 注释过时属 M2-7 MINOR，本轮不动以免改 `config_sha256`。规格以 `docs/M2_CHARTER.md`（APPROVED）为准，二者分叉以 charter 为准。
 
@@ -172,8 +172,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M2-1 | 7 模块开关骨架、配置与单测 | Dev | ← M2-0 | **DONE（2026-11-27，Reviewer `1b9a2fb` 复核 35，0/0/0；`8fa8972`）** | $0；7 模块可独立开关；`register_all()` 覆盖 enhanced；`run_trace.py --agent enhanced` 冒烟；单测通过；trace 含模块/来源/self-check；不读 Test/Holdout；TASKS §4.2 #8 已修 |
 | M2-2 | B0 冒烟/回归 10 条（cal-pilot `0/2/3/4/5` + Dev `7/24/31/44/57`×1） | Evaluator（2026-11-27 由 Dev 改派） | ← M2-1 | **DONE（2026-11-27）**：10/10 scored、0 error/infra；成本 **$0.7345**（首跑 $0.6569489 + task3 补跑 $0.0775）≤$1.0 | ≤$1.0；10/10 无 infra；DB 10/10 与参考精确相等、NL 差异逐条解释；task3 deviation 保留 §19.4；不作等价证明；Evaluator 签名。证据 `experiments/m2-2-b0/`（trace `fd1c399f…`）、补跑 `53843e49…` |
 | M2-3 | 成本标定：5 任务实测单价（min–max、最坏任务、task 3 上界），报批后放行 | Evaluator | ← M2-2 | **DONE（2026-11-27，calib2）**：`m2-3-calib2` 5/5 reward=1.0、0 error/infra、1 judge retry，总 **$0.6118**；单条 $0.0887/0.1294/0.1159/0.1279/0.1500，mean $0.1224、max $0.1500（task5），缓存 86.5–90.3%。探针 #2：cached 4,228→14,194 逐轮增长、85.4%、$0.0782、addendum 3,269–4,675 字符/轮。首跑 FAILED 记 $1.544915（超 $1.5 $0.0449）作审计对照；外推 600×mean $73.41（1.26×）/max $89.99（1.54×），超 20% 已重报 | 分项累计 **$2.3508/$3.0**；用户选 A：M2-4 ≤$75、总盘 ≤$94，保留 50×3 预注册；M2-4 单组 >$19.5 即停报 |
-| M2-4 | B1–B4 全量（各 50×3），配置冻结与出账 | Evaluator | ← M2-3 放行 | **REVIEW（2026-11-28）**：B1–B4 各 150/150、0 infra、0 触顶；B1 0.8067 / B2 0.8467 / B3 0.8133 / B4 0.8133；实花 $76.9028，等 Reviewer 四组总抽查 | 每组 150/150 scored、0 infra/judge error；合计 **≤$81**、**单组 >$20.5 或总盘 >$100 即停报**；B2 补格合并后 E-V11 已过；frozen 里 seed=20261124 逐组确认；A 复用 A-002 不重跑；trace 过 `validate_trace`；frozen 完整（含 LOO 选择）；报告写清每个模块可移植性边界（纯规则 vs 依赖 τ² 类型），供 M3 定 bridge 顺序 |
-| M2-5 | 九维诊断 B1–B4 各 46 条，共 184 次 | Evaluator | ← M2-4 | TODO | 184/184（每条至多 1 次 JSON 重试并单列）；A 复用 M1-8、B0 不做；与 Test 交集为 0 |
+| M2-4 | B1–B4 全量（各 50×3），配置冻结与出账 | Evaluator | ← M2-3 放行 | **DONE（2026-11-28，Reviewer 复核 46，0/0/3，`f831032`）**：B1–B4 各 150/150、0 infra、0 触顶；B1 0.8067 / B2 0.8467 / B3 0.8133 / B4 0.8133；实花 $76.9028；四组 150 格逐格相同、commit 对 `62fdb1fb` 的 scripts/src/configs/tests diff 全空 | 每组 150/150 scored、0 infra/judge error；合计 **≤$81**、**单组 >$20.5 或总盘 >$100 即停报**；B2 补格合并后 E-V11 已过；frozen 里 seed=20261124 逐组确认；A 复用 A-002 不重跑；trace 过 `validate_trace`；frozen 完整（含 LOO 选择）；报告写清每个模块可移植性边界（纯规则 vs 依赖 τ² 类型），供 M3 定 bridge 顺序 |
+| M2-5 | 九维诊断 B1–B4 各 46 条，共 184 次 | Evaluator | ← M2-4 | **DEVELOPING（2026-11-28）**：K3.1/3072、effort none，独立 run_id；累计 150 条时超 $7.2 即停 | ≤$7.5；184/184（每条至多 1 次 JSON 重试并单列）；A 复用 M1-8、B0 不做；与 Test 交集为 0；逐条落 `prompt_sha256`/usage；E-V11 通过 |
 | M2-6 | 统计与报告：效应量、配对 Bootstrap、Wilson CI、稳定性、成本收益；至多 2 模块 LOO | Evaluator | ← M2-5 | TODO | 报告含 CI、pass^k、per-success 成本；LOO 首跑前按规则定 2 个并写入 frozen；只作归因、不进 Test；负结果照实写 |
 | M2-7 | 独立复核 | Reviewer | ← M2-6 | TODO | 0 BLOCKER；数字可复算；隔离与配置冻结有证据 |
 | M2-8 | M2 验收 | 用户 | ← M2-7 | TODO | 用户确认后进 M3 |
