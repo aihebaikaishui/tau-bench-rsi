@@ -162,7 +162,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 ### 4.3 M2 任务板（2026-11-26 批准，PC-021）
 
-> 预算硬上限 **≤$80**（新增 $44.34）；M2-0/M2-1/M2-2/M2-3 **DONE**；M2-4 **DEVELOPING**（Evaluator，B1–B4 各 50×3 独立 run）。预算是用户 2026-11-27 选 A 后的口径：**M2-4 ≤$75、总盘 ≤$94**（calib2 外推 600×mean $73.41 / max $89.99，原 $58.4 不够）；**停跑阈值（Reviewer 建议、Chief 采纳）：单组 >$18.6 或总盘 >$74.5 立即停报**；正式 run 必须 `--seed 20261124`；M2 已花 **$3.0852**。
+> 预算硬上限 **≤$94**（用户 2026-11-27 选 A）；M2-0/M2-1/M2-2/M2-3 **DONE**；M2-4 **DEVELOPING**（Evaluator，B1–B4 各 50×3 独立 run）。**M2-4 ≤$75、总盘 ≤$94**；**停跑阈值单组 >$18.6 或总盘 >$74.5 立即停报**；正式 run 必须 `--seed 20261124`、`--max-errors 10` 显式入 argv；B1 因补 task112 三格经批封顶 **$18.97**，B2–B4 仍 $18.6；M2 已花约 **$21.71**。
 >
 > LOO 预注册：`experiments/m2-4/loo_selection.json`（`48e9fc1`，早于首个 B 组 run）= `dynamic_context` + `skills`。calib2 的 `seed=0` 仅影响标定单价，不作精确基准。`groups.yaml` 注释过时属 M2-7 MINOR，本轮不动以免改 `config_sha256`。规格以 `docs/M2_CHARTER.md`（APPROVED）为准，二者分叉以 charter 为准。
 
