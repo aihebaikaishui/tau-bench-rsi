@@ -700,19 +700,79 @@ cache_key = sha256(canonical_json(key_payload))   // 键排序、无空格、UTF
 - **未评估 cell 与 `max_errors`（2026-11-27 B1 预检暴露）**：`run.reward_info is None` 的 cell（`max_steps`、`too_many_errors` 等）不再生成 `judge_missing_assertion`——它没有发生 judge 调用，由 reward 的 `evaluated=false` / 后续 `error` 覆盖；只有真正进入评估、judge 回显条数少于任务定义时才记 `judge_missing_assertion`。`frozen.run.max_errors` 与 `run_meta.max_errors` 记录该参数，默认 10；`--max-errors 1` 是单条 simulation 的工具错误上限，不是 infra 熔断，不能拿来当基础设施停跑开关。
 - **入口**：`scripts/run_trace.py` 在 `ensure_locked()` 后、构建 orchestrator 前调用 `register_all()`（修 TASKS §4.2 #8）；`scripts/run_tau2.py` 原有注册保留。
 
-### 9.1 Runtime 可移植性（2026-11-27，零成本文档）
+### 9.1 Runtime 可移植性（2026-11-27 初稿，2026-11-28 补边界与验收事实）
 
-**现状**：7 个模块的**判断逻辑**只依赖对话、工具回执、`domain_policy` 与配置，不读 τ² 的 task 金标、reward、gold actions 或私有状态；但**接线仍是 τ² 专用**——`features.py` 直接使用 `AssistantMessage`、`ToolMessage`、`Tool` 等 τ² 类型，`FeatureContext` 持有 τ² 消息对象，`EnhancedLLMAgent` 挂在 τ² 的 `_generate_next_message` 前后。因此当前实现不能直接搬到 DSH 的 TypeScript loop。
+**结论（事实）**：7 个模块的**判断逻辑**只依赖对话文本、工具回执、`domain_policy` 与显式配置，不读 τ² 的 task 金标、reward、gold actions 或私有状态；但**接线仍是 τ² 专用**——`features.py` 直接 import 并使用 `AssistantMessage`、`ToolMessage`、`Tool` 等 τ² 类型，`FeatureContext` 持有 τ² 消息/工具对象，`EnhancedLLMAgent` 挂在 τ² 的 `_generate_next_message` 前后（`src/retail_lab/agents/__init__.py:37,69-109`）。因此当前实现不能直接搬到 DSH 的 TypeScript loop；M3 必须先抽出中性核心，再补两侧薄适配。
 
-**边界**：
-- B0 全关时模型输入与原生 `LLMAgent` 逐字一致（已有单测），说明模块没有暗中依赖 τ² 的模型调用行为。
-- `dynamic_context` / `skills` / `rag` / `tool_routing` / `state_tracking` / `policy_guard` / `self_check` 的判定规则本身是确定性的，可归纳为「普通消息/工具回执/政策文本 → addendum、工具选择、拦截结果、自检结果」；τ² 类型只应出现在适配层。
-- 模块的 Bad Case、配置、frozen 契约与 trace 事件格式与 runtime 无关，可复用。
+**为什么先做 `policy_guard`**：它是 7 个模块中唯一会**改模型输出**的模块（删除被拦截的写调用、必要时替换 `content`，`features.py:653-678`），且有可判定的安全负向用例；`dynamic_context`/`skills` 等模块只生成提示、没有可直接验证的强制动作。先证明最难的「决策在核心、执行在 runtime」链路，再评估其余模块。
 
-**目标（M3 硬验收）**：
-1. 模块核心逻辑不依赖任何 τ² 类型；τ² 侧保留薄适配层，把 τ² 消息/工具转成普通结构并回写 `AssistantMessage`。
-2. DSH 侧只写薄适配层（MCP 钩子或 loop 中间件），不复制 7 份模块逻辑；同一输入在两侧产出同一 addendum、同一工具选择、同一 guard/self-check 判定与同一 trace 事件结构。
-3. bridge spike 先只移植 `policy_guard` 一个模块，用负向测试证明：未认证/未确认的写调用在 DSH 侧同样被拦截；通过后再评估其余 6 个。
-4. 不改 M2 已批准的 B0–B4 语义、frozen 字段和已完成的 M2 实验；DSH 接线不得改变 τ² 原生 loop 的工具执行归属（ADR-0011/ADR-0020）。
+#### 9.1.1 模块 × τ² 依赖边界
 
-**非目标（本次）**：不重构已 DONE 的 M2-1，不新增付费调用；M2-2/M2-3 仍按已批预算由 Evaluator 执行。
+| 模块 | 当前代码事实（依赖） | 判断逻辑是否 runtime 无关 | M3 适配动作 |
+|---|---|---|---|
+| `dynamic_context` | `features.py:433-464`；`_text()` 通过 `getattr(message,"content")` 取文本，`isinstance(message, SystemMessage)` 跳过 addendum，读 `ctx.messages` | 是：只拼最近消息与确定性状态 | 把 `MessageView.role/content` 传入；`system` 角色的 addendum 用 `role=="system"` 跳过，不依赖 τ² 类 |
+| `skills` | `features.py:467-513`；只读 `ctx.state["last_user_text"]` 与 frozen `skills_snapshot` | 是：纯字符串/配置规则 | 无 τ² 依赖；直接复用 |
+| `rag` | `features.py:516-564`；`_text()` 取 `UserMessage` 文本拼 query，按 `##` 切 `domain_policy` | 是：只做文本检索 | 把用户消息转成中性文本；按 `role=="user"` 过滤，不 import τ² |
+| `tool_routing` | `features.py:567-620`；读 `last_user_text` 与 `tool.name`，`strict` 时按工具名裁剪 | 是：意图规则 + 工具名集合 | 接收 `ToolView.name`，返回保留的工具名/`ToolView` 列表 |
+| `state_tracking` | `features.py:623-637`；只读 `ctx.state` 的确定性字段 | 是：纯状态汇总 | 无 τ² 依赖；直接复用 |
+| `policy_guard` | `features.py:653-678`；遍历 `assistant.tool_calls`，读 `call.name`、`ctx.state`，命中时改 `assistant.tool_calls` 与 `assistant.content` | 是：规则只依赖工具名/认证/确认状态；**只有副作用是 τ² 专用** | 核心返回 `{status,violations,enforced,kept_call_ids,fallback_text}`；τ²/DSH 适配器各自把决定落到自己的消息结构 |
+| `self_check` | `features.py:681-743`；读 `_text(assistant)`、`ToolMessage/UserMessage` 文本、`assistant.tool_calls`；只诊断/记事件，不覆写 | 是：金额/动作承诺的文本核对 | 接收中性 `MessageView` 文本与 `tool_calls[].name`；返回事件，不改 runtime 消息 |
+| 接线 | `src/retail_lab/agents/__init__.py:17-25,37,69-109`；`EnhancedLLMAgent(LLMAgent)`、`_generate_next_message`、`FeatureRuntime.prepare/select_tools/post` | 否：整体是 τ² 适配器 | M3 只保留薄适配；核心放 `retail_lab.agents.core`，不 import τ² |
+
+补充事实：
+- `_collect_state`（`features.py:338-378`）用 `AssistantMessage.tool_calls[].id/name/arguments` 和 `ToolMessage.id/error` 建状态；它不读 task 金标/reward，但字段形状是 τ² 的，M3 要改成 `ToolCallView(id,name,arguments)` / `ToolResultView(id,error)`。
+- `FeatureContext`（`features.py:297-311`）当前字段 `messages: list`、`tools: list[Tool]`、`selected_tools: Optional[list[Tool]]`；M3 核心版必须改为中性 `MessageView/ToolView`，`selected_tools` 存工具名或 `ToolView`，不再出现 τ² 类型。
+- `FeatureRuntime.prepare/select_tools/post`（`features.py:774-871`）是模块编排与 trace 事件组装；事件字段（`enabled_modules/context_sources/addendum_sha256/addendum_chars` 及各模块结果）与 runtime 无关，M3 直接复用。
+- B0 全关时 `EnhancedLLMAgent` 的模型输入与原生 `LLMAgent` 逐字一致（`tests/test_m2_features.py` 的 `test_b0_input_is_identical_to_upstream`），说明模块未暗中改变模型调用；M3 抽取不得破坏这条性质。
+
+#### 9.1.2 M3 最小中性接口（落地约束）
+
+核心层只接受普通数据类（建议放 `src/retail_lab/agents/core/`，M3 实现）：
+
+```python
+@dataclass(frozen=True)
+class ToolCallView:
+    id: str
+    name: str
+    arguments: dict
+
+@dataclass(frozen=True)
+class MessageView:
+    role: str                 # system / user / assistant / tool
+    content: str
+    tool_calls: tuple[ToolCallView, ...] = ()
+    tool_call_id: str | None = None
+    is_error: bool = False
+
+@dataclass(frozen=True)
+class ToolView:
+    name: str
+    description: str = ""
+    parameters: dict = field(default_factory=dict)
+```
+
+`FeatureContext` 改为持有 `list[MessageView]` / `list[ToolView]`，模块核心不出现 `AssistantMessage`、`ToolMessage`、`ToolCall`、`Tool`。
+
+两侧适配器的最小职责：
+- **τ² 侧**：`orchestrator`/`LLMAgent` 消息 → `MessageView`，`Tool` → `ToolView`；`policy_guard` 返回的 `kept_call_ids`/`fallback_text` 写回 `AssistantMessage.tool_calls`/`content`；后续工具执行仍归 τ² orchestrator（ADR-0011）。
+- **DSH 侧**：loop 的 assistant/tool 消息与 MCP 工具 → 同样的 view；guard 决定映射为「放行/删除 tool-call」，由 DSH loop 继续；不得在 DSH 适配器里执行零售 DB 写操作（ADR-0020 方案 A：DSH 拥有 loop，τ² 环境经 MCP 暴露工具，DB 只在一边执行）。
+- 两侧只允许做字段映射与事件写回，不允许复制模块规则；同一输入必须产出同一 `status/violations/kept_call_ids/fallback_text/trace event`。
+
+#### 9.1.3 M3 可执行验收清单
+
+1. **静态边界**：`rg -n "from tau2|import tau2" src/retail_lab/agents/core` 必须为 0；τ²/DSH 适配器之外不得 import 对方 runtime 类型。
+2. **单模块 parity**：同一组合成对话（未认证写调用、已认证未确认写调用、已认证已确认写调用、读工具调用、多工具调用）分别过 τ² 适配器与 DSH 适配器，`policy_guard` 的 `status`、`violations` 顺序、`kept_call_ids`、`fallback_text`、trace event 必须逐字段相等。
+3. **负向安全测试**：未认证写调用必须被拦截且不执行；已认证但未确认的写调用必须被拦截；全部调用被拦截时 `content == _GUARD_BLOCKED_MESSAGE`；读工具不受影响；多调用中只删除违规写调用、保留合法调用。
+4. **执行归属**：bridge spike 用 fake executor，断言没有任何订单/DB 变更；τ² 的 B 组仍由 orchestrator 执行工具，DSH 的 C/D 组由 DSH MCP 执行，禁止双执行（ADR-0011/ADR-0020）。
+5. **M3 隔离**：DSH profile 只挂 Retail MCP 工具、禁用 shell/file 工具；负向测试「agent 尝试读 `data/` 必须失败」，白名单入 trace（TASKS §6 M3 隔离）。
+6. **不破坏 M2**：M2 的 B0–B4 frozen 字段、trace 契约、现有单测不变；本次抽取只改 import/适配层，不改模块判定语义。
+
+#### 9.1.4 M3 验收事实（与 TASKS 对齐）
+
+- 模型后端写定 Bedrock GLM-5 网关（`127.0.0.1:8787`、`zai.glm-5`、`us-west-2`），Agent/User/Judge 统一；两套 Runtime 同网关同参数，M3 开工前交参数对照表（`docs/TASKS.md:199`）。
+- 工具归属以 ADR-0020 方案 A 为准：DSH 拥有完整 loop，τ² 零售环境经 MCP 暴露为工具，DB 只在一边执行；禁止两个 Runtime 重复执行同一业务工具（`docs/TASKS.md:200`、ADR-0020）。
+- 模块可移植性硬验收：7 模块核心判断不得依赖 τ² 类型；τ² 侧只留薄适配，DSH 侧只写薄适配；先 `policy_guard` 单模块 bridge spike，负向测试证明未认证/未确认写调用在 DSH 侧同样被拦截，判定与 trace 事件与 τ² 一致；**验收 = 核心代码不 import τ² 类型 + 单模块可移植验证通过**（`docs/TASKS.md:201`）。
+- 隔离验收含「agent 尝试读 `data/` 必须失败」的负向测试与白名单 trace（`docs/TASKS.md:202`）。
+- 并发默认 `--workers 0`（实际 1 个 worker 进程），多进程须先证明进程内 MCP 与 per-task DB 路由不失效（`docs/TASKS.md:203`）。
+
+**非目标（本次）**：不重构已 DONE 的 M2-1，不新增付费调用；M2-2/M2-3 仍按已批预算由 Evaluator 执行。M3 的抽取与 bridge spike 另开任务，不在 M2-6 内改代码。
