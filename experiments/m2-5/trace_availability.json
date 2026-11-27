@@ -1,0 +1,77 @@
+{
+  "checked_at": "2026-11-28",
+  "need": {
+    "dev": 30,
+    "regression": 16,
+    "per_arm": 46,
+    "arms": [
+      "B1",
+      "B2",
+      "B3",
+      "B4"
+    ]
+  },
+  "rule": "九维只用 Dev30+Regression16；Test 一律不碰",
+  "findings": {
+    "m2-4-b1-merged": {
+      "scored_tasks": 50,
+      "dev": [],
+      "n_dev": 0,
+      "n_reg": 0,
+      "n_test": 50
+    },
+    "m2-4-b2-merged": {
+      "scored_tasks": 50,
+      "dev": [],
+      "n_dev": 0,
+      "n_reg": 0,
+      "n_test": 50
+    },
+    "m2-4-b3": {
+      "scored_tasks": 50,
+      "dev": [],
+      "n_dev": 0,
+      "n_reg": 0,
+      "n_test": 50
+    },
+    "m2-4-b4": {
+      "scored_tasks": 50,
+      "dev": [],
+      "n_dev": 0,
+      "n_reg": 0,
+      "n_test": 50
+    },
+    "m2-3-calib2": {
+      "scored_tasks": 5,
+      "dev": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "n_dev": 5,
+      "n_reg": 0,
+      "n_test": 0
+    },
+    "m2-2-b0": {
+      "scored_tasks": 10,
+      "dev": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "7",
+        "24",
+        "31",
+        "44",
+        "57"
+      ],
+      "n_dev": 10,
+      "n_reg": 0,
+      "n_test": 0
+    }
+  },
+  "conclusion": "M2-4 四组 trace 全部只覆盖 Test50（各 50 条，Dev/Reg 0 条）；B 组在 Dev30+Reg16 上的 trace 只有 m2-3-calib2 的 5 条 Dev（B4）与 m2-2-b0 的 10 条 Dev（B0）。协议要求的 B1–B4 × 46 条输入不存在，184 次九维无法在现有产物上执行。"
+}
