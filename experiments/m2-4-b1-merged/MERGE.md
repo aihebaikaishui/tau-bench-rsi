@@ -28,8 +28,11 @@ B1 最终 **150/150 scored、0 infra / 0 error / 0 judge_error**，全部 `user_
 - 成本单价 **$0.09212/cell**（$13.8181696/150，与 `recompute_costs` 的 old=new 一致）。
 - 补充 run 用 `--budget-cap-cny 2.5`（$0.3448）启动，实际 ¥3.44（$0.4742），**超 cap $0.129**，原因是 task112 是长对话（3 trial 120 条 message），单价约全局均值的 2 倍；主 run 也在 cap 上超 ¥0.16。B1 **实花**合计 **$19.0957**（$4.8885 + $13.7329 + $0.4742），比批准的 $18.97 高 $0.126。注意：合并 trace 的 `run_end` 只统计**保留的 150 格**（$13.8181696），被丢弃的 task112 trial0/1 的 $0.3889763 只在实花里，不在 trace 汇总里。
 
+- 复核 43 MAJOR 修正：`run_end` 汇总改为从记录重算（不再相加两个 run_end），成本口径 $13.8181696、单价 $0.09212/cell，sha `9deae77d…af1c`；实花 $19.0957 见上文。
+- B2 起跑 frozen 的 `code.project_commit` 记 `d9482edb`（复核 43 的 REVIEW 提交），与 `d4a6511` 的 scripts/src/configs diff 为空——代码相同、HEAD 字面不同，报告按 frozen 字面写。
+
 ## 产物
 
 - `experiments/m2-4-b1-merged/trace.jsonl`（4539 records）
 - `experiments/m2-4-b1-merged/frozen.json`
-- 校验：`.venv/bin/python scripts/validate_trace.py experiments/m2-4-b1-merged/trace.jsonl --frozen experiments/m2-4-b1-merged/frozen.json` → `OK: 1 run, 4539 records … trace_sha256=339291c5…c228c`
+- 校验：`.venv/bin/python scripts/validate_trace.py experiments/m2-4-b1-merged/trace.jsonl --frozen experiments/m2-4-b1-merged/frozen.json` → `OK: 1 run, 4539 records … trace_sha256=9deae77d…af1c`
