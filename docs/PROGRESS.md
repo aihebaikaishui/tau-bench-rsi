@@ -724,3 +724,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 合并（`ccbe7ca`，`experiments/m2-4-b1-merged/`）：task112 主跑 102 条整段丢弃、三 trial 全来自补充 run；只留一条 `run_meta`/`run_end`，按 150 格重算 scored/tokens/成本，`call_id` 全 trace 唯一，`run_meta.trace_sha256` 与 `frozen.finish` 重算。代码同 `54b6e48`、HEAD 字面 `d4a6511`。
 - B1 最终：**150/150**、0 infra/error/judge_error、全 `user_stop`；记录口径成本 **$13.8181696**（agent $12.0770250 / user $1.5009776 / judge $0.240167）、单价 **$0.09212/cell**；B1 实花 **$19.0957**（含旧作废 $4.8885 + 主 $13.7329190 + 补充 $0.4742269），超 $18.97 的 **$0.126** 经 Chief 批例外；合并 trace 4539 records，sha `9deae77d648928b3ba9849e0f2c57ab2a12d32e12e26f5b5a1b4a7596721af1c`，`validate_trace` OK；mean reward **0.8067**（n=150），全 0 任务 18/71/105。复核 43 MAJOR（run_end 逐项相加未减被丢两格）已从记录重算修正；`recompute_costs` old=new=13.8181696。
 - M2 累计 **$22.18**；B2–B4 仍单组 $18.6、总盘 $74.5，差 ≤3 格先停报；R22 关闭，分类修复挂 M2-7。
+
+## 2026-11-27 B2 触顶与预算二次上调（PM）
+
+- B2（`20261127T042907Z-m2-4-b2-38ea008b`）**149/150**，缺 task112 trial2；0 error/infra/judge_error、48 judge calls / 0 retry；实花 **$18.5365817**（agent $16.8149 / user $1.4751 / judge $0.2465），单价 **$0.12440/cell**（B1 $0.09212 的 **+35%**）；4488 records、sha `0cd3f493…622b`、E-V11 缺 1 格；mean reward **0.8389**（n=149，全 0：task 59/105）。日志触顶「已花 ¥134.39 > ¥133.40」。
+- Evaluator 判定为预算结构问题：$94 总盘下 B3+B4 只剩 $37.35，按 B2 单价估需 $38–42，差 $1–5；停手未补跑、未起 B3。用户 2026-11-27 **二次选 A**：总盘上调 **≤$100**，B3/B4 单组 cap **$20.5**，M2-4 合计 **≤$81**；B2 补 1 格 **≤$0.35**；B2 超 cap $0.1366 记例外、不追批。
+- 已花：B1 $19.0957 + B2 $18.5366 = **$40.75**；M2-4 剩 **$43.35**。B1 已由 Reviewer 关闭（`0002e41`），记录口径 $13.8181696 / 单价 $0.09212 / sha `9deae77d…af1c`。
+- 本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`，零付费。
