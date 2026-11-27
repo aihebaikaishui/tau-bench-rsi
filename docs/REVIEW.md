@@ -2637,3 +2637,37 @@ B4 放行条件（已具备）：`groups.yaml` B4 = 六模块 + self_check，`po
 - MINOR 46-3：B4 的 523 个 `unsupported_number` 是「只诊断、不反馈」（`e9ad8c0` 口径），真正进反馈的是 119 个 `claim_without_receipt`；报告要写清这个分流，并写 `feedback_sent=112 / released=7 / overwritten=0`，否则 523 与 112 对不上会像统计错误。
 
 B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不得触碰；这是另一阶段，我已按 stage 3 范围收口。
+
+## 复核 47 — 复核 42 MAJOR 修复验证 + M2-5 输入可行性（2026-11-28，提交 3a18e88）
+
+### A. `assertion_records` 修复：PASS（0 BLOCKER / 0 MAJOR / 1 MINOR）
+
+- `scripts/run_trace.py:851` 新增 `if _termination_value(run) not in ("agent_stop", "user_stop"): return [], []`。
+- 我用真实形状复现（reward_info 存在、`nl_assertions=[]`、task 带 2 条断言）：`user_stop` / `agent_stop` → 仍发 `judge_missing_assertion`、`missing_assertion_indices=[0,1]`；`too_many_errors` / `max_steps` → **不再发**；`reward_info=None` → 不发；`user_stop` 且 judge 只回 1/2 条 → `missing=[1]`（位置映射未被打坏）。
+- `pytest -q -o addopts='' tests/test_run_trace.py` → **83 passed**；新增的两条回归用的是真实形状（termination + 空 nl_assertions），不是之前的 `reward_info=None` 假形状。
+- MINOR 47-1：判定「已评估」的元组在 `run_trace.py:851` 与 `:918` 各写一份，建议提取常量，避免两处将来漂移。
+
+### B. M2-5 的 184 次九维**没有输入**：确认 BLOCKER（阻塞的是 M2-5 范围，不是代码）
+
+我独立数过（`data/splits/retail50/*.json` + 各 trace 的 reward.task_id）：
+
+- 切分自洽：Dev 30 / Reg 16 / Test 50 / Holdout 18，两两交集为 0，`(Dev∪Reg)∩Test = 0`。
+- B 组四份 canonical trace：`m2-4-b1-merged`、`m2-4-b2-merged`、`m2-4-b3`、`m2-4-b4` 各 **50 scored，Dev 0、Reg 0、Test 50**。
+- 现有可用的非 Test trace：`m2-2-b0` 10 条（B0，全 Dev）、`m2-3-calib2` 5 条（B4，全 Dev）、`m1-8-rollout-reg` **16 条（group A，K3/none/4096、GLM-5 user、seed 20261124，num_trials=1，code 178f08a5，全 Reg）**。
+- 所以「B1–B4 × 46 条」在当前产物下不可执行；用 Test50 trace 跑九维违反 Test 禁入，不能做。Evaluator 的结论我确认成立。
+
+成本我按 M2-4 实测单价重算（不采信估表里的单个均价）：
+
+| 方案 | agent | judge | 合计 | 说明 |
+|---|---|---|---|---|
+| 1. 只补 B4×46 | 46×$0.12739=$5.86 | 46×$0.0384=$1.77 | **$7.63** | 超 M2-5 cap $0.13；只有 B4 vs A |
+| 2. B1–B4×46 | 46×$0.473794=$21.80 | 184×$0.0384=$7.07 | **$28.86** | M2 顶到 ~$108.9 > $100，**否决** |
+| 3. B1–B4×Reg16 | 16×$0.473794=$7.58 | 64×$0.0384=$2.46 | **$10.04** | 超 cap $2.54；四组配对、n=16 |
+| 3+. 方案 3 加 A 的 16 条 | 同 3 | 80×$0.0384=$3.07 | **$10.65** | A 的 Reg16 trace 已有（m1-8-rollout-reg），只需补判 |
+
+- judge 单价 $0.0384 **未测**：九维 prompt 长度还没有实测样本，K3.1 输入 $4/M、输出 $20/M，若 prompt 8k 输入、1k 输出就是 ~$0.052/call；建议按 +25% 预留（方案 3+ 约 $11.3–11.6）。
+- 若 cap 必须守住 $7.5：**B1+B4 只跑 Reg16**（加 A 共 48 次 judge）≈ 16×($0.09212+$0.12739)+48×$0.0384 = **$5.36**，装得下，但丢掉 B2/B3 两环。
+
+我的建议：**方案 3+**（四组 Reg16 + A 复用其 Reg16 trace 补判）。理由：九维的价值是「失败模式分布」和模块链归因，B1→B2→B3→B4 必须同任务配对才有意义；n=16 只能做描述性诊断，不能做推断（0.1 的差≈1.6 格），报告要明写。若用户坚持不动 cap，就取 B1+B4 Reg16 那一档，并接受链条缺两环。
+
+无论选哪档，M2-5 的验收（原写 184/184）都要改口径，属计划变更，需用户批准；M2-5 在批准前**不得产生付费调用**。
