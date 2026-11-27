@@ -2607,3 +2607,33 @@ MINOR 45-1：DESIGN:692 写「`policy_guard`/`self_check` 的每个 issue/violat
 MINOR 45-2：B3 的 policy_guard 37 次拦截全是「缺显式确认」，`missing_authentication` 为 0；报告须分别给「拦截次数 / 覆盖 cell 数 / 拦截后用户确认并完成的比例」，否则「没效果」和「没触发」还是分不清。拦截后重发确认、下一轮完成的比例我这轮没逐条统计，标「未测」，留 M2-6。
 
 B4 放行条件（已具备）：`groups.yaml` B4 = 六模块 + self_check，`policy_guard.enforce=true`、`self_check.enforce=true, max_feedback=2`；参数同 B3（`--max-errors 10`、`--seed 20261124`、`--num-trials 3`、50 条 Test）；新 run_id、cap ¥148.6（$20.5）、开跑前做 401/200 认证探测。
+
+## 复核 46 — M2-4 B4 抽查 + 四组总抽查（2026-11-28，提交 c4947f3）
+
+结论：**PASS（0 BLOCKER / 0 MAJOR / 3 MINOR）**，stage 3 的 Reviewer 抽查项可判过。B4 产物 `experiments/m2-4-b4/{trace.jsonl,frozen.json}`，run_id `20261127T133049Z-m2-4-b4-4f7c9ef5`。
+
+### B4 单项
+
+- `validate_trace.py experiments/m2-4-b4/trace.jsonl --frozen .../frozen.json` → `OK: 1 run, 4522 records, …trace_sha256=8b9e6501…f658`。
+- 4522 = 1 run_meta + 4091 message + 150 reward + 150 db_snapshot + 48 judge_call + 81 assertion_eval + 1 run_end；n_scored 150、n_infra_error 0、n_judge_errors 0、n_judge_retries 0、n_judge_calls 48、n_not_evaluated 0；150 条全 `user_stop`；48 个 judge_call 全唯一、81 条 assertion_eval 全解析。
+- 成本：`run_end.cost_total_usd=19.1084579`（agent 17.3718447 / user 1.5009836 / judge 0.2356296）== 逐记录求和；单价 $19.1084579/150=**$0.12739**；`recompute_costs --exp-id m2-4-b4` → `records_changed=0`、`old=new=19.1084579`、`ratio 1.0`、`pricing_sha256_match=true`（价目 2026-11-26.4）。
+- 分母：150 = 50 task × 3 trial，无缺无重；mean **0.8133**（122/150），全 0 task 17 个（8/11/13/18/22/39/49/52/59/66/71/74/79/85/105/107/112），与报表一致。
+- 模块：`features.self_check` 在 1839 条 assistant 记录上全部有值，`overwritten=False` 1839/1839（没有覆写原文）；warn 376、`feedback_sent=True` 112、`released=True` 7；issue 计 523 个 `unsupported_number` + 119 个 `claim_without_receipt`（覆盖 78 个 cell）。
+
+### 四组总抽查
+
+- **同一分母**：B1/B2/B3/B4 的 `(task_id, trial)` 集合**逐格完全相同**（各 150 格），且任务集与 `experiments/m1-k3-A-002/frozen.json` 的 50 条 Test 逐项相同；四组 frozen 的 `seed=20261124`、`max_errors=10`、`num_trials=3`、`max_steps=200`、`tasks.split=retail_50` 全部一致。
+- **A 没有重跑**：A-002 frozen `finished_at=2026-11-26T04:32:30Z`、n_scored 150、sha `85c7b4a4…d2b9`，早于 M2-4 首跑（2026-11-27T00:52Z），未被本轮触碰。
+- **frozen 与组配置对齐**：B1 两模块 → B2 +rag/tool_routing → B3 +state_tracking/policy_guard(`enforce=true`) → B4 +self_check(`enforce=true,max_feedback=2`)；`module_options` 四组之间**只有这两项的差异**，其余模块选项逐项相同；价目四组同为 2026-11-26.4、judge 同为 `zai.glm-5/1024`。
+- **代码同源**：四组 frozen 的 `code.project_commit` 分别是 54b6e48 / d9482edb / 21896d3e / 62fdb1fb（都是文档或评审提交），我逐个对 `62fdb1fb` 跑 `git diff --stat <c> 62fdb1fb -- scripts src configs tests`，**四次输出都是空**，所以组间差异只来自 frozen 记录的 enabled_modules/options，不是代码漂移。
+- **成本对齐**：记录口径 B1 $13.8181696 + B2 $18.7468226 + B3 $19.3955906 + B4 $19.1084579 = **$71.0690**；实花 $19.0957 + $19.3031 + $19.3956 + $19.1085 = **$76.9029 / $81**（差 $5.8339 = B1 首跑及中止 + B1/B2 被丢弃格与补跑）。M2 累计 ≈ $3.0852 + $76.9029 = **$79.9881 / $100**。与 ledger、EXPERIMENTS §20.5 一致（差 0.0001 为逐项四舍五入）。
+- **B3/B4 的 0.8133 是巧合**：两组都是 122/150，但逐 cell 配对后 **15 差 / 15 好 / 120 同，净值 0**；B2→B3 是 17 差 / 12 好 / 121 同（净 −5）；B1→B2 是 13 差 / 19 好 / 118 同（净 +6）。报告只能写点估计，显著性留 M2-6 的配对 Bootstrap。
+
+### 遗留与 MINOR
+
+- **复核 42 的 MAJOR 仍未关闭**：`scripts/run_trace.py:assertion_records` 仍是 `if run.reward_info is None: return [], []`，真实形状（reward_info 存在、`nl_assertions` 为空、termination=too_many_errors）仍会报 `judge_missing_assertion`。四组本次全部 150 格 `user_stop`，未触发这条路径，**不影响本轮数据**；但它必须在 M2-6 出数前修掉，否则以后任何中止格都会被误报成 judge 错误。
+- MINOR 46-1：`experiments/m2-4-b1/VALIDATION_FAILED.txt` 与 `experiments/m2-4-b2/VALIDATION_FAILED.txt` 仍在，内容都是 `E-V11 … 缺少 1 个 trial … 首个 ('112', 2)`——这是合并前的 149/150 主 run，属正常归档；但报告要明确「四组 canonical 产物是 `m2-4-b{1,2}-merged` 与 `m2-4-b3/b4`」，否则别人 grep 到 VALIDATION_FAILED 会误以为四组没过校验。
+- MINOR 46-2：四组的 `config_sha256`、`groups_sha256`、`modules_sha256`、`skills_sha256` **完全相同**（0d86c360…/9ade55a9…/ddd307af…/97f51d6a…），组间差异只由 `enabled_modules` + `module_options` 承载。M2-6 报告不要拿 config_sha 当组指纹。
+- MINOR 46-3：B4 的 523 个 `unsupported_number` 是「只诊断、不反馈」（`e9ad8c0` 口径），真正进反馈的是 119 个 `claim_without_receipt`；报告要写清这个分流，并写 `feedback_sent=112 / released=7 / overwritten=0`，否则 523 与 112 对不上会像统计错误。
+
+B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不得触碰；这是另一阶段，我已按 stage 3 范围收口。
