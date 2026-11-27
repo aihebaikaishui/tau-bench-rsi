@@ -69,22 +69,30 @@ class EnhancedLLMAgent(LLMAgent):
     def _generate_next_message(self, message, state) -> AssistantMessage:
         if isinstance(message, UserMessage) and message.is_audio:
             raise ValueError("User message cannot be audio. Use VoiceLLMAgent instead.")
+        incoming = (
+            list(message.tool_messages)
+            if isinstance(message, MultiToolMessage)
+            else [message]
+        )
+        addendum, ctx = self.feature_runtime.prepare(
+            state.messages + incoming,
+            self.tools,
+            self.domain_policy,
+            self.task_id,
+        )
+        # 关键：addendum 持久化在 agent state 里，且放在本轮 incoming 之前。
+        # 消息列表只追加：state.messages 逐轮变成
+        # [D1, user1, assistant1, D2, tool, ...]，下一轮 prompt 以上一轮完整
+        # prompt 为前缀，provider prefix cache 才能随轮增长；最后一条仍是
+        # 本轮的 user/tool，不是 system。
+        if addendum:
+            state.messages.append(SystemMessage(role="system", content=addendum))
         if isinstance(message, MultiToolMessage):
             state.messages.extend(message.tool_messages)
         else:
             state.messages.append(message)
 
-        addendum, ctx = self.feature_runtime.prepare(
-            state.messages, self.tools, self.domain_policy, self.task_id
-        )
         messages = state.system_messages + state.messages
-        if addendum:
-            # 关键：增强提示放在消息末尾的临时 SystemMessage，不改 system_messages[0]。
-            # 这样 system + 历史对话的前缀逐轮稳定，prompt prefix cache 才能命中；
-            # 该消息不写回 state.messages，下一轮不会重复累积。
-            messages = messages + [
-                SystemMessage(role="system", content=addendum)
-            ]
         tools = self.feature_runtime.select_tools(self.tools, ctx)
 
         assistant_message = generate(

@@ -11,6 +11,7 @@ import pytest
 from tau2.agent.llm_agent import LLMAgent
 from tau2.data_model.message import (
     AssistantMessage,
+    MultiToolMessage,
     ToolCall,
     ToolMessage,
     UserMessage,
@@ -251,13 +252,19 @@ def test_b4_attaches_modules_sources_and_self_check(monkeypatch):
     )
     state = agent.get_init_state()
     agent.generate_next_message(UserMessage.text("I want to exchange an item"), state)
-    # 增强提示放在末尾临时 system 消息，首条 system 保持稳定。
+    # 增强提示持久化在 agent state，放在本轮 user 之前；最后一条仍是 user。
     assert "<dynamic_context>" not in captured["messages"][0].content
-    tail = captured["messages"][-1]
-    assert tail.role == "system"
-    assert "<dynamic_context>" in tail.content
-    assert "<skills>" in tail.content
-    assert "<policy_retrieval>" in tail.content
+    assert captured["messages"][-1].role == "user"
+    addendum = captured["messages"][-2]
+    assert addendum.role == "system"
+    assert "<dynamic_context>" in addendum.content
+    assert "<skills>" in addendum.content
+    assert "<policy_retrieval>" in addendum.content
+    # generate_next_message 最后会把 assistant 追加到 state.messages，因此
+    # 一轮结束后是 [D1, user1, assistant1]；features 挂在 assistant 上。
+    assert state.messages[0].role == "system"
+    assert state.messages[1].role == "user"
+    assert state.messages[-1].role == "assistant"
     features = state.messages[-1].raw_data["retail_lab_features"]
     assert set(features["enabled_modules"]) == {
         "dynamic_context",
@@ -485,8 +492,52 @@ def test_system_prefix_is_stable_across_turns(monkeypatch):
 
     assert captured[0][0].content == captured[1][0].content
     assert captured[0][0].role == "system"
-    assert captured[1][-1].role == "system"
+    assert captured[1][-1].role == "user"
     assert "<dynamic_context>" not in captured[1][0].content
+    # 第 2 次请求以上一次完整请求为前缀，缓存才能从 4,448 继续增长。
+    assert captured[1][: len(captured[0])] == captured[0]
+    # generate_next_message 末尾再追加 assistant：D1,user1,assistant1,D2,user2,assistant2
+    assert len(state.messages) == 6
+    assert [m.role for m in state.messages] == [
+        "system",
+        "user",
+        "assistant",
+        "system",
+        "user",
+        "assistant",
+    ]
+
+
+def test_cache_prefix_survives_tool_turn_and_last_message_is_tool(monkeypatch):
+    captured = []
+
+    def fake_generate(**kwargs):
+        captured.append(kwargs["messages"])
+        return AssistantMessage.text("ok")
+
+    monkeypatch.setattr("retail_lab.agents.generate", fake_generate)
+    agent = agents_mod.EnhancedLLMAgent(
+        tools=_tools("get_order_details"),
+        domain_policy=POLICY,
+        llm="x",
+        feature_config=load_feature_config("B4"),
+    )
+    state = agent.get_init_state()
+    agent.generate_next_message(UserMessage.text("first"), state)
+    tool_message = ToolMessage(id="t1", role="tool", content='{"ok": true}')
+    agent.generate_next_message(
+        MultiToolMessage(role="tool", tool_messages=[tool_message]), state
+    )
+
+    # 工具轮：上一轮完整 prompt 仍是本轮前缀；addendum 插在 tool 之前，
+    # 最后一条仍是 tool，而不是 system。
+    assert captured[1][: len(captured[0])] == captured[0]
+    assert captured[1][-1].role == "tool"
+    assert captured[1][-2].role == "system"
+    assert "<dynamic_context>" in captured[1][-2].content
+    assert state.messages[-3].role == "system"
+    assert state.messages[-2].role == "tool"
+    assert state.messages[-1].role == "assistant"
 
 
 def test_b4_self_check_feedback_limited_then_released():
