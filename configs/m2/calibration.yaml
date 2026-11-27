@@ -1,0 +1,76 @@
+# M2-3 成本标定配置冻结（Dev Owner）。
+#
+# 这不是运行时输入：`run_trace.py` 仍从 modules.yaml / groups.yaml /
+# pricing.yaml / fx.yaml 读取。本文件是标定前的只读快照与校验锚点，
+# 由 tests/test_m2_calibration.py 校验「实际配置 == 冻结快照」。
+#
+# 目的：M2-3 只有 5 条 B4 实测，结果会被外推成 M2-4/M2-5/M2-6 的预算；
+# 标定期间任何模块、组选项、价目或汇率变动都必须显式改版本并重跑标定，
+# 不能静默漂移。
+
+version: 1
+status: FROZEN
+frozen_at: "2026-11-27"
+owner: dev
+plan: experiments/m2-3/calibration_plan.json
+
+# 标定 run 的固定输入（与 calibration_plan.json 对齐）
+run:
+  exp_id: m2-3-calib
+  group: B4
+  group_label: B
+  mode: experiment
+  task_split: dev
+  tasks: ["0", "2", "3", "4", "5"]
+  num_trials: 1
+  max_steps: 200
+  seed: 20261124
+  api_base: http://127.0.0.1:8787
+
+models:
+  agent:
+    model: openai/global.moonshotai.kimi-k3
+    reasoning_effort: none
+    max_tokens: 4096
+  user_simulator:
+    model: anthropic/zai.glm-5
+    max_tokens: 1024
+  judge:
+    model: anthropic/zai.glm-5
+    reasoning_effort: low
+    max_tokens: 1024
+
+# 与 frozen.agent_features / frozen.pricing / frozen.budget 对账的哈希。
+configs:
+  modules_path: configs/m2/modules.yaml
+  modules_sha256: ddd307afe564ef639a799bdf57644f04f38e0a3f924bfb51d904c6caa62d281a
+  groups_path: configs/m2/groups.yaml
+  groups_sha256: c5250ef6d44cebccd0e37a9f752c548ac60a1da016308cdcc7c03e22d0cb46df
+  skills_path: configs/m2/skills.yaml
+  skills_sha256: 97f51d6ae7f75e289f2ece30b3f14c4f8417f07534b531bcc2fd3eb758998a89
+  config_sha256: 662d12f3462c1849178e5e2077269ac7b71202b226fd5cc979fa563bd72be8a2
+  pricing_path: configs/pricing.yaml
+  pricing_version: "2026-11-26.4"
+  pricing_sha256: 144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f
+  fx_path: configs/fx.yaml
+  fx_version: "2026-11-24.1"
+  fx_sha256: baeb0964c693f5784e65a8ed8aa59142469ae0b774b7e5b9f789f539c45dde03
+
+budget:
+  m2_3_total_cap_usd: 1.5
+  m2_2_spent_usd: 0.7344608
+  remaining_after_m2_2_usd: 0.7655392
+  # run_trace 的硬 cap（frozen.budget.cap_usd）按 M2-3 分项总额 1.5 放；
+  # 实际标定还受下面 0.60 的累计停止线约束，二者都要满足。
+  calibration_cli_cap_usd: 1.5
+  calibration_stop_rule_usd: 0.60
+  per_task_stop_usd: 0.12
+
+# 标定放行后的外推口径；实际数字由 Evaluator 的 5 条实测填充。
+projection:
+  m2_4_runs: 600
+  m2_4_cap_usd: 58.4
+  m2_5_judge_calls: 184
+  m2_5_cap_usd: 8.6
+  m2_6_loo_runs: 60
+  m2_6_cap_usd: 6.0
