@@ -2585,3 +2585,25 @@ MINOR 44-1：补充 run 的 `code.project_commit=bc177d6c` 与主 run 冻结的 
 MINOR 44-2：B2 单价 $0.12498 比 B1 的 $0.09212 高 35.7%，B3/B4 模块更多，150 格记录口径可能在 $18.8–$20 区间；若有缺格补跑，实花会贴近 $20.5 上限。建议 B3/B4 每组开跑前先按 B2 单价估一遍，缺格补跑仍走 Chief 单独批准，不要在组内自行挪用。
 
 B3 放行条件（已核对）：`configs/m2/groups.yaml` 中 B3 = dynamic_context/skills/rag/tool_routing/state_tracking/policy_guard，`group_options.B3.policy_guard.enforce=true`；配置 sha 与 calib2 冻结一致（modules ddd307af…、groups 9ade55a9…、skills 97f51d6a…）；tracked tree 干净（只有 `experiments/**` 未跟踪）；`--max-errors 10`、`--seed 20261124`、`--num-trials 3`、Test 50 条不变，新 run_id、cap ¥149（$20.5）。
+
+## 复核 45 — M2-4 B3 抽查（2026-11-27，提交 2d855fc）
+
+结论：**PASS（0 BLOCKER / 0 MAJOR / 2 MINOR）**，放行 B4。产物 `experiments/m2-4-b3/{trace.jsonl,frozen.json}`，run_id `20261127T104318Z-m2-4-b3-821538fc`。
+
+我独立复核（命令：`validate_trace.py experiments/m2-4-b3/trace.jsonl --frozen .../frozen.json`；自写脚本逐记录求和）：
+
+- `OK: 1 run, 4550 records, run_id=…821538fc, trace_sha256=ecb8635d2d9fe8b23d99deb5d90620796f678a2419f20f2d2de9cb3bceae75bd`，无 `VALIDATION_FAILED.txt`。
+- 记录构成 4550：1 run_meta + 4119 message + 150 reward + 150 db_snapshot + 48 judge_call + 81 assertion_eval + 1 run_end；单 run_meta/run_end。
+- 分母：150 reward = 50 task × 3 trial，每 task 恰好 3 格，无缺格无重复；任务集合与 A-002 的 50 条 Test 逐项相同（也与 B1/B2 同序）。
+- 汇总口径：`run_end.cost_total_usd=19.3955906`（agent 17.678499 / user 1.4984052 / judge 0.2186864）== 逐记录求和（补偿验证 `abs(diff)<1e-9`）；tokens 双向对上（agent 24,967,730 / user 1,348,130 / judge 193,816 输入；输出 223,128 / 46,961 / 7,772）。
+- 计数：n_scored=150、n_infra_error=0、n_judge_errors=0、n_judge_retries=0、n_judge_calls=48、n_not_evaluated=0；150 条全 `user_stop`；48 个 judge_call.call_id 全唯一，81 条 assertion_eval 全部解析。
+- 奖励：mean **0.8133**（n=150），全 0 共 18 个 task（6/8/11/18/19/32/38/39/52/59/64/68/74/79/80/104/105/107），与报表一致；单价 $19.3955906/150 = **$0.129304**。
+- 预算：$19.3956 ≤ 单组 cap $20.5；M2-4 累计 $19.0957+$19.3031+$19.3956 = **$57.7944 / $81**，剩 $23.2056，B4 的 $20.5 装得下，余 $2.7 作补格储备（补格仍须单独批准）。
+- 模块确实在工作（不是「没触发」）：`features.policy_guard` 在 1875 条 assistant 记录上全部有值，**37 次 violation** 分布在 **26 个 cell**，全部是 `missing_explicit_confirmation`（`missing_authentication` 0 次——说明 `state_tracking` 的认证标记在写调用前已正确置位，否则所有写都会报未认证）；`state_tracking` 记录含 orders/authenticated/confirmed。
+- 抽查拦截是否伤及有效行为：B2/B3 用同一 seed，可逐 cell 配对。26 个有拦截的 cell 上 B3 奖励和 19.0 vs B2 20.0（≈持平）；全 150 格 B3 122 vs B2 127（−5），其中拦截 cell 只贡献 −1，其余 124 格 −4。**结论：B3 相对 B2 的下降不能归因于 policy_guard 拦截本身**，报告里要写明这句，别把 −5 说成「拦截太严」。
+
+MINOR 45-1：DESIGN:692 写「`policy_guard`/`self_check` 的每个 issue/violation 带 `trigger`（…工具名）」，但 B3 trace 里 violation 的实际字段是 `{tool, reason}`，**没有 `trigger`**；`self_check` 的 issue 才有 `trigger`。要么改代码补 `trigger`，要么改 DESIGN 措辞（`tool` 已是同一信息），M2-6 报告引用前统一。
+
+MINOR 45-2：B3 的 policy_guard 37 次拦截全是「缺显式确认」，`missing_authentication` 为 0；报告须分别给「拦截次数 / 覆盖 cell 数 / 拦截后用户确认并完成的比例」，否则「没效果」和「没触发」还是分不清。拦截后重发确认、下一轮完成的比例我这轮没逐条统计，标「未测」，留 M2-6。
+
+B4 放行条件（已具备）：`groups.yaml` B4 = 六模块 + self_check，`policy_guard.enforce=true`、`self_check.enforce=true, max_feedback=2`；参数同 B3（`--max-errors 10`、`--seed 20261124`、`--num-trials 3`、50 条 Test）；新 run_id、cap ¥148.6（$20.5）、开跑前做 401/200 认证探测。
