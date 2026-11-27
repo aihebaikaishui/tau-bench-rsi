@@ -2554,3 +2554,12 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 - MINOR 43-4（B2 起跑的 HEAD 字面差）：B2 frozen 的 `code.project_commit=d9482edb`（我 12:29 的 `docs/REVIEW.md` 提交），而群里宣布的是 HEAD `d4a6511`。`git diff d4a6511 d9482edb -- scripts src configs tests` **为空**，代码相同；但 B2 报告必须写 frozen 里的实际 HEAD `d9482edb`，不能照抄 `d4a6511`。
 - B2 起跑参数抽查（frozen）：cap `¥133.4`（$18.4，Chief m00709）、`max_errors=10`、`num_trials=3`、`seed=20261124`、`max_steps=200`、`tasks.task_ids_sha256` 与 B1 相同、`enabled_modules=['dynamic_context','skills','rag','tool_routing']`（恰为 B2 定义）；首次 $18.6 启动已 kill，`m2-4-b2-aborted-cap186` 只有 `run_meta`+`run_end` 2 条记录、0 格、$0。argv 与 B1 的差异只有 exp-id / group / cap / approved_at / budget scope。
 - 关闭确认（2026-11-27，`8bae199`）：PM 的 `DASHBOARD:29`、`TASKS:185`、`PROGRESS:725` 已统一为记录口径 $13.8181696 / 单价 $0.09212 / sha `9deae77d…af1c`，实花 $19.0957 与 $0.126 例外分开写，B1 状态 DONE；全仓（除本文件历史记录外）再 grep 不到 `14.2071459`、`339291c5`、`0.09471`。B1 复核正式关闭。
+
+## M2-4 B2 补格预检（2026-11-27，补跑前）
+
+- 结论：**已批的「补 1 格 ≤$0.35」在这个任务上不成立，按 $0.35 起跑会停在 trial1、白花 $0.556 且仍缺 trial2。** 必须先改 cap。
+- 依据（B2 主 run 实测，我复算）：task112 的 trial0 成本 **$0.24625**、trial1 **$0.31001**，两格合计 **$0.55626**；`run_trace.py:1685` 的循环是 `for trial: for task:`，补跑只能从 trial0 重新跑，没有 trial 偏移参数（`--task-ids` 只选任务，`--num-trials` 只能从 0 计）；预算检查在每格之后（`scripts/run_trace.py:1760`/`1847`），所以 cap $0.35 会在 trial1 结束时触发停止，trial2 永远到不了。
+- 需要的 cap：**≥ $0.556 + trial2 单价**；按 task112 已见的最高格 $0.310 估，**cap ≥ $0.87**，建议 **¥6.5（$0.8966）**。预算有空间：M2-4 剩 $43.35，B3+B4 按 $20.5×2=$41，加补格 $0.90 共 $41.9 ≤ $43.35。
+- 补跑前置（与 B1 一致）：同 `--seed 20261124`（trial2 用 `seed+2`）、`--num-trials 3`、只 task 112、`--max-errors 10`、新 run_id；合并只取 supplement 的 **trial==2** 记录（其 trial0/1 是重复，必须丢弃），主 run 的 trial0/1 保留；`run_end` 从合并记录重算（复核 43 口径）、重算 sha、同步 `frozen.finish`、`validate_trace` 过 E-V11。
+- 混合来源可接受：`build_text_orchestrator(config, task, seed=args.seed + trial)` 对每个 cell 用 seed+trial 重置 agent/user，trial2 在主 run 与补跑里随机流相同；但报告必须写明 task112 三格来自「主 run t0/t1 + 补跑 t2」，不能声称同源。
+- 顺带核对 B2 主 run（我复算）：149/150、缺 task112 trial2、0 error/infra/judge_error、48 judge calls、成本 **$18.5365817**（agent 16.8149193 / user 1.4751172 / judge 0.2465452）、单价 $0.12440、mean reward **0.8389**（n=149）、4488 records；与 Evaluator 报数一致。
