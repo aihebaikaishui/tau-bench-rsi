@@ -2563,3 +2563,25 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 - 补跑前置（与 B1 一致）：同 `--seed 20261124`（trial2 用 `seed+2`）、`--num-trials 3`、只 task 112、`--max-errors 10`、新 run_id；合并只取 supplement 的 **trial==2** 记录（其 trial0/1 是重复，必须丢弃），主 run 的 trial0/1 保留；`run_end` 从合并记录重算（复核 43 口径）、重算 sha、同步 `frozen.finish`、`validate_trace` 过 E-V11。
 - 混合来源可接受：`build_text_orchestrator(config, task, seed=args.seed + trial)` 对每个 cell 用 seed+trial 重置 agent/user，trial2 在主 run 与补跑里随机流相同；但报告必须写明 task112 三格来自「主 run t0/t1 + 补跑 t2」，不能声称同源。
 - 顺带核对 B2 主 run（我复算）：149/150、缺 task112 trial2、0 error/infra/judge_error、48 judge calls、成本 **$18.5365817**（agent 16.8149193 / user 1.4751172 / judge 0.2465452）、单价 $0.12440、mean reward **0.8389**（n=149）、4488 records；与 Evaluator 报数一致。
+
+## 复核 44 — M2-4 B2 合并件抽查（2026-11-27，提交 51f9b90）
+
+结论：**PASS（0 BLOCKER / 0 MAJOR / 2 MINOR）**，放行 B3。产物 `experiments/m2-4-b2-merged/{trace.jsonl,frozen.json,MERGE.md}`。
+
+我独立复核（不采信 MERGE.md 自述）：
+
+- `validate_trace.py experiments/m2-4-b2-merged/trace.jsonl --frozen .../frozen.json` → `OK: 1 run, 4532 records, run_id=20261127T042907Z-m2-4-b2-38ea008b, trace_sha256=26d1349e…a951`。
+- 记录构成：1 run_meta + 4101 message + 150 reward + 150 db_snapshot + 48 judge_call + 81 assertion_eval + 1 run_end = 4532；单 run_meta/run_end。
+- 分母：150 reward = 50 task × 3 trial，无缺格；task112 三格 = 1.0/1.0/1.0（全部来自补充 run，主 run 的 t0/t1 已整段丢弃，符合 Chief 批的 A 方案）；全 0 task 15 个与报表一致。
+- 汇总口径（复核 43 的教训）：`run_end.cost_total_usd=18.7468226`（agent 17.0211492 / user 1.4791282 / judge 0.2465452）与逐记录求和**精确相等**，tokens 亦然；n_scored=150、n_infra_error=0、n_judge_errors=0、n_judge_retries=0、n_judge_calls=48。
+- call_id：48 个 judge_call 全唯一；81 个 assertion_eval 的 call_id 全部能解析到 judge_call（E-V6 过）。
+- 同源与改签：4531 条非 run_end 记录 run_id 统一为主 run；被丢弃的主 run task112 记录 98 条、追加补充 run 中间记录 142 条，数字与 MERGE.md 一致。
+- 补充 run 冻结：cap ¥7.25（$1.0）、task ['112']、max_errors 10、seed 20261124、group B；合并后 frozen 块与主 run 逐字节相同，`frozen.finish` 同步 4532/150。
+- 成本：记录口径 $18.7468226（$0.12498/cell）＋丢弃的 $0.5563＝实花 **$19.3030875**（主 18.5365817 + 补 0.7665058），与报表一致；两次网关中止 0 成本。
+- `recompute_costs` 我重跑 B1 时同法验过口径；B2 由 Evaluator 执行，报 `ratio 1.0 / records_changed=0`，记录数与我一致。
+
+MINOR 44-1：补充 run 的 `code.project_commit=bc177d6c` 与主 run 冻结的 `d9482edb` 不同；我核 `git diff d9482edb bc177d6c -- scripts src configs tests` 为空（代码相同，差异只是文档提交），但 MERGE.md 未记这一行，补上以免后人误认为跨代码版本合并。
+
+MINOR 44-2：B2 单价 $0.12498 比 B1 的 $0.09212 高 35.7%，B3/B4 模块更多，150 格记录口径可能在 $18.8–$20 区间；若有缺格补跑，实花会贴近 $20.5 上限。建议 B3/B4 每组开跑前先按 B2 单价估一遍，缺格补跑仍走 Chief 单独批准，不要在组内自行挪用。
+
+B3 放行条件（已核对）：`configs/m2/groups.yaml` 中 B3 = dynamic_context/skills/rag/tool_routing/state_tracking/policy_guard，`group_options.B3.policy_guard.enforce=true`；配置 sha 与 calib2 冻结一致（modules ddd307af…、groups 9ade55a9…、skills 97f51d6a…）；tracked tree 干净（只有 `experiments/**` 未跟踪）；`--max-errors 10`、`--seed 20261124`、`--num-trials 3`、Test 50 条不变，新 run_id、cap ¥149（$20.5）。
