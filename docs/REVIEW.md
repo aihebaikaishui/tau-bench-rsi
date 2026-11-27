@@ -2499,7 +2499,7 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 
 ## M2-4 B1 中断定性复核 41（2026-11-27）
 
-- 结论：**1 BLOCKER / 1 MAJOR / 2 MINOR**。**不是 judge 故障，不能重判**；这 7 个 cell 必须用 `--max-errors 10` 重跑，其余 52 个可保留但要在证据里说明口径。
+- 结论：**1 BLOCKER / 1 MAJOR / 2 MINOR**。**不是 judge 故障，不能重判；B1 整组重跑**（2026-11-27 补正：原写「7 个重跑、52 个保留」，经 Evaluator 指出 `run_trace.py` 只到 task×num_trials 粒度、无 per-cell resume，保留 52 条需手工合并两份 argv 不同的 trace，破坏同分母与单一 frozen 口径，故改为整组重跑）。
 - BLOCKER（配置漂移，B1 的 7/59 被单次工具错误拦断）：
   - B1 frozen 的 argv 是 `['--max-errors', '1']`；A-002 的 argv **没有** `--max-errors`，走默认 **10**。`scripts/run_trace.py:1496` 默认 10；`upstream/tau2-bench/src/tau2/data_model/run_config.py:391` 与 `tau2/run.py:84` 默认 10。
   - 这个参数不是「infra 错误就停」，而是 τ² 的工具错误预算：`upstream/tau2-bench/src/tau2/orchestrator/orchestrator.py:768` `if self.num_errors >= self.max_errors: ... TOO_MANY_ERRORS`。设成 1 后，第一次工具报错（哪怕只是 `Error: User not found`）就结束整条 episode。
@@ -2508,4 +2508,5 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 - MINOR①：`scripts/run_trace.py:861-874` 的 `assertion_records()` 对**任何** `evaluated=false` 的 run 都发 `judge_missing_assertion`。应改为 `assertion_not_evaluated`，或仅在 `judge_calls>0` 时发；否则审计时会被指向错误的根因（本次全组都被误导为 judge 问题）。
 - MINOR②：B1 partial 的真实成本是 `recompute_costs` 复算的 **$4.8178846**（agent $4.2377244 / judge $0.054584 / user $0.5255762），加上 aborted 首跑 $0.0706325，合计 **$4.8885171**；看板上的「约 $7.2（59 条估算）」偏高，按实报。
 - 保留 52 个的依据（实测，非推断）：52 个 `user_stop` cell 的工具 Error 计数**全部为 0**，max_errors 守卫从未触发，值为 1 还是 10 对轨迹没有影响；它们的 `evaluated=true`、口径与 A-002 一致。
-- 不能重判的依据：这 7 条在终止时 DB 状态不完整，且 judge 的前提是 `agent_stop`/`user_stop`；重判既没有输入也没有定义，只能重跑。重跑成本按 B1 实测均值 $0.0817/条估计约 **$0.6–1.0**（7 条）。
+- 不能重判的依据：这 7 条在终止时 DB 状态不完整，且 judge 的前提是 `agent_stop`/`user_stop`；重判既没有输入也没有定义，只能重跑。
+- 整组重跑的放行条件（Reviewer 定）：①新 run_id + 新 frozen，旧 partial 只归档、不合并；②`--max-errors 10` 显式写进 argv（B2–B4 同）；③新 run 的 cap 必须是 `$18.6 − $4.8885 = $13.7115 ≈ ¥99.4`，不是 ¥134.85，保证 B1 组总花费仍 ≤$18.6；④「infra>0 即停」改为盯 `n_infra_error`/`n_errors` 与日志，不再压 `max_errors`。成本按 59 条实测 $0.0817/条外推 150 条约 **$12.25**，加已花 $4.8885 合计 **$17.14**，组内仍有余量。
