@@ -1,85 +1,108 @@
-# Retail Agent Evolution Lab
+# tau-bench-rsi
 
-基于李博杰《深入理解 AI Agent——从原理到实践》与 τ²-bench Retail 的电商售后客服 Agent 实验项目。目标是把「Agent 构建 → 自动评估 → 失败归因 → 持续进化」做成一条可复现、可对照、可审计的闭环。
+**Recursive self-improvement (RSI) for tool-using retail agents on τ²-bench.**
+A controlled, cost-audited research lab that asks one question: when an agent gets better, *what* made it better — the algorithm, the harness, or the self-improvement loop?
 
-## 四组实验
+Experiments run on [τ²-bench](https://github.com/sierra-research/tau2-bench) Retail (return/refund customer service) with pre-registered A/B/C/D arms, frozen configs, per-run cost ledgers and failure attribution.
 
-| 组 | Agent | 作用 |
+> Status: research preview. M1 baseline accepted; M2 enhanced-agent ablations in progress. Not production software.
+
+## Why this repo
+
+Most "self-improving agent" claims mix together three different changes: prompt/algorithm tweaks, a stronger agent runtime, and the evolution loop itself. This repo separates them:
+
+| Arm | Agent | What it isolates |
 |---|---|---|
-| A | τ²-bench 原生 Agent | 基准 |
-| B | 原生 Agent + 算法增强 | 验证算法设计价值（A vs B） |
-| C | DSH Agent + 同等增强 | 验证 Harness 价值（B vs C） |
-| D | C + 自动评估与持续进化 | 验证进化价值（C vs D） |
+| **A** | τ²-bench native LLM agent | Baseline |
+| **B** | Native agent + algorithmic enhancements | Value of algorithm design (A vs B) |
+| **C** | DSH agent + the same enhancements | Value of the harness (B vs C) |
+| **D** | C + automatic evaluation & self-improvement | Value of the evolution loop (C vs D) |
 
-## 当前状态
+Each comparison is pre-registered, run on the same task set, same models, same judge, same budget accounting. Negative or null results are reported as such.
 
-M0（调研与初始化）进行中。M1（Baseline 复现）待 M0 验收后开始。M2 及以后需要用户确认。
+## Headline results (M1, accepted 2026-11-26)
 
-## 目录
+New Kimi-K3 baseline on the frozen 50-task `retail_50` test set, 50 tasks × 3 trials:
+
+| Metric | Value |
+|---|---|
+| Task Success Rate (TSR, official `pass^1`) | **80.00%** (120/150), 95% CI [72.67, 86.67] |
+| `pass^3` (all three trials pass) | **56.0%** (28/50) |
+| Trial-level TSR | 78 / 84 / 78 per trial (no trend) |
+| Known cost (M1) | $21.64 (range with estimates $23.64–24.34) |
+
+M2 (in progress) adds a seven-module enhanced agent (dynamic context, skills, RAG, tool routing, state tracking, policy guard, self-check) and runs groups B1–B4 as cumulative ablations.
+
+## Evaluation stack
+
+- **Native scoring** is never replaced: official reward, TSR and `pass^k` stay the headline numbers.
+- **Nine-dimension diagnostic** (D1 task resolution; D2–D7 process: tool execution, rule compliance, privacy/security, factual reliability, promise–action consistency, verification/correction; D8–D9 quality) is reported *alongside*, on Dev/Regression splits only.
+- **Failure attribution** uses the C/T/V/M/O taxonomy (context, tool, verification, model, other), with first-error localisation and evidence references.
+- **Judge calibration**: human-labelled subsets, precision/recall/F1, plus paired judge re-scoring to report conclusion-flip rates.
+
+## Data isolation
+
+| Split | Size | Use |
+|---|---|---|
+| Test (`retail_50`) | 50 (frozen) | Final numbers only; never used for tuning |
+| Dev | 30 | Development |
+| Regression | 16 | Regression checks |
+| Holdout | 18 | Only in the final report; never used for development |
+| Smoke | 5 (⊂ Dev) | Non-frozen smoke tasks |
+
+## Repository layout
 
 ```
-docs/          计划、任务、进度、设计、决策、实验、问答、复盘
+docs/          plan, tasks, dashboard, design, decisions, experiments, reviews
 src/           agents / adapters / context / skills / rag / tools / evaluation / evolution
-configs/       四组实验配置
-data/          splits（数据划分）、calibration（校准集）
-experiments/   每次实验的配置、原始 trace、指标
-reports/       正式实验报告
-upstream/      上游源码（τ²-bench 等，子模块或锁定版本）
+configs/       group and module configs, model profiles, pricing
+data/          splits and calibration sets
+experiments/   per-run frozen config, trace, ledger (large traces are gitignored)
+reports/       formal experiment reports
+scripts/       single entry points (run_trace, validation, cost recompute)
 tests/         pytest
+upstream/      τ²-bench checkout, pinned by commit (gitignored)
 ```
 
-## 文档索引
+## Quickstart
 
-- 计划：`docs/DEVELOPMENT_PLAN.md`
-- 任务与验收：`docs/TASKS.md`
-- 进度：`docs/PROGRESS.md`
-- 设计：`docs/DESIGN.md`
-- 决策：`docs/DECISIONS.md`
-- 计划变更：`docs/PLAN_CHANGES.md`
-- 问答：`docs/QA.md`
-- 审核：`docs/REVIEW.md`
-- 实验：`docs/EXPERIMENTS.md`
-- 学习笔记：`docs/LEARNING_NOTES.md`
-- 风险：`docs/RISKS.md`
-- 协作规范：`AGENTS.md`
-
-## 运行方式
-
-前置：git、[uv](https://docs.astral.sh/uv/) ≥ 0.11、Python 3.12（uv 会自己装）。
-
-### 1) 拉上游（`upstream/` 已 gitignore，不随主仓分发）
+Requires git, [uv](https://docs.astral.sh/uv/) ≥ 0.11, Python 3.12.
 
 ```bash
+# 1) pinned upstream (not vendored in this repo)
 git clone https://github.com/sierra-research/tau2-bench upstream/tau2-bench
 git -C upstream/tau2-bench checkout 768f3d8fe8528b4f32a5096f9ed008ae50f48ead
-```
 
-版本只能按 `pyproject.toml` 里 `[tool.retail-lab.upstream] commit` 锁定；升级须先重新核实 `docs/M0-UPSTREAM.md`。
-
-### 2) 安装
-
-```bash
+# 2) install
 uv sync
-```
 
-本机沙箱的两个变通（不改上游、不影响仓库）：`~/.cache/uv` 不可写时用 `UV_CACHE_DIR="$PWD/upstream/tau2-bench/.uv-cache"`；`pypi.org` 直连超时，`uv.lock` 里的 registry 因此解析自 `https://mirrors.aliyun.com/pypi/simple`（可用 `UV_DEFAULT_INDEX` 覆盖，需能访问 pypi.org）。
-
-### 3) 自检（不联网、不调模型）
-
-```bash
-uv run python -c "import tau2, retail_lab; print('ok')"
-uv run python scripts/check_upstream.py          # commit 与工作树是否符合锁定
-uv run python scripts/run_tau2.py run --help     # --agent 里应出现 enhanced
+# 3) offline self-check
+uv run python scripts/check_upstream.py
 uv run pytest -q
 ```
 
-### 4) 跑实验（统一入口，参数与 `tau2 run` 完全一致）
+Model calls go through a local gateway (`127.0.0.1:8787`) that exposes Anthropic Messages and an OpenAI-compatible route; credentials are read from environment variables only and never stored in this repo.
 
-```bash
-uv run python scripts/run_tau2.py run --domain retail --language en \
-    --task-ids 3 46 67 76 99 --save-to m1-1-smoke
-```
+## Docs
 
-入口做三件事：注册本项目自定义 Agent（必须在 parser 构造前，`src/tau2/cli.py:79-83`）、把 `TAU2_DATA_DIR` 钉到上游 `data/`、run 结束后把新 run 回拷到 `experiments/<run_name>/`（上游 `data/simulations/` 不入库）。`--language` 必须显式给 `en`：`zh/hi` 会换成语言包人口且任务 id 带 `_<lang>_identity` 后缀，裸 id 会 `Not all tasks were found`。
+- Plan (latest): [`docs/DEVELOPMENT_PLAN_V2_1.md`](docs/DEVELOPMENT_PLAN_V2_1.md)
+- Task board: [`docs/TASKS.md`](docs/TASKS.md) · Dashboard: [`docs/DASHBOARD.md`](docs/DASHBOARD.md)
+- Experiments & cost ledgers: [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md)
+- Design: [`docs/DESIGN.md`](docs/DESIGN.md) · Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- Reviews: [`docs/REVIEW.md`](docs/REVIEW.md)
 
-**冒烟任务口径**：禁止用 `--num-tasks 5` 取任务（它是有序前缀切片，随加载路径漂移：canonical/`--language en` → `0,1,2,3,4`；`--benchmark text` → retail_50 前 5 条 `6,8,11,13,14`，不是随机抽样也不可能挑到代表性子集）；必须用 `--task-ids` 显式指定非冻结任务，当前为 `3,46,67,76,99`。该列表随版本锁定，改动须走 `docs/PLAN_CHANGES.md`。
+## Roadmap
+
+- **M2 (current)**: enhanced agent, B1–B4 ablations, cost calibration, portability boundary.
+- **M3**: DSH-based arm C, tool-execution ownership bridge spike.
+- **M4**: nine-dimension evaluation + failure attribution at scale.
+- **M5**: evolution loop (evaluate → attribute → plan → patch → regression → release).
+- **M6**: full A/B/C/D comparison, pre-registered statistics, generalisation checks.
+
+## 中文摘要
+
+本项目以 τ²-bench Retail 电商售后场景为统一环境，把「算法增强 / Agent Harness / 持续进化」拆成 A/B/C/D 四组对照实验，用冻结配置、逐次 trace、成本台账和失败归因回答「到底是什么让 Agent 变强」。M1 新 K3 基线已验收（TSR 80.00%，pass³ 56.0%），M2 增强模块消融进行中。仓库同时保留完整的计划、审核、实验与决策记录，供复现与审计。
+
+## License
+
+No license granted yet (research preview). Contact the maintainer before reuse.
