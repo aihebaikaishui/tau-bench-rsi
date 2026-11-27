@@ -679,3 +679,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 预算：M2-3 分项 cap 由 $2.0 提至 **$3.0**（2026-11-27 Chief，储备出，不动 M2-4/5/6）；已花 **$1.6608**（$1.544915+$0.1158834）；M2 累计 **$2.3953 / $80**。
 - 探针 #2 判据：≤$0.35；报 prompt_tokens、逐轮 cached、总成本、reward、DB hash、self_check 的 warn/feedback/released；cached 逐轮增长且单条 ≤$0.10 才进 5 条标定；标定照预注册报 600×max，同时报 mean/P95；Reviewer 两条 MINOR（金额-only 计数语义、B4 warn/feedback/released 分列）进 M2-4 报告要求。
 - 本次只改 `docs/DASHBOARD.md`、`docs/TASKS.md`、`docs/PROGRESS.md`、`docs/RISKS.md`；未发起付费调用，`REPORT_STATE` 归 Chief。
+
+## 2026-11-27 M2-3 DONE（calib2）、用户选 A、M2-4 开跑（PM）
+
+- calib2：`m2-3-calib2` 5/5 reward=1.0、0 error/infra、1 judge retry，总 **$0.6118**；单条 $0.0887/0.1294/0.1159/0.1279/0.1500，mean **$0.1224**、max **$0.1500**（task5），缓存 86.5–90.3%。探针 #2 cached 4,228→14,194 逐轮增长、85.4%、$0.0782。首跑 FAILED（$1.544915）保留为审计对照。
+- 外推：600×mean **$73.41**（1.26×）、600×max **$89.99**（1.54×），超原 M2-4 cap $58.4；用户 2026-11-27 选 **A**：M2-4 ≤$75、总盘 ≤$94、保留 50×3 预注册。
+- 台账：M2-3 分项累计 **$2.3508/$3.0**；M2 累计 **$3.0852**。
+- M2-4 进入 **DEVELOPING**（Evaluator）：B1→B2→B3→B4，每组 50×3、独立 run_id/frozen；单组 >$19.5 即停报；A 复用 A-002 不重跑。
+- 文档：TASKS 头/§4.3/M2-3/M2-4 行、Dashboard §1/§2/§3/§6/§7、RISKS R20 关闭 + 新增 **R21**（M2 总盘上调监控）。本次只改文档，未发起付费调用；`REPORT_STATE` 归 Chief。
