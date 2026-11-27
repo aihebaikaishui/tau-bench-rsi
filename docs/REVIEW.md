@@ -2510,3 +2510,13 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 - 保留 52 个的依据（实测，非推断）：52 个 `user_stop` cell 的工具 Error 计数**全部为 0**，max_errors 守卫从未触发，值为 1 还是 10 对轨迹没有影响；它们的 `evaluated=true`、口径与 A-002 一致。
 - 不能重判的依据：这 7 条在终止时 DB 状态不完整，且 judge 的前提是 `agent_stop`/`user_stop`；重判既没有输入也没有定义，只能重跑。
 - 整组重跑的放行条件（Reviewer 定）：①新 run_id + 新 frozen，旧 partial 只归档、不合并；②`--max-errors 10` 显式写进 argv（B2–B4 同）；③新 run 的 cap 必须是 `$18.6 − $4.8885 = $13.7115 ≈ ¥99.4`，不是 ¥134.85，保证 B1 组总花费仍 ≤$18.6；④「infra>0 即停」改为盯 `n_infra_error`/`n_errors` 与日志，不再压 `max_errors`。成本按 59 条实测 $0.0817/条外推 150 条约 **$12.25**，加已花 $4.8885 合计 **$17.14**，组内仍有余量。
+
+## `54b6e48` 未评估分类与 max_errors 落盘复核 42（2026-11-27）
+
+- 结论：**0 BLOCKER / 1 MAJOR / 0 MINOR**。`max_errors` 落盘可用；**「未评估不再伪装成 judge 错误」这条没修好**，因为判据取错了字段。
+- MAJOR（修了但没生效）：`scripts/run_trace.py:845` 新增 `if run.reward_info is None: return [], []`，但 B1 那 7 个 `too_many_errors` cell **`reward_info` 不是 None**：旧 trace 有 59 条 `reward` + 59 条 `db_snapshot`（未评估 cell 也有），只有 `nl_assertions` 是空列表；`reward_record()` 只在 `reward_info is None` 时返回 None，所以能写出 reward 就说明 info 存在。因此新判据不触发，仍会发 `judge_missing_assertion`。
+  - 我直接构造真实形状（`reward_info.nl_assertions=[]`、`termination_reason="too_many_errors"`、任务 2 条断言）调 `assertion_records`，输出仍是 `('judge_missing_assertion', [0, 1])`。
+  - 新增测试 `test_assertion_records_skip_when_no_reward_info` 用的是 `_run([], None, ...)`（reward_info=None），不是线上真实形状，所以测试通过但没覆盖问题。
+  - 正确判据应结合终止原因：`termination not in ("agent_stop", "user_stop")` 时不产出断言记录；并补一条 `reward_info` 存在 + `too_many_errors` 的回归测试。跑动期间不改，四组出齐后再修。
+- 不阻塞 B1 重跑：`check_v8` 只校验 `evaluated=true` 的 reward，`n_not_evaluated` 按 `evaluated` 计，reward 记账与分母不受影响；只是 error kind 的诊断标签错，出报告时必须按 `reward.evaluated/termination_reason` 分类，不能按 `error.kind` 统计「judge 错误」。
+- 已核可用部分：`frozen.max_errors=10`、`run_meta.max_errors=10` 均落盘，`54b6e48` 的 B1 frozen（`cap ¥99.4`、`--max-errors 10`、`seed=20261124`）符合复核 41 的四个放行条件。
