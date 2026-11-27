@@ -760,3 +760,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 用户 2026-11-28 选 **方案 2**（不考虑花费）：B1–B4 各补 **46 条 Dev30+Reg16 rollout**（1 trial、seed 20261124、`max_errors=10`、`max_steps=200`、每组独立 run_id）+ **184 次九维**（K3.1/3072、effort none）；A 复用 `m1-8` 46 条；B0 不做；四组同 46 任务配对。约 **$28.9**。
 - 预算：M2-5 cap **$28.9**；M2 已花 $79.99，预计累计 **≤$117.3**；总盘按用户拍板改记 **≤$120 例外口径**，报告单列、不混进原 $100。已记 `docs/PLAN_CHANGES.md` **PC-022（APPROVED）**、RISKS R21 例外 5。
 - 隔离：只用 Dev30+Reg16，Test/Holdout 不碰，`(want∩Test)=0`；先 401/200 探测。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`、`docs/PLAN_CHANGES.md`，零付费。
+
+## 2026-11-28 M2-5 跑完 184/184，cap 提到 $29.8（PM）
+
+- rollout（devreg46，n=46/组，1 trial，全 `user_stop`、0 infra/error/judge_error）：B1 `20261127T203716Z-m2-5-b1-rollout-404d626e` 0.7826 / $4.4087；B2 `20261127T211313Z-m2-5-b2-rollout-1be35e7a` 0.7826 / $5.5577；B3 `20261127T215202Z-m2-5-b3-rollout-cfe5fed7` 0.7609 / $5.8173；B4 `20261127T223506Z-m2-5-b4-rollout-2fbc996d` 0.7826 / $5.7849。合计 $21.5686。
+- 九维（46×4，K3.1/3072/effort none）：B1 **30/11/5**、B2 **26/16/4**、B3 **28/11/7**、B4 **26/15/5**；成本 **$5.4878**、1 次重试、0 error、每 arm 46 条 `prompt_sha256` 唯一；S0 gate：B1 task43、B3 task34、B4 task57。M2-5 合计 **$27.0564**。
+- 预算：原 cap $28.9 跑满会超约 $0.8，Chief 批（用户同意）**提到 $29.8**（例外 6）；A 的 46 条原为 M1-8 v2/2048，与 B 组 v1/3072 不同口径，Chief 批 A 按 v1/3072 重判 **$1.4**（标 `M2-5-A-rejudge`，不覆盖旧结果），M2-5 累计约 **$28.46**。
+- 遗留：B4 native judge 16 次调用 1 次重试（6.25% > 5%），`RETRY_RATE_EXCEEDED.txt` 已写，待 Reviewer 判「保留/重跑」；Dev/Reg 上 B1=B2=B4、B3 最低，与 Test50 顺序不同，报告分开写、不混平均；约 **$0.09** 计量缺口列为「估」、不进台账。M2-5 置 **REVIEW**。本次只改 `docs/TASKS.md`、`docs/DASHBOARD.md`、`docs/PROGRESS.md`、`docs/RISKS.md`，零付费。
