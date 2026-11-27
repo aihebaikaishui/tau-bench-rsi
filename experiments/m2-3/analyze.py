@@ -19,7 +19,7 @@ def usd(x: float | None) -> float | None:
 
 def main() -> int:
     trace_path = Path(sys.argv[1] if len(sys.argv) > 1 else "experiments/m2-3-calib/trace.jsonl")
-    out_path = trace_path.parent.parent / "calibration_result.json"
+    out_path = trace_path.parent / "summary.json"
 
     records = [json.loads(line) for line in trace_path.open(encoding="utf-8")]
     kinds = Counter(r.get("record_kind") for r in records)
