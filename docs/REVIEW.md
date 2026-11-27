@@ -2406,3 +2406,25 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 1. 反馈文案是中文（`<self_check_feedback>上一版回答有未经工具回执支撑的内容…`），而 run 的 `language="en"`；B1+ 的 skills/dynamic_context 提示词本来也是中文，建议 M2-4 前统一英文，至少在标定里检查模型是否出现中文输出漂移。
 2. `_self_check_attempts` 是**跨轮累计**（只有「无 issue 的回复」才清零），但 DESIGN 写的是「连续命中达到上限后停止反馈」；一旦连续命中超过 2 次又被清零，语义就不一样。建议按轮重置或明确写「每次清零前最多反馈 2 次」，并把 `attempts` 记进 features。
 3. `configs/m2/calibration.yaml:66` 的 `per_task_stop_usd: 0.12` 与实测单任务 $0.1600–$0.4703 矛盾，而且代码里没有任何地方执行它（只有测试断言 `stop_rule <= retry_cap`）；建议删掉或改成与重跑上限一致的口径，避免 Evaluator 误按 0.12 在第 1 条就停。
+
+---
+
+## M2-3 修复复核 37（`5dbf129` + `9fb0d2b`，2026-11-27）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 2 MINOR**。复核 36 的 BLOCKER 已正确关闭，**可以放 1 条 task0 探针**（≤$0.35，要求 reward=1.0、`cached_input_tokens>0`、0 infra），过再跑 5 条标定（≤$2.0）。
+
+### 独立验证
+
+- 支撑集：`_bare_numbers()` 用 `(?<![\w.])(\d[\d,]*(?:\.\d{1,2})?)(?![\w.])`，我拿旧 trace 里 task 3 最后一条真实工具回执实测：`342.81`、`1819.92` 都能提取到。
+- 误判关闭：同一回执下 `"Your refund is $342.81."` → `pass`（复核 36 时这条是 warn）；`"The total is $1,819.92."` → `pass`。
+- 没有放松成永远 pass：`"Your refund is $999.99."` → `warn / unsupported_number 999.99`（回执里没有）；原有「未支撑金额要告警」测试仍过。
+- 千分位归一：回执 `{"price": 1234.56}` + 回复 `"That costs $1,234.56."` → `pass`。
+- 反馈计数：连跑 4 轮（每轮都报未支撑金额）→ 第 1、2 轮 `feedback_sent=True`，第 3 轮 `released=True` 且不再反馈，第 4 轮仍 released；插入一条 `pass` 回复后计数归零。与 DESIGN「连续 2 次后放行」一致。
+- 反馈文案已是英文（`<self_check_feedback>Your previous reply contained unsupported details: …`）。
+- 配置：`configs/m2/calibration.yaml` 的 `per_task_stop_usd: 0.12` 已删，剩 `probe_cap_usd: 0.35`、`calibration_cli_cap_usd: 2.0`、`calibration_stop_rule_usd: 2.0`。
+- 全量 `pytest -o addopts="" -q` → **212 passed**。
+
+### MINOR
+
+1. 支撑集用全历史原文的裸数字，`order_id`/`item_id` 这类长整数（如 `9523456873`）也会进支撑集，跨订单金额可以互相「支撑」；方向偏松、不会误伤，但长对话里 self_check 会越来越宽松。建议 M2-4 报告注明，必要时把支撑限定为「带两位小数」的金额形状。
+2. addendum 作为末尾临时 SystemMessage 改变了最后一条消息的角色（user → system）。这是恢复 prefix cache 的合理做法，但探针若 reward≠1.0，应首先排除「模型忽略了最后一句用户消息」这一项，再怀疑模块本身。
