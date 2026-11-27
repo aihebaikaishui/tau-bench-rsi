@@ -1067,3 +1067,15 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **能解释的部分**：单条成本已从 $0.3090 降到 $0.1224（−60%），其中缓存贡献最大；剩余缺口不是 bug，是**任务本身更长**（14–15 轮、单任务 input 140k–197k tokens）。要压到 $58.4 需把均值再降到约 $0.0973（−20%），可行手段仅剩：压缩 addendum（0.8–1.2k tokens/轮，占 input 约 6–10%）、减少 trial 数或缩减任务数——**这些是范围/口径变更，需用户拍板，我不自行改**。
 - **预算**：M2-3 分项累计 **$2.3507805**（首跑 $1.544915 + 探针 #1 $0.1158834 + 探针 #2 $0.0781959 + 重标定 $0.6117862），cap $3.0 内（余 $0.6492）；M2 累计 **$3.0852413/$80**。
 - 产物：`experiments/m2-3-probe-task0b/{trace.jsonl,frozen.json}`、`experiments/m2-3-calib2/{trace.jsonl,frozen.json,summary.json}`、`experiments/m2-3/calibration_result_calib2.json`。分析脚本 `experiments/m2-3/analyze.py` 已改为写 `<trace 目录>/summary.json`（此前会写到 `experiments/` 根，已修正并把两次结果分开保存）。
+
+## 20. M2-4 B 组全量（2026-11-27 起，预算 ≤$75）
+
+### 20.1 B1 首跑中止与根因（Evaluator 自身参数错误，2026-11-27，已付费 $4.8885）
+
+- **过程**：B1 用 `--max-errors 1` 启动（本意是「有 infra 就停」），跑至 59/150 条被 Chief 叫停，产物 `experiments/m2-4-b1/`（`ABORTED.txt`，run_id `20261127T005243Z-m2-4-b1-0a83fd88`，trace sha `76ea5294f3f4756dfa62787fa14243494db13d79a1435feef6fc9f38636b8ac7`，1638 records）。更早一次用 cap ¥141.0（= $19.45）启动、被主动 kill 的 run 归档在 `experiments/m2-4-b1-aborted-sig15/`（$0.0706325，1 条 scored，run_id `20261127T005121Z-m2-4-b1-294c2d5b`）。
+- **症状**：59 条 scored 里 7 条记为 `judge_missing_assertion`（task 19×2、36、38、39、47、68），占 11.9%。
+- **根因（已证伪「judge 丢断言」）**：这 7 条 `reward` 记录都是 `"evaluated": false`、`termination_reason: "too_many_errors"`，且该 cell **没有任何 `judge_call` 记录** —— judge 根本没被调用，是**仿真在评估前就被终止**。`upstream/tau2-bench/src/tau2/orchestrator/orchestrator.py:115` 明确 `max_errors` 是「Maximum number of tool execution errors before termination. Defaults to 10」；`scripts/run_trace.py:1496` 的默认值也是 10。我把 `--max-errors 1` 传进去，于是**用户模拟器给出一个库外邮箱、工具返回 `Error: User not found` 这种正常业务错误就把整条仿真掐掉**（task 36/38 的 `find_user_id_by_email` 均如此）。
+- **对照**：A-002 的 argv 未传 `--max-errors`（默认 10），150/150 全部 `termination_reason=user_stop`，0 条 `too_many_errors`；calib2 同样未传（默认 10）。**B1 与 A-002 因此不可比，B1 作废重跑**。
+- **附带发现（报 Dev，非本次修复）**：`scripts/run_trace.py:844-884` 的 `assertion_records` 在 `run.reward_info is None`（未评估）时也会落 `judge_missing_assertion`（「judge 回显 0 条」），把「仿真未评估」误标成「judge 缺断言」，误导了本次排查；建议对 `reward_info is None` 单独记 `kind=not_evaluated`。
+- **成本**：B1 首跑 $4.8178846（agent $4.2377244 / user $0.5255762 / judge $0.054584）+ 被 kill 的 $0.0706325 = **$4.8885** 计入 M2-4；M2-4 尚未产出任何可用数据。
+- **处置**：B1 用默认 `--max-errors 10`（与 A-002 完全一致）整组重跑；「infra>0 即停」改为**盯 `n_infra_error`/`n_errors` 计数与日志，而不是压 `max_errors`**。台账 `experiments/m2-4/ledger.md`。
