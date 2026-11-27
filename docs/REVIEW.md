@@ -2717,3 +2717,11 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 ### C. 结论
 
 **0 BLOCKER / 1 MAJOR / 2 MINOR。** 两条原 MAJOR 的修复我独立验过、成立；B4 重试「保留」的判定不变。MAJOR 49-1 是一行数字，改完贴 diff 即可，不必整轮复审；改掉后我同意 M2-5 置 DONE、开 M2-6。
+
+### 复核 49 补记（`d48fcfc`，2026-11-28）
+
+- MAJOR 49-1 **已关闭**：`docs/EXPERIMENTS.md:1173` 已改为 `native pass 36 / fail 10（0.7826 = 36/46，与 rollout 一致）`；我按 `native_reward` 逐条复核为 36/10，2×2 四个格也自洽（26 Good + 9 Improvable + 1 Bad 通过；4 Bad + 6 Improvable 失败）。
+- MINOR 49-2 **已关闭**：`summary.json` 旧字段改名 `retries_legacy_unused_resume_counter`（值仍 1，只作历史），新增 `nine_dim_note` 指明权威口径 `nine_dim_v1.*.retries` = 6/4/6/3，A=5。
+- MINOR 49-3 **已关闭**：§21.4 回到 §21.3 与 §21.5 之间，节序 21.1→21.6。
+- 该 commit 只改 `docs/EXPERIMENTS.md` 与 `experiments/m2-5/summary.json`（19 insertions / 18 deletions），**未改任何 trace / 九维结果 / 成本数据**；`budget.total_usd` 仍 $28.602808。
+- **复核 49 结项：0 BLOCKER / 0 MAJOR / 0 MINOR。M2-5 通过，可置 DONE。**
