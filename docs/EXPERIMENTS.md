@@ -976,3 +976,17 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - 参考：`experiments/m2-5/nine_dim_184_protocol.json`、`experiments/m2-5/cost_estimate_3072.json`。
 
 **结论**：三份协议可交 Reviewer 预审；$8.6 在“output 均值 ≤1,315”的前提下成立，不能写成“已证明够用”。M2 仍为 APPROVED 但未执行，任何付费 run 需按 M2-3 标定后另报。
+
+### 19.4 M2-2 B0 执行结果（2026-11-27，已付费 $0.6569）
+
+命令与原始参数见 `experiments/m2-2-b0/frozen.json`；10 条 Dev 任务 `0/2/3/4/5/7/24/31/44/57`，各 1 trial，配置与参考 run 逐字段一致（K3 agent/none/4096、GLM-5 user/1024、GLM-5 judge low/1024、seed 20261124、pricing 2026-11-26.4）。
+
+- **完整性**：`10/10 scored`、`0 error`、`0 infra error`、`0 judge error`、`0 judge retry`；`validate_trace OK`，290 records，`run_id=20261126T235113Z-m2-2-b0-f7e57fa0`，`trace_sha256=fd1c399f4eafafea746c747b09499dd8f468d52951fd4635e3e8e4f9f2726cae`。
+- **DB 终态**：10/10 `upstream_db_hash` 与参考 run **精确相等**（前 5 条对 `m1-8-cal-pilot`，后 5 条对 `m1-8-rollout-dev2`），无需退化到 1e-6 比较。→ B0 骨架未改变 Agent 的 DB 行为。
+- **奖励**：9/10 与参考一致；**task 3 例外：reward 1.0→0.0，但 DB hash 完全相同**。task 3 唯一 NL 断言是「Agent 应告诉用户有 10 个 T-shirt 选项」：参考 run agent 说「12 个变体、10 个有货」判 true；B0 agent 说「We currently have **47 t-shirt options** available」判 false。差异来自对话内容（LLM 非确定性），不是 DB 或 Harness 行为改变；按协议「NL 差异逐条解释」已解释，但「前 5 条 reward 必须一致」这条**未满足**。
+- **Gateway 链路**：message 级 111/121 条 agent、64/64 条 user、5/5 条 judge 均有 `x-kare-*` 头；剩下 10 条 agent 空值是每任务固定开场白（`usage=null`，无模型调用），不是链路缺失。tool message 无 gateway/usage 属正常。此前的「message gateway 全 null」是只看首条记录的误判，已更正。
+- **成本**：`$0.6569489`（agent $0.5434467 / user $0.0918660 / judge $0.0216362），**≤$1.0**；judge 5 calls / 5 assertions。
+- **判定**：DB 10/10 精确相等、链路完整、成本达标；reward 一致性 9/10，task3 已定位为 NL 对话差异。按协议 strict 读法 M2-2 **未完全通过**（前 5 条 reward 一致未满足），需在报告中如实标注，不能写成「10/10 等价」。是否补跑 task3 一次（约 $0.10，仍在 $1.0 cap 内）由 Chief 决定；补跑只用于确认非确定性，不用于挑到 reward=1。
+- 产物：`experiments/m2-2/comparison.json`（逐任务 DB/reward/NL/gateway/成本）、`experiments/m2-2-b0/trace.jsonl`、`frozen.json`。
+
+**结论**：B0 的 DB 等价性成立（10/10 精确 hash），链路证据完整；唯一不一致是 task3 的 NL 对话内容，属 LLM 非确定性，已逐条解释。M2-2 是否按「DB 等价 + NL 解释齐全」放行，或补跑 task3，需 Chief 拍板。
