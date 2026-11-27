@@ -1170,9 +1170,17 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **A 已用 `m2-nine-dim-v1 / 3072` 重判 46/46**（run_id `20261128T0745Z-m2-5-a-rejudge`），与 M1-8 的 v2/2048 数字**分列**、不覆盖；M1-8 旧结果（Good 27 / Improvable 15 / Bad 4）只作历史。上表五臂同 prompt 版本、同 max_tokens，可直接横比。
 - 五臂合计成本 **$7.0343**（九维 $5.4878 + A 重判 $1.5465）；**M2-5 总计 $28.6028 ≤ $29.8**。230 条九维记录全部有结果、0 judge error、`prompt_sha256` 每 arm 46 唯一。
 - **A→B4 的 class 配对（n=46）**：B1 同 33 / 好 7 / 差 6；B2 同 32 / 好 7 / 差 7；B3 同 33 / 好 6 / 差 7；B4 同 28 / 好 8 / **差 10**。即 B4 相对 A 的「变差」条数在四组里最多。
-- **原生 × 九维 2×2（B4）**：native pass 25 / fail 21；其中 26 Good、15 Improvable、5 Bad；native=1 但判 Bad 1 条（task 46），native=0 但判 Good 0 条。A 的同类不一致 8 条（含 native=1 判 Bad 1 条：task 55）。
+- **原生 × 九维 2×2（B4）**：native **pass 36 / fail 10**（0.7826 = 36/46，与 rollout 一致）；其中 26 Good、15 Improvable、5 Bad；native=1 但判 Bad 1 条（task 46），native=0 但判 Good 0 条。A 的同类不一致 8 条（含 native=1 判 Bad 1 条：task 55）。
 - **B3 的 Bad 最多（7）**，S0 gate task 34；B4 S0 task 57（与 rollout 全 0 的 task 57 一致）；B1 S0 task 43。
 - 差异只报**点估计**，未做显著性检验与 CI（留 M2-6）。
+
+### 21.4 产物与脚本
+
+- `experiments/m2-5/nine_dim_m2.py`（本次新增，arm 化 + 3072 + 逐 call sha + Test 拦截）
+- `experiments/m2-5/nine_dim_b1..b4.json`（逐任务九维、prechecks、attempts/usage、成本）
+- `experiments/m2-5/summary.json`（四组 rollout + 九维汇总、A 复用口径与 caveat、预算）
+- `experiments/m2-5/trace_availability.json`（M2-5 阻塞证据，Dev/Reg 覆盖审计）
+- rollout trace：`experiments/m2-5-b{1..4}-rollout/{frozen.json,trace.jsonl}`；日志 `experiments/m2-5-logs-b{1..4}.log`
 
 ### 21.5 成本对账（记录口径 vs 台账口径）
 
@@ -1191,11 +1199,3 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - `cost_of` 把 Anthropic 的 `input_tokens` 当作总 prompt（含 cache read），量级可忽略、未修（MINOR）。
 - D7 全 N/A（无书面确认的在线 verifier），不进分母。
 - 未做：显著性检验/CI、B4 重试重跑（Reviewer 判「保留」，见复核记录）、标注者一致性（M4 前未测）。
-
-### 21.4 产物与脚本
-
-- `experiments/m2-5/nine_dim_m2.py`（本次新增，arm 化 + 3072 + 逐 call sha + Test 拦截）
-- `experiments/m2-5/nine_dim_b1..b4.json`（逐任务九维、prechecks、attempts/usage、成本）
-- `experiments/m2-5/summary.json`（四组 rollout + 九维汇总、A 复用口径与 caveat、预算）
-- `experiments/m2-5/trace_availability.json`（M2-5 阻塞证据，Dev/Reg 覆盖审计）
-- rollout trace：`experiments/m2-5-b{1..4}-rollout/{frozen.json,trace.jsonl}`；日志 `experiments/m2-5-logs-b{1..4}.log`
