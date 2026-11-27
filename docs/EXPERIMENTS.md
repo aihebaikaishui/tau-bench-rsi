@@ -1001,3 +1001,20 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - 判定：两次 DB 相同、对话不同，NL 判定随对话内容变化——**LLM 采样非确定性**，不是 B0 骨架改变 DB。task3 首个样本的 reward 差异作为 deviation 保留在 19.4，不事后改写「前 5 条 reward 必须一致」。
 - M2-2 累计成本 **$0.7344608**（$0.6569489 + $0.0775119），≤$1.0。
 - 产物：`experiments/m2-2/task3-rerun.json`、`experiments/m2-2-b0-task3-rerun/frozen.json`、`trace.jsonl`。
+
+### 19.6 M2-3 成本标定执行结果（2026-11-27，已付费 $1.5449，触发 cap 停机）
+
+按 19.2 在 **B4**（7 模块全开）跑 Dev `0/2/3/4/5` 各 1 trial，其余参数与 `m2-2-b0/frozen.json` 一致（K3 agent/none/4096、GLM-5 user/1024、GLM-5 judge low/1024、seed 20261124、pricing 2026-11-26.4）。命令见 `experiments/m2-3-calib/frozen.json`。
+
+- **停机事实**：run 退出码 **3**，脚本打印 `[run_trace] 预算超限：已花费 ¥11.20 > 上限 ¥10.88（task=5 trial=0），停止后续任务`，`experiments/m2-3-calib/BUDGET_EXCEEDED.txt` 已生成。5 条都跑完才停机（task5 是最后一条），故 5/5 有分账，但**累计已超 M2-3 分项 cap $1.5**。
+- **成本**：总 **$1.544915**（agent $1.489152 / user $0.0436982 / judge $0.0120648），5/5 scored、0 error / 0 infra / 0 judge_error / 0 judge retry；154 records，`run_id=20261127T000246Z-m2-3-calib-f0f7a39b`，`trace_sha256=4ed4588782a03b93950014fbfe5bbca31c02cdbd2d0b939cc9d96f51f9a6cbd3`，`validate_trace OK`。
+- **逐任务**（n=1/task）：task0 $0.1600（9 turns）、task2 $0.4024（16）、task3 $0.4703（19）、task4 $0.1921（10）、task5 $0.3200（14）；min=task0、**max=task3 $0.4703**、mean $0.308983。judge 3 calls、单价 $0.0040216。
+- **外推（按 19.2 口径）**：M2-4 `600×max` = **$282.18** vs cap $58.4（**4.83×**）；M2-6 `60×max` = **$28.22** vs cap $6.0（**4.70×**）；M2-5 `184×$0.0040216` = $0.74 vs cap $8.6（**但本标定 judge 是 GLM-5/1024，M2-5 用 K3.1/3072，不能直接套用**，仍按 19.3 的 $7.07 估）。三项都超预估 20% 以上。
+- **重大发现 1（成本机制，可证）**：B4 全部任务 agent **`cached_input_tokens=0`**（task0 46,489 input 全价；B0 参考为 661k cached / 709k input）。根因在 `src/retail_lab/agents/__init__.py:77-85`：每轮把变化的 `addendum` 拼到 `state.system_messages[0]` 的 content 上，system prompt 每轮都变 → prefix cache 必然失效。这是**结构性**问题，不是偶发。
+- **重大发现 2（行为回归，5/5 reward=0）**：5 条 reward 全 0，DB hash 五条同为 `b25c9cb2…0e9c`（空库，**无任何写操作**）。task0 时间线：turn4 `find_user_id_by_name_zip` 成功 → turn6 `get_order_details` 成功（`tool_error=false`）→ turn8 起连续 5 轮输出完全相同的一句「I need to verify those details before I can confirm anything further. Let me check the order information first.」，且**无 tool call**，直到 turn17 user 回 `###OUT-OF-SCOPE###`。
+- **重大发现 2 的根因**：该句是 `src/retail_lab/agents/features.py:617-620` 的 `_SELF_CHECK_MESSAGE` 常量。`SelfCheckModule.post`（features.py:678-698）在 `enforce=true`（`configs/m2/groups.yaml` → frozen `module_options.self_check.enforce=true`）且命中 `unsupported_number` 或 `claim_without_receipt` 时，**直接把 assistant.content 覆写成这句固定文本**。覆写后消息既无 tool call、也不改变状态 → 下一轮模型再触发同一规则 → 再被覆写，形成**不可退出的确定性死循环**（5 条任务分别触发 5/5/7/5/8 次；`policy_guard` 的 `_GUARD_BLOCKED_MESSAGE` 命中 0 次，可排除）。
+- **未测**：trace 未持久化 `retail_lab_features` 事件（`raw_data` 不在 trace schema 里），因此**无法从产物判定每次 self_check 究竟报的是 `unsupported_number` 还是 `claim_without_receipt`**；需要 Dev 补 features 事件落 trace 后才能定位到具体触发词。这一点在 M2-4 前必须补，否则调参只能靠猜。
+- **预算事实**：M2-2 $0.7345 + 本次 $1.5449 = **$2.2794**，相对 M2-2+M2-3 合计 cap $2.5 尚在界内，但 M2-3 分项 $1.5 **已超 $0.0449**。此后未再发生任何付费调用。
+- 产物：`experiments/m2-3/calibration_plan.json`、`experiments/m2-3/analyze.py`、`experiments/m2-3/calibration_result.json`、`experiments/m2-3/summary.md`、`experiments/m2-3-calib/{frozen.json,trace.jsonl,run.log,BUDGET_EXCEEDED.txt}`。
+
+**结论**：① 成本外推 **4.7–4.8×** 超 cap，M2-4 按现配置**不可放行**；② B4 在当前 `self_check.enforce=true` 下 5/5 全零且陷入固定句式死循环，属**行为回归/实现缺陷**，不是策略差异；③ 缓存 0 命中是结构性加价主因。建议：先由 Dev 修 self_check 覆写逻辑（覆写必须保留/生成 tool call 或标注需要下一动作，且不得无限重复同一句）+ 把 addendum 移出 system 首条（或改为每条独立 system 尾条/工具回执形式）以恢复 prefix cache，补 features 事件进 trace；修完后**先零成本单测 + 5 条冒烟**确认 reward 与缓存，再重新报预算。M2-3 标定按「超 20% 重报」条款**不通过**，等待重新报批。
