@@ -2484,3 +2484,15 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 1. **旧快照会累积**：addendum 现在永久留在 `state.messages` 里，B4 单条真实 addendum 约 3,198 字符（≈800 tokens），19 轮就是 ~15k tokens 的「历史状态快照」，模型会同时看到早期「无订单/未认证」和当前的「已认证/有订单」。这是换取缓存的结构性代价。探针除 `cached` 外必须同时报 turn 数、reward 和 `self_check` 命中；M2-4 前建议压缩 addendum（只留当前订单/认证状态，不要整段状态），否则上下文与成本会随轮数线性膨胀。
 2. **中间插入 `role=system` 的消息在 K3 的 OpenAI 兼容端点上是否被接受未验证**：`to_converse` 那条是 GLM-5 的路由，K3 走透传，Bedrock 的 OpenAI 兼容端点通常允许 mid-list system，但没有实测。这是探针的第一观察点——若端点把它合并进 user 或直接报错，缓存与行为都要重看。
 3. **trace 里看不到 addendum 内容**：`features` 只记 `context_sources`/`state_tracking`，审计时没法直接确认「模型这一轮到底看到了什么」。addendum 是历史的确定性函数、可重放，但建议在 features 里加 `addendum_sha256` 与字符数，方便事后核对。
+
+---
+
+## `4865034` addendum 审计字段复核 40（2026-11-27）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 1 MINOR**。
+- 独立验证：我起 B0/B2 各跑一轮，B0 的 `addendum_sha256=null`、`addendum_chars=0`；B2 的 `addendum_sha256` 与 `state.messages` 里实际插入的那条 SystemMessage 内容逐字节一致（`match=True`、232 字符）。全量 216 passed。字段挂在 assistant 的 `raw_data.retail_lab_features`，不改 B0 输入。
+- MINOR：`configs/m2/groups.yaml` 顶部注释仍写「B4 起 self_check 真正修改输出（给未获回执的金额/动作加自检提示）」——`e9ad8c0` 后 self_check 不再改写输出、且只对 `claim_without_receipt` 反馈。建议同步，否则后面读配置的人会按旧语义理解 B4。
+
+## M2-3 calib2 抽检（供 M2-4 外推）
+
+- 独立复核 `m2-3-calib2`：5 条 reward 全 1.0；`recompute_costs` 复算 **$0.6117862** 与报告一致；65 次 agent 调用缓存命中 **89.0%**。与 Evaluator `d2824d3` 的数字一致，可作为 M2-4 的外推基准（B4 是四组里 addendum 最重的一组）。
