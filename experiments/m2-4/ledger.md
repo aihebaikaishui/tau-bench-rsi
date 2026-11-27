@@ -18,3 +18,4 @@
 | B2 补充 run（task112×3） | 20261127T103558Z-m2-4-b2-task112-7c1b4df1 | 3/3 scored，reward 全 1.0，0 infra/error，0 judge 调用 | $0.7665058 | cap ¥7.25（$1.0）内；trace sha `f144e76b…a4c1` |
 | B2 合并（最终） | 20261127T042907Z-m2-4-b2-38ea008b | **150/150 scored**，0 infra/error/judge_error，validate OK | **$18.7468226**（记录口径，$0.12498/cell） | 合并 sha `26d1349e…a951`；mean reward 0.8467（n=150）；见 `experiments/m2-4-b2-merged/MERGE.md` |
 | B2 实花合计 | — | — | **$19.3030875** | = $18.5365817 + $0.7665058；丢弃的 task112 t0/t1 $0.5563 只计实花 |
+| B3 全量 | 20261127T104318Z-m2-4-b3-821538fc | **150/150 scored**，0 infra/error/judge_error，未触顶，validate OK | **$19.3955906**（记录口径 = 实花，$0.129304/cell） | cap ¥148.6（$20.5）；mean reward 0.8133（n=150）；sha `ecb8635d…75bd`；48 judge calls / 0 retry |

@@ -1102,3 +1102,14 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **B2 最终值**：**150/150 scored**（task×trial 唯一 150 格）、0 infra/error/judge_error、全部 `user_stop`、48 次 judge 调用 0 重试；4532 records；成本（记录口径）**$18.7468226**（agent $17.0211492 / user $1.4791282 / judge $0.2465452），单价 **$0.12498/cell**；`recompute_costs --exp-id m2-4-b2-merged` → `old_usd=new_usd=18.7468226`、`ratio 1.0`；合并 trace sha **`26d1349eaf01affb5b303ae7d6d7596ad10fded2a61a2a2aaa1f87a87058a951`**，`validate_trace` OK。**mean reward 0.8467**（n=150，等权），全 0 task 15 个：6、13、18、19、36、39、59、64、71、74、79、83、97、102、105。
 - **B2 实花合计 $19.3030875**（主 run $18.5365817 + 补充 run $0.7665058；被丢弃的 task112 t0/t1 $0.5563 计入实花但不进合并 trace 的 `run_end`），比单组 cap $18.4 高 $0.9031，其中 $0.1366 为已预批例外 3、$0.7665 为例外 4 批准范围内的补跑；两次网关中止 0 成本不计。
 - **记录口径 vs 实花差**：$19.3030875 − $18.7468226 = **$0.5563**，正是主 run 被作废的 task112 t0/t1。
+
+### 20.4 B3 全量（2026-11-27，150/150，$19.3956 记录口径）
+
+- **授权**：用户 2026-11-27 二次选 A 后 B3 单组 cap **$20.5**（¥148.6）；Reviewer 复核 44 放行（0 BLOCKER / 0 MAJOR / 2 MINOR）。
+- **命令**：`--exp-id m2-4-b3 --enhanced-group B3`（dynamic_context + skills + rag + tool_routing + state_tracking + policy_guard[enforce]），50 条 Test task-id、`--num-trials 3`、`--max-steps 200`、`--seed 20261124`、`--max-errors 10`、cap `¥148.6`；HEAD `bc177d6`（= `bb82516` 前一提交，tracked tree 干净）；日志 `experiments/m2-4-logs/b3.log`。起跑前做了一次 `/v1/messages` 认证探测（200），口令 `source` 自 `kare_harness/.env`，未落盘。
+- **结果**：run_id `20261127T104318Z-m2-4-b3-821538fc`；**150/150 scored**（task×trial 唯一 150 格）、0 error / 0 infra / 0 judge_error、48 次 judge 调用 0 重试、150 条全部 `user_stop`；4550 records；**未触顶**（$19.3956 < cap $20.5）。
+- **成本**：**$19.3955906**（agent $17.6784990 / user $1.4984052 / judge $0.2186864），单价 **$0.129304/cell**（比 B2 $0.12498 高 3.5%）。
+- **trace**：sha **`ecb8635d2d9fe8b23d99deb5d90620796f678a2419f20f2d2de9cb3bceae75bd`**，`validate_trace` OK（无 `VALIDATION_FAILED.txt`）。
+- **指标**：mean reward **0.8133**（n=150，等权；B1 0.8067 / B2 0.8467），全 0 task 18 个：6、8、11、18、19、32、38、39、52、59、64、68、74、79、80、104、105、107。**本组尚未与 A-002 或其它组做显著性比较**，CI 与配对 Bootstrap 留到 M2-6。
+- **耗时**：18:43:18 → 21:28:53（约 2h45m）。
+- **预算累计**：M2-4 已花 B1 $19.0957 + B2 $19.3031 + B3 $19.3956 = **$57.7944 / $81**，剩 **$23.2056** 给 B4（cap $20.5 装得下，余 $2.7 为补格储备）。
