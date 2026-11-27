@@ -2671,3 +2671,29 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 我的建议：**方案 3+**（四组 Reg16 + A 复用其 Reg16 trace 补判）。理由：九维的价值是「失败模式分布」和模块链归因，B1→B2→B3→B4 必须同任务配对才有意义；n=16 只能做描述性诊断，不能做推断（0.1 的差≈1.6 格），报告要明写。若用户坚持不动 cap，就取 B1+B4 Reg16 那一档，并接受链条缺两环。
 
 无论选哪档，M2-5 的验收（原写 184/184）都要改口径，属计划变更，需用户批准；M2-5 在批准前**不得产生付费调用**。
+
+## 复核 48 — M2-5 九维证据与 B4 judge 重试（2026-11-28，提交 `00efc36` + `experiments/m2-5/*`）
+
+### A. B4 的 6.25% judge 重试：**保留，不重跑**
+
+- 事实（`experiments/m2-5-b4-rollout/trace.jsonl`，task 54）：`call-8` attempt=1 `json_valid=false`、`retry_reason="invalid_json"`；`call-9` attempt=2 `json_valid=true`；`assertion_eval` 只引用 `call-9`；两次调用都计费（$0.0054088 + $0.005396），已进 run_end；task 54 的 reward 是 **0.0**（DB 0.0 / NL_ASSERTION 1.0）。
+- 判定：这是**格式重试**（返回不是合法 JSON），不是判定重采样——失败那份无法解析、没有参与评分；该格最终分由 DB 决定，重试不可能把 0 翻成 1。四组 0 缺格、0 infra、0 judge_error。
+- 6.25% 是监控阈值，不是有效性判据；重跑要 $5.8，换不到任何结论变化 → **保留**。报告里请按「每格最多 2 次、`retry_reason=invalid_json`」口径写重试率，不要写成「judge 不稳定」。
+
+### B. 复核通过的部分
+
+- 四组 rollout `validate_trace` OK；各 46/46 scored、0 infra/error/judge_error、全 `user_stop`；task 集合 **与 `devreg46` 完全相同**（Dev30+Reg16），`∩Test=0`、`∩Holdout=0`；四组 tasks sha 同为 `6581f616…`，seed 20261124、num_trials 1、max_errors 10、max_steps 200、pricing `144e3c…`/2026-11-26.4；module 列表 B1–B4 逐级正确。
+- 九维 184 = 4×46：每 arm 46 个 task、9 个维度齐全、`native_reward` 与 rollout trace 逐格一致；`prompt_sha256` 每 arm 46 唯一；judge 为 `anthropic/global.moonshotai.kimi-k3.1`、3072、effort none。
+- A 的三份 M1-8 trace 5+25+16=46，互不重叠且全部落在 devreg46 内。
+
+### C. 问题
+
+- **MAJOR 48-1（成本不可复算）**：B1 九维 `summary.cost_usd = $1.573441`，但 46 条记录 `cost_usd` 求和只有 **$1.264711**，差 **$0.30873（24.4%）**；`docs/EXPERIMENTS.md` §21.3 与 `summary.json` 用的都是 summary 值，**总 $27.0563 因此不能由 records 复算**。B2/B3/B4 的 summary 与记录和一致，只 B1 不一致。要求：逐项列出这 $0.3087 对应哪几次调用（时间/tokens/任务），或明确标注「估算、不在 records」，并重算九维合计与 M2-5 总计。
+- **MAJOR 48-2（重试计数三处不一致）**：按 `attempts` 实际是 **B1 6、B2 4、B3 6、B4 3（共 19 次重试 / 203 次调用）**；`summary.retries` 是 1/4/6/3；`docs/EXPERIMENTS.md` §21.3 表里是 **1/0/0/0**（全错）。B1 的 `retries=1` 与它自己 6 个双次尝试记录（task 3/69/82/94/108/109）直接矛盾。要求：统一从 `attempts` 复算，三处同值。
+- **MINOR 48-3**：`attempts` 不是完整调用日志——B1 task 43 记录里只有 1 次成功调用，§21.3 文字承认「两次 JSON 失败后重跑才成」，那两次调用与花费不在 records 里。应在 `attempts` 里保留全部尝试，或单列 `prompt_sha256` 相同的历史调用。
+- **MINOR 48-4**：`experiments/m1-8/nine_dim.py:182` 的 `uncached = max(0, inp - cached - write)` 把 Anthropic 的 `input_tokens`（本就不含 cached）当总 prompt，导致每次少算 7 个 uncached tokens（~$0.0013/arm，量级可忽略，但公式语义错）。
+- **MINOR 48-5**：四份 frozen 都是 `project_dirty=true, project_status_n=1`，但没记 dirty 路径；大概率是当时未跟踪的 `data/splits/retail50/devreg46.json`（`00efc36` 才入库）。tasks sha 已冻结、可复现，但 frozen 应把 status 列表或路径记下来。
+
+### D. A 的 v1 重判（写本复核时进行中，19/46）
+
+- 19 条 $0.7046（单价 $0.03708），外推 46 条 **≈$1.71 > cap $1.7**；脚本的 cap guard 是 `spent + 0.16 > cap` 就停，按此会在**约 42 条**时停 → A 会缺 4 条，配对比较就废了。建议 cap 提到 **$2.0**（M2-5 累计约 $28.77 ≤ $29.8），并记录实际花费（超 Chief 批的 $1.4，要写进例外）。
