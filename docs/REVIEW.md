@@ -2496,3 +2496,16 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 ## M2-3 calib2 抽检（供 M2-4 外推）
 
 - 独立复核 `m2-3-calib2`：5 条 reward 全 1.0；`recompute_costs` 复算 **$0.6117862** 与报告一致；65 次 agent 调用缓存命中 **89.0%**。与 Evaluator `d2824d3` 的数字一致，可作为 M2-4 的外推基准（B4 是四组里 addendum 最重的一组）。
+
+## M2-4 B1 中断定性复核 41（2026-11-27）
+
+- 结论：**1 BLOCKER / 1 MAJOR / 2 MINOR**。**不是 judge 故障，不能重判**；这 7 个 cell 必须用 `--max-errors 10` 重跑，其余 52 个可保留但要在证据里说明口径。
+- BLOCKER（配置漂移，B1 的 7/59 被单次工具错误拦断）：
+  - B1 frozen 的 argv 是 `['--max-errors', '1']`；A-002 的 argv **没有** `--max-errors`，走默认 **10**。`scripts/run_trace.py:1496` 默认 10；`upstream/tau2-bench/src/tau2/data_model/run_config.py:391` 与 `tau2/run.py:84` 默认 10。
+  - 这个参数不是「infra 错误就停」，而是 τ² 的工具错误预算：`upstream/tau2-bench/src/tau2/orchestrator/orchestrator.py:768` `if self.num_errors >= self.max_errors: ... TOO_MANY_ERRORS`。设成 1 后，第一次工具报错（哪怕只是 `Error: User not found`）就结束整条 episode。
+  - 7 个 cell 全部 `termination_reason=too_many_errors`、`evaluated=false`、`judge_call` 记录 **0 条**，每个恰好 1 条工具 Error：task36 `Error: User not found`；task19 `Error: Non-delivered order cannot be exchanged`；task 38/39/47/68 同型。judge 从未被调用，所以 `judge_missing_assertion` 是误报的 kind，不是 judge 丢断言。
+- MAJOR（可复现性）：`max_errors` 没有作为结构化字段写进 frozen，只存在于 B1 的 argv 里；A-002 连 argv 都没有。事后无法从 frozen 判断两组是否同参，这次漂移正是因此漏过预检。建议 frozen 增补 `max_errors`（以及同样只存在于默认值的 run 参数）。
+- MINOR①：`scripts/run_trace.py:861-874` 的 `assertion_records()` 对**任何** `evaluated=false` 的 run 都发 `judge_missing_assertion`。应改为 `assertion_not_evaluated`，或仅在 `judge_calls>0` 时发；否则审计时会被指向错误的根因（本次全组都被误导为 judge 问题）。
+- MINOR②：B1 partial 的真实成本是 `recompute_costs` 复算的 **$4.8178846**（agent $4.2377244 / judge $0.054584 / user $0.5255762），加上 aborted 首跑 $0.0706325，合计 **$4.8885171**；看板上的「约 $7.2（59 条估算）」偏高，按实报。
+- 保留 52 个的依据（实测，非推断）：52 个 `user_stop` cell 的工具 Error 计数**全部为 0**，max_errors 守卫从未触发，值为 1 还是 10 对轨迹没有影响；它们的 `evaluated=true`、口径与 A-002 一致。
+- 不能重判的依据：这 7 条在终止时 DB 状态不完整，且 judge 的前提是 `agent_stop`/`user_stop`；重判既没有输入也没有定义，只能重跑。重跑成本按 B1 实测均值 $0.0817/条估计约 **$0.6–1.0**（7 条）。
