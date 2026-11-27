@@ -13,3 +13,8 @@
 | B1 实花合计 | — | — | **$19.0956630** | = $4.8885 + $13.7329190 + $0.4742269；其中被丢弃的 task112 trial0/1 $0.3889763 不进合并 trace 汇总 |
 | B2 首次启动（cap ¥134.85） | 20261127T042823Z-m2-4-b2-959b5b00 | ABORTED（sig15，改 cap 前主动停，0 格） | $0 | 归档 `experiments/m2-4-b2-aborted-cap186/`；改用 $18.4 重启（Chief m00709） |
 | B2 | 20261127T042907Z-m2-4-b2-38ea008b | 149/150（cap 触顶，缺 task112 trial2；0 infra/error；全部 scored） | $18.5365817 | cap ¥133.4，实际 ¥134.39；单价 **$0.12440/cell**；mean reward 0.8389（n=149）；frozen `code.project_commit=d9482edb`；trace sha `0cd3f493…622b`（E-V11 缺 1 格） |
+| B2 补格前中止（无 key） | — | ABORTED（`KARE_GATEWAY_KEY` 未注入，启动即退，0 格） | $0 | 空目录已删 |
+| B2 补格中止（网关 401→400 级联） | 20261127T103223Z-m2-4-b2-task112-f81935cd | ABORTED（0 scored，2 records） | $0 | 旧口令 `DSH_SECRET_KARE_GATEWAY_KEY` 被网关拒（401），见 §20.3；归档 `experiments/m2-4-b2-task112-aborted-gw400*` |
+| B2 补充 run（task112×3） | 20261127T103558Z-m2-4-b2-task112-7c1b4df1 | 3/3 scored，reward 全 1.0，0 infra/error，0 judge 调用 | $0.7665058 | cap ¥7.25（$1.0）内；trace sha `f144e76b…a4c1` |
+| B2 合并（最终） | 20261127T042907Z-m2-4-b2-38ea008b | **150/150 scored**，0 infra/error/judge_error，validate OK | **$18.7468226**（记录口径，$0.12498/cell） | 合并 sha `26d1349e…a951`；mean reward 0.8467（n=150）；见 `experiments/m2-4-b2-merged/MERGE.md` |
+| B2 实花合计 | — | — | **$19.3030875** | = $18.5365817 + $0.7665058；丢弃的 task112 t0/t1 $0.5563 只计实花 |
