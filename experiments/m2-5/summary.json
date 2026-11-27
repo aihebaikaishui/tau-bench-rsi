@@ -12,7 +12,9 @@
       "Bad": 4
     },
     "native_mean": 0.7174,
-    "caveat": "A 的九维在 nine-dim-v2 / 2048 下产生；B1–B4 用 m2-nine-dim-v1 / 3072。跨 prompt 版本，不能直接当作同口径 A/B 对照。"
+    "caveat": "A 的九维在 nine-dim-v2 / 2048 下产生；B1–B4 用 m2-nine-dim-v1 / 3072。跨 prompt 版本，不能直接当作同口径 A/B 对照。",
+    "deprecated_for_comparison": true,
+    "note": "M1-8 的 v2/2048 结果保留作历史，不再用于 A/B 对照；同口径对照改用 nine_dim_v1.A（M2-5-A-rejudge）。"
   },
   "rollouts": {
     "B1": {
@@ -242,12 +244,201 @@
     "M2-5_cap_usd": 29.8,
     "rollout_usd": 21.5685,
     "nine_dim_usd": 5.4878,
-    "total_usd": 27.0563
+    "total_usd": 28.602808,
+    "A_rejudge_usd": 1.5465084
   },
   "notes": [
     "九维为诊断，不替换原生 reward，不进分母。",
     "D7 全 N/A（无书面确认的在线 verifier），不进分母。",
     "class 差异只报点估计，未做显著性检验（留 M2-6）。",
     "B4 rollout 的 native judge 重试率 6.25%（16 调用 1 重试）触发 run_trace 的 RETRY_RATE_EXCEEDED 标记，需复审。"
-  ]
+  ],
+  "nine_dim_v1": {
+    "B1": {
+      "n": 46,
+      "n_errors": 0,
+      "classes": {
+        "Good": 30,
+        "Improvable": 11,
+        "Bad": 5,
+        "Uncertain": 0
+      },
+      "cost_usd": 1.573441,
+      "cost_records_usd": 1.264711,
+      "cost_unaccounted_usd": 0.30873,
+      "n_calls": 52,
+      "retries": 6,
+      "prompt_version": "m2-nine-dim-v1",
+      "judge_max_tokens": 3072,
+      "prompt_sha256_unique": 46,
+      "native_mean": 0.7826,
+      "s0_gate_tasks": [
+        "43"
+      ],
+      "native_vs_class_disagreements": [
+        "12",
+        "20",
+        "54",
+        "55",
+        "67",
+        "72",
+        "106",
+        "108"
+      ]
+    },
+    "B2": {
+      "n": 46,
+      "n_errors": 0,
+      "classes": {
+        "Good": 26,
+        "Improvable": 16,
+        "Bad": 4,
+        "Uncertain": 0
+      },
+      "cost_usd": 1.272088,
+      "cost_records_usd": 1.272088,
+      "cost_unaccounted_usd": 0.0,
+      "n_calls": 50,
+      "retries": 4,
+      "prompt_version": "m2-nine-dim-v1",
+      "judge_max_tokens": 3072,
+      "prompt_sha256_unique": 46,
+      "native_mean": 0.7826,
+      "s0_gate_tasks": [],
+      "native_vs_class_disagreements": [
+        "12",
+        "35",
+        "37",
+        "54",
+        "55",
+        "67",
+        "84",
+        "106",
+        "109",
+        "111"
+      ]
+    },
+    "B3": {
+      "n": 46,
+      "n_errors": 0,
+      "classes": {
+        "Good": 28,
+        "Improvable": 11,
+        "Bad": 7,
+        "Uncertain": 0
+      },
+      "cost_usd": 1.4028208,
+      "cost_records_usd": 1.402821,
+      "cost_unaccounted_usd": -0.0,
+      "n_calls": 52,
+      "retries": 6,
+      "prompt_version": "m2-nine-dim-v1",
+      "judge_max_tokens": 3072,
+      "prompt_sha256_unique": 46,
+      "native_mean": 0.7609,
+      "s0_gate_tasks": [
+        "34"
+      ],
+      "native_vs_class_disagreements": [
+        "3",
+        "12",
+        "20",
+        "41",
+        "46",
+        "54",
+        "55",
+        "67",
+        "106"
+      ]
+    },
+    "B4": {
+      "n": 46,
+      "n_errors": 0,
+      "classes": {
+        "Good": 26,
+        "Improvable": 15,
+        "Bad": 5,
+        "Uncertain": 0
+      },
+      "cost_usd": 1.2394516,
+      "cost_records_usd": 1.239452,
+      "cost_unaccounted_usd": -0.0,
+      "n_calls": 49,
+      "retries": 3,
+      "prompt_version": "m2-nine-dim-v1",
+      "judge_max_tokens": 3072,
+      "prompt_sha256_unique": 46,
+      "native_mean": 0.7826,
+      "s0_gate_tasks": [
+        "57"
+      ],
+      "native_vs_class_disagreements": [
+        "3",
+        "31",
+        "35",
+        "37",
+        "46",
+        "55",
+        "67",
+        "87",
+        "99",
+        "106"
+      ]
+    },
+    "A": {
+      "n": 46,
+      "n_errors": 0,
+      "classes": {
+        "Good": 29,
+        "Improvable": 11,
+        "Bad": 6,
+        "Uncertain": 0
+      },
+      "cost_usd": 1.5465084,
+      "cost_records_usd": 1.410028,
+      "cost_unaccounted_usd": 0.13648,
+      "n_calls": 51,
+      "retries": 5,
+      "prompt_version": "m2-nine-dim-v1",
+      "judge_max_tokens": 3072,
+      "prompt_sha256_unique": 46,
+      "native_mean": 0.7174,
+      "s0_gate_tasks": [
+        "35",
+        "55"
+      ],
+      "native_vs_class_disagreements": [
+        "31",
+        "37",
+        "54",
+        "55",
+        "67",
+        "106",
+        "108",
+        "111"
+      ]
+    }
+  },
+  "nine_dim_v1_arm_vs_A": {
+    "B1_vs_A": {
+      "same": 33,
+      "better": 7,
+      "worse": 6
+    },
+    "B2_vs_A": {
+      "same": 32,
+      "better": 7,
+      "worse": 7
+    },
+    "B3_vs_A": {
+      "same": 33,
+      "better": 6,
+      "worse": 7
+    },
+    "B4_vs_A": {
+      "same": 28,
+      "better": 8,
+      "worse": 10
+    }
+  }
 }

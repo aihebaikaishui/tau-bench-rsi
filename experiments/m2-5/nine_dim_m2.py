@@ -21,8 +21,10 @@ spec.loader.exec_module(m1)
 
 JUDGE_MAX_TOKENS = 3072
 PROMPT_VERSION = "m2-nine-dim-v1"
-ARMS = {"B1": "experiments/m2-5-b1-rollout", "B2": "experiments/m2-5-b2-rollout",
-        "B3": "experiments/m2-5-b3-rollout", "B4": "experiments/m2-5-b4-rollout"}
+ARMS = {"B1": ["experiments/m2-5-b1-rollout"], "B2": ["experiments/m2-5-b2-rollout"],
+        "B3": ["experiments/m2-5-b3-rollout"], "B4": ["experiments/m2-5-b4-rollout"],
+        # A 复用 M1-8 的 46 条 Dev/Reg trace（cal-pilot 5 + rollout-dev2 25 + rollout-reg 16）
+        "A": ["experiments/m1-8-cal-pilot", "experiments/m1-8-rollout-dev2", "experiments/m1-8-rollout-reg"]}
 
 
 def devreg_ids():
@@ -44,14 +46,15 @@ def rewrite_precheck_d7(pre):
     return pre
 
 
-def build_plan(arm, trace_path):
+def build_plan(arm, trace_paths):
     tasks = m1.tasks_by_id()
     allowed = set(devreg_ids())
     by_task = {}
-    for r in m1.load_jsonl(trace_path):
-        if r.get("task_id") is None:
-            continue
-        by_task.setdefault(str(r["task_id"]), []).append(r)
+    for trace_path in trace_paths:
+        for r in m1.load_jsonl(trace_path):
+            if r.get("task_id") is None:
+                continue
+            by_task.setdefault(str(r["task_id"]), []).append(r)
     plan = []
     for tid in sorted(by_task, key=int):
         if tid not in allowed:
@@ -75,7 +78,7 @@ def build_plan(arm, trace_path):
 def execute(a):
     import os
     assert os.environ.get("KARE_GATEWAY_KEY"), "KARE_GATEWAY_KEY missing"
-    plan = build_plan(a.arm, ROOT / ARMS[a.arm] / "trace.jsonl")
+    plan = build_plan(a.arm, [ROOT / d / "trace.jsonl" for d in ARMS[a.arm]])
     out_path = Path(a.out)
     results, spent = [], 0.0
     if a.resume and out_path.exists():
@@ -172,7 +175,7 @@ def main():
     a = ap.parse_args()
     patch_globals()
     if a.dry_run:
-        plan = build_plan(a.arm, ROOT / ARMS[a.arm] / "trace.jsonl")
+        plan = build_plan(a.arm, [ROOT / d / "trace.jsonl" for d in ARMS[a.arm]])
         tin = sum(p["est_input_tokens"] for p in plan)
         est = tin / 1e6 * 4.0 + 46 * 900 / 1e6 * 20.0
         print(json.dumps({"arm": a.arm, "n": len(plan), "est_input_tokens": tin,
