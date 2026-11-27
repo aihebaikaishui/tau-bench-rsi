@@ -54,3 +54,10 @@
 - 影响：保留预注册 50×3 全设计则总盘需从 $80 提到约 $94；否则只能减 trial/任务数，破坏预注册配对。
 - 缓解：用户 2026-11-27 选 A——**M2-4 ≤$75、总盘 ≤$94**；**停跑阈值单组 $18.6 / 总盘 $74.5**（Reviewer 建议、Chief 采纳，2% 余量）；M2-5 ≤$7.5、M2-6 ≤$7.0、judge 探针 $1.4，分项不挪用。
 - 状态：OPEN（监控），owner Chief（预算）/ PM（台账）；超限立即停。
+
+## R22 B1 出现 judge 空断言（`judge_missing_assertion`）
+
+- 发现：2026-11-27 B1 partial trace（59/150，`experiments/m2-4-logs/b1.log`）：7 次 `judge_missing_assertion`，task 19/36/38/39/47/68（19 两次），judge 回显 0 条断言、reward 直接记 0；A-002 同类为 0。
+- 影响：约占 12%，系统性压低 B1，不能带病续跑；B1 未记合格，B2 暂停启动。
+- 缓解：Dev 零成本查根因（现 retry 只接 `json_parse_error`，空断言不重试）；Reviewer 定口径——单条重判还是整组重跑；结论落 docs/ 后再动 run。
+- 状态：OPEN，owner Dev（根因）/ Reviewer（口径）；B2 等结论。

@@ -695,3 +695,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 预检（Dev `4865034`）：三个 config 与 pricing 哈希同 calib2 frozen、B0 等价 1 passed、`validate_feature_config` 四组通过、`experiments/m2-4*` 尚不存在。
 - 停跑阈值：Reviewer 建议单组 **$18.6**、总盘 **$74.5**（600×mean $73.41 距 $75 仅 2%），Chief 采纳为硬停；四组串行约 8–9 小时。
 - 台账：TASKS §4.3 新增「M2-4 逐组台账」表（B1–B4），每组出齐补 run_id/scored/infra/成本/trace sha/frozen；M2 已花 $3.0852。
+
+## 2026-11-27 M2-4 B1 停跑：judge 空断言（PM）
+
+- B1 按阈值重跑前，aborted 首跑（cap ¥141≈$19.45 启动后 kill）花 **$0.0706325**，产物 `experiments/m2-4-b1-aborted-sig15/`（26 records、1 scored，`ABORTED.txt`），已计入 `experiments/m2-4/ledger.md`（`953246e`）。
+- 正式 B1 cap `--budget-cap-cny 134.85`（$18.6），参数对齐 A-002（retail_50/50 Test/3 trials/seed 20261124/max-steps 200/max-errors 1）；跑到 59/150 时发现 **7 次 `judge_missing_assertion`**（task 19/36/38/39/47/68，19 两次），judge 回显 0 断言、reward 记 0；A-002 同类为 0。
+- 处置：B1 停跑、**不记合格**，B2 不启动；Dev 查根因（retry 只接 `json_parse_error`），Reviewer 定「重判 or 整组重跑」；成本约 $10.4 待对账。
+- 文档：TASKS §4.3 B1 行改「暂停待定性」、Dashboard §2/§3/§6/§7、RISKS 新增 **R22**。只改文档，未发起付费调用。
