@@ -12,4 +12,4 @@
 | B1 合并（最终） | 20261127T014634Z-m2-4-b1-aba4fbea | **150/150 scored**，0 infra/error/judge_error，validate OK | **$13.8181696**（记录口径，单价 $0.09212/cell） | 合并 trace sha `9deae77d…af1c`；见 `experiments/m2-4-b1-merged/MERGE.md`；复核 43 MAJOR 修正后 |
 | B1 实花合计 | — | — | **$19.0956630** | = $4.8885 + $13.7329190 + $0.4742269；其中被丢弃的 task112 trial0/1 $0.3889763 不进合并 trace 汇总 |
 | B2 首次启动（cap ¥134.85） | 20261127T042823Z-m2-4-b2-959b5b00 | ABORTED（sig15，改 cap 前主动停，0 格） | $0 | 归档 `experiments/m2-4-b2-aborted-cap186/`；改用 $18.4 重启（Chief m00709） |
-| B2 | 运行中（cap ¥133.4=$18.4） | — | 待填 | HEAD d4a6511，`--max-errors 10`，logs `experiments/m2-4-logs/b2.log` |
+| B2 | 20261127T042907Z-m2-4-b2-38ea008b | 149/150（cap 触顶，缺 task112 trial2；0 infra/error；全部 scored） | $18.5365817 | cap ¥133.4，实际 ¥134.39；单价 **$0.12440/cell**；mean reward 0.8389（n=149）；frozen `code.project_commit=d9482edb`；trace sha `0cd3f493…622b`（E-V11 缺 1 格） |
