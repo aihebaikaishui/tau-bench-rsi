@@ -2378,3 +2378,31 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 ### 备注（不计数）
 
 - `to_frozen()` 对 B0（skills 未启用）也会写 `skills_text`，frozen 多约 2 KB，无功能影响；若在意体积可在 M2-4 前顺手改成仅启用时写。
+
+---
+
+## M2-3 修复复核 36（`7a436eb`，2026-11-27）
+
+- 结论：**不通过 1 BLOCKER / 0 MAJOR / 3 MINOR**。三处根因里两处修对了（缓存前缀、认证工具），但 `self_check` 的**判定本身仍是错的**——它把「工具回执里明明有的金额」判成 unsupported，修完只是把死循环换成了「每次报价多烧 2 轮反馈」。**先不要放 $0.35 探针**，探针会得到一组被误判污染的数据。
+
+### BLOCKER-1：`_numbers()` 只认 `$` 前缀，支撑集与待检集口径不一致
+
+- `src/retail_lab/agents/features.py:685-687`：`_numbers(text)` 的正则是 `r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)"`，只提取**带 `$`** 的数字。
+- 支撑集用同一个函数处理 ToolMessage/UserMessage（`:700-703`），而工具回执是 JSON，金额**不带 `$`**（我取 task 3 的最后一条工具回执实测：`"$" in content == False`，`_numbers(tool_content) == []`）。
+- 于是 agent 说「Your refund is **$342.81**」→ 待检集 `['342.81']`、支撑集 `[]` → `unsupported_number: 342.81`。我直接拿 trace 里那条真实回执复现：`verdict: warn, issues=[{'kind':'unsupported_number','value':'342.81'}]`，而 342.81 **逐字就在那条回执里**。
+- 这不是「模型自己算的合计」——我上一轮在群里说的这个归因不对，真实原因是两侧正则口径不同，任何报价都会被判 unsupported。
+- 影响：B4 每次报金额都会 warn，按新逻辑各烧 2 轮反馈（临时 SystemMessage + 多一次 generate），标定成本被系统性抬高；同时模型被告知「未经工具回执支撑」，而事实相反。M2-4 若带着它跑，B3/B4 的差异会被这个噪声主导。
+- 修法：支撑侧用「裸数字」正则（`\d[\d,]*(?:\.\d{1,2})?`）或两侧统一归一化；补两条回归测试——①回执里已有的金额（JSON 裸数字）不得告警；②模型改写成 `$1,234.56` 的同一金额也不得告警。
+
+### 已核实通过
+
+- 缓存前缀：`src/retail_lab/agents/__init__.py:79-87` 把 addendum 放到 messages 末尾的临时 `SystemMessage`，不写回 `state.messages`；我另写探针连跑三轮，`messages[:-1]` 逐轮只追加、不改写，`system_messages[0]` 内容与首轮逐字相同。
+- 认证：`AUTH_TOOLS` 含 `find_user_id_by_name_zip`/`find_user_id_by_email`/`get_user_details`（`:53-59`），task0 这类 name+zip 认证不会再被 guard 当成未认证。
+- `self_check` 不再改写 `assistant.content`（`:700-720`），写调用保留；`features` 事件补了 `skills.matched/triggers`、issue `trigger`、`feedback_sent/released`。
+- 全量 `pytest -o addopts="" -q` → **209 passed**。
+
+### MINOR
+
+1. 反馈文案是中文（`<self_check_feedback>上一版回答有未经工具回执支撑的内容…`），而 run 的 `language="en"`；B1+ 的 skills/dynamic_context 提示词本来也是中文，建议 M2-4 前统一英文，至少在标定里检查模型是否出现中文输出漂移。
+2. `_self_check_attempts` 是**跨轮累计**（只有「无 issue 的回复」才清零），但 DESIGN 写的是「连续命中达到上限后停止反馈」；一旦连续命中超过 2 次又被清零，语义就不一样。建议按轮重置或明确写「每次清零前最多反馈 2 次」，并把 `attempts` 记进 features。
+3. `configs/m2/calibration.yaml:66` 的 `per_task_stop_usd: 0.12` 与实测单任务 $0.1600–$0.4703 矛盾，而且代码里没有任何地方执行它（只有测试断言 `stop_rule <= retry_cap`）；建议删掉或改成与重跑上限一致的口径，避免 Evaluator 误按 0.12 在第 1 条就停。
