@@ -687,3 +687,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 台账：M2-3 分项累计 **$2.3508/$3.0**；M2 累计 **$3.0852**。
 - M2-4 进入 **DEVELOPING**（Evaluator）：B1→B2→B3→B4，每组 50×3、独立 run_id/frozen；单组 >$19.5 即停报；A 复用 A-002 不重跑。
 - 文档：TASKS 头/§4.3/M2-3/M2-4 行、Dashboard §1/§2/§3/§6/§7、RISKS R20 关闭 + 新增 **R21**（M2 总盘上调监控）。本次只改文档，未发起付费调用；`REPORT_STATE` 归 Chief。
+
+## 2026-11-27 M2-4 预检与首跑（PM）
+
+- LOO 预注册冻结：`experiments/m2-4/loo_selection.json`（`48e9fc1`，早于首个 B 组 run）= `dynamic_context` + `skills`；按 Dev-Bad 覆盖数降序、并列按编号。
+- 参数对齐 A-002：`--subset retail_50`、50 Test id 同序、`--num-trials 3`、`--seed 20261124`、`--max-steps 200`、K3/none/4096、GLM-5 user 1024、judge 1024、`--max-errors 1`；正式 run 必须 seed=20261124（calib2 漏传为 seed=0，仅标定单价受影响）。
+- 预检（Dev `4865034`）：三个 config 与 pricing 哈希同 calib2 frozen、B0 等价 1 passed、`validate_feature_config` 四组通过、`experiments/m2-4*` 尚不存在。
+- 停跑阈值：Reviewer 建议单组 **$18.6**、总盘 **$74.5**（600×mean $73.41 距 $75 仅 2%），Chief 采纳为硬停；四组串行约 8–9 小时。
+- 台账：TASKS §4.3 新增「M2-4 逐组台账」表（B1–B4），每组出齐补 run_id/scored/infra/成本/trace sha/frozen；M2 已花 $3.0852。
