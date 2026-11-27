@@ -2541,3 +2541,15 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
 - MINOR 43-2（校验器缺口）：`validate_trace` 的 E-V13 只校验 `run_end` 内部「token×价目 == cost」，不做「`run_end` == 记录求和」的交叉核对，所以这次重复计入仍判 OK。建议加一条 run_end 与记录聚合的一致性检查，这类合并错误本来应该在产物入档前被拦下。
 - MINOR 43-3（我自己的判断修正，记录在案）：我按主 run 的 task112 两格（$0.2110 / $0.1780）推断「cap ¥2.5 必停在 149/150」；补充 run 实测逐格 **$0.1717 / $0.1524 / $0.1502**，trial1 后累计 $0.3241 < $0.3448，所以 3/3 跑完、未浪费。结论修正为：$0.35 的 cap 在本轮**侥幸够**，但按最坏格算仍是风险，定 cap 应以该 task 的最坏单价为基准。
 - 放行：合并产物按 MAJOR 43-1 修完并改完 6 处数字后，我抽查 `run_end` 与记录一致、sha 同步即可关闭；B2 不等这个修复，可立即起跑（HEAD `d4a6511`，`--max-errors 10` 显式，cap $18.6，新 run_id）。
+
+## M2-4 B1 合并修正复核 43 补记（2026-11-27）
+
+- 结论：**MAJOR 43-1 关闭**（`4d37a8c`），0 BLOCKER / 0 MAJOR。合并产物按记录口径可以入档。
+- 独立验证：
+  - `run_end` 改为从记录重算后，`cost_total_usd` **$13.8181696**（agent 12.0770250 / user 1.5009776 / judge 0.240167），与 4539 条记录的按角色求和**逐项相等**；`tokens_by_role` 同样相等（agent 16,594,855 input / 223,829 output / 15,209,250 cached；user 1,352,824 / 46,298）。
+  - `recompute_costs --exp-id m2-4-b1-merged`：`old_usd=new_usd=13.8181696`、`ratio 1.0`、`records_changed=0`。
+  - `validate_trace` 我自己跑：`OK: 1 run, 4539 records, trace_sha256=9deae77d648928b3ba9849e0f2c57ab2a12d32e12e26f5b5a1b4a7596721af1c`；`frozen.finish` 已同步（`n_records=4539`、`n_scored=150`、同 sha）；`frozen_sha256` 仍 `b9aff5a4…`（配置未动）。
+  - 已改对：`docs/EXPERIMENTS.md:1090-1091`、`experiments/m2-4/ledger.md:12`、`experiments/m2-4-b1-merged/MERGE.md:8/17/28`。
+- 仍待改（均在他人名下文件，不阻塞 B1 数据）：`docs/DASHBOARD.md:29`、`docs/TASKS.md:185`、`docs/PROGRESS.md:725` 还写 $14.2071459 与 sha `339291c5…`；`MERGE.md:35` 的校验行还是旧 sha `339291c5…228c`。PM 与 Evaluator 改完后我抽查一次即全部关闭。
+- MINOR 43-4（B2 起跑的 HEAD 字面差）：B2 frozen 的 `code.project_commit=d9482edb`（我 12:29 的 `docs/REVIEW.md` 提交），而群里宣布的是 HEAD `d4a6511`。`git diff d4a6511 d9482edb -- scripts src configs tests` **为空**，代码相同；但 B2 报告必须写 frozen 里的实际 HEAD `d9482edb`，不能照抄 `d4a6511`。
+- B2 起跑参数抽查（frozen）：cap `¥133.4`（$18.4，Chief m00709）、`max_errors=10`、`num_trials=3`、`seed=20261124`、`max_steps=200`、`tasks.task_ids_sha256` 与 B1 相同、`enabled_modules=['dynamic_context','skills','rag','tool_routing']`（恰为 B2 定义）；首次 $18.6 启动已 kill，`m2-4-b2-aborted-cap186` 只有 `run_meta`+`run_end` 2 条记录、0 格、$0。argv 与 B1 的差异只有 exp-id / group / cap / approved_at / budget scope。
