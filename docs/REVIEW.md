@@ -2461,3 +2461,26 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 ### 预算（需 Chief 决定）
 
 - M2-3 已花 $1.6608 / cap $2.0，**余 $0.3392**；按探针单价 $0.09–0.12 估 5 条需 **$0.55–0.65**，缺口约 **$0.21–0.31**。建议把 M2-3 cap 提到 **$2.4**（从储备出）或改成 4 条任务；两者都是预算口径变更，由 Chief/用户定，我不自行改。
+
+---
+
+## 缓存修复复核 39（`47cbfcf` + `b444dc7`，2026-11-27）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 3 MINOR**。addendum 持久化的布局正确，**可以跑 task0 探针 #2**（≤$0.35）。
+
+### 先收回我上一轮的说法
+
+Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm_gateway.py` 的 `to_converse()` 只收 `user`/`assistant`，列表里的 `system` 直接 `continue` 丢弃；全文没有任何 `cachePoint`；K3 走 `prepare_openai_request()`，只剥 `temperature` 后原样透传。所以「网关只在 system 块末尾放断点」没有代码依据，我上一轮的判断不成立。4,448 是供应商行为，只能靠探针判。
+
+### 独立验证（不只看新增测试）
+
+- 我自己起了一个 `EnhancedLLMAgent`（B4 + fake `generate`），走 user → tool → user 三轮：请求消息数是 3 → 6 → 9，第 2、3 次请求都以第 1 次完整请求为前缀（`cap[1][:len(cap[0])] == cap[0]`、`cap[2][:len(cap[0])] == cap[0]` 均为 True），最后一条分别是 `user` / `tool`，addendum 插在本轮 incoming 之前。与 Dev 描述一致。
+- `b444dc7` 的回读防护生效：`_collect_state` 与 `dynamic_context` 的「最近消息」都跳过 `SystemMessage`，单测 `test_persisted_addendum_is_not_read_back_as_dialogue_fact` 也断言了 `W999999` 不会进 `state["orders"]`。
+- 全量 `pytest -o addopts="" -q` → **216 passed**。
+- B0 不受影响（模块全关时 `addendum` 为空，不追加任何消息）。
+
+### MINOR
+
+1. **旧快照会累积**：addendum 现在永久留在 `state.messages` 里，B4 单条真实 addendum 约 3,198 字符（≈800 tokens），19 轮就是 ~15k tokens 的「历史状态快照」，模型会同时看到早期「无订单/未认证」和当前的「已认证/有订单」。这是换取缓存的结构性代价。探针除 `cached` 外必须同时报 turn 数、reward 和 `self_check` 命中；M2-4 前建议压缩 addendum（只留当前订单/认证状态，不要整段状态），否则上下文与成本会随轮数线性膨胀。
+2. **中间插入 `role=system` 的消息在 K3 的 OpenAI 兼容端点上是否被接受未验证**：`to_converse` 那条是 GLM-5 的路由，K3 走透传，Bedrock 的 OpenAI 兼容端点通常允许 mid-list system，但没有实测。这是探针的第一观察点——若端点把它合并进 user 或直接报错，缓存与行为都要重看。
+3. **trace 里看不到 addendum 内容**：`features` 只记 `context_sources`/`state_tracking`，审计时没法直接确认「模型这一轮到底看到了什么」。addendum 是历史的确定性函数、可重放，但建议在 features 里加 `addendum_sha256` 与字符数，方便事后核对。
