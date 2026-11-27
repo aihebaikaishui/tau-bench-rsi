@@ -306,6 +306,9 @@ class FeatureContext:
     sources: list[str] = field(default_factory=list)
     results: dict = field(default_factory=dict)
     selected_tools: Optional[list[Tool]] = None
+    addendum_text: str = ""
+    addendum_sha256: Optional[str] = None
+    addendum_chars: int = 0
 
 
 def _empty_state() -> dict:
@@ -795,7 +798,13 @@ class FeatureRuntime:
         if self._self_check_feedback:
             ctx.addenda.append(self._self_check_feedback)
             self._self_check_feedback = None
-        return "\n\n".join(ctx.addenda), ctx
+        addendum = "\n\n".join(ctx.addenda)
+        ctx.addendum_text = addendum
+        ctx.addendum_sha256 = (
+            hashlib.sha256(addendum.encode("utf-8")).hexdigest() if addendum else None
+        )
+        ctx.addendum_chars = len(addendum)
+        return addendum, ctx
 
     def select_tools(self, tools: list[Tool], ctx: FeatureContext) -> list[Tool]:
         routing = self._modules.get("tool_routing")
@@ -807,6 +816,8 @@ class FeatureRuntime:
         event: dict[str, Any] = {
             "enabled_modules": list(self.config.enabled),
             "context_sources": _dedupe(ctx.sources),
+            "addendum_sha256": ctx.addendum_sha256,
+            "addendum_chars": ctx.addendum_chars,
         }
         for name in MODULE_ORDER:
             module = self._modules.get(name)

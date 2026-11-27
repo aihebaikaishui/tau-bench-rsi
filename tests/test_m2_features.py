@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -234,7 +235,10 @@ def test_b0_input_is_identical_to_upstream(monkeypatch):
     assert [t.name for t in enhanced_kwargs["tools"]] == [
         t.name for t in upstream_kwargs["tools"]
     ]
-    assert state2.messages[-1].raw_data["retail_lab_features"]["enabled_modules"] == []
+    b0_features = state2.messages[-1].raw_data["retail_lab_features"]
+    assert b0_features["enabled_modules"] == []
+    assert b0_features["addendum_sha256"] is None
+    assert b0_features["addendum_chars"] == 0
 
 
 def test_b4_attaches_modules_sources_and_self_check(monkeypatch):
@@ -277,6 +281,10 @@ def test_b4_attaches_modules_sources_and_self_check(monkeypatch):
         "self_check",
     }
     assert features["context_sources"]
+    assert features["addendum_sha256"] == hashlib.sha256(
+        addendum.content.encode("utf-8")
+    ).hexdigest()
+    assert features["addendum_chars"] == len(addendum.content)
     assert features["self_check"]["status"] == "pass"
 
 
