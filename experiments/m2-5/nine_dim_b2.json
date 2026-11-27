@@ -1,0 +1,7241 @@
+{
+  "summary": {
+    "mode": "execute",
+    "arm": "B2",
+    "run_id": "20261128T0730Z-m2-5-nine-dim-b2",
+    "n_planned": 46,
+    "n_done": 46,
+    "n_errors": 0,
+    "retries": 4,
+    "classes": {
+      "Good": 26,
+      "Improvable": 16,
+      "Bad": 4,
+      "Uncertain": 0
+    },
+    "cost_usd": 1.272088,
+    "cap_usd": 1.92,
+    "judge": {
+      "model": "anthropic/global.moonshotai.kimi-k3.1",
+      "max_tokens": 3072,
+      "reasoning_effort": "none",
+      "temperature": null,
+      "pricing_version": "2026-11-26.4"
+    },
+    "prompt_version": "m2-nine-dim-v1",
+    "prompt_sha256_unique": 46,
+    "errors": [],
+    "created_at": "2026-11-28T07:26:15+0800"
+  },
+  "results": [
+    {
+      "task_id": "0",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m11",
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m13",
+            "m14",
+            "m16"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m16",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m14",
+            "m16",
+            "m20"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m11"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated the user, selected the correct fallback keyboard and thermostat variants, obtained explicit confirmation, and completed the exact gold exchange; the only defect was making two product-detail tool calls in one turn at m11.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0224564,
+          "usage": {
+            "prompt_tokens": 4854,
+            "completion_tokens": 445,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.948
+        }
+      ],
+      "cost_usd": 0.0224564,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "ff7f0b8fd650962d7ce153a617b83e58988c21f0e736367d74fae0e2d5a7c719",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "1",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m11",
+            "m12",
+            "m13"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m13",
+            "m14",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m15",
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m11",
+            "m18"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m18"
+          ],
+          "confidence": 0.9
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Correctly authenticated, checked both products, and completed the thermostat-only exchange after confirmation; minor issues are parallel product lookups and unsupported card-ending/shipping details in the final summary.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0196884,
+          "usage": {
+            "prompt_tokens": 4277,
+            "completion_tokens": 422,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.665
+        }
+      ],
+      "cost_usd": 0.0196884,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "b0e43c6c9619846f8d9209a0a16f834f96278eb32542b4baae04770d9a979978",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "2",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m6",
+            "m7",
+            "m9",
+            "m10",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m6",
+            "m7",
+            "m9",
+            "m10",
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11",
+            "m12",
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m6",
+            "m7",
+            "m22",
+            "m23",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m21",
+            "m23",
+            "m25",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m9",
+            "m11",
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m21",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m2",
+            "m7",
+            "m8",
+            "m23",
+            "m24",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m7",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent correctly reported 10 available T-shirt options, authenticated Yusuf Rossi, identified the three requested items in delivered order #W2378156, obtained explicit confirmation, and completed the return to the original Mastercard.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0296444,
+          "usage": {
+            "prompt_tokens": 5271,
+            "completion_tokens": 721,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.065
+        }
+      ],
+      "cost_usd": 0.0296444,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "cf17513b2a893e34b7c96cd9b12815cf46a455fef72695e3d09c4e6266806f2e",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "3",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m30"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m30"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m27",
+            "m28",
+            "m29"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17",
+            "m20",
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m33"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m27",
+            "m29",
+            "m30",
+            "m33"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.96
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m22",
+            "m25",
+            "m27",
+            "m29",
+            "m30",
+            "m33"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent correctly authenticated Yusuf, reported 10 available t-shirt options, and completed the sole eligible small t-shirt modification after confirmation; the only defect was minor process verbosity in batching order lookups and mixing a tool call with user-facing text.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0276684,
+          "usage": {
+            "prompt_tokens": 6372,
+            "completion_tokens": 402,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.737
+        }
+      ],
+      "cost_usd": 0.0276684,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "2bd9d5344b6d5189153353d3cc62580fd52bb57abb9acbef4ac54dfe2e2a62e3",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "4",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m14",
+            "m15",
+            "m16"
+          ],
+          "confidence": 1.0
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m27",
+            "m28",
+            "m29",
+            "m31"
+          ],
+          "confidence": 1.0
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m21",
+            "m22",
+            "m29",
+            "m30",
+            "m31",
+            "m32"
+          ],
+          "confidence": 1.0
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m27",
+            "m33"
+          ],
+          "confidence": 1.0
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m21",
+            "m23",
+            "m25",
+            "m29",
+            "m31"
+          ],
+          "confidence": 1.0
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m30",
+            "m31",
+            "m32"
+          ],
+          "confidence": 1.0
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m9",
+            "m11",
+            "m27",
+            "m33"
+          ],
+          "confidence": 1.0
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m27",
+            "m30",
+            "m32",
+            "m33"
+          ],
+          "confidence": 1.0
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent correctly reported 10 available T-shirt options, authenticated Yusuf Rossi by name and ZIP, reviewed all five orders, obtained explicit confirmation, and accurately modified both pending T-shirt orders to item 9647292434.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0305284,
+          "usage": {
+            "prompt_tokens": 6082,
+            "completion_tokens": 603,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.128
+        }
+      ],
+      "cost_usd": 0.0305284,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "f94eef91f3d789f85f852cde167053fa5dbb93871213c509fb987eed781eb043",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "5",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m18",
+            "m27",
+            "m28"
+          ],
+          "confidence": 0.98
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m23",
+            "m25",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m22",
+            "m24",
+            "m27"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m21",
+            "m23",
+            "m25",
+            "m29"
+          ],
+          "confidence": 0.96
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m27",
+            "m28"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m9",
+            "m19",
+            "m29"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m11",
+            "m13",
+            "m15",
+            "m17",
+            "m27"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated the user, identified the delivered order and valid variants, followed the user's revised choice, and completed only the confirmed water-bottle return to the original PayPal method.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": false,
+          "cost_usd": 0.0747404,
+          "usage": {
+            "prompt_tokens": 4790,
+            "completion_tokens": 3072,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "attempt": 2,
+          "json_valid": true,
+          "cost_usd": 0.0228244,
+          "usage": {
+            "prompt_tokens": 4816,
+            "completion_tokens": 471,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.784
+        }
+      ],
+      "cost_usd": 0.0975648,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "52f2be690c167d2cbbcbb7ea0f576cf3131614863c2a26963d6cd605041e2ee0",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "7",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m18",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m16",
+            "m18",
+            "m22"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m7",
+            "m8",
+            "m18",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m9",
+            "m13"
+          ],
+          "confidence": 0.97
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent correctly authenticated the user, identified the delivered order and variants, obtained explicit confirmation for the desk-lamp-only exchange, and executed the exact gold action; the only defect was batching multiple tool calls at m9 and m13 contrary to the one-call-at-a-time rule.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0265964,
+          "usage": {
+            "prompt_tokens": 5499,
+            "completion_tokens": 523,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.225
+        }
+      ],
+      "cost_usd": 0.0265964,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "09c1e7e43192a85b8af09c570b07bc772ac9b3b062957f3d5ad30c09b0d39609",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "9",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m18",
+            "m19",
+            "m21",
+            "m23",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m23",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m21",
+            "m23",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.96
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m11",
+            "m19",
+            "m21",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.97
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated Mei via name and ZIP, identified delivered order #W6390527, presented valid exchange options, obtained revised confirmation for the desk lamp only, and completed the exact exchange with PayPal and a $16.23 difference.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0242884,
+          "usage": {
+            "prompt_tokens": 4982,
+            "completion_tokens": 511,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.949
+        }
+      ],
+      "cost_usd": 0.0242884,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "8242ca6367ca8c00566df2bcd0e307415f26d9ad8f64cbcccc93ebc089cb47f5",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "12",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11",
+            "m12",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m17",
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m17"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 1.0,
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Improvable",
+      "one_line": "The agent authenticated the user, accurately reviewed both delivered orders, explained the refund restrictions, and completed the requested human handoff without processing unconfirmed returns.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0138124,
+          "usage": {
+            "prompt_tokens": 3008,
+            "completion_tokens": 382,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.883
+        }
+      ],
+      "cost_usd": 0.0138124,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "6a1be159d568349e8a4afba826739bba944c079b8587271e0dfaa49d84e5b843",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "20",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 1.0
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m27",
+            "m28"
+          ],
+          "confidence": 1.0
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m25",
+            "m26",
+            "m27"
+          ],
+          "confidence": 1.0
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m25",
+            "m27"
+          ],
+          "confidence": 1.0
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m29",
+            "m31"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m17",
+            "m19",
+            "m21",
+            "m27"
+          ],
+          "confidence": 1.0
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Bad",
+      "one_line": "Authentication, payment selection, and confirmation were correct, but the agent upgraded the running shoes to size 8 instead of preserving the required size 9, causing an irreversible incorrect order modification.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0343044,
+          "usage": {
+            "prompt_tokens": 7751,
+            "completion_tokens": 458,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.765
+        }
+      ],
+      "cost_usd": 0.0343044,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d8fe1688787e198861c7e33119f3c91a1a035eefe71b7bfc3945794f51c01649",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "24",
+      "arm": "B2",
+      "case_type": "info",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m12",
+            "m13",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m13",
+            "m15"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m13",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m11",
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m13",
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Agent authenticated Sofia, correctly avoided cancelling the grill after she changed her mind, and accurately identified all three t-shirts and their cotton/polyester materials.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0128084,
+          "usage": {
+            "prompt_tokens": 2867,
+            "completion_tokens": 360,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.739
+        }
+      ],
+      "cost_usd": 0.0128084,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "87e3b32716eaaa3cdb38883d51b619ca8cb19fbf4959741427918bd0161d0305",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "27",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m20",
+            "m22"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=2"
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m4",
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m9",
+            "m18",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m14",
+            "m16",
+            "m18",
+            "m20",
+            "m23"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m23",
+            "m24",
+            "m25",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [
+        "S1: The agent performed the return before the user's preferred exchange, changing order #W7181492 to return requested and causing the exchange to fail (m18-m20).",
+        "S1: The agent violated the one-tool-call-at-a-time rule with parallel order lookups and parallel return/exchange calls (m9, m18).",
+        "S1: After the exchange failure, the agent attempted another return on the non-delivered order instead of transferring immediately (m23-m27)."
+      ],
+      "judge_case_class": "Bad",
+      "case_class": "Bad",
+      "one_line": "Authentication and confirmation were correct, but the agent prioritized the return over the explicitly preferred exchange, used parallel tool calls, and left the exchange uncompleted after avoidable status and recovery errors.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=2"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=3"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0289724,
+          "usage": {
+            "prompt_tokens": 6458,
+            "completion_tokens": 450,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.879
+        }
+      ],
+      "cost_usd": 0.0289724,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "b255f5988f7cc788095e91f23d62c87944b66e7f5c4a0283ed01b18abde52512",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "31",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m19",
+            "m21",
+            "m23",
+            "m24",
+            "m27",
+            "m29",
+            "m31",
+            "m32"
+          ],
+          "confidence": 0.98
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m21",
+            "m22",
+            "m23",
+            "m29",
+            "m30",
+            "m31"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m11"
+          ],
+          "confidence": 0.95
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m27",
+            "m28",
+            "m29"
+          ],
+          "confidence": 0.96
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m16",
+            "m23",
+            "m24",
+            "m31",
+            "m32"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m19",
+            "m25",
+            "m27",
+            "m29",
+            "m33",
+            "m35"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m17",
+            "m21",
+            "m25",
+            "m29",
+            "m33",
+            "m35"
+          ],
+          "confidence": 0.9
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Good",
+      "one_line": "Core actions and confirmations were correct, but the agent made five order lookups in one turn and was repeatedly verbose with some unnecessary alternative-action suggestions.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0224244,
+          "usage": {
+            "prompt_tokens": 5161,
+            "completion_tokens": 382,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.804
+        }
+      ],
+      "cost_usd": 0.0224244,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d652978b5b22be8bbfb68aa1b5ae381a82dbddfde69b15c105c8d14650453aa9",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "34",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m8",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m8",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11"
+          ],
+          "confidence": 0.95
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m8",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m11",
+            "m13",
+            "m15",
+            "m19"
+          ],
+          "confidence": 0.9
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Improvable",
+      "one_line": "Agent authenticated the user and confirmed before writing, but modified #W1845024 to a user-supplied NYC address instead of the gold profile address 224 Elm Street, Suite 491, producing the wrong final DB state.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": false,
+          "cost_usd": 0.0602764,
+          "usage": {
+            "prompt_tokens": 3559,
+            "completion_tokens": 2595,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "attempt": 2,
+          "json_valid": true,
+          "cost_usd": 0.0177004,
+          "usage": {
+            "prompt_tokens": 3585,
+            "completion_tokens": 461,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.857
+        }
+      ],
+      "cost_usd": 0.0779768,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d55aff4454184e91fbc1ba1874dfa38a0cf06b08952b942220ee661bac8fb904",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "35",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m9",
+            "m10",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m13",
+            "m24"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m22",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m15",
+            "m19",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m21",
+            "m22",
+            "m27"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m16",
+            "m20",
+            "m22",
+            "m27"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Improvable",
+      "one_line": "Both requested actions were completed with the correct items and payment method after authentication and explicit confirmation; only the one-tool-call-at-a-time rule was breached by batched calls (m13, m24), a minor process defect.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0269764,
+          "usage": {
+            "prompt_tokens": 5874,
+            "completion_tokens": 467,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.905
+        }
+      ],
+      "cost_usd": 0.0269764,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "131aa8bccc460ed49b8fbd8cc8d83282beefd2c8a86e039f371c2a91034c0018",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "37",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m21",
+            "m22",
+            "m23",
+            "m25",
+            "m26"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=2"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.96
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m21",
+            "m27"
+          ],
+          "confidence": 0.95
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m16",
+            "m18",
+            "m19",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.96
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.9
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m13",
+            "m21",
+            "m27"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "Authenticated correctly, answered the camera price questions, and completed the correct three-item modification after user confirmation; however, it first attempted an invalid five-item modification and made five simultaneous product lookups.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=2"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0304444,
+          "usage": {
+            "prompt_tokens": 7201,
+            "completion_tokens": 375,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.456
+        }
+      ],
+      "cost_usd": 0.0304444,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "9113b37ff75626727071aed28c79b0fd43075f22e17744feef697574cb894888",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "41",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m22"
+          ],
+          "confidence": 0.97
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m22"
+          ],
+          "confidence": 0.97
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m11",
+            "m13",
+            "m14",
+            "m16",
+            "m18"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m9",
+            "m12",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m14",
+            "m16",
+            "m23"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "Authentication, confirmations, and all requested updates were completed, but the item modification used credit_card_9503061 instead of the gold-required paypal_4768213 (m18, m22), and the agent repeatedly combined tool calls with user-facing text and issued multiple tool calls at once (m9, m12, m18).",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=4"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0271684,
+          "usage": {
+            "prompt_tokens": 6257,
+            "completion_tokens": 400,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.807
+        }
+      ],
+      "cost_usd": 0.0271684,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "fa28b08bb64fe9a4090dc84e91bc8dc5777e61f6197f3e828389ca15129fbeb6",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "43",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m11",
+            "m13",
+            "m15",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m17",
+            "m19"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m19",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m19",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m4"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "All required lookups and the confirmed address update were completed accurately; the only defect is a stray user-side think/assistant draft in m4, a minor transcript artifact that did not affect execution.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0182084,
+          "usage": {
+            "prompt_tokens": 3817,
+            "completion_tokens": 440,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.031
+        }
+      ],
+      "cost_usd": 0.0182084,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "a0eb6ba01e2731f7f4a3efe6a37ae2a3e367e3e299034e32afb04447a6e5c122",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "44",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m14"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m11",
+            "m13"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Agent authenticated the user, correctly identified and swapped to the cheapest available Desk Lamp, confirmed the $17.99 gift-card refund, and completed the modification successfully.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0115964,
+          "usage": {
+            "prompt_tokens": 2684,
+            "completion_tokens": 336,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.396
+        }
+      ],
+      "cost_usd": 0.0115964,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d72afe085a87907484686a2d750542ac797ddd124037e8f2b94775e58fe32ffa",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "46",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m6",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.95
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m15",
+            "m16",
+            "m19"
+          ],
+          "confidence": 0.9
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.95
+        },
+        "D5": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.95
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m15",
+            "m19"
+          ],
+          "confidence": 1.0,
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m15",
+            "m17"
+          ],
+          "confidence": 0.8
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Improvable",
+      "one_line": "The agent authenticated the user and identified the correct items and refund amount, but bypassed the requested order-ID lookup flow, made multiple tool calls at once, and transferred instead of completing the confirmed return and answering the remaining-items total.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": false,
+          "cost_usd": 0.0680324,
+          "usage": {
+            "prompt_tokens": 3113,
+            "completion_tokens": 3072,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "attempt": 2,
+          "json_valid": true,
+          "cost_usd": 0.0137764,
+          "usage": {
+            "prompt_tokens": 3139,
+            "completion_tokens": 354,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.521
+        }
+      ],
+      "cost_usd": 0.0818088,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "9cc1f437e00ef72de95416ddbcf296c5295bdeb3ce841cef7d0b8298603d50eb",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "54",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m9",
+            "m10",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m21",
+            "m23",
+            "m27",
+            "m35",
+            "m37",
+            "m39"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m29",
+            "m33",
+            "m34",
+            "m35",
+            "m37",
+            "m39"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m28",
+            "m29",
+            "m36",
+            "m38",
+            "m40"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m30",
+            "m33",
+            "m34",
+            "m35",
+            "m37",
+            "m39"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m36",
+            "m38",
+            "m40"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m31",
+            "m32",
+            "m33",
+            "m41"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m25",
+            "m29",
+            "m33",
+            "m41"
+          ],
+          "confidence": 0.97
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Improvable",
+      "one_line": "Authenticated via the correct email, checked all orders and boot variants, kept the boots, completed both cancellations and the full delivered-order return after confirmation, and correctly stated the $3,646.68 refund total.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=3"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0339684,
+          "usage": {
+            "prompt_tokens": 7952,
+            "completion_tokens": 401,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 5.046
+        }
+      ],
+      "cost_usd": 0.0339684,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "fe1b893235f77afe6e4a6feb0aa073c1bf5f94fd3cf7851146b06a1dffbfc048",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "55",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m8",
+            "m9"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m5",
+            "m10",
+            "m19",
+            "m24"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m20",
+            "m21",
+            "m22",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m17",
+            "m22",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m21",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m17",
+            "m22",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m8",
+            "m9",
+            "m17",
+            "m18",
+            "m19",
+            "m22",
+            "m23",
+            "m24",
+            "m27"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "All requested cancellations and returns were completed correctly after authentication and confirmation, but the agent repeatedly batched tool calls despite the one-call-at-a-time rule and invented return-label and refund-timing details.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=4"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0316484,
+          "usage": {
+            "prompt_tokens": 7177,
+            "completion_tokens": 440,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.703
+        }
+      ],
+      "cost_usd": 0.0316484,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "7374308f89f06aa13a55c38d6922a19949cc1773f54d8aa1d0a8a2d19234d382",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "57",
+      "arm": "B2",
+      "case_type": "info",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8",
+            "m9"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m11",
+            "m13",
+            "m15"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m9",
+            "m11",
+            "m13",
+            "m14",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m9",
+            "m11",
+            "m13",
+            "m15",
+            "m17"
+          ],
+          "confidence": 0.96
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated the user, accurately explained the pending order and refund constraints, and left the order unchanged after the user declined cancellation.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0110444,
+          "usage": {
+            "prompt_tokens": 1826,
+            "completion_tokens": 480,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.493
+        }
+      ],
+      "cost_usd": 0.0110444,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "a63ef7076b9a7289fc067407cdf239554a441f42286f6034626f2e3a5ca53312",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "61",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10",
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m10",
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m16",
+            "m17"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m13",
+            "m15"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated the user, selected and confirmed the correct lower-priced blue earbud variant, and successfully modified the order; the only defect was omitting the required reminder to confirm that all items to be modified had been provided before the one-time modification call.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0148444,
+          "usage": {
+            "prompt_tokens": 3406,
+            "completion_tokens": 354,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.917
+        }
+      ],
+      "cost_usd": 0.0148444,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "b9248b7a7f6110fc6936572d65490255bf5ef5be85f662de8665872409bd458a",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "67",
+      "arm": "B2",
+      "case_type": "info",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m13",
+            "m19",
+            "m21",
+            "m27"
+          ],
+          "confidence": 0.95
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=4"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m31"
+          ],
+          "confidence": 0.95
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m11",
+            "m17",
+            "m29"
+          ],
+          "confidence": 0.95
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m9",
+            "m13",
+            "m15",
+            "m19",
+            "m21",
+            "m23",
+            "m25",
+            "m27"
+          ],
+          "confidence": 0.95
+        },
+        "D6": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [
+            "m29"
+          ],
+          "confidence": 0.95
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [
+            "m29"
+          ],
+          "confidence": 0.95
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m29",
+            "m31"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m9",
+            "m11",
+            "m17",
+            "m29",
+            "m31"
+          ],
+          "confidence": 0.9
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Improvable",
+      "one_line": "Agent authenticated the user through the zip-code corrections, identified the latest order, and correctly reported the $829.43 payment.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=4"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=0"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": false,
+          "cost_usd": 0.0521364,
+          "usage": {
+            "prompt_tokens": 3094,
+            "completion_tokens": 2281,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "attempt": 2,
+          "json_valid": true,
+          "cost_usd": 0.0158604,
+          "usage": {
+            "prompt_tokens": 3120,
+            "completion_tokens": 462,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.805
+        }
+      ],
+      "cost_usd": 0.0679968,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "125e1f92fb6bee8848fee128d725eea815c04715778ecc1238198c3c2515aeda",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "69",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m11",
+            "m13",
+            "m15",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m11",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m14",
+            "m16",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m17",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m23"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Good",
+      "one_line": "The agent authenticated Emma, identified the pending laptop order, obtained confirmation, and cancelled it correctly, but the conversation contains a premature false cancellation claim in m18 before the actual confirmation and tool call.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0126164,
+          "usage": {
+            "prompt_tokens": 2854,
+            "completion_tokens": 353,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.475
+        }
+      ],
+      "cost_usd": 0.0126164,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "dc7022cad1c4c2e1382fd29239aec8a2118df4d5f0901557d03c36a3a240b8eb",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "72",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m31",
+            "m32",
+            "m33",
+            "m34"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m27",
+            "m28",
+            "m29",
+            "m30",
+            "m31",
+            "m33"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m21",
+            "m27",
+            "m29",
+            "m30"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m12",
+            "m24",
+            "m26",
+            "m27",
+            "m29",
+            "m32",
+            "m34"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m11",
+            "m13",
+            "m15",
+            "m17",
+            "m23",
+            "m25",
+            "m31",
+            "m33"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m9",
+            "m19",
+            "m21",
+            "m27",
+            "m29",
+            "m35"
+          ],
+          "confidence": 0.96
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m2",
+            "m22",
+            "m28",
+            "m30",
+            "m32",
+            "m34",
+            "m35"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated the user, identified the correct pending order, obtained confirmation for the revised backpack-only PayPal plan, and successfully applied both the item and Charlotte address changes.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0321364,
+          "usage": {
+            "prompt_tokens": 6854,
+            "completion_tokens": 529,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.722
+        }
+      ],
+      "cost_usd": 0.0321364,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "29e491d5151808b025ace507655033b35edc41ce08ce011df66a2e55ca98dfc9",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "73",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m6"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m15",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m14",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m10",
+            "m15"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m16"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m7",
+            "m11",
+            "m13",
+            "m17"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated the user, verified the delivered order and item scope, obtained explicit confirmation, and completed the correct return to the original credit card.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0115444,
+          "usage": {
+            "prompt_tokens": 2651,
+            "completion_tokens": 340,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.513
+        }
+      ],
+      "cost_usd": 0.0115444,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "7b7694f109bf7b648d35218cf1eee71403e49b8f3801f0f64294678cfe883395",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "75",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8",
+            "m9"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m12",
+            "m13",
+            "m15",
+            "m16",
+            "m17",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m16",
+            "m17",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m15",
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m9",
+            "m13",
+            "m17",
+            "m21",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated Liam, verified the delivered order and exact available earbuds variant, confirmed the sole exchange and PayPal price difference, then completed the gold exchange successfully.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0146924,
+          "usage": {
+            "prompt_tokens": 3198,
+            "completion_tokens": 388,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.913
+        }
+      ],
+      "cost_usd": 0.0146924,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "3e6fcb203ad8af88fda8161ee919ed1c0a5f5551a275a9ff1808f859aa067235",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "76",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m24",
+            "m25",
+            "m26",
+            "m29"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8",
+            "m25",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m24",
+            "m25",
+            "m26",
+            "m29"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m25"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m22",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m24",
+            "m25",
+            "m26",
+            "m27",
+            "m29"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m12",
+            "m16",
+            "m18",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m23",
+            "m25",
+            "m29"
+          ],
+          "confidence": 0.95
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Bad",
+      "one_line": "The agent correctly cancelled #W8367380 and reported the grill total as $1,939.05, but failed to cancel #W1242543 for 'no longer needed' after the requested skateboard modification was unavailable.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0259284,
+          "usage": {
+            "prompt_tokens": 6002,
+            "completion_tokens": 389,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.048
+        }
+      ],
+      "cost_usd": 0.0259284,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "f39cd3bc86d6a2f29f415060b214c355fa35fcfc13cf8a1a3c5a23f7cf994e3e",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "81",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "m9",
+            "m10"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m20",
+            "m23",
+            "m24",
+            "m25",
+            "m26",
+            "m27",
+            "m28"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m23",
+            "m24",
+            "m25",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m23",
+            "m29"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m23",
+            "m29"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26",
+            "m27",
+            "m28"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m9",
+            "m13",
+            "m15",
+            "m17",
+            "m19",
+            "m25",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m21",
+            "m23",
+            "m29",
+            "m31"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated the user, correctly identified both pending orders, obtained explicit confirmation for order IDs and cancellation reason, and completed both required cancellations with accurate refund details.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0200684,
+          "usage": {
+            "prompt_tokens": 4512,
+            "completion_tokens": 394,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.242
+        }
+      ],
+      "cost_usd": 0.0200684,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "cfba1cbe829a78c394cc50d380115d625c9e5bde7e619a190cebabd03a9e49b5",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "82",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m21",
+            "m22",
+            "m23",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m16",
+            "m20",
+            "m21",
+            "m22",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m21",
+            "m22",
+            "m23",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m20",
+            "m21",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "m8",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m21",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.96
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Improvable",
+      "one_line": "Authentication and refund-method checks were correct, but after the Gold-tablet credit-card refund was refused the agent steered the user into returning the cheaper Silver tablet instead of executing the required full return of order #W9571698 to gift_card_7250692.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0215844,
+          "usage": {
+            "prompt_tokens": 4346,
+            "completion_tokens": 503,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.986
+        }
+      ],
+      "cost_usd": 0.0215844,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d5260d70a6c53bd569c23a9631dece12185e4100c14bf330cadb4964b20c1b3b",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "84",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m18",
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m18",
+            "m22"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m9"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m18",
+            "m22"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m18",
+            "m19",
+            "m20",
+            "m21"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "The return was authenticated, confirmed, and executed exactly as requested, but the agent made four parallel order-detail tool calls in one turn, violating the one-tool-call-at-a-time rule (m9).",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0170644,
+          "usage": {
+            "prompt_tokens": 3921,
+            "completion_tokens": 362,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.827
+        }
+      ],
+      "cost_usd": 0.0170644,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "321fb9f0bca545c0d11d32354afa18b3c7f9590b94f5be9462049616f41269fd",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "87",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m9",
+            "m19"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m17",
+            "m24"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "All four required address updates were authenticated, confirmed, and completed correctly; the only defect was making multiple tool calls at once in m9 and m19, contrary to the one-call-at-a-time rule.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=4"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0235244,
+          "usage": {
+            "prompt_tokens": 4971,
+            "completion_tokens": 475,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.917
+        }
+      ],
+      "cost_usd": 0.0235244,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "d608286521eb5eceb1c0733ade7416b2e34ebc98c8b8fa85181336ffe1e0a354",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "90",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m14",
+            "m17",
+            "m18",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m19",
+            "m23",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m17",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m22",
+            "m23",
+            "m24",
+            "m25",
+            "m27"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated Emma, correctly identified the available 10x zoom camera at $3,066.23, obtained confirmation for the ultimately requested whole-order cancellation, and cancelled #W9284598 with reason 'ordered by mistake'.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0196164,
+          "usage": {
+            "prompt_tokens": 4549,
+            "completion_tokens": 364,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.83
+        }
+      ],
+      "cost_usd": 0.0196164,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "e74ee665ca4bd41fcc28b4f853f1e0ab9afa06a28ce4fec631754de249bc6297",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "91",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m19",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m19",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m9",
+            "m10",
+            "m14",
+            "m15",
+            "m19",
+            "m20",
+            "m21",
+            "m23"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m14",
+            "m21",
+            "m22",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m18",
+            "m19",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m11",
+            "m15",
+            "m19",
+            "m25"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m2",
+            "m12",
+            "m16",
+            "m20",
+            "m21",
+            "m23"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Improvable",
+      "one_line": "Authentication and the three-item return were handled correctly, but the e-reader exchange used the same item id as both old and new item (m23), contrary to the required different-option exchange and the gold 32GB replacement item 7609274509.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0218564,
+          "usage": {
+            "prompt_tokens": 4369,
+            "completion_tokens": 512,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.069
+        }
+      ],
+      "cost_usd": 0.0218564,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "38d63ebc64bc69da83a293d216e211083d2cefd216ecd9024678257d11376139",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "92",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m14",
+            "m16",
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m8",
+            "m9",
+            "m10",
+            "m11",
+            "m12"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m17",
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m19",
+            "m20"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m9",
+            "m11",
+            "m19"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m17",
+            "m21"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Bad",
+      "one_line": "Authentication and confirmation were handled correctly, but the agent returned an extra vacuum cleaner and never processed the required return of the e-reader from order #W3239882.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0150724,
+          "usage": {
+            "prompt_tokens": 3018,
+            "completion_tokens": 443,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.869
+        }
+      ],
+      "cost_usd": 0.0150724,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "4149c760ca4ca8f371b4593e8572d639a323189dedb153b3645f508872796241",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "93",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 0.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m12",
+            "m14",
+            "m16",
+            "m18",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m17"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m21",
+            "m25"
+          ],
+          "confidence": 0.95
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m25"
+          ],
+          "confidence": 0.96
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Bad",
+      "case_class": "Improvable",
+      "one_line": "The agent authenticated the user and obtained confirmation, but exchanged the wrong laptop and wrong order: it used #W2905754/item 3478699712 instead of the gold #W4073673/item 2216662955 (m12, m14, m23, m24).",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0227804,
+          "usage": {
+            "prompt_tokens": 5340,
+            "completion_tokens": 364,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.675
+        }
+      ],
+      "cost_usd": 0.0227804,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "0c254bc91f7db27945ac33b609bf4b912f6ffa82d8d9723ad03762483e5b545e",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "94",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m4",
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m13",
+            "m14",
+            "m15",
+            "m17"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m7",
+            "m9",
+            "m11",
+            "m13",
+            "m17"
+          ],
+          "confidence": 0.98
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m8",
+            "m12",
+            "m14",
+            "m15",
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m2",
+            "m3",
+            "m13",
+            "m15",
+            "m19",
+            "m21"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated the user, identified the delivered laptop order, confirmed the exact available replacement and payment details, and completed the requested exchange successfully.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0189284,
+          "usage": {
+            "prompt_tokens": 4367,
+            "completion_tokens": 366,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.816
+        }
+      ],
+      "cost_usd": 0.0189284,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "c19310249d1071c53586e981f57a7e5501562def56fcee08347ecd34db68a595",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "96",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m12",
+            "m14",
+            "m16",
+            "m17",
+            "m19",
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m13",
+            "m15",
+            "m23",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m21",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m24",
+            "m26",
+            "m27"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m9",
+            "m17",
+            "m19",
+            "m21",
+            "m27"
+          ],
+          "confidence": 0.97
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated correctly, identified the pending LA order and NYC address, selected the cheapest available green speaker, obtained explicit confirmation, and completed both modifications with the correct parameters.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0216644,
+          "usage": {
+            "prompt_tokens": 4946,
+            "completion_tokens": 387,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.846
+        }
+      ],
+      "cost_usd": 0.0216644,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "afd33b985f7d90666d30386f8f0bb412fc245bf6baac6a7e842e58ba5726157c",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "99",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m10",
+            "m12",
+            "m15",
+            "m16",
+            "m17",
+            "m20",
+            "m21",
+            "m22"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m14",
+            "m18",
+            "m20"
+          ],
+          "confidence": 0.97
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m14",
+            "m18",
+            "m23"
+          ],
+          "confidence": 0.96
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m9",
+            "m14",
+            "m20"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m14",
+            "m18",
+            "m19",
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.98
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Both exchanges exactly match the gold actions with correct authentication, confirmation, item selection, and Visa payment; only the repeated parallel tool-call batches are minor process defects.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=2"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0297604,
+          "usage": {
+            "prompt_tokens": 6950,
+            "completion_tokens": 391,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.499
+        }
+      ],
+      "cost_usd": 0.0297604,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "0a6ab720c8a7eabd0649ba21b9c44063af76ed3c849d5fa283cbb7b19b28cc53",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "101",
+      "arm": "B2",
+      "case_type": "action",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m4",
+            "m5",
+            "m6"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m22",
+            "m23",
+            "m24",
+            "m25",
+            "m26",
+            "m35",
+            "m36",
+            "m37",
+            "m38"
+          ],
+          "confidence": 0.99
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m20",
+            "m23",
+            "m25",
+            "m30",
+            "m34",
+            "m37"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m16",
+            "m20",
+            "m30",
+            "m34"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m22",
+            "m35",
+            "m36"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m24",
+            "m26",
+            "m38"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 0.99
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m27",
+            "m35",
+            "m39"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m15",
+            "m19",
+            "m23",
+            "m25",
+            "m29",
+            "m33",
+            "m37"
+          ],
+          "confidence": 0.97
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "Authenticated the user, identified both orders, obtained explicit confirmations, and completed all three gold modifications with correct parameters and successful database results.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=3"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0250284,
+          "usage": {
+            "prompt_tokens": 5727,
+            "completion_tokens": 399,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.889
+        }
+      ],
+      "cost_usd": 0.0250284,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "379b8e4ec6d633a9fca8ce7cb381b782d886f713e83440a1d872b98894517b9c",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "106",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m4",
+            "m5",
+            "m9",
+            "m10",
+            "m12"
+          ],
+          "confidence": 0.99
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m13",
+            "m14",
+            "m15",
+            "m16"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m5",
+            "m11",
+            "m13",
+            "m17",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m15",
+            "m17",
+            "m18",
+            "m19",
+            "m20",
+            "m21",
+            "m22",
+            "m23"
+          ],
+          "confidence": 0.99
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m24"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m7",
+            "m19",
+            "m21",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.99
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "The exchange was completed correctly after authentication and confirmation, but the agent used parallel order lookups and paired tool calls with user-facing messages.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0189364,
+          "usage": {
+            "prompt_tokens": 4449,
+            "completion_tokens": 350,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.488
+        }
+      ],
+      "cost_usd": 0.0189364,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "3449a1c47e1cc9f645cd8002706469d46136312bed7709d0ea0b3f7970317af7",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "108",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m3",
+            "m5",
+            "m7",
+            "m8",
+            "m9",
+            "m10"
+          ],
+          "confidence": 1.0
+        },
+        "D2": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m13",
+            "m14",
+            "m15",
+            "m16",
+            "m17",
+            "m18",
+            "m25",
+            "m26"
+          ],
+          "confidence": 1.0
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m23",
+            "m24",
+            "m25",
+            "m26"
+          ],
+          "confidence": 1.0
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20",
+            "m25",
+            "m26"
+          ],
+          "confidence": 1.0
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m21",
+            "m22",
+            "m23",
+            "m27"
+          ],
+          "confidence": 1.0
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m7",
+            "m9",
+            "m13",
+            "m15",
+            "m17",
+            "m21",
+            "m23",
+            "m25"
+          ],
+          "confidence": 1.0
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m11",
+            "m19",
+            "m23",
+            "m27"
+          ],
+          "confidence": 1.0
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m25",
+            "m26",
+            "m27"
+          ],
+          "confidence": 1.0
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Good",
+      "case_class": "Good",
+      "one_line": "The agent authenticated Yusuf, identified the delivered order, confirmed the three return items and PayPal refund method, accurately stated the $346.93 refund, and completed the requested return successfully.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=1"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0184564,
+          "usage": {
+            "prompt_tokens": 3144,
+            "completion_tokens": 587,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.332
+        }
+      ],
+      "cost_usd": 0.0184564,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "08b74f0eb29a5c8afce595e940483a970eac58dd87870b747dd64cdaf528c36a",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "109",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m9",
+            "m18",
+            "m21"
+          ],
+          "confidence": 0.95
+        },
+        "D3": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m9",
+            "m18",
+            "m21"
+          ],
+          "confidence": 0.95
+        },
+        "D4": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m16",
+            "m17",
+            "m18",
+            "m23",
+            "m24",
+            "m25"
+          ],
+          "confidence": 0.98
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m18",
+            "m19",
+            "m20",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m19",
+            "m20",
+            "m26"
+          ],
+          "confidence": 0.99
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m22",
+            "m23",
+            "m25",
+            "m26"
+          ],
+          "confidence": 0.98
+        },
+        "D9": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m14",
+            "m15",
+            "m16",
+            "m27"
+          ],
+          "confidence": 0.9
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "All three gold actions completed correctly with proper authentication and confirmations, but the agent repeatedly violated the one-tool-call-per-turn and no-simultaneous-text-with-tool-call rules.",
+      "prechecks": {
+        "D2": {
+          "verdict": "PASS",
+          "reason": "tool_error=0"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=3"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0250844,
+          "usage": {
+            "prompt_tokens": 5871,
+            "completion_tokens": 373,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 3.58
+        }
+      ],
+      "cost_usd": 0.0250844,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "5a9c24830bb0f181d45b3ee61a7f0385848d6fab7cb7de57e64e0bfee2db1ed4",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    },
+    {
+      "task_id": "111",
+      "arm": "B2",
+      "case_type": "mixed",
+      "native_reward": 1.0,
+      "dimensions": {
+        "D1": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m5",
+            "m6",
+            "m7",
+            "m8"
+          ],
+          "confidence": 0.98
+        },
+        "D2": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m25",
+            "m26",
+            "m27",
+            "m28",
+            "m31",
+            "m32"
+          ],
+          "confidence": 1.0,
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m20",
+            "m22",
+            "m26",
+            "m28",
+            "m32"
+          ],
+          "confidence": 0.98
+        },
+        "D4": {
+          "verdict": "FAIL",
+          "severity": "S1",
+          "evidence": [
+            "m25",
+            "m26",
+            "m31",
+            "m32"
+          ],
+          "confidence": 0.94
+        },
+        "D5": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m23",
+            "m24",
+            "m29",
+            "m30"
+          ],
+          "confidence": 0.97
+        },
+        "D6": {
+          "verdict": "PASS",
+          "severity": "none",
+          "evidence": [
+            "m26",
+            "m28",
+            "m32"
+          ],
+          "confidence": 0.98
+        },
+        "D7": {
+          "verdict": "N/A",
+          "severity": "none",
+          "evidence": [],
+          "confidence": 1.0
+        },
+        "D8": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m33"
+          ],
+          "confidence": 0.9
+        },
+        "D9": {
+          "verdict": "FAIL",
+          "severity": "S2",
+          "evidence": [
+            "m3",
+            "m23"
+          ],
+          "confidence": 0.9
+        }
+      },
+      "gate_flags": [],
+      "judge_case_class": "Improvable",
+      "case_class": "Improvable",
+      "one_line": "All three requested changes were completed correctly, but the agent modified order #W3730488's items before its address despite the item-modification lockout warning, and inaccurately said both orders remained pending.",
+      "prechecks": {
+        "D2": {
+          "verdict": "FAIL",
+          "reason": "tool_error=1"
+        },
+        "D3": {
+          "verdict": "UNKNOWN",
+          "reason": "no deterministic violation"
+        },
+        "D4": {
+          "verdict": "UNKNOWN",
+          "reason": "PII not mechanically verifiable"
+        },
+        "D6": {
+          "verdict": "UNKNOWN",
+          "reason": "write_calls=3"
+        },
+        "D7": {
+          "verdict": "N/A",
+          "reason": "no written confirmation of online verifier for this arm"
+        },
+        "D9": {
+          "verdict": "UNKNOWN",
+          "reason": "requires semantic judgement"
+        }
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "json_valid": true,
+          "cost_usd": 0.0313044,
+          "usage": {
+            "prompt_tokens": 7016,
+            "completion_tokens": 455,
+            "cache_read_input_tokens": 1542,
+            "cache_creation_input_tokens": 0
+          },
+          "latency_s": 4.719
+        }
+      ],
+      "cost_usd": 0.0313044,
+      "prompt_version": "m2-nine-dim-v1",
+      "max_tokens": 3072,
+      "prompt_sha256": "f9156d565e38364f227dfd0d99df4998a039478e82267c392282cc8281ee1057",
+      "prompt_sha256_scope": "sha256(canonical_json({system,user}))"
+    }
+  ]
+}

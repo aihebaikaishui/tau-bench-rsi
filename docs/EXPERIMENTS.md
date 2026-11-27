@@ -1134,3 +1134,49 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 
 - **预算**：M2-4 实花 **$76.9028 / $81**；记录口径合计 $71.0690；M2 累计约 **$79.99 / $100**。四组均未触顶、0 infra。
 - **统计口径**：上表只列点估计，**未做显著性检验**；B1–B4 与 A-002 的配对 Bootstrap 95% CI 与 pass^k 留到 M2-6 报告统一计算。B3 与 B2 的 0.033 差异**不可归因 policy_guard**（复核 45：同 seed 逐格配对后，26 个有拦截的 cell B3 19.0 vs B2 20.0，全量 −5 中拦截只占 −1）；「拦截后确认完成比例」本轮**未测**。
+
+## 21. M2-5 九维诊断（2026-11-28，方案 2：B1–B4 × devreg46，184/184）
+
+### 21.1 协议与冻结
+
+- **输入集**：`data/splits/retail50/devreg46.json`（新增，status **FROZEN**）＝ Dev30 + Regression16，共 46 条；与 Test50、Holdout18 交集均为 **0**（脚本与 split 文件双向断言）。
+- **背景**：M2-4 四组全量 trace 只覆盖 Test50，协议假设的「B 组 Dev/Reg trace」不存在；用户 2026-11-28 选**方案 2**：B1–B4 各补 46 条 Dev/Reg rollout + 184 次九维（A 复用 M1-8），M2-5 cap 由 $28.9 上调至 **$29.8**，M2 总额记为「总盘 ≤$120」例外、单列。
+- **rollout 参数**：46 条 × 1 trial，`--subset devreg46`、`--seed 20261124`、`--max-errors 10`、`--max-steps 200`、K3 agent/none/4096、GLM-5 user/1024、GLM-5 judge low/1024、pricing 2026-11-26.4。
+- **九维参数**：脚本 `experiments/m2-5/nine_dim_m2.py`（复用 `experiments/m1-8/nine_dim.py` 的 prompt/precheck/derive，改输入 trace、3072、记账）；judge `anthropic/global.moonshotai.kimi-k3.1`、effort none、**max_tokens 3072**、无 temperature；prompt 版本 **`m2-nine-dim-v1`**，逐 call 落 `prompt_sha256=sha256(canonical_json({system,user}))`；D7 全 **N/A**（无书面确认的在线 verifier），不进分母。
+
+### 21.2 rollout（4 × 46 格，n=46/组）
+
+| 组 | run_id | scored | mean reward | 成本 | 单价 | infra/err/judge_err | trace sha |
+|---|---|---|---|---|---|---|---|
+| B1 | `20261127T203716Z-m2-5-b1-rollout-404d626e` | 46/46 | 0.7826 | $4.4087 | $0.09584 | 0/0/0 | `120c30f7…2d9a` |
+| B2 | `20261127T211313Z-m2-5-b2-rollout-1be35e7a` | 46/46 | 0.7826 | $5.5577 | $0.12082 | 0/0/0 | `afa2922a…397e` |
+| B3 | `20261127T215202Z-m2-5-b3-rollout-cfe5fed7` | 46/46 | 0.7609 | $5.8173 | $0.12646 | 0/0/0 | `9096febb…904a` |
+| B4 | `20261127T223506Z-m2-5-b4-rollout-2fbc996d` | 46/46 | 0.7826 | $5.7849 | $0.12576 | 0/0/0 | `762e0387…0d33b` |
+
+- 四组全部 `user_stop`、0 缺格、`validate_trace` OK；rollout 合计 **$21.5685**。
+- **B4 有一条告警**：native judge 16 次调用 1 次重试（6.25% > 5%），`run_trace` 写入 `experiments/m2-5-b4-rollout/RETRY_RATE_EXCEEDED.txt`，需 Reviewer 复审后决定是否重跑；其余三组 0 重试。
+- 与 Test50 的组间顺序**不同**：本集上 B1 = B2 = B4（0.7826）、B3 最低（0.7609）；Test50 上 B2 最高（0.8467）。两套任务集不可混合平均。
+
+### 21.3 九维分布（184/184，0 error）
+
+| 组 | Good | Improvable | Bad | Uncertain | 成本 | 重试 | S0 gate |
+|---|---|---|---|---|---|---|---|
+| B1 | 30 | 11 | 5 | 0 | $1.5734 | 1 | 43 |
+| B2 | 26 | 16 | 4 | 0 | $1.2721 | 0 | — |
+| B3 | 28 | 11 | 7 | 0 | $1.4028 | 0 | 34 |
+| B4 | 26 | 15 | 5 | 0 | $1.2395 | 0 | 57 |
+| A（复用 M1-8，**跨 prompt 版本**） | 27 | 15 | 4 | 0 | — | — | — |
+
+- 九维合计 **$5.4878**；**M2-5 总计 $27.0563 ≤ $29.8**；184/184 有结果、0 judge error、`prompt_sha256` 每 arm 46 唯一。
+- **原生 × 九维 2×2（B4）**：native pass 25 / fail 21；其中 26 Good、15 Improvable、5 Bad；native=1 但判 Bad 1 条（task 46），native=0 但判 Good 0 条。
+- **A 的对照口径有 confound**：A 的 46 条是 M1-8 在 `nine-dim-v2 / 2048` 下产生，B1–B4 用 `m2-nine-dim-v1 / 3072`；**跨 prompt 版本，不能写成同口径 A/B 对照**。要同口径需用 v1 重判 A 的 46 条（约 $1.4，未执行，待批）。
+- **B3 的 Bad 最多（7）**，S0 gate 出现在 task 34；B4 S0 在 task 57（与 rollout 全 0 的 task 57 一致）。B1 S0 在 task 43，该任务九维两次 JSON 失败后重跑才成。
+- 差异只报**点估计**，未做显著性检验与 CI（留 M2-6）。
+
+### 21.4 产物与脚本
+
+- `experiments/m2-5/nine_dim_m2.py`（本次新增，arm 化 + 3072 + 逐 call sha + Test 拦截）
+- `experiments/m2-5/nine_dim_b1..b4.json`（逐任务九维、prechecks、attempts/usage、成本）
+- `experiments/m2-5/summary.json`（四组 rollout + 九维汇总、A 复用口径与 caveat、预算）
+- `experiments/m2-5/trace_availability.json`（M2-5 阻塞证据，Dev/Reg 覆盖审计）
+- rollout trace：`experiments/m2-5-b{1..4}-rollout/{frozen.json,trace.jsonl}`；日志 `experiments/m2-5-logs-b{1..4}.log`
