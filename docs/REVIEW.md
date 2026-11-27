@@ -2428,3 +2428,36 @@ ADR-0020 的 NO-GO 结论成立、事实可核、负向测试清单合理；方�
 
 1. 支撑集用全历史原文的裸数字，`order_id`/`item_id` 这类长整数（如 `9523456873`）也会进支撑集，跨订单金额可以互相「支撑」；方向偏松、不会误伤，但长对话里 self_check 会越来越宽松。建议 M2-4 报告注明，必要时把支撑限定为「带两位小数」的金额形状。
 2. addendum 作为末尾临时 SystemMessage 改变了最后一条消息的角色（user → system）。这是恢复 prefix cache 的合理做法，但探针若 reward≠1.0，应首先排除「模型忽略了最后一句用户消息」这一项，再怀疑模块本身。
+
+---
+
+## M2-3 探针结果与 `e9ad8c0` 复核 38（2026-11-27）
+
+- 结论：**0 BLOCKER / 0 MAJOR / 2 MINOR**。`e9ad8c0`（金额类告警只诊断不反馈）实现正确，**探针 4 条判据全过**；5 条标定可以跑，但**预算不够**（详见末节），需要 Chief 先补 cap。
+
+### 探针 `m2-3-probe-task0`（B4 / task0，独立复核）
+
+- 25 records、10 次 agent 调用、`validate_trace OK`、`recompute_costs` 复算 **$0.1158834**（与 `304c11f` 报的一致）。
+- `reward=1.0`，`reward_basis=[DB, NL_ASSERTION]`；final DB 的 `upstream_db_hash=a109be17…ac25a`，与 `m2-2-b0` 同任务 **完全相同**（修复前是空库 `b25c9cb…`）→ B4 的功能性回归确认修好。
+- 缓存：总 `cached=39,666` / `input=64,910`（61.1%），但**逐次封顶在 4,448**：4,228 → 4,302 → 4,448 → 之后 7 次恒为 4,448，而同一任务的 B0 是 4,228 → 6,107 随对话增长。
+- `self_check` 两次 warn 都是 `unsupported_number`（3.17 / 13.46 / 16.63，16.63 是 agent 自算的退款合计），各触发 1 次反馈；`overwritten=false`，固定句死循环不再出现。`e9ad8c0` 之后这两次反馈不会再发生，探针单价预计降到约 $0.09–0.10。
+
+### `e9ad8c0` 实现复核
+
+- 实测：`"Your refund is $999.99."`（回执里没有）→ `warn`、`feedback_required=false`、`feedback_suppressed_reason=number_is_diagnostic_only`、无反馈；`"I have refunded you $9.99."`（无写回执）→ `feedback_required=true`、`feedback_sent=true`；正常回复 `pass`。
+- 全量 `pytest -o addopts="" -q` → **214 passed**；新增用例锁定了「金额只告警」「动作承诺仍反馈」。
+
+### MINOR
+
+1. `_self_check_attempts` 在「只有金额告警」时不重置：代码走 `if not feedback_required: feedback_sent=False` 分支，既不加一也不清零。于是「一次 claim 反馈 + 若干次金额告警」之后，计数停在 1，下次 claim 告警直接变成第 2 次——与「连续命中」的语义不符。建议金额-only 也走清零分支，或明确写「按 claim 命中累计」。
+2. `self_check` 现在只在 `claim_without_receipt` 时反馈，探针里 0 次这类命中，B3→B4 的实际差异可能接近 0。M2-4 报告必须给出每个 group 的 `self_check` warn / feedback / released 次数，否则 B4 这一格的消融结果无法解释（「没效果」和「没触发」要分开）。
+
+### 缓存封顶：机制未证实，但事实清楚
+
+- 事实：同一任务、同一模型，B0 的 `cached` 随消息增长到 6,107，B4 在 4,448 封顶。
+- Dev 的解释是「addendum 不写回 state，下一轮前缀在它之前就断了」——这解释不通：下一轮请求的消息列表仍包含此前全部消息，公共前缀应当一直延伸到上一条真实消息。4,448 更像是**网关/供应商只在 system 块末尾放缓存断点**，末尾多一条临时 SystemMessage 后断点位置被占用所致。要证实需要看 8787 网关的 cache 断点实现，或做一次 A/B（同任务 B1 vs B4 比 `cached`）。
+- 建议：**先不为此花预算**。它是成本系数问题，不影响数据有效性；M2-4 的报价按当前（未命中）成本算即可，修好只会更便宜。若之后要修，必须在改动后重跑一次探针，不能只看单测。
+
+### 预算（需 Chief 决定）
+
+- M2-3 已花 $1.6608 / cap $2.0，**余 $0.3392**；按探针单价 $0.09–0.12 估 5 条需 **$0.55–0.65**，缺口约 **$0.21–0.31**。建议把 M2-3 cap 提到 **$2.4**（从储备出）或改成 4 条任务；两者都是预算口径变更，由 Chief/用户定，我不自行改。
