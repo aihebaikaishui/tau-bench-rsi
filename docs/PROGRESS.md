@@ -710,3 +710,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 成本：旧 B1 实际 **$4.8885171**（partial $4.8178846 + aborted $0.0706325）；M2 累计 **$7.9737**。按 59 条实测 $0.0817/条，重跑 150 条约 $12.25、累计约 $17.14；单价 >$0.0914/条会触顶。
 - 代码（零成本）：`54b6e48` 让未评估 cell 不再报 `judge_missing_assertion`、frozen 落 `run.max_errors`，217 passed；`groups.yaml` 注释仍留 M2-7 MINOR。
 - 文档：TASKS §4.3 B1 行与台账、Dashboard §2/§3/§6/§7、RISKS R22 更新。只改文档，零付费。
+
+## 2026-11-27 B1 主跑 149/150，用户批 $0.35 补格（PM）
+
+- B1 重跑主 run `20261127T014634Z-m2-4-b1-aba4fbea`：**149/150**（缺 task112 trial2），0 error/infra/judge_error、149 条全 `user_stop`；成本 **$13.7329190**（agent $11.9871 / user $1.5056 / judge $0.2402），trace 4515 records，sha `1145d77490d75b1bbfbc13bbc1b5b3e36213ef8141ff6f7d6f89a8f5b4879884`；`E-V11` 缺格 FAIL。
+- 触顶原因：单价 $0.09217/条（比 59 条 partial 的 $0.0817 高 12.8%，因 max_errors=10 让仿真跑完整），日志「已花 ¥99.56 > ¥99.40」断在最后一格。
+- 处置（用户 2026-11-27 选 A）：补 `--task-ids 112 --num-trials 3`（≤$0.35），同 HEAD `54b6e48`/argv/frozen、新 run_id；task112 三 trial 全由补充 run，分母仍 150；B1 封顶 **$18.97**（超 $18.6 的 $0.37 批例外）；B2–B4 额度不动，差 ≤3 格先停报。
+- M2 累计约 **$21.71**（含 B1 主跑 $13.7329190；旧 B1 $4.8885 作废但计返修）；均值 preview：149 格 mean reward 0.8121，不作结论。
