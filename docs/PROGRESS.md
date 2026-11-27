@@ -655,3 +655,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 用户 2026-11-27 拍板 **ADR-0020 方案 A**：DSH 拥有完整 loop，通过 MCP 把 τ² 零售环境暴露为工具，DB 只在一边执行；M2-0 置 **DONE**，C/D 留 M3 bridge spike。理由：顺着两边原生设计走，双写/重复执行风险最低；方案 B 需改 DSH 循环、上游不支持，暂列待验证。
 - M2-2 B0 冒烟原负责人 Dev 环境无 `KARE_GATEWAY_KEY`，按 Chief 改派 **Evaluator**（Export `DSH_SECRET_KARE_GATEWAY_KEY`）；10 条 `0/2/3/4/5/7/24/31/44/57`、预估 ≈$0.74、上限 $1.0；前 5 条 DB hash 或 1e-6 比对，后 5 条只验链路。M2-2 置 DEVELOPING。
 - 同步 `docs/TASKS.md` §4.3、`docs/DASHBOARD.md`、`docs/PLAN_CHANGES.md` PC-021 追加；本次零付费。
+
+## 2026-11-27 M2-2 DONE；M2-3 标定启动（PM）
+
+- M2-2 B0 冒烟 **DONE**：10/10 scored、0 error/infra、首跑 $0.6569489 + task3 补跑 $0.0775 = **$0.7345 / 上限 $1.0**；trace `fd1c399f…`（290 条）、补跑 `53843e49…`（36 条），`validate_trace` OK。
+- DB 终态 **10/10 与参考精确相等**（前 5 对 cal-pilot、后 5 对 dev2），无需 1e-6；gateway 头 agent 111/121、user 64/64、judge 5/5，缺的 10 条为固定开场白（无模型调用）。
+- 唯一 deviation：task3 首跑 reward 1→0（说 47 个选项），补跑同 frozen 得 10 个、reward 1.0；DB hash 相同，判定为 **LLM 采样非确定性**，保留在 `EXPERIMENTS.md §19.4`，不事后改协议。
+- Stage 1 由 Chief 判定通过；Stage 2 **M2-3** 启动（B4 5 条，≤$1.5），标定放行前不跑 M2-4。
