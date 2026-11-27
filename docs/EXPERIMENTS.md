@@ -1018,3 +1018,19 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - 产物：`experiments/m2-3/calibration_plan.json`、`experiments/m2-3/analyze.py`、`experiments/m2-3/calibration_result.json`、`experiments/m2-3/summary.md`、`experiments/m2-3-calib/{frozen.json,trace.jsonl,run.log,BUDGET_EXCEEDED.txt}`。
 
 **结论**：① 成本外推 **4.7–4.8×** 超 cap，M2-4 按现配置**不可放行**；② B4 在当前 `self_check.enforce=true` 下 5/5 全零且陷入固定句式死循环，属**行为回归/实现缺陷**，不是策略差异；③ 缓存 0 命中是结构性加价主因。建议：先由 Dev 修 self_check 覆写逻辑（覆写必须保留/生成 tool call 或标注需要下一动作，且不得无限重复同一句）+ 把 addendum 移出 system 首条（或改为每条独立 system 尾条/工具回执形式）以恢复 prefix cache，补 features 事件进 trace；修完后**先零成本单测 + 5 条冒烟**确认 reward 与缓存，再重新报预算。M2-3 标定按「超 20% 重报」条款**不通过**，等待重新报批。
+
+### 19.7 M2-3 修复后 task0 探针（2026-11-27，已付费 $0.1159，复核 37 放行范围）
+
+按 Reviewer 复核 37 的放行（≤$0.35，`7a436eb`+`5dbf129`+`9fb0d2b` 之后），在 B4 上单跑 task0 一条。参数由 Dev 的零成本 preflight 给出（`CONFIG_SHA 0d86c3605102e879`、`SKILLS_SHA 97f51d6ae7f75e28`），命令见 `experiments/m2-3-probe-task0/`（`--budget-cap-cny 2.5375`）。
+
+- **完整性**：退出码 0，`1/1 scored`、`0 error`、`0 infra`、`0 judge_error`（本任务无 NL 断言，judge 调用 0）；25 records，`run_id=20261127T001919Z-m2-3-probe-task0-dc4a23b7`，`trace_sha256=7508bc4cf8adc18ba46c0bbb39eb5af96d607244d5a9a69429eb3e933160ab09`，`validate_trace OK`。
+- **行为（Reviewer 放的 4 条判据）**：① `reward=**1.0**`（8→10 轮内完成两笔 exchange，DB 有写操作）；② **`cached_input_tokens=39,666`**（总 input 64,910，命中 **61.1%**），首轮即 4,228，**缓存恢复**；③ `0 infra`；④ `self_check.feedback_sent` 出现 2 次（turn15/19）、`overwritten=false`，**不再覆写 content，也不再有固定句死循环**。
+- **DB 终态**：`upstream_db_hash=a109be174767fde0ebb50fe3be37cdb2f1ce017fefd7bd29ea3e4d38bd3ac25a`，与 `m2-2/comparison.json` 里 task0 的参考 hash 及 B0 hash **三者精确相同**。修复后 B4 的 DB 行为与参考一致（旧标定时 5/5 为空库）。
+- **成本**：**$0.1158834**（agent $0.1074918 / user $0.0083916 / judge $0），≤$0.35；比旧标定 task0 的 $0.1600294 **低 27.6%**。
+- **残留问题 1（self_check 仍会误报，但不致命）**：turn15/19 各 2–3 条 `unsupported_number`，值是 `3.17 / 13.46 / 16.63`——即 agent **自己算出的价差与退款合计**。这类数字按定义不可能在工具回执里逐字出现，所以裸数字正则也救不了；当前靠 `max_feedback=2` 后放行，代价是每笔 exchange 多花 2 轮反馈（task0 共 10 轮 agent 调用）。这是 Reviewer 复核 37 MINOR① 的**升级验证**：不是「偏松」，是**对计算类数字必然误报**，M2-4 前应决定口径（允许对已引用单品价做加总 / 或仅记 warn 不反馈）。
+- **残留问题 2（缓存只命中 61%，且不随轮次增长）**：per-turn cached 从 4,228 → 4,302 → 4,448 后**在 6–19 轮恒定 4,448**，随历史增长不再上涨；B0 参考为 661k/709k ≈ 93%。即尾部临时 SystemMessage 只保住了固定前缀，增长的历史没吃到 cache。这条直接影响外推，需 Dev 看是否 addendum 位置/缓存块边界所致。
+- **早期外推信号（不是结论）**：单条 $0.1159 → `600×` = **$69.53**，仍是 cap $58.4 的 **1.19×**；若 max 任务仍按 task3 量级（旧 $0.4703），风险更大。说明「修 self_check + 挪 addendum」把成本降了约 28%，但**按 600×max 口径大概率仍超 cap**；是否改用 mean/P95 口径属**口径变更，需用户拍板**，我不单方面改。
+- **预算**：M2-3 分项累计 $1.5449 + $0.1159 = **$1.6608**（新 cap $2.0 内，余 $0.339）；M2 累计 **$2.3953/$80**。
+- 产物：`experiments/m2-3-probe-task0/{trace.jsonl,frozen.json}`、本节。
+
+**判定**：修复有效——reward 1.0、缓存恢复、无覆写死循环、DB 与参考精确一致，探针**通过**。但 5 条标定**未必能救回 cap**：先由 Dev/Reviewer 就「self_check 对计算数字的处理」与「缓存只到 61% 不增长」给结论，再决定 $2.0 的 5 条标定是否照跑，或先改口径（需用户批）。
