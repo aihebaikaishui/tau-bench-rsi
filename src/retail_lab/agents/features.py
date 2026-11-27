@@ -717,11 +717,17 @@ class SelfCheckModule(_Module):
             ):
                 issues.append({"kind": "claim_without_receipt", "trigger": word})
                 break
-        # 关键：self_check 不覆写 assistant.content。命中时只把反馈放进下一轮
-        # 的临时 system 尾注；连续命中达到 max_feedback 后停止反馈、放行原回答。
+        # 关键：self_check 不覆写 assistant.content。金额类告警只做诊断：
+        # 计算得出的差额/合计无法从回执逐字验证，若让它触发反馈，每笔报价
+        # 都会多烧两轮。只有「声称已执行写操作但没有回执」才进入反馈。
+        feedback_issues = [i for i in issues if i["kind"] == "claim_without_receipt"]
         return {
             "status": "pass" if not issues else "warn",
             "issues": issues,
+            "feedback_required": bool(feedback_issues),
+            "feedback_suppressed_reason": (
+                "number_is_diagnostic_only" if issues and not feedback_issues else None
+            ),
             "enforced": bool(self.options.get("enforce", False)),
             "overwritten": False,
         }
@@ -811,24 +817,29 @@ class FeatureRuntime:
                 event["policy_guard"] = result
             elif name == "self_check":
                 if result.get("issues") and result.get("enforced", False):
-                    self._self_check_attempts += 1
-                    max_feedback = int(self._modules[name].options.get("max_feedback", 2))
-                    if self._self_check_attempts <= max_feedback:
-                        details = "；".join(
-                            f"{item['kind']}={item.get('value') or item.get('trigger')}"
-                            for item in result["issues"]
-                        )
-                        self._self_check_feedback = (
-                            "<self_check_feedback>\n"
-                            f"Your previous reply contained unsupported details: {details}. "
-                            "Verify them with the tools or use only confirmed facts; "
-                            "do not repeat the same confirmation sentence.\n"
-                            "</self_check_feedback>"
-                        )
-                        result["feedback_sent"] = True
-                    else:
+                    if not result.get("feedback_required", False):
                         result["feedback_sent"] = False
-                        result["released"] = True
+                    else:
+                        self._self_check_attempts += 1
+                        max_feedback = int(
+                            self._modules[name].options.get("max_feedback", 2)
+                        )
+                        if self._self_check_attempts <= max_feedback:
+                            details = "；".join(
+                                f"{item['kind']}={item.get('value') or item.get('trigger')}"
+                                for item in result["issues"]
+                            )
+                            self._self_check_feedback = (
+                                "<self_check_feedback>\n"
+                                f"Your previous reply contained unsupported details: {details}. "
+                                "Verify them with the tools or use only confirmed facts; "
+                                "do not repeat the same confirmation sentence.\n"
+                                "</self_check_feedback>"
+                            )
+                            result["feedback_sent"] = True
+                        else:
+                            result["feedback_sent"] = False
+                            result["released"] = True
                 else:
                     self._self_check_attempts = 0
                     result["feedback_sent"] = False

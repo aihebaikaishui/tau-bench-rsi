@@ -595,3 +595,23 @@ def test_self_check_attempts_reset_after_pass():
     msg2 = AssistantMessage.text("I have refunded you $88.88.")
     _, ctx3 = _prepare(runtime, _auth_messages())
     assert runtime.post(ctx3, msg2)["self_check"]["feedback_sent"] is True
+
+
+def test_self_check_number_only_warn_does_not_spend_feedback_turn():
+    runtime = _runtime("B4")
+    assistant = AssistantMessage.text("Your refund is $99.99.")
+    _, ctx = _prepare(runtime, _auth_messages())
+    event = runtime.post(ctx, assistant)
+    assert event["self_check"]["status"] == "warn"
+    assert event["self_check"]["feedback_required"] is False
+    assert event["self_check"]["feedback_sent"] is False
+    assert event["self_check"]["feedback_suppressed_reason"] == "number_is_diagnostic_only"
+
+
+def test_self_check_action_claim_still_requires_receipt():
+    runtime = _runtime("B4")
+    assistant = AssistantMessage.text("I have refunded you $99.99.")
+    _, ctx = _prepare(runtime, _auth_messages())
+    event = runtime.post(ctx, assistant)
+    assert event["self_check"]["feedback_required"] is True
+    assert event["self_check"]["feedback_sent"] is True
