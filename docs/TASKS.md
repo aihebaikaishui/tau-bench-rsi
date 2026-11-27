@@ -182,7 +182,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 | 组 | run_id | scored | infra/judge_error | 成本 | trace sha | frozen | 状态 |
 |---|---|---|---|---|---|---|---|
-| B1 | 旧 partial **作废**；新 run 待报 | 旧 59/150 | 旧 7 条 `too_many_errors`（非 judge 故障，系 `--max-errors 1` 配置漂移） | 旧花 **$4.8885171**（partial $4.8178846 + aborted $0.0706325），计入 M2-4 返修成本 | 归档不参与统计 | 旧 partial 归档 | **整组重跑中**：新 run_id/frozen，cap **$13.7115**，`--max-errors 10` 显式入 argv，HEAD `54b6e48` |
+| B1 | 新跑 `20261127T014634Z-m2-4-b1-aba4fbea` | 进行中 | — | 旧花 $4.8885171（作废，计入返修）；新跑 cap **$13.7115** | 待报 | `max_errors=10`、`seed=20261124`、`num_trials=3`、`max_steps=200` 已核 | **整组重跑中**（HEAD `54b6e48`，argv 显式 `--max-errors 10`） |
 | B2 | 待报 | — | — | — | — | — | 排队 |
 | B3 | 待报 | — | — | — | — | — | 排队 |
 | B4 | 待报 | — | — | — | — | — | 排队 |

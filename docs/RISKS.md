@@ -61,4 +61,6 @@
 - 根因（Dev/Evaluator/Reviewer 一致）：**不是 judge 丢断言**，是 B1 传了 `--max-errors 1`（上游默认 10、A-002 未传），普通工具报错即 `too_many_errors` 终止、judge 从未调用；`assertion_records` 把未评估误标成 judge 错误。
 - 影响：旧 B1 partial 作废，产出为零，花费 $4.8178846（+aborted $0.0706325 = $4.8885171）计入 M2-4 返修成本；B1 未记合格。
 - 缓解：整组重跑 150 条（`--max-errors 10` 显式入 argv、新 run_id/frozen、cap $13.7115、HEAD `54b6e48`）；B2–B4 同参。`run_trace.py` 未评估改记 `assertion_not_evaluated`（`54b6e48`，217 passed）；frozen 落 `run.max_errors`。
-- 状态：OPEN（等 B1 重跑出齐复核后关），owner Evaluator（重跑）/ Reviewer（复核）。
+- 后续（Reviewer 复核 42，`067e4d6`，**不阻塞 B1 出数**）：`54b6e48` 的未评估判据取错字段——`run_trace.py:845` 用 `reward_info is None`，但线上 `too_many_errors` cell 的 `reward_info` 存在、只是 `nl_assertions=[]`，仍会误报 `judge_missing_assertion`。四组跑完再修：判据结合 `termination_reason`（非 agent_stop/user_stop 不产断言记录），并补「reward_info 存在 + too_many_errors」回归测试。
+- 报告口径：judge 错误数按 `reward.evaluated`/`termination_reason` 统计，**不得按 `error.kind`**，否则重演把未评估读成 judge 故障。
+- 状态：OPEN（等 B1 重跑出齐复核后关），owner Evaluator（重跑）/ Reviewer（复核）；分类修复挂 M2-7 MINOR。
