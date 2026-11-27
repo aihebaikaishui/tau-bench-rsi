@@ -2520,3 +2520,24 @@ Dev 给的网关事实我核了，是对的：`kare_harness/services/kare_ai/llm
   - 正确判据应结合终止原因：`termination not in ("agent_stop", "user_stop")` 时不产出断言记录；并补一条 `reward_info` 存在 + `too_many_errors` 的回归测试。跑动期间不改，四组出齐后再修。
 - 不阻塞 B1 重跑：`check_v8` 只校验 `evaluated=true` 的 reward，`n_not_evaluated` 按 `evaluated` 计，reward 记账与分母不受影响；只是 error kind 的诊断标签错，出报告时必须按 `reward.evaluated/termination_reason` 分类，不能按 `error.kind` 统计「judge 错误」。
 - 已核可用部分：`frozen.max_errors=10`、`run_meta.max_errors=10` 均落盘，`54b6e48` 的 B1 frozen（`cap ¥99.4`、`--max-errors 10`、`seed=20261124`）符合复核 41 的四个放行条件。
+
+## M2-4 B1 合并产物复核 43（2026-11-27）
+
+- 结论：**数据格通过，合并产物不通过：0 BLOCKER / 1 MAJOR / 2 MINOR**（`ccbe7ca` 的 `experiments/m2-4-b1-merged/`）。**B2 可以照常起跑**——这个 MAJOR 只在 B1 的汇总字段与报告数字，不影响 B2 的数据，也不需要重跑。
+- 已独立核过、成立的项：
+  - `validate_trace` 我自己跑：`OK: 1 run, 4539 records, run_id=20261127T014634Z-m2-4-b1-aba4fbea, trace_sha256=339291c5…228c`；`run_meta.trace_sha256` 与之一致（对完整记录重算，非原始文件字节 sha）。
+  - 只有 1 条 `run_meta` + 1 条 `run_end`，run_id 均为主 run；150 条 reward，50 个 task 各恰好 3 个 trial，无多无少；mean reward **0.8067**（sum=121），全 3 trial 为 0 的 task 确为 **18 / 71 / 105**。
+  - task112 同源：合并里 task112 的 120 条 message 与补充 run 的 120 条**逐条内容与 cost 相同**（key=`trial,turn_idx,role`），3 条 db_snapshot，run_id 已改签；主 run 的 102 条 task112 记录已整段丢弃（4515 + 126 − 102 = 4539 ✓）。
+  - `judge_call` 48 条，`call_id` 48 个全唯一；81 条 `assertion_eval.call_id` 全部指向存在的 judge_call；补充 run 0 次 judge 调用，所以无需改名，符合 E-V6。
+  - 合并 frozen 的 `frozen` 块与主 run **逐字节相同**，`compute_frozen_sha256` 复算 == `b9aff5a488…`；`run_meta.frozen_sha256` 一致；`finish.n_records=4539`、`n_scored=150`、`trace_sha256` 已同步。
+  - 代码一致性：`git diff 54b6e48 d4a6511 -- scripts src configs tests` 为空。
+- **MAJOR 43-1（run_end 汇总重复计入被丢弃的 task112 trial 0/1）**：合并的 `run_end` 是「主 run `run_end` + 补充 run `run_end`」直接相加，没有减掉被丢弃的两格：
+  - `cost_by_role_usd.agent` 12.4187637 = 主 11.9871288 + 补 0.4316349；`user_simulator` 1.5482152 = 1.5056232 + 0.042592；`cost_total_usd` 14.2071459 = 13.7329190 + 0.4742269。
+  - 但合并后**记录自身的和**是 **$13.8181696**：`recompute_costs --exp-id m2-4-b1-merged` 输出 `records_scanned=4539, records_changed=0, old=new=13.8181696`（agent 12.077025 / user 1.5009776 / judge 0.240167）。
+  - 差额 $0.3889763 与被丢两格的 token 完全对上：agent input +557685 / output +5560 / cached +523969，user input +43292 / output +1233，正是主 run task112 trial 0/1 的用量。
+  - 根因在 `experiments/m2-4/merge_b1.py:62-77`：`cost_by_role`/`tokens_by_role` 逐项相加主+补的 `run_end`，未扣除被丢弃 cell。
+  - 影响（全部需改）：合并成本应为 **$13.8181696** 而非 $14.2071459；单价 **$0.09212/cell** 而非 $0.09471；agent/user 的 cost 与 token 均偏高。已写入错误数字的位置：`docs/EXPERIMENTS.md:1090-1091`、`docs/DASHBOARD.md:29`、`docs/TASKS.md:185`、`docs/PROGRESS.md:725`、`experiments/m2-4/ledger.md:12`、`experiments/m2-4-b1-merged/MERGE.md`。**B1 实际花费合计 $19.0957 不变**（主 $13.7329 + 补 $0.4742 + 旧作废 $4.8885），$0.126 例外不变。
+  - 修法（零成本、不用重跑）：从合并后的记录重算 `run_end`（message.usage 按 actor 求和、cost_usd 按角色求和、judge 取 judge_call），重算 `trace_sha256` 并同步 `frozen.finish`，再跑 `validate_trace`，最后改上述 6 处数字。
+- MINOR 43-2（校验器缺口）：`validate_trace` 的 E-V13 只校验 `run_end` 内部「token×价目 == cost」，不做「`run_end` == 记录求和」的交叉核对，所以这次重复计入仍判 OK。建议加一条 run_end 与记录聚合的一致性检查，这类合并错误本来应该在产物入档前被拦下。
+- MINOR 43-3（我自己的判断修正，记录在案）：我按主 run 的 task112 两格（$0.2110 / $0.1780）推断「cap ¥2.5 必停在 149/150」；补充 run 实测逐格 **$0.1717 / $0.1524 / $0.1502**，trial1 后累计 $0.3241 < $0.3448，所以 3/3 跑完、未浪费。结论修正为：$0.35 的 cap 在本轮**侥幸够**，但按最坏格算仍是风险，定 cap 应以该 task 的最坏单价为基准。
+- 放行：合并产物按 MAJOR 43-1 修完并改完 6 处数字后，我抽查 `run_end` 与记录一致、sha 同步即可关闭；B2 不等这个修复，可立即起跑（HEAD `d4a6511`，`--max-errors 10` 显式，cap $18.6，新 run_id）。
