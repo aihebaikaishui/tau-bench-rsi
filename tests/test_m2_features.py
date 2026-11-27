@@ -580,3 +580,18 @@ def test_self_check_normalizes_thousands_separator():
     _, ctx = _prepare(runtime, _auth_messages() + [receipt])
     event = runtime.post(ctx, assistant)
     assert event["self_check"]["status"] == "pass"
+
+
+def test_self_check_attempts_reset_after_pass():
+    runtime = _runtime("B4")
+    msg = AssistantMessage.text("I have refunded you $99.99.")
+    _, ctx = _prepare(runtime, _auth_messages())
+    assert runtime.post(ctx, msg)["self_check"]["feedback_sent"] is True
+
+    good = AssistantMessage.text("I can help with that.")
+    _, ctx2 = _prepare(runtime, _auth_messages())
+    assert runtime.post(ctx2, good)["self_check"]["status"] == "pass"
+
+    msg2 = AssistantMessage.text("I have refunded you $88.88.")
+    _, ctx3 = _prepare(runtime, _auth_messages())
+    assert runtime.post(ctx3, msg2)["self_check"]["feedback_sent"] is True

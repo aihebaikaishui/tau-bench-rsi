@@ -734,6 +734,7 @@ class FeatureRuntime:
         self.config = config
         self.state = _empty_state()
         self._self_check_feedback: Optional[str] = None
+        # 连续 warn 计数；任一 pass 清零，达到 max_feedback 后 released。
         self._self_check_attempts = 0
         self._modules: dict[str, _Module] = {}
         classes = {
