@@ -105,4 +105,4 @@ Model calls go through a local gateway (`127.0.0.1:8787`) that exposes Anthropic
 
 ## License
 
-No license granted yet (research preview). Contact the maintainer before reuse.
+[MIT](LICENSE) © 2026 aihebaikaishui. If you cite this work or build on it, see [CITATION.cff](CITATION.cff).
