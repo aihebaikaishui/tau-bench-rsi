@@ -16,7 +16,7 @@ plan: experiments/m2-3/calibration_plan.json
 
 # 标定 run 的固定输入（与 calibration_plan.json 对齐）
 run:
-  exp_id: m2-3-calib
+  exp_id: m2-3-calib2
   group: B4
   group_label: B
   mode: experiment
@@ -45,10 +45,10 @@ configs:
   modules_path: configs/m2/modules.yaml
   modules_sha256: ddd307afe564ef639a799bdf57644f04f38e0a3f924bfb51d904c6caa62d281a
   groups_path: configs/m2/groups.yaml
-  groups_sha256: c5250ef6d44cebccd0e37a9f752c548ac60a1da016308cdcc7c03e22d0cb46df
+  groups_sha256: 9ade55a9f1442b9c311eef4705bc1a29e89b6e4c9734154bfea33dd1c6ee29b4
   skills_path: configs/m2/skills.yaml
   skills_sha256: 97f51d6ae7f75e289f2ece30b3f14c4f8417f07534b531bcc2fd3eb758998a89
-  config_sha256: 662d12f3462c1849178e5e2077269ac7b71202b226fd5cc979fa563bd72be8a2
+  config_sha256: 0d86c3605102e879d4af570dfa09648ca0c50288d8a2fc001434ee9ce17d00bf
   pricing_path: configs/pricing.yaml
   pricing_version: "2026-11-26.4"
   pricing_sha256: 144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f
@@ -57,13 +57,12 @@ configs:
   fx_sha256: baeb0964c693f5784e65a8ed8aa59142469ae0b774b7e5b9f789f539c45dde03
 
 budget:
-  m2_3_total_cap_usd: 1.5
-  m2_2_spent_usd: 0.7344608
-  remaining_after_m2_2_usd: 0.7655392
-  # run_trace 的硬 cap（frozen.budget.cap_usd）按 M2-3 分项总额 1.5 放；
-  # 实际标定还受下面 0.60 的累计停止线约束，二者都要满足。
-  calibration_cli_cap_usd: 1.5
-  calibration_stop_rule_usd: 0.60
+  # 2026-11-27 Chief 重批：旧 M2-3 已 FAILED，重做新 cap $2.0（储备出）；
+  # 先跑 1 条 task0 探针（≤$0.35），通过后再跑 5 条标定。
+  retry_cap_usd: 2.0
+  probe_cap_usd: 0.35
+  calibration_cli_cap_usd: 2.0
+  calibration_stop_rule_usd: 2.0
   per_task_stop_usd: 0.12
 
 # 标定放行后的外推口径；实际数字由 Evaluator 的 5 条实测填充。

@@ -50,6 +50,14 @@ MODULE_ORDER = (
     "self_check",
 )
 
+AUTH_TOOLS = frozenset(
+    {
+        "find_user_id_by_name_zip",
+        "find_user_id_by_email",
+        "get_user_details",
+    }
+)
+
 WRITE_TOOLS = frozenset(
     {
         "cancel_pending_order",
@@ -343,7 +351,7 @@ def _collect_state(ctx: FeatureContext) -> None:
                     )
         elif isinstance(message, ToolMessage):
             name = by_id.get(message.id, "")
-            if name == "get_user_details" and not message.error:
+            if name in AUTH_TOOLS and not message.error:
                 state["auth_ok"] = True
             if name in WRITE_TOOLS and not message.error:
                 state["write_receipts"].append(name)
@@ -472,10 +480,21 @@ class SkillsModule(_Module):
             return "", []
         blocks = []
         sources = []
+        matched_ids = []
+        matched_triggers = []
+        lowered = ctx.state["last_user_text"]
         for skill in matched:
             steps = "\n".join(f"  {i}. {step}" for i, step in enumerate(skill.get("steps", []), 1))
             blocks.append(f"[{skill['id']}] intent={skill['intent']}\n{steps}")
             sources.append(f"skill:{skill['id']}")
+            matched_ids.append(skill["id"])
+            for trigger in skill.get("triggers", []):
+                if trigger.lower() in lowered:
+                    matched_triggers.append(trigger)
+        ctx.results["skills"] = {
+            "matched": matched_ids,
+            "triggers": _dedupe(matched_triggers),
+        }
         return (
             "<skills>\n可参考的业务 SOP（来自官方政策与开发经验，不含任务答案）：\n"
             + "\n\n".join(blocks)
@@ -614,6 +633,7 @@ _GUARD_BLOCKED_MESSAGE = (
     "Before I can make that change, I need to verify your identity and get your "
     "explicit confirmation. Could you confirm that you want me to proceed?"
 )
+# 旧版 self_check 的固定覆写句；仅为兼容旧测试保留，运行时不再使用。
 _SELF_CHECK_MESSAGE = (
     "I need to verify those details before I can confirm anything further. "
     "Let me check the order information first."
@@ -680,21 +700,24 @@ class SelfCheckModule(_Module):
         issues = []
         for value in self._numbers(content):
             if value not in support_numbers:
-                issues.append({"kind": "unsupported_number", "value": value})
-        if any(word in content.lower() for word in self._ACTION_CLAIMS):
-            if not ctx.state["write_receipts"] and not any(
+                issues.append(
+                    {"kind": "unsupported_number", "value": value, "trigger": value}
+                )
+        lowered = content.lower()
+        for word in self._ACTION_CLAIMS:
+            if word in lowered and not ctx.state["write_receipts"] and not any(
                 call.name in WRITE_TOOLS for call in (assistant.tool_calls or [])
             ):
-                issues.append({"kind": "claim_without_receipt"})
-        result = {
+                issues.append({"kind": "claim_without_receipt", "trigger": word})
+                break
+        # 关键：self_check 不覆写 assistant.content。命中时只把反馈放进下一轮
+        # 的临时 system 尾注；连续命中达到 max_feedback 后停止反馈、放行原回答。
+        return {
             "status": "pass" if not issues else "warn",
             "issues": issues,
             "enforced": bool(self.options.get("enforce", False)),
+            "overwritten": False,
         }
-        if issues and self.options.get("enforce", False):
-            # 不把内部 issue 串拼进用户可见文本；失败详情只留在 features 事件里。
-            assistant.content = _SELF_CHECK_MESSAGE
-        return result
 
 
 class FeatureRuntime:
@@ -703,6 +726,8 @@ class FeatureRuntime:
     def __init__(self, config: FeatureConfig):
         self.config = config
         self.state = _empty_state()
+        self._self_check_feedback: Optional[str] = None
+        self._self_check_attempts = 0
         self._modules: dict[str, _Module] = {}
         classes = {
             "dynamic_context": DynamicContextModule,
@@ -746,6 +771,9 @@ class FeatureRuntime:
             if text:
                 ctx.addenda.append(text)
             ctx.sources.extend(sources)
+        if self._self_check_feedback:
+            ctx.addenda.append(self._self_check_feedback)
+            self._self_check_feedback = None
         return "\n\n".join(ctx.addenda), ctx
 
     def select_tools(self, tools: list[Tool], ctx: FeatureContext) -> list[Tool]:
@@ -764,7 +792,9 @@ class FeatureRuntime:
             if module is None:
                 continue
             result = module.post(ctx, assistant)
-            if name == "tool_routing":
+            if name == "skills":
+                event["skills"] = ctx.results.get("skills", {})
+            elif name == "tool_routing":
                 event["tool_routing"] = {
                     "intent": ctx.results.get("intent"),
                     "strict": ctx.results.get("strict", False),
@@ -772,6 +802,27 @@ class FeatureRuntime:
             elif name == "policy_guard":
                 event["policy_guard"] = result
             elif name == "self_check":
+                if result.get("issues") and result.get("enforced", False):
+                    self._self_check_attempts += 1
+                    max_feedback = int(self._modules[name].options.get("max_feedback", 2))
+                    if self._self_check_attempts <= max_feedback:
+                        details = "；".join(
+                            f"{item['kind']}={item.get('value') or item.get('trigger')}"
+                            for item in result["issues"]
+                        )
+                        self._self_check_feedback = (
+                            "<self_check_feedback>\n"
+                            f"上一版回答有未经工具回执支撑的内容：{details}。"
+                            "请先用工具核实，或改用已核实的事实；不要重复同一句确认语。\n"
+                            "</self_check_feedback>"
+                        )
+                        result["feedback_sent"] = True
+                    else:
+                        result["feedback_sent"] = False
+                        result["released"] = True
+                else:
+                    self._self_check_attempts = 0
+                    result["feedback_sent"] = False
                 event["self_check"] = result
             elif name == "state_tracking":
                 event["state_tracking"] = {

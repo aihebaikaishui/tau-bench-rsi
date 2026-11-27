@@ -96,13 +96,7 @@ def test_m2_3_calibration_config_is_frozen() -> None:
     assert pricing["roles"]["judge"]["model"] == "zai.glm-5"
 
     budget = lock["budget"]
-    assert math.isclose(
-        budget["m2_2_spent_usd"], 0.6569489 + 0.0775119, rel_tol=0, abs_tol=1e-9
-    )
-    assert math.isclose(
-        budget["remaining_after_m2_2_usd"],
-        budget["m2_3_total_cap_usd"] - budget["m2_2_spent_usd"],
-        abs_tol=1e-9,
-    )
-    assert budget["calibration_stop_rule_usd"] <= budget["remaining_after_m2_2_usd"]
-    assert budget["calibration_stop_rule_usd"] < budget["calibration_cli_cap_usd"]
+    assert budget["retry_cap_usd"] == 2.0
+    assert budget["probe_cap_usd"] <= 0.35
+    assert budget["calibration_cli_cap_usd"] <= budget["retry_cap_usd"]
+    assert budget["calibration_stop_rule_usd"] <= budget["retry_cap_usd"]

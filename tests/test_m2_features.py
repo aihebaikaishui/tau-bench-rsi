@@ -22,7 +22,6 @@ from retail_lab.agents.features import (
     FeatureConfig,
     FeatureRuntime,
     _GUARD_BLOCKED_MESSAGE,
-    _SELF_CHECK_MESSAGE,
     load_feature_config,
     validate_feature_config,
 )
@@ -252,10 +251,13 @@ def test_b4_attaches_modules_sources_and_self_check(monkeypatch):
     )
     state = agent.get_init_state()
     agent.generate_next_message(UserMessage.text("I want to exchange an item"), state)
-    system = captured["messages"][0].content
-    assert "<dynamic_context>" in system
-    assert "<skills>" in system
-    assert "<policy_retrieval>" in system
+    # 增强提示放在末尾临时 system 消息，首条 system 保持稳定。
+    assert "<dynamic_context>" not in captured["messages"][0].content
+    tail = captured["messages"][-1]
+    assert tail.role == "system"
+    assert "<dynamic_context>" in tail.content
+    assert "<skills>" in tail.content
+    assert "<policy_retrieval>" in tail.content
     features = state.messages[-1].raw_data["retail_lab_features"]
     assert set(features["enabled_modules"]) == {
         "dynamic_context",
@@ -355,17 +357,18 @@ def test_b2_allows_write_but_b3_blocks_it():
     assert event["policy_guard"]["status"] == "violation"
 
 
-def test_b4_self_check_does_not_leak_internal_diagnostics():
-    """B4 的 self_check enforce 改输出，但不得把 issue 串拼给用户。"""
+def test_b4_self_check_does_not_overwrite_content():
+    """B4 self_check 命中时不改用户可见内容，只把反馈留到下一轮。"""
     assistant_b4 = AssistantMessage.text("I have refunded you $99.99.")
     runtime_b4 = _runtime("B4")
     _, ctx_b4 = _prepare(runtime_b4, _auth_messages())
     event = runtime_b4.post(ctx_b4, assistant_b4)
 
-    assert assistant_b4.content == _SELF_CHECK_MESSAGE
-    assert "self-check" not in assistant_b4.content
-    assert "$99.99" not in assistant_b4.content
+    assert assistant_b4.content == "I have refunded you $99.99."
     assert event["self_check"]["status"] == "warn"
+    assert event["self_check"]["overwritten"] is False
+    assert event["self_check"]["feedback_sent"] is True
+    assert "self-check" not in assistant_b4.content
     assert load_feature_config("B3").to_frozen()["module_options"]["policy_guard"][
         "enforce"
     ] is True
@@ -460,3 +463,102 @@ def test_direct_feature_config_without_snapshot_is_rejected():
     config = load_feature_config("B1")
     with pytest.raises(ValueError, match="skills_snapshot"):
         replace(config, skills_snapshot=[])
+
+
+def test_system_prefix_is_stable_across_turns(monkeypatch):
+    captured = []
+
+    def fake_generate(**kwargs):
+        captured.append(kwargs["messages"])
+        return AssistantMessage.text("ok")
+
+    monkeypatch.setattr("retail_lab.agents.generate", fake_generate)
+    agent = agents_mod.EnhancedLLMAgent(
+        tools=_tools("get_order_details"),
+        domain_policy=POLICY,
+        llm="x",
+        feature_config=load_feature_config("B4"),
+    )
+    state = agent.get_init_state()
+    agent.generate_next_message(UserMessage.text("first"), state)
+    agent.generate_next_message(UserMessage.text("second"), state)
+
+    assert captured[0][0].content == captured[1][0].content
+    assert captured[0][0].role == "system"
+    assert captured[1][-1].role == "system"
+    assert "<dynamic_context>" not in captured[1][0].content
+
+
+def test_b4_self_check_feedback_limited_then_released():
+    runtime = _runtime("B4")
+    msg = AssistantMessage.text("I have refunded you $99.99.")
+    _, ctx = _prepare(runtime, _auth_messages())
+    first = runtime.post(ctx, msg)
+    assert first["self_check"]["feedback_sent"] is True
+
+    addendum, _ = _prepare(runtime, _auth_messages())
+    assert "<self_check_feedback>" in addendum
+
+    msg2 = AssistantMessage.text("I have refunded you $88.88.")
+    _, ctx2 = _prepare(runtime, _auth_messages())
+    second = runtime.post(ctx2, msg2)
+    assert second["self_check"]["feedback_sent"] is True
+
+    msg3 = AssistantMessage.text("I have refunded you $77.77.")
+    _, ctx3 = _prepare(runtime, _auth_messages())
+    third = runtime.post(ctx3, msg3)
+    assert third["self_check"]["feedback_sent"] is False
+    assert third["self_check"]["released"] is True
+    assert msg3.content == "I have refunded you $77.77."
+
+
+def test_b4_self_check_keeps_write_call_and_trigger_words():
+    runtime = _runtime("B4")
+    call = ToolCall(
+        id="w9",
+        name="cancel_pending_order",
+        arguments={"order_id": "W1234567"},
+    )
+    assistant = AssistantMessage.text("Done, I have canceled it.", tool_calls=[call])
+    _, ctx = _prepare(runtime, _auth_messages() + [UserMessage.text("yes, please do it")])
+    event = runtime.post(ctx, assistant)
+    assert assistant.tool_calls == [call]
+    assert assistant.content == "Done, I have canceled it."
+    assert event["self_check"].get("overwritten") is False
+
+
+def test_feature_event_has_modules_actions_and_triggers(monkeypatch):
+    def fake_generate(**kwargs):
+        return AssistantMessage.text("I have refunded you $99.99.")
+
+    monkeypatch.setattr("retail_lab.agents.generate", fake_generate)
+    agent = agents_mod.EnhancedLLMAgent(
+        tools=_tools("get_order_details"),
+        domain_policy=POLICY,
+        llm="x",
+        feature_config=load_feature_config("B4"),
+    )
+    state = agent.get_init_state()
+    agent.generate_next_message(UserMessage.text("I want to exchange this item"), state)
+    features = state.messages[-1].raw_data["retail_lab_features"]
+    assert features["skills"]["matched"]
+    assert features["skills"]["triggers"]
+    assert features["self_check"]["issues"]
+    assert features["self_check"]["issues"][0]["trigger"]
+
+
+def test_find_user_id_by_name_zip_counts_as_authentication():
+    runtime = _runtime("B3")
+    call = ToolCall(
+        id="c-auth",
+        name="find_user_id_by_name_zip",
+        arguments={"first_name": "Yusuf", "last_name": "Rossi", "zip": "19122"},
+    )
+    messages = [
+        UserMessage.text("Yusuf Rossi, 19122"),
+        AssistantMessage.text(None, tool_calls=[call]),
+        ToolMessage(id="c-auth", role="tool", content="yusuf_rossi_9620"),
+    ]
+    addendum, ctx = _prepare(runtime, messages)
+    assert ctx.state["auth_ok"] is True
+    assert "authenticated: yes" in addendum

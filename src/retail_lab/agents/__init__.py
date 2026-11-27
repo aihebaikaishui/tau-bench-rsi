@@ -79,10 +79,12 @@ class EnhancedLLMAgent(LLMAgent):
         )
         messages = state.system_messages + state.messages
         if addendum:
-            base = messages[0]
-            messages = [
-                SystemMessage(role="system", content=f"{base.content}\n\n{addendum}")
-            ] + messages[1:]
+            # 关键：增强提示放在消息末尾的临时 SystemMessage，不改 system_messages[0]。
+            # 这样 system + 历史对话的前缀逐轮稳定，prompt prefix cache 才能命中；
+            # 该消息不写回 state.messages，下一轮不会重复累积。
+            messages = messages + [
+                SystemMessage(role="system", content=addendum)
+            ]
         tools = self.feature_runtime.select_tools(self.tools, ctx)
 
         assistant_message = generate(
