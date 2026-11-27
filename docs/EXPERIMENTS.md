@@ -990,3 +990,14 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - 产物：`experiments/m2-2/comparison.json`（逐任务 DB/reward/NL/gateway/成本）、`experiments/m2-2-b0/trace.jsonl`、`frozen.json`。
 
 **结论**：B0 的 DB 等价性成立（10/10 精确 hash），链路证据完整；唯一不一致是 task3 的 NL 对话内容，属 LLM 非确定性，已逐条解释。M2-2 是否按「DB 等价 + NL 解释齐全」放行，或补跑 task3，需 Chief 拍板。
+
+### 19.5 M2-2 task3 补跑（2026-11-27，Chief 批准，≤$0.10）
+
+为确认 19.4 中 task3 reward 1→0 是否为采样波动，用与 `m2-2-b0/frozen.json` 相同的配置补跑 task3 一次（只改 exp-id 与 cap），**不用于挑 reward、不改协议**。
+
+- 样本 1（`m2-2-b0`）：DB `efb8b638…979c`，agent 说「We currently have **47 t-shirt options**」，NL 断言 false，reward 0.0。
+- 样本 2（`m2-2-b0-task3-rerun`）：DB `efb8b638…979c`（**与样本 1 完全相同**），agent 说「We currently have **10 t-shirt options** available in stock (out of 12 total variants)」，NL 断言 true，reward 1.0。
+- 补跑成本 **$0.0775119**（agent $0.0654063 / user $0.0067862 / judge $0.0053194），0 error/0 infra、0 judge retry；36 records，`trace_sha256=53843e49a34ad5a0b5812248a6a17d694f1b90214d545ab20661f4ca2228c1c4`。
+- 判定：两次 DB 相同、对话不同，NL 判定随对话内容变化——**LLM 采样非确定性**，不是 B0 骨架改变 DB。task3 首个样本的 reward 差异作为 deviation 保留在 19.4，不事后改写「前 5 条 reward 必须一致」。
+- M2-2 累计成本 **$0.7344608**（$0.6569489 + $0.0775119），≤$1.0。
+- 产物：`experiments/m2-2/task3-rerun.json`、`experiments/m2-2-b0-task3-rerun/frozen.json`、`trace.jsonl`。

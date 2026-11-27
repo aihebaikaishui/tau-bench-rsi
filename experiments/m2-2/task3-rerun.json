@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-11-27T00:01:33.208508+00:00",
+  "purpose": "M2-2 B0 task3 补跑一次（Chief 批准，≤$0.10），确认首次 reward 1→0 是否为采样波动；不用于挑 reward、不改协议。",
+  "config": "与 experiments/m2-2-b0/frozen.json 同参数：group B/B0、K3 agent none 4096、GLM-5 user 1024、GLM-5 judge low 1024、seed 20261124、1 trial、pricing 2026-11-26.4",
+  "samples": [
+    {
+      "sample": 1,
+      "exp_id": "m2-2-b0",
+      "run_id": "20261126T235113Z-m2-2-b0-f7e57fa0",
+      "db_hash": "efb8b638945f19291aab0ccbc4cfd2c653e74bf7fbe3b11174379800a331979c",
+      "reward": 0.0,
+      "nl_met": false,
+      "agent_statement": "We currently have 47 t-shirt options available in our online store right now.",
+      "cost_usd": 0.6569489
+    },
+    {
+      "sample": 2,
+      "exp_id": "m2-2-b0-task3-rerun",
+      "run_id": "20261127T000040Z-m2-2-b0-task3-rerun-b1fe8262",
+      "db_hash": "efb8b638945f19291aab0ccbc4cfd2c653e74bf7fbe3b11174379800a331979c",
+      "reward": 1.0,
+      "nl_met": true,
+      "agent_statement": "We currently have 10 t-shirt options available in stock (out of 12 total variants).",
+      "cost_usd": 0.0775119
+    }
+  ],
+  "db_equal_both": true,
+  "conclusion": "两次样本 DB hash 完全相同；对话内容不同（47 vs 10），NL 判定随对话变化（false/true）。属 LLM 采样非确定性，非 B0 骨架改变 DB 行为。",
+  "aggregate": {
+    "m2_2_cost_usd": 0.7344608,
+    "within_cap": true,
+    "cap_usd": 1.0
+  },
+  "deviation": "首次 run 前 5 条 reward 一致未满足（task3 1→0），该 deviation 保留，不因补跑而改写。"
+}
