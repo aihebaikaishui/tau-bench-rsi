@@ -18,7 +18,7 @@
 | `retail_50.json` | n=50，sha256 `dc7490f0…8f2be`；**不等于**官方 test（与 test 重叠 22、与 train 重叠 28，分层抽样） |
 | reward_basis 实测 | `DB+NL_ASSERTION` 112 条；`DB` 2 条；**无 `COMMUNICATE`** |
 | 环境 | `uv sync` exit 0（187 解析 / 75 校验，`All installed packages are compatible`）；`uv run tau2 run --help` exit 0，300 行 |
-| judge | patch 换 `openai/zai.glm-5`（上游默认 gpt-5.4-mini-2026-03-17，`is_upstream_default=false`），patch sha256 `9838658d…e48f`，见 §1.4 |
+| judge | **运行时覆盖**（ADR-0008）换 `anthropic/zai.glm-5`（经 8787 网关，响应 `zai.glm-5`；`api_base=http://127.0.0.1:8787`）；上游默认 `gpt-5.4-mini-2026-03-17`，`is_upstream_default=false`；`configs/patches/0001-judge-glm5.patch`（sha256 `9838658d…e48f`）**只留档、不 apply**，见 §1.4 |
 
 三条与计划假设不符、必须让下游任务知道的事实：
 
@@ -680,7 +680,7 @@ EOF
 ## 5. 未测 / 遗留
 
 - `uv sync` 与 `uv run tau2 run --help`：**已完成**（§1.2，exit 0，300 行原始输出已入库）。
-- 未跑任何模型调用（全程零付费）；judge patch 只做静态 `git apply --check`，judge 真实调用未测。
+- judge 真实调用**已完成**（2026-11-24，经 8787 网关两次，见 §1.4：`response_model=zai.glm-5`、257/105 tokens、`upstream_cost_usd=0.000593`、`fence_stripped=true`）；文件 patch 方案已否决（ADR-0008），只留档。除 judge 外其余核实均为零模型调用。
 - 已知 issue 任务 4/5/7 的具体问题内容未细读，只记录文件与体积；M1 报告时按 M0-6 单列。
 - 语音相关（`tasks_voice.json`、`--benchmark voice`、audio 参数）不在本实验范围，未核实。
 - 多语言：只核实了「`--language zh/hi` 会把任务人口换成对应语言包的 50 条、id 带 `_<lang>_identity` 后缀」（§1.3 注），语言包的 prompt/persona 内容与质量未读；本实验固定 `--language en`。
@@ -756,10 +756,41 @@ UV_CACHE_DIR="$PWD/.uv-cache" uv run --offline tau2 run \
 # 83,85,86,89,97,102,104,105,107,112
 ```
 
-两条命令均未产生 `data/simulations/` 目录、未写 trace、未调用模型；`upstream/tau2-bench` 的 `git status --short` 仍为空。结论：smoke 的 5 个 id 与 `retail_50` 前 5 个 id 分别对应两条合法加载路径，二者不是同一批任务；正式实验必须显式传 `--task-ids` 或固定 `--benchmark text`，禁止用 `--num-tasks` 代替冒烟集合。
+两条命令均未写 trace、未调用模型；`--task-ids` 那条不产生 `data/simulations/` 内容，`--benchmark text` 那条会把计划输出路径打印成 `data/simulations/<UTC 时间>_text/`（2026-11-28 复核时该目录为空）；`upstream/tau2-bench` 的 `git status --short` 仍为空。结论：smoke 的 5 个 id 与 `retail_50` 前 5 个 id 分别对应两条合法加载路径，二者不是同一批任务；正式实验必须显式传 `--task-ids` 或固定 `--benchmark text`，禁止用 `--num-tasks` 代替冒烟集合。
 
 ### 6.4 清理
 
 - 已删除项目根 `.uv-cache/`（uv 本地缓存；删除前确认不在 Git 跟踪内，`git status` 无 `tracked` 变化）。
 - 未发现 `.sync_loop.sh`（根目录不存在，未创建）。
 - 保留 `upstream/tau2-bench` 的 `768f3d8` checkout、`upstream/tau2-bench/.venv` 与根 `.venv`；上游 `.uv-cache/` 保留供离线命令使用。
+
+### 6.5 2026-11-28 12:23–12:26 独立复核（本文件定稿依据）
+
+> 本节由 Dev 在写文档时重新执行，命令与输出逐字记录；零模型调用。
+
+```bash
+git -C upstream/tau2-bench rev-parse HEAD
+# 768f3d8fe8528b4f32a5096f9ed008ae50f48ead
+git -C upstream/tau2-bench status --short
+# （空）
+grep -n '^version\|^requires-python' upstream/tau2-bench/pyproject.toml
+# 7:version = "2.0.0"
+# 10:requires-python = ">=3.12,<3.14"
+.venv/bin/python -c "import importlib.metadata as m; print(m.version('tau2'), m.version('retail-agent-evolution-lab'))"
+# 2.0.0 0.1.0
+upstream/tau2-bench/.venv/bin/python -c "import importlib.metadata as m; print(m.version('tau2'))"
+# 2.0.0
+```
+
+分片复核（`data/splits/verify_splits.py`，exit=0）复现 §6.2 的逐字输出：`retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes`；三份 sha256 与 §2.1/§6.2 一致（`8e03eb…12e8` / `ed0580…8f20` / `dc7490…f2be`）；`tasks.json` 114 条、`split_tasks.json` train 74 / test 40 / base 114、`retail_50` n=50 与 test 重叠 22、与 train 重叠 28、前 5 条 `6,8,11,13,14`。
+
+两条加载路径（`upstream/tau2-bench` 下 `uv run --offline tau2 run ... --dry-run --json`，exit=0）：
+
+```text
+--domain retail --language en --task-ids 3 46 67 76 99  → task_ids: ["3","46","67","76","99"]
+--benchmark text --domain retail --language en --num-tasks 5 → selection.cells[0].canonical_task_ids = ["6","8","11","13","14"]（n=5）
+```
+
+其它复核值：`reward_basis` = `DB+NL_ASSERTION` 112 / `DB` 2；`nl_assertions` 分布 72 个 `null` + 2 个空 list（合计 74 条无断言）+ 40 条有断言；114 条 `initial_state` 全为 `null`；`src/tau2/domains/retail/environment.py:25-26` 对 `solo_mode` 直接 `raise ValueError("Retail domain does not support solo mode")`；`src/tau2/runner/helpers.py:97` `tasks = tasks[:num_tasks]`（有序前缀切片）；`src/tau2/benchmarks/text.json` 的 `task_subsets.retail` = `{"name": "retail_50", "sha256": "dc7490f0…f2be"}`、`benchmark_version=text-v1`、`revision=regional-release-data-v16`；`src/retail_lab/judge.py:41-47` 现值为 `anthropic/zai.glm-5` / `http://127.0.0.1:8787` / `{"reasoning_effort": "low"}`。
+
+清理状态（2026-11-28 复核）：项目根 `.uv-cache/` 与 `.sync_loop.sh` 均不存在；保留 `upstream/tau2-bench`（`768f3d8`，工作树干净）、`upstream/tau2-bench/.venv`、根 `.venv`。
