@@ -330,3 +330,12 @@
 - 预算不变：M2 实花 **$115.2579/$120**，余额 $4.74；M3 范围/预算、judge 稳定性探针 $1.4 是否补跑，另在 M3 立项时报批。
 - 影响：`docs/TASKS.md` §4.3、`docs/DASHBOARD.md` §1/§2/§7、`docs/M2_ACCEPTANCE.md`、`docs/PROGRESS.md`；`REPORT_STATE` 由 Chief 更新。
 - 状态：**APPROVED（用户，2026-11-28）**。
+
+## PC-024 M0-2 最终结论时点：M3 G2（复核 53-2）
+
+- 日期：2026-11-28
+- 提出人：PM（按 Reviewer 复核 53-2 改正 M3 草案）
+- 原计划：`docs/DEVELOPMENT_PLAN_V2_1.md` §9 要求「M0-2 在 M2-1 前重决」，原定时点为 M2 内。
+- 变更：M0-2 的 mechanism 层在 **M3-1** 收口（5 条负向测试、fake executor，判「机制可行（可行性 GO）」）；**最终 GO/NO-GO 移到 M3 G2（M3-3 之后）由用户确认**，理由是 M3-1 不能证明真实 MCP 传输、schema 保真、延迟与评估器对齐。若 G2 判 NO-GO，C 组缺席，报告只给 A/B。
+- 影响：`docs/M3_CHARTER.md` §6/§9、`docs/TASKS.md` §6 M3 工具归属行、`docs/DASHBOARD.md`；不改变 M2 已完成产物。
+- 状态：**DRAFT（随 M3 立项一并报用户批）**。
