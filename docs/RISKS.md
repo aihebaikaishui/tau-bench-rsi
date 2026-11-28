@@ -88,4 +88,5 @@
 - 证据（零付费三步复现）：两个独立 bridge 进程对同一 (task,trial)，进程 A `modify` 成功后进程 B `get_order_details` 返回原始状态（item 未改、status "pending"）；同进程内状态保留。task36（session e48fa27a）turn9 modify 成功 → turn10 新进程见未改 → agent 重做 modify → 重放时第二次报 `Non-pending`（tools.py:527 严格 status!="pending"）→ reward=None；task42 同模式；task19 双前缀（DSH 客户端在 isError text 上再包一层 `Error: `，与 τ² 单前缀期望不等）同族。C0/parity 5 格未暴露：均为「单写后 user 即 stop」的简单任务。
 - 影响：C 组已跑 21 格全部作废（agent 决策链基于每 turn 重置的失真 DB）；task 8/30 reward=0 是任务失败非 infra，清单保留但标注。**作废 $4.49**（21 格 + 22:0 首跑 + 47:0 中断 $4.2866 + ~$0.2 kill 损失）单列「M3-5 作废」，不占 C 组 $30，计入 M3 总账。
 - 缓解：**方案 A（Chief 定）**——per-(task,trial) 状态落盘（`RETAIL_MCP_STATE_DIR`，默认 `experiments/m3-5/state/<run_id>/`）+ 启动回灌（状态文件存在则 set_state，sha 校验失败 fail-closed）+ 原子写盘（tmp+fsync+rename，记 state_sha256/state_seq）+ flock 串行化 + 新 (task,trial) 清状态；Dev 实现、Reviewer 复核；Evaluator 修好后先零成本跨进程连续性测试，再重跑 C0 5 条（≤$1.5），Chief 确认后才放 C 组 150。双前缀由 driver 记录归一化（strip 一层 DSH 前缀、保留 raw）。
+- 预算处置（**例外 11，2026-11-28 用户批「A」**）：作废 $4.49 + C 组 ≈$28.4 + 九维 $2 按原 $35 超约 $5 → M3 总盘 **$35 上调 ≤$40**（新增约 $5）；C 组 150 格与九维全做，作废 $4.49 单列不占 C 组 $30。
 - 状态：**OPEN**（方案 A 实现中；未修好前不跑任何付费格）。
