@@ -305,3 +305,95 @@ def test_core_group_switches_match_groups_yaml(group):
     # 开关语义在核心生效：未启用模块不进 prepare/post
     addendum, ctx = runtime.prepare(_views(), POLICY, "6")
     assert set(ctx["results"]) <= {"skills", "intent", "strict"}
+
+
+# -- 复核 60 MAJOR C1-1：guard→self_check 顺序契约 ---------------------------
+
+
+def _mixed_batch_case():
+    """Reviewer 混合批次探针场景：写+读、claim、未确认。"""
+    user = UserMessage.text("cancel my order W1234567")
+    view = MessageView(role="user", content="cancel my order W1234567")
+    write = ToolCall(
+        id="w1",
+        name="cancel_pending_order",
+        arguments={"order_id": "W1234567", "reason": "x"},
+    )
+    read = ToolCall(id="r1", name="get_order_details", arguments={"order_id": "W1234567"})
+    assistant = AssistantMessage.text(
+        "Your order has been cancelled.", tool_calls=[write, read]
+    )
+    assistant_view = MessageView(
+        role="assistant",
+        content="Your order has been cancelled.",
+        tool_calls=(
+            ToolCallView(id="w1", name="cancel_pending_order",
+                         arguments={"order_id": "W1234567", "reason": "x"}),
+            ToolCallView(id="r1", name="get_order_details",
+                         arguments={"order_id": "W1234567"}),
+        ),
+    )
+    return user, view, assistant, assistant_view
+
+
+def test_post_guard_then_self_check_matches_tau2():
+    """C1-1：guard 拦截后 self_check 事件与 τ² 逐字段相等（τ² 为 oracle）。"""
+    user, view, assistant, assistant_view = _mixed_batch_case()
+    tau_rt = FeatureRuntime(load_feature_config("B4"))
+    core = DshRuntime(load_feature_config("B4"))
+    _, c1 = tau_rt.prepare([user], [], POLICY, "6")
+    _, c2 = core.prepare([view], POLICY, "6")
+    tau_event = tau_rt.post(c1, assistant)
+    core_event = core.post(c2, assistant_view)
+    # guard：判定与决定一致（τ² 已原地清理，kept 在 assistant.tool_calls 上）
+    pg_tau, pg_core = tau_event["policy_guard"], core_event["policy_guard"]
+    assert pg_tau["status"] == pg_core["status"] == "violation"
+    assert pg_tau["violations"] == pg_core["violations"]
+    assert pg_tau["enforced"] == pg_core["enforced"] is True
+    assert pg_core["kept_call_ids"] == ["r1"]
+    assert pg_core["fallback_text"] is None  # 保留了合法读调用
+    # τ² 侧 assistant 被原地清理：只剩读调用
+    assert [c.id for c in (assistant.tool_calls or [])] == ["r1"]
+    # self_check：修复前 C1 报 pass（原始列表里有写调用），修复后与 τ² 一致
+    sc_tau, sc_core = tau_event["self_check"], core_event["self_check"]
+    assert sc_tau["status"] == sc_core["status"] == "warn"
+    assert sc_tau["issues"] == sc_core["issues"]
+    assert sc_tau["feedback_sent"] == sc_core["feedback_sent"] is True
+    assert sc_tau["feedback_required"] == sc_core["feedback_required"]
+    # 输入视图未被变异（frozen；驱动按 kept_call_ids 写回）
+    assert len(assistant_view.tool_calls) == 2
+
+
+def test_guard_blocked_then_self_check_event_fields():
+    """全拦场景：fallback 换 content 后 self_check 仍与 τ² 一致（C1-3 补全
+    guard 事件字段逐项比对）。"""
+    user = UserMessage.text("cancel my order W1234567, yes")
+    view = MessageView(role="user", content="cancel my order W1234567, yes")
+    write = ToolCall(id="w1", name="cancel_pending_order",
+                     arguments={"order_id": "W1234567", "reason": "x"})
+    tau_rt = FeatureRuntime(load_feature_config("B4"))
+    core = DshRuntime(load_feature_config("B4"))
+    _, c1 = tau_rt.prepare([user], [], POLICY, "6")
+    _, c2 = core.prepare([view], POLICY, "6")
+    assistant = AssistantMessage.text("cancelling now", tool_calls=[write])
+    assistant_view = MessageView(
+        role="assistant",
+        content="cancelling now",
+        tool_calls=(ToolCallView(id="w1", name="cancel_pending_order",
+                                  arguments={"order_id": "W1234567", "reason": "x"}),),
+    )
+    tau_event = tau_rt.post(c1, assistant)
+    core_event = core.post(c2, assistant_view)
+    pg_tau, pg_core = tau_event["policy_guard"], core_event["policy_guard"]
+    # C1-3：guard 事件全部字段逐项比对
+    for key in ("status", "violations", "enforced"):
+        assert pg_tau[key] == pg_core[key], key
+    assert pg_core["kept_call_ids"] == []
+    assert pg_core["fallback_text"] == _GUARD_BLOCKED_MESSAGE
+    assert assistant.content == _GUARD_BLOCKED_MESSAGE  # τ² 侧原地换
+    # self_check 看到 fallback 文本（τ² 同序同输入）
+    assert tau_event["self_check"] == {
+        k: v for k, v in core_event["self_check"].items()
+    }, "self_check 全字段"
+    assert core_event["self_check"]["status"] == "pass"
+    assert core_event["self_check"]["feedback_sent"] is False

@@ -652,6 +652,14 @@ class DshRuntime:
             "addendum_sha256": ctx_like["addendum_sha256"],
             "addendum_chars": ctx_like["addendum_chars"],
         }
+        # C1-1（复核 60 MAJOR）：τ² 侧 FeatureRuntime.post 先 policy_guard
+        # （原位移除 blocked 调用、必要时换 content），self_check 看到的是
+        # 清理后的消息。C1 的 guard 不改输入，因此这里在进 self_check 前
+        # 先把 guard 决定**应用到本地视图副本**（kept_call_ids 过滤、全拦时
+        # content=fallback_text），保证 self_check 与 τ² 同序同输入。
+        # 输入 assistant 本身永不变异（MessageView frozen）；驱动后续按
+        # event["policy_guard"] 的 kept_call_ids/fallback_text 写回。
+        effective = assistant
         for name in MODULE_ORDER:
             if name not in self.config.enabled:
                 continue
@@ -665,12 +673,31 @@ class DshRuntime:
                 }
             elif name == "policy_guard":
                 result = policy_guard_decide(
-                    assistant.tool_calls, ctx_like["state"], options
+                    effective.tool_calls, ctx_like["state"], options
                 )
                 event["policy_guard"] = result
+                if result["enforced"] and (
+                    len(result["kept_call_ids"]) != len(effective.tool_calls)
+                    or result["fallback_text"] is not None
+                ):
+                    kept_ids = set(result["kept_call_ids"])
+                    kept_calls = tuple(
+                        c for c in effective.tool_calls if c.id in kept_ids
+                    )
+                    effective = MessageView(
+                        role=assistant.role,
+                        content=(
+                            result["fallback_text"]
+                            if result["fallback_text"] is not None
+                            else effective.content
+                        ),
+                        tool_calls=kept_calls,
+                        tool_call_id=assistant.tool_call_id,
+                        is_error=assistant.is_error,
+                    )
             elif name == "self_check":
                 result = self_check_decide(
-                    assistant, ctx_like["messages"], ctx_like["state"], options
+                    effective, ctx_like["messages"], ctx_like["state"], options
                 )
                 if result.get("issues") and result.get("enforced", False):
                     if not result.get("feedback_required", False):

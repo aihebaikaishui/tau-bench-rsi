@@ -829,8 +829,10 @@ class ToolView:
 | policy_guard | 改 `AssistantMessage` | 返回 kept_call_ids/fallback_text | `test_policy_guard_matches_tau2` |
 | self_check 反馈 | `FeatureRuntime.post` attempts 逻辑 | `DshRuntime.post` 同逻辑 | `test_self_check_feedback_matches_tau2` |
 | 工具集 | tool_routing.select_tools | select_names 按名 | `test_tool_routing_names_match_tau2` |
-| B0–B4 开关矩阵 | groups.yaml | `groups_for_core()` 同源 | `test_core_group_switches_match_groups_yaml` |
+| B0–B4 开关矩阵 | groups.yaml | `load_feature_config` 同源 | `test_core_group_switches_match_groups_yaml` |
 | tau2 依赖 | 允许（适配层） | 核心 0 import | `test_core_does_not_import_tau2` |
 | tool call 路由 | — | `_context` 或 env | `test_tool_call_request_includes_context` |
 
-**已测**（`tests/test_dsh_core.py`，假输入零模型）：262+9=271 passed。
+**guard→self_check 顺序契约（复核 60 MAJOR C1-1，2026-11-28）**：τ² 侧 `FeatureRuntime.post` 先 guard（原位移除 blocked、必要时换 content）再 self_check，self_check 看清理后消息；C1 的 `DshRuntime.post` 在进 self_check 前把 guard 决定应用到**本地视图副本**（按 kept_call_ids 过滤、全拦时 content=fallback_text），输入 `MessageView`（frozen）永不变异，驱动按 `event["policy_guard"]` 的 kept_call_ids/fallback_text 写回实际消息。事件逐字段与 τ² 一致由 `test_post_guard_then_self_check_matches_tau2`（Reviewer 混合批次场景）与 `test_guard_blocked_then_self_check_event_fields` 保证。
+
+**已测**（`tests/test_dsh_core.py`，假输入零模型）：277+2=279 passed。
