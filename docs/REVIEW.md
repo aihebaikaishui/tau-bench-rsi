@@ -2909,3 +2909,15 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - **双前缀归一化口径：认可。** bridge wire 单前缀与 τ² `environment.py:488` 同构；DSH 客户端对 isError 再包一层（session-80fdf3ea 实测）；τ² strict `compare_tool_responses`（environment.py:404-415）逐字比较，不剥必 ValueError。规则（仅 error 结果、仅双前缀剥一层、剥后仍须 Error: 开头、raw 保留）独立复验 5/5；归一化是把 C 轨迹恢复到 τ² 原生形状，**不破坏与 B4/A 可比性**，raw 全留可审计。
 - MINOR：R63-1 rename 后未 fsync 父目录（fail-closed 兜底）；R63-2 cell JSON 未导出 bridge trace_records（三级判定用 session 存档重放口径即可）；R63-3 **开跑硬前提——新批前必须清空/隔离 cells/ 的 21 个作废格**（断点续跑 glob 会把作废格当已完成跳过 + 成本预载虚占 $4.2866 cap；VOID_NOTE 已声明但代码不强制），另建议 run_cell 内显式设 `RETAIL_MCP_TASK`（当前依赖跑批 shell 外层环境，全格 fail-fast 风险）。
 - **放行意见：C0 5 条（≤$1.5）可跑**；通过后 C 组 150 格（≤$30）放行。前提：作废格隔离 + 两进程连续性零成本测试通过。
+
+## 复核 64：M3-5 C0 门禁证据 + GATE_REPORT 账目（2026-11-28，Evaluator 提交 `f2dac47`/`f93b36b`/`f0943b2`；详情见 `docs/reviews/M3-1-Reviewer.md` §十五）
+
+**结论：0 BLOCKER / 1 MAJOR / 2 MINOR — 门禁技术与等价证据成立，C 组 150 格维持放行；账目数字须按正确口径修正后再上报。**
+
+- 5 过格 ✓（独立重验）：gate-20261128/cells/ 5 格 reward 1.0、term user_stop、0 工具错误/0 5xx/0 归一化；db sha 逐条 == B4 trial0；写台账 1/1/1/2/1 == B4。第 2 批 3 补跑格会话首请求独立解压核验：session-da712d6f/deceacd4/d11b3eae 首条 request/header 均 16 个 mcp__retail__* / 42 工具。
+- 第 1 批 3 败格 infra 定性 ✓（独立实证）：session-e351d738/8847140a 全部 header (retail 0, total 23)，e351d738 tool/call 仅 bash×7；9e2dcc39 迟到挂载（前 3 header 0 retail，第 4 起 16）。attach 失败=infra 成立。
+- f93b36b ✓：LITELLM_LOCAL_MODEL_COST_MAP 只改 litellm 价格表加载（独立复测 9.97s→2.51s），自建 cost 台账（guard.py:59-66）不受影响；逐格 preflight 在付费前、断言 16 工具否则 0 成本 abort；f0943b2 落实硬停 $27.8/单格 $0.35/40/600/连续两格 attach 失败停批；stderr 落盘在库。
+- 配对 ✓：门禁 5 格不进 C 组 150（gate-20261128/ 独立目录）；C 组独立 run_id 20261128T153849Z 从头跑 50×3，与 B4 (task,trial) 同集。
+- **MAJOR 64-1（账目）**：GATE_REPORT「总 $1.6698/有效 $1.1413/败格单列 $0.5285」三处错误——第 2 批 $0.8978 已含 preload $0.3433（0/5 两过格重复计入）。正确口径：**门禁真实总 $1.32648**（0.772012+0.554468）、**有效 $0.897786**（5 过格实花）、**败格 $0.428694**（逐格 0.247769+0.110756+0.070169）；均值 $0.179557/格、投影 $26.93 不变。错误已传播 RISKS.md:92/TASKS.md:206/PROGRESS.md:872/DASHBOARD.md:22（$10.73 应为 $10.39；硬停 27.8 的推导按错账得出，结论不变但须改写）。修法：只改 GATE_REPORT + 4 docs，不动实验产物。
+- MINOR：M64-2 第 1 批 3 败格 JSON 未入 void 台账、m3-5-logs 两批 log 未提交 git（`?? experiments/m3-5-logs/`）；M64-3 VOID_NOTE 内 task 8/30「保留记录非 infra」与批级作废并存，M3-7 须明确该两格不入 C 组统计。
+- **放行意见：C 组 150 格维持放行**；条件：MAJOR 64-1 账目修正后上报，M64-2/M64-3 随 M3-7 处理。

@@ -288,3 +288,33 @@ run_group.py 全文无 `RETAIL_MCP_TASK` 赋值；grep 全仓只有 c0_driver.py
 - 归一化独立复验：`experiments/m3-5/run_group.py::_normalize_error_text` 5/5 PASS。
 - 全量测试：`.venv/bin/python -m pytest -q -o addopts=''` → `285 passed, 2 warnings in 218.96s`。
 - 源码核对：`upstream/tau2-bench/src/tau2/environment/environment.py:404-415`（strict 比较）、`:473-492`（单前缀）；`retail/environment.py:18-30`（get_environment deep copy）；`/tmp/dsh-home-m3/profiles/headless/cordis.patch.yml`（bridge 挂载）；`@deepseek-ai/dsh-subprocess/lib/index.js:120-129`（env scrub 保留 RETAIL_MCP_*）。
+
+## 十五、C0 门禁证据复核 + GATE_REPORT 账目（2026-11-28，Evaluator 提交 `f2dac47`/`f93b36b`/`f0943b2`；Chief 派单 m01792）
+
+**结论：0 BLOCKER / 1 MAJOR / 2 MINOR — 门禁技术与等价证据全部成立；GATE_REPORT 及 PM 落档的账目数字错误须修正（已给出正确口径），修正后 C 组 150 格维持放行。**
+
+### Chief 四问逐项
+
+1. **5 过格证据 ✓（独立重验）**：`experiments/m3-5/gate-20261128/cells/` 5 格 JSON 逐格核——reward 全 1.0（`result.reward_basis=[DB,NL_ASSERTION]`）、term 全 `user_stop`、`n_tool_errors=0`、`normalized_errors=[]`、`dsh_5xx_retries=0`；db_sha256 逐条 == B4 trial0（8ac5a375…/307220ab…/643e865d…/8bf79db2…/a6cc4626…）；写台账 exchange×1/return×1/modify×1/modify×2/return×1 == B4。**第 2 批 3 个补跑格会话首请求工具清单独立解压核验**：session-da712d6f/deceacd4/d11b3eae（/tmp/dsh-home-m3/sessions/--private-tmp-c0-workspace--/）`request/header` 首条均 **16 个 `mcp__retail__*` / 共 42 工具**——不是 23 原生。cache 88.9–94.0%，成本 $0.174997/$0.168321/$0.187864/$0.198491/$0.168113 与两批 log 逐格一致。
+2. **第 1 批 3 败格 infra 定性 ✓（独立实证）**：session-e351d738/8847140a 全部 `request/header` 均 (retail 0, total 23)，e351d738 `tool/call` 仅 `bash×7`（兜底实锤）；session-9e2dcc39 前 3 个 header (0,23)、第 4 个起 (16,42)——「迟到挂载」与 Evaluator 披露一致。**定性成立：attach 失败是 infra，不是模型行为**。
+3. **f93b36b ✓**：`LITELLM_LOCAL_MODEL_COST_MAP=True` 只影响 litellm 启动时是否拉远端价格表（我独立复测：不设 9.97s → 设后 2.51s）；cost 台账是 guard.py:59-66 `usage_event_cost` 用自建 pricing（K3 $3/$15/$0.30/$3.75 per M），与 litellm 价格表无关——**计价口径不受影响**。逐格 preflight 在付费调用前：`Popen(.venv/bin/python -m retail_lab.mcp_bridge, stdio)` → initialize+tools/list → 断言 16 否则 RuntimeError abort（cell 0 成本产生前）；`f0943b2` 进一步落实 Chief 裁定：BATCH_CAP_USD=27.8、CELL $0.35/40/600、preflight 失败 0 成本记 `mcp_preflight_failed`、连续两格 attach 失败停批（`_attach_fail_streak>=2` break）。stderr 落盘 `experiments/m3-5/dsh-stderr/`（git status 确认文件存在）。主跑 log 实证逐格 preflight 生效：`cell 6:0 MCP preflight ok: 16 retail tools via stdio`。
+4. **配对口径 ✓**：门禁 5 格只在 `gate-20261128/cells/`，不进 C 组 `cells/`；C 组独立 run_id `20261128T153849Z-m3-5-c-group`（cells/ 现只有 153849Z 新格），50×3 从头跑——(task,trial) 集合与 B4 150 格同集，配对不受影响。
+
+### MAJOR 64-1：GATE_REPORT 与 PM 落档的账目数字错误（影响总账与预算推导）
+
+独立对账（两批 log 逐格重算）：
+- 第 1 批实花 **$0.772012** = 0.1750(过0) + 0.1683(过5) + **0.428694(3 败格 0.247769+0.110756+0.070169)**；
+- 第 2 批 log `spent=$0.897786` **已含 resume preload $0.3433**（0/5 两过格重复预载）+ 新增 3 格 $0.554468；
+- **门禁真实总花费 = 0.772012 + 0.554468 = $1.32648**（GATE_REPORT 写 $1.6698 = 0.7720+0.8978 把 preload 重复计入，**多报 $0.3433**）；
+- **有效门禁成本 = 5 过格实际 $0.897786**（报告写 $1.1413，错误）；**败格单列应为 $0.428694**（报告写 $0.5285，多报 $0.0998——$0.5285 疑似把某过格成本混入）；
+- 均值 $0.179557/格、150 格投影 $26.93（这两个数字报告正确，但基数应按上述口径重述）。
+错误已传播到 docs/RISKS.md:92、docs/TASKS.md:206、docs/PROGRESS.md:872、docs/DASHBOARD.md:22（「$10.73/$40」应为 **$10.39**；「$40−10.73−1.5≈27.77」的硬停 $27.8 推导按错账得出——按正确账 $40−10.39−1.5=$28.11，硬停 $27.8 仍安全且更宽松，**预算结论不变但推导须改**）。修法：GATE_REPORT §账目 + 4 个 docs 文件按本节口径改正；不改任何实验产物。
+
+### MINOR
+
+- **M64-2**：第 1 批 3 败格的 cell JSON 未落盘/未入 void 台账（git 全历史无 144829Z-2/3/4-0.json；void-20261128/ 无 144829Z 文件；`experiments/m3-5-logs/` 两批 log 未提交 git——`?? experiments/m3-5-logs/`）。败格证据链靠 session 存档 + log 可复原，但按 R24 作废口径应入 void-20261128（含 $0.428694 台账）并把 m3-5-logs 两批 log 提交入库。
+- **M64-3**：VOID_NOTE 21 格 sum $4.286643 与我逐格核一致 ✓，但 VOID_NOTE 表内 task 8/30 标 reward 0「保留记录、非 infra」与「21 格全部作废」并存——建议 M3-7 报告明确该两格只作废不入 C 组统计，避免读者混淆。
+
+### 放行意见
+
+**C 组 150 格维持放行**（技术证据 4 项全过、preflight+硬停已生效、主跑已开跑且逐格 preflight ok）；条件：账目数字按 MAJOR 64-1 口径修正后再报 Chief/用户，M64-2/M64-3 随 M3-7 报告一并处理。
