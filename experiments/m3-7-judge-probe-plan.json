@@ -1,0 +1,30 @@
+{
+  "exp_id": "m3-7-judge-stability-probe",
+  "created_at_utc": "2026-11-28T10:00:00Z",
+  "status": "DESIGNED_NOT_EXECUTED",
+  "authorization": "用户 2026-11-28「1 确认、2 跑」批准 $1.4（M2 余 $4.74 内）",
+  "definition_source": "docs/M3_CHARTER.md §7",
+  "design": {
+    "material": "M2 B4 native judge 的全部 assertion 调用：m2-4-b4-merged/trace.jsonl 的 judge_call 记录（48 calls；M2-4 B4 Test50 150 格中 48 次 judge 调用、0 重试）",
+    "task_selection_rule": "全部 48 calls，不抽样（n=48 固定；1 flip = 2.08pp）",
+    "judge_config": "与被重判的原生 judge 完全一致：anthropic/zai.glm-5 / max_tokens 1024 / effort low / 同 prompt 文本 / 同网关 http://127.0.0.1:8787",
+    "method": "重放 judge 调用：原 conversation + 原 assertion 不变，仅重新采样 verdict；不重跑 Agent",
+    "metrics": {
+      "flips": "断言级：verdict 翻转次数 / 48",
+      "flip_rate_pct": "flips × 100 / 48",
+      "per_task": "按 task_id 分组的翻转分布",
+      "baseline_reference": "M1-9 的 1.23%（48 calls/81 assertions、1 翻转）仅在 judge 配置与版本一致时可作基线，否则只作量级参考（charter §7 原文）"
+    },
+    "verdict_rule": {
+      "le_2_flips": "稳定",
+      "3_to_4_flips": "报告须注明 judge 噪声",
+      "ge_5_flips": "触发 M3-7 前追加判据复核"
+    },
+    "budget": {"cap_usd": 1.4, "estimate_usd": "48 × judge 单价（M2-4 B4 judge $0.2356/48 ≈ $0.0049/call → 约 $0.24；cap 留 6 倍余量应对重试与长输出）"},
+    "guard": "单 call 失败重试 ≤1 并计入 cap；cap $1.4 触顶即停并报",
+    "sequencing": "B4 trace 已存在（m2-4-b4-merged），不需要等 C 组 trace —— 可立即执行；但按 Chief 指令先出设计，执行等放行"
+  },
+  "open_questions": [
+    "48 calls 的原始 judge_call 记录是否包含完整 prompt/conversation 供重放（需核 m2-4-b4-merged/trace.jsonl 的 judge_call 字段；若只有 assertion 文本则需从 message 记录重建 conversation）——执行前零成本核验"
+  ]
+}

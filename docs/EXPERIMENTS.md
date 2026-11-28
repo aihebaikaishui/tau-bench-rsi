@@ -1216,3 +1216,13 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - 质量闸门：两组 30/30 scored、0 infra / 0 error / 0 judge_error，judge 各 13 调用 0 重试；`validate_trace` OK（881 / 889 records）；`recompute_costs` 两组 `ratio 1.0`。合计 **$6.6670 / $7.6**。
 - **读法**：两个 Δ 都在噪声内，且 CI 比 Δ 宽一个数量级；只能得出「去掉 `dynamic_context` 或 `skills` 都没有塌方式下降」，与 §20 模块链「逐层叠加无正收益」一致。要定位单模块价值需 ≥3 trial。
 - 产物：`experiments/m2-6-loo-dc/`、`experiments/m2-6-loo-sk/`（各 `trace.jsonl` + `frozen.json`）、`experiments/m2-6/loo_summary.json`、`experiments/m2-6/analyze_loo.py`、日志 `experiments/m2-6-logs/{loo-dc,loo-sk}.log`、启动器 `experiments/m2-6-logs/run_loo.sh`。
+
+## 23. M3-7 judge 稳定性探针（2026-11-28，48 calls 重放，n=81 断言）
+
+- **目的**：M3-7 要报 C 对 B4 的 judge 可靠性；本探针重放 B4 trace 的全部 48 个 nl_assertions judge 调用，量化同配置重采样的翻转率（用户 2026-11-28 批 $1.4）。
+- **材料**：`experiments/m2-4-b4/trace.jsonl` 的 48 个 `judge_call`（task 16/19/21/36/38/39/40/47/59/63/68/70/89/104/105/107 × trial 0/1/2，每格 1 次调用、共 81 条断言）＋ 4812 条 `message` 记录重建轨迹。**不重跑 Agent**。
+- **重放口径**：轨迹 → 上游 `evaluate_nl_assertions` 的真实 prompt 模板 → 与原生完全一致的 judge（anthropic/zai.glm-5 / max_tokens 1024 / reasoning_effort low / api_base 8787，经 `apply_judge_override` 路由）。零成本核验：**48/48 prompt_sha256 复算与 trace 相等**（`experiments/m3-7-judge-probe-verify.json`），才放行付费。
+- **结果**：run_id `20261128T1012Z-m3-7-judge-probe`，**48/48 重放完成、81/81 断言判定、0 flips（断言级翻转率 0.00%）、0 schema_error、$0.234794 ≤ $1.4**。判据 ≤2 flips → **stable**。
+- **过程偏差（如实记）**：① 首版脚本未套 `apply_judge_override`，上游默认 judge（gpt-5.4-mini）被网关 400 拒（`invalid_request_error`），n_calls=0、无计费，零成本修复；② 第二版 task40 trial0 遇 judge 输出缺 `reasoning` 字段（KeyError），按 guard 重试 1 次成功（重试计入成本），此后 48 条全部通过。
+- **读法**：0 flips 意味着这 48 条断言上 judge 判定可复现（同 prompt 重采样）；不能外推为「judge 永不翻转」——n=81、单次重采样，且都是原生判 met=true 的断言居多。M3-5 C 组 trace 出来后若 judge 出现翻转，按本探针口径单列。
+- 产物：`experiments/m3-7-judge-probe.py`、`experiments/m3-7-judge-probe-plan.json`、`experiments/m3-7-judge-probe-verify.json`（48/48 dry-run 核验）、`experiments/m3-7-judge-probe-result.json`（终值 + 逐 call token/成本）。
