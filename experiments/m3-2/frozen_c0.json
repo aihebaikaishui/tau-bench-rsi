@@ -1,0 +1,131 @@
+{
+  "exp_id": "m3-2-smoke-m3-3-c0",
+  "created_at_utc": "2026-11-28T08:40:00Z",
+  "purpose": "M3-2 smoke 1 条 + M3-3 C0 等价 5 条（DSH loop × tau2 retail 环境，ADR-0020 方案 A）",
+  "runtime": "dsh",
+  "dsh": {
+    "version": "0.2.2-rc.5",
+    "dsh_cli_commit": "packaged (not a repo); dsh -V = 0.2.2-rc.5",
+    "dsh_headless_pkg": "@deepseek-ai/dsh-headless@0.2.2-rc.5",
+    "dsh_mcp_client_pkg": "@deepseek-ai/dsh-mcp-client@0.2.2-rc.5",
+    "node": "v24.9.0 (.tools/node24)",
+    "profile": "/tmp/dsh-home-m3/profiles/headless/cordis.patch.yml",
+    "profile_sha256": "22b64dbcc103314d394b5b8fa6e77956c3fb115fc8b36ffbab239af6fa024c3f",
+    "agent_model": "global.moonshotai.kimi-k3 (api openai-completions, baseURL http://127.0.0.1:8787/v1, reasoningEffort off→wire 'none', maxTokens 4096, contextWindow 1000000)",
+    "session_mode": "--session-id 续用；每 (task,trial) 一个 session",
+    "workspace_cwd": "/tmp/c0-workspace (AGENTS.md 注入 retail domain policy)"
+  },
+  "mcp_server": {
+    "name": "retail-tau2-bridge",
+    "version": "0.1.0",
+    "entry": "python -m retail_lab.mcp_bridge (retail repo .venv, PYTHONPATH=src)",
+    "code_commit": "771c6f922eb8ca3cc8e0858d800630e7b46e7645",
+    "tools_whitelist_n": 16,
+    "context_routing": "arguments._context > params._context > env RETAIL_MCP_TASK (95fa8f9)"
+  },
+  "group": "C0",
+  "agent_features": {
+    "group": "B4-equivalent",
+    "enabled_modules": [
+      "dynamic_context",
+      "skills",
+      "rag",
+      "tool_routing",
+      "state_tracking",
+      "policy_guard",
+      "self_check"
+    ],
+    "module_options": {
+      "dynamic_context": {
+        "recent_messages": 8,
+        "max_chars": 2400
+      },
+      "skills": {
+        "max_skills": 2
+      },
+      "rag": {
+        "top_k": 3,
+        "max_chars_per_section": 700
+      },
+      "tool_routing": {
+        "strict": false
+      },
+      "state_tracking": {
+        "max_orders": 8
+      },
+      "policy_guard": {
+        "enforce": true
+      },
+      "self_check": {
+        "enforce": true,
+        "max_feedback": 2
+      }
+    },
+    "groups_sha256": "9ade55a9f1442b9c311eef4705bc1a29e89b6e4c9734154bfea33dd1c6ee29b4",
+    "config_sha256": "0d86c3605102e879d4af570dfa09648ca0c50288d8a2fc001434ee9ce17d00bf",
+    "execution": "tau2 侧 FeatureRuntime（prepare/select_tools/post）由 C0 驱动进程内调用；DSH 侧只承载 LLM loop + MCP 工具调用"
+  },
+  "adapter": {
+    "c0_driver": "experiments/m3-2/c0_driver.py (Evaluator owned; sha 在 finish 记录)",
+    "differences_declared": [
+      "B4 policy 在 system prompt；C0 policy 经 DSH 工作区 AGENTS.md 注入（DSH 默认 system prompt 仍在，内容差异声明）",
+      "B4 addendum 以 SystemMessage 插在消息流；C0 addendum 拼进当轮 DSH task 文本（与 user 消息合并为一条文本）",
+      "B4 self_check feedback/policy_guard enforce 在生成中途改写后续轮 prompt；C0 的 post() 事件仅记录+feedback 拼入下一轮 task 文本（下一轮生效，非同轮重生成）",
+      "工具调用 id：B4 由 tau2 litellm 生成；C0 由 bridge 生成（mcp-N），重放按 id 配对"
+    ]
+  },
+  "tasks": {
+    "selection_rule": "Chief 派单（2026-11-28 群内）指定：task 0/2/3/4/5（与 m2-3 标定同 5 条，均在 Dev30），trial0；与 m2-5-b4-rollout 的 B4 trial0 同 (task,trial)。注：5 条在 B4 参考中 reward 全 1.0，与 charter §4.1「1.0/1.0/0.0 各≥1」字面不符，按 Chief 派单执行。",
+    "task_ids": [
+      "0",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "trial": 0,
+    "reference": "experiments/m2-5-b4-rollout/trace.jsonl (B4 trial0，不重跑)"
+  },
+  "llm": {
+    "agent": {
+      "model": "global.moonshotai.kimi-k3",
+      "effort": "none",
+      "max_tokens": 4096,
+      "via": "DSH llm-pi-ai openai-completions → 网关 /v1/chat/completions"
+    },
+    "user_simulator": {
+      "model": "anthropic/zai.glm-5",
+      "max_tokens": 1024,
+      "via": "tau2 litellm → 网关 /v1/messages"
+    },
+    "judge": {
+      "model": "anthropic/zai.glm-5",
+      "max_tokens": 1024,
+      "effort": "low",
+      "via": "retail_lab.judge apply_judge_override（nl_assertions）"
+    }
+  },
+  "eval": {
+    "evaluation_type": "official reward (db_check + action_checks + nl_assertions)",
+    "replay": "evaluate_simulation(SimulationRun, task, ..., strict_replay=True, communicate_scoring=CommunicateScoring())；retail 5 条任务 communicate_checks 为空，nl judge 走 override",
+    "max_steps": 200,
+    "max_errors": 10,
+    "seed": 20261124,
+    "workers": 0,
+    "write_ledger": {
+      "primary": "DSH 侧 trace 写类工具调用成功落库次数（bridge write_count，mutates_state 白名单）",
+      "secondary": "tau2 侧 DB diff（终态 vs 初始 db_sha256）",
+      "mismatch": "停机并记录，不静默"
+    }
+  },
+  "budget": {
+    "m3_2_smoke_cap_usd": 1.0,
+    "m3_3_c0_cap_usd": 2.0,
+    "total_cap_usd": 3.0,
+    "stop_conditions": "触顶 / infra>0 / MCP 握手失败即停不重试"
+  },
+  "pricing_snapshot": {
+    "version": "2026-11-26.4",
+    "file_sha256": "144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f"
+  }
+}
