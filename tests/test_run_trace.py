@@ -2047,3 +2047,307 @@ def test_failed_cell_usage_is_sliced_attributed_and_accumulated(rt, pricing):
         rt.message_cost(pricing, "user_simulator", 200, 20)
     )
     assert tokens["judge"] is None
+
+
+# --------------------------------------------------------------------------- #
+# 复核 51-2：跨组聚合预算闸门（--batch-plan）
+# --------------------------------------------------------------------------- #
+
+
+def _loo_plan(rt):
+    """M2-6 实际两组 cap（¥29.0/¥32.4 按 fx 折算）刚好复现 51-2 的超批场景。"""
+    rate = float(rt.load_fx()["fx_cny_per_usd"])
+    return {
+        "batch_id": "m2-6-loo",
+        "total_cap_usd": 7.6,
+        "groups": {
+            "B4_minus_dynamic_context": round(29.0 / rate, 2),
+            "B4_minus_skills": round(32.4 / rate, 2),
+        },
+    }
+
+
+def test_batch_plan_rejects_sum_of_group_caps_above_total(rt):
+    plan = _loo_plan(rt)
+    assert sum(plan["groups"].values()) == pytest.approx(8.47)
+    with pytest.raises(rt.BatchBudgetError, match="各组 cap 之和 \\$8.4700 > 总 cap \\$7.6000"):
+        rt.validate_batch_plan(plan, group="B4_minus_dynamic_context", run_cap_usd=4.0)
+
+
+def test_batch_plan_accepts_within_total_and_records_caps(rt):
+    plan = _loo_plan(rt)
+    plan["total_cap_usd"] = 8.47
+    record = rt.validate_batch_plan(plan, group="B4_minus_skills", run_cap_usd=4.47)
+    assert record["batch_id"] == "m2-6-loo"
+    assert record["total_cap_usd"] == pytest.approx(8.47)
+    assert record["per_group_caps"]["B4_minus_skills"] == pytest.approx(4.47)
+    assert record["sum_group_caps_usd"] == pytest.approx(8.47)
+    assert record["current_group"] == "B4_minus_skills"
+    assert record["check"]["ok"] is True
+
+
+def test_batch_plan_rejects_unknown_group_run_cap_and_bad_values(rt):
+    plan = _loo_plan(rt)
+    plan["total_cap_usd"] = 8.47
+    with pytest.raises(rt.BatchBudgetError, match="不在 batch plan"):
+        rt.validate_batch_plan(plan, group="B4", run_cap_usd=None)
+    with pytest.raises(rt.BatchBudgetError, match="本次 run 的 cap"):
+        rt.validate_batch_plan(plan, group="B4_minus_skills", run_cap_usd=4.48)
+    with pytest.raises(rt.BatchBudgetError, match="total_cap_usd 必须是正数"):
+        rt.validate_batch_plan({**plan, "total_cap_usd": 0}, group="B4_minus_skills", run_cap_usd=None)
+    with pytest.raises(rt.BatchBudgetError, match="cap 必须是正数"):
+        rt.validate_batch_plan(
+            {**plan, "groups": {"B4_minus_skills": -1.0}},
+            group="B4_minus_skills",
+            run_cap_usd=None,
+        )
+
+
+def test_batch_ledger_accumulates_and_is_idempotent(rt, tmp_path):
+    ledger_path = tmp_path / "plan.ledger.json"
+    rt.record_batch_run(
+        ledger_path, batch_id="b", group="g1", run_id="r1", spent_usd=3.1234, trace_sha256="aa"
+    )
+    assert rt.prior_spent_usd(rt.load_batch_ledger(ledger_path)) == pytest.approx(3.1234)
+    rt.record_batch_run(
+        ledger_path, batch_id="b", group="g2", run_id="r2", spent_usd=4.0, trace_sha256="bb"
+    )
+    assert rt.prior_spent_usd(rt.load_batch_ledger(ledger_path)) == pytest.approx(7.1234)
+    # 同一 run_id 重写不重复累加
+    rt.record_batch_run(
+        ledger_path, batch_id="b", group="g2", run_id="r2", spent_usd=4.0, trace_sha256="bb"
+    )
+    ledger = rt.load_batch_ledger(ledger_path)
+    assert len(ledger["runs"]) == 2
+    assert rt.prior_spent_usd(ledger) == pytest.approx(7.1234)
+    with pytest.raises(rt.BatchBudgetError, match="不一致"):
+        rt.record_batch_run(
+            ledger_path, batch_id="other", group="g3", run_id="r3", spent_usd=0.1, trace_sha256=None
+        )
+
+
+def test_batch_ledger_rejects_entries_without_numeric_spend(rt):
+    with pytest.raises(rt.BatchBudgetError, match="spent_usd"):
+        rt.prior_spent_usd({"runs": [{"run_id": "r1", "spent_usd": None}]})
+
+
+def test_budget_stop_reason_single_cap_precedes_batch_and_batch_uses_prior(rt):
+    # 单组上限先判：¥7.25 ≈ $1.0，花 ¥7.30 即 single
+    assert (
+        rt.budget_stop_reason(
+            spent_cny_value=7.30,
+            cap_cny=7.25,
+            batch_total_cap_usd=7.6,
+            batch_prior_usd=0.0,
+            fx_cny_per_usd=7.25,
+        )
+        == "single"
+    )
+    # 单组 cap $5.0（¥36.25）未超；台账已花 $3.1234，本次再花 $4.48 ⇒ 累计 $7.6034 > $7.6
+    assert (
+        rt.budget_stop_reason(
+            spent_cny_value=4.48 * 7.25,
+            cap_cny=36.25,
+            batch_total_cap_usd=7.6,
+            batch_prior_usd=3.1234,
+            fx_cny_per_usd=7.25,
+        )
+        == "batch"
+    )
+    # 累计仍在总 cap 内 ⇒ 不停
+    assert (
+        rt.budget_stop_reason(
+            spent_cny_value=4.40 * 7.25,
+            cap_cny=36.25,
+            batch_total_cap_usd=7.6,
+            batch_prior_usd=3.1234,
+            fx_cny_per_usd=7.25,
+        )
+        is None
+    )
+    # 没有聚合上限时只看单组 cap
+    assert (
+        rt.budget_stop_reason(
+            spent_cny_value=100.0,
+            cap_cny=None,
+            batch_total_cap_usd=None,
+            batch_prior_usd=0.0,
+            fx_cny_per_usd=7.25,
+        )
+        is None
+    )
+
+
+def test_main_stops_when_batch_cumulative_exceeds_total(rt, monkeypatch, tmp_path):
+    """累计超总 cap：写完已跑 cell 后优雅停，退出码 3，BUDGET_EXCEEDED 用批次口径。
+
+    用假成本（每 cell $2.5）驱动，不调任何模型；台账已花 $3.1234，
+    第二格后累计 $8.1234 > $7.6，而单组 cap $5.0 未超 ⇒ 只有聚合闸门能停住。
+    """
+    from types import SimpleNamespace
+
+    out = tmp_path / "out"
+    frozen_path = out / "frozen.json"
+
+    def fake_build_frozen(**kwargs):
+        frozen_path.parent.mkdir(parents=True, exist_ok=True)
+        frozen_path.write_text(
+            json.dumps({"frozen": {"run": {"exp_id": "x"}}, "frozen_sha256": "f"}), encoding="utf-8"
+        )
+        return {"run": {"exp_id": "x"}}
+
+    def fake_accumulate(tokens, costs, messages, calls):
+        costs["agent"] = (costs["agent"] or 0.0) + 2.5  # 假成本：每 cell $2.5
+
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    monkeypatch.setattr(rt, "_check_subset", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "load_pricing", lambda: {"version": "x", "models": {}})
+    monkeypatch.setattr(judge_mod, "apply_judge_override", lambda *a, **k: {})
+    monkeypatch.setattr(judge_mod, "require_judge_override", lambda: None)
+    monkeypatch.setattr(judge_mod, "judge_calls", lambda: [])
+    monkeypatch.setattr(rt, "enforce_pricing_coverage", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "build_frozen", fake_build_frozen)
+    monkeypatch.setattr(rt, "_accumulate", fake_accumulate)
+    monkeypatch.setattr(
+        rt,
+        "make_run_meta",
+        lambda **k: {
+            "record_kind": "run_meta",
+            "schema_version": "m0-4/1",
+            "run_id": k["run_id"],
+            "exp_id": "batch-stop-test",
+            "group": "g",
+            "mode": "experiment",
+            "data_source": "upstream",
+            "created_at": "2026-11-26T00:00:00Z",
+            "upstream_commit": "x",
+            "upstream_version": "x",
+            "task_split": "retail_50",
+            "task_ids": ["6", "46"],
+            "seed": 20261124,
+            "num_trials": 1,
+            "max_steps": 200,
+            "trace_sha256": "",
+            "frozen_sha256": "f",
+        },
+    )
+    import tau2.runner.build as tau2_build
+
+    monkeypatch.setattr(
+        tau2_build, "build_text_orchestrator", lambda *a, **k: SimpleNamespace(environment=None)
+    )
+    import tau2.runner.simulation as tau2_sim
+
+    def fake_run_simulation(orchestrator):
+        return SimpleNamespace(messages=[], reward_info=None, termination_reason="user_stop")
+
+    monkeypatch.setattr(tau2_sim, "run_simulation", fake_run_simulation)
+    monkeypatch.setattr(rt, "message_records", lambda *a, **k: [])
+    monkeypatch.setattr(rt, "assertion_records", lambda *a, **k: ([], []))
+    monkeypatch.setattr(rt, "reward_record", lambda *a, **k: None)
+    monkeypatch.setattr(rt, "_termination_value", lambda run: "user_stop")
+    monkeypatch.setattr(
+        trace_mod,
+        "validate_trace",
+        lambda *a, **k: {"n_records": 3, "run_id": "r", "trace_sha256": "t"},
+    )
+
+    plan = tmp_path / "plan.yaml"
+    plan.write_text(
+        "batch_id: b\ntotal_cap_usd: 7.6\ngroups:\n  g: 5.0\n  h: 2.6\n",
+        encoding="utf-8",
+    )
+    ledger_path = plan.with_suffix(".ledger.json")
+    rt.record_batch_run(
+        ledger_path, batch_id="b", group="prev", run_id="prior", spent_usd=3.1234, trace_sha256=None
+    )
+
+    code = rt.main(
+        [
+            "--exp-id",
+            "batch-stop-test",
+            "--group",
+            "g",
+            "--task-ids",
+            "6",
+            "46",
+            "--allow-partial",
+            "--batch-plan",
+            str(plan),
+            "--budget-cap-cny",
+            "36.25",
+            "--output",
+            str(out),
+        ]
+    )
+
+    assert code == 3
+    marker = (out / "BUDGET_EXCEEDED.txt").read_text(encoding="utf-8")
+    assert "批次累计已花 $8.1234" in marker
+    assert "总 cap $7.6000" in marker
+    # 已跑完的两格都保留，且台账把本次 run 的实际花费记上
+    lines = [
+        json.loads(line)
+        for line in (out / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert lines[-1]["record_kind"] == "run_end"
+    led = rt.load_batch_ledger(ledger_path)
+    assert rt.prior_spent_usd(led) == pytest.approx(8.1234)
+
+
+def test_frozen_records_batch_budget_block(rt, pricing, judge_on):
+    task_set = rt.UPSTREAM_DIR / "data" / "tau2" / "domains" / "retail" / "tasks.json"
+    batch = {
+        "batch_id": "m2-6-loo",
+        "total_cap_usd": 8.47,
+        "per_group_caps": {"B4_minus_dynamic_context": 4.0, "B4_minus_skills": 4.47},
+        "sum_group_caps_usd": 8.47,
+        "current_group": "B4_minus_skills",
+        "current_group_cap_usd": 4.47,
+        "prior_spent_usd": 3.1234,
+        "remaining_total_cap_usd": 5.3466,
+        "check": {"ok": True, "rule": "sum(per_group_caps) <= total_cap_usd"},
+    }
+    frozen = _frozen_for_audit(
+        rt, pricing, task_set, fx=rt.load_fx(), cap_cny=32.4, approved_by="user", batch_budget=batch
+    )
+    block = frozen["budget"]["batch"]
+    assert block["batch_id"] == "m2-6-loo"
+    assert block["total_cap_usd"] == pytest.approx(8.47)
+    assert block["per_group_caps"] == {"B4_minus_dynamic_context": 4.0, "B4_minus_skills": 4.47}
+    assert block["prior_spent_usd"] == pytest.approx(3.1234)
+    assert frozen["budget"]["cap_amount"] == pytest.approx(32.4)
+
+    bare = _frozen_for_audit(rt, pricing, task_set, fx=rt.load_fx())
+    assert "batch" not in bare["budget"]
+
+
+def test_cli_batch_plan_rejects_caps_above_total_before_any_run(rt, judge_on, monkeypatch, tmp_path):
+    monkeypatch.setattr(rt, "ensure_locked", lambda: None)
+    plan = tmp_path / "plan.yaml"
+    plan.write_text(
+        "batch_id: m2-6-loo\ntotal_cap_usd: 7.6\ngroups:\n"
+        "  g: 4.0\n  h: 4.47\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit) as exc:
+        rt.main(
+            [
+                "--exp-id",
+                "batch-reject",
+                "--group",
+                "g",
+                "--task-ids",
+                "6",
+                "--allow-partial",
+                "--llm-agent",
+                "openai/global.moonshotai.kimi-k3",
+                "--batch-plan",
+                str(plan),
+                "--output",
+                str(out),
+            ]
+        )
+    assert exc.value.code == 2
+    assert not out.exists()  # 拒绝发生在创建 run 产物之前
