@@ -1,0 +1,42 @@
+# M3-1 / M3-0b 独立静态审核（Reviewer，2026-11-28）
+
+- 对象：`9c511bc`（`src/retail_lab/mcp_bridge/{__init__,__main__,server}.py`、`tests/test_mcp_bridge.py`、`docs/DESIGN.md` §9.2）；`ddaa10a`（`docs/M3_PARAMS.md`）。
+- 基准：ADR-0020（方案 A + 5 条负向测试）、`docs/DESIGN.md` §9.1.3 第 1/2/3/5/6 条、`docs/M3_CHARTER.md` v0.3.1 M3-1 验收行、PC-025。
+- **结论：0 BLOCKER / 1 MAJOR / 4 MINOR。机制层面成立（可判「机制可行」），但 MAJOR 必须在 M3-3 之前修，否则 G2 的 DB 三级判定第一级会全线误判。**
+
+## 一、已独立核实的事实（全部自己跑过）
+
+- 范围：`git show --stat 9c511bc` → 5 文件（bridge 3 + tests 1 + DESIGN §9.2），786 insertions；`ddaa10a` → 仅 `docs/M3_PARAMS.md`。frozen/experiments 零改动，零付费。✓
+- 测试：`.venv/bin/python -m pytest -q -o addopts='' tests/test_mcp_bridge.py` → **26 passed**；全套 → **257 passed**（原 231 + 新 26）。✓
+- 上游对照逐条核实：
+  - 执行路径：`Environment.get_response(ToolCall)`（`upstream/tau2-bench/src/tau2/environment/environment.py:473`）内部 `make_tool_call` + `sync_tools`，与 orchestrator 同路径；`server.py:279` 是 bridge 唯一执行点。✓（ADR-0020 方案 A 单执行者）
+  - 白名单：`get_tools()` 实测 16 个 retail 工具；mutating 实测 7 个写工具（`tool_mutates_state`），与测试断言一致。✓
+  - 初始化：`Environment.set_state(initialization_data, initialization_actions, message_history, strict=True)` 签名与 `orchestrator.py:507-528` 的取值方式一致；retail 114 条 task 的 `initial_state` 实测全为 None（与 DESIGN §9.2 注记相符）。✓
+  - per-task 隔离：`get_environment()` 不传 db 时 fresh `RetailDB.load`、传 db 时 `model_copy(deep=True)`（`retail/environment.py:22-30`）；测试覆盖跨 task/跨 trial。✓
+  - 负向 ②③：`RESERVED_NAMES` 12 类 + 路径/盘符/`..`/超长名拒绝，全部落 `mcp_denied_call` 台账；协议层 `handle_request` 只注册 `initialize`/`notifications/initialized`/`tools/*`，其余 method 一律 `BridgeProtocolError`。✓
+  - 负向 ①④⑤：①前后 `db_sha256` 对比 + 失败写不计；④`mcp_tool_call` 全带 task_id/trial/call_seq，`write_count` 按 (task,trial) 分桶；⑤降为静态断言（未执行记录 ok=False 且不计写）。✓
+- M3_PARAMS 与 B4 frozen 逐项一致：agent `openai/global.moonshotai.kimi-k3`/none/4096、user `anthropic/zai.glm-5`/1024、judge GLM-5/1024/low、seed 20261124、num_trials 3（等价/parity 1）、max_steps 200、**max_errors 10 显式**、workers 0、pricing 快照入 frozen、B4 复用不重跑。✓ 写操作记录来源（一级 trace 写类成功数、二级 DB diff、不一致即停）与 charter §4.2/§4.0 一致，且 `RetailBridge.write_count()` 就是该一级口径的可执行实现。✓
+
+## 二、MAJOR
+
+**54-1：`db_canonical_sha256` 与 `run_trace.py` 的 `db-canon-v1` 不同构，DESIGN §9.2「同构、M3-3 直接复用该口径」是错误声明。**
+证据：同一 task 3 的初始 DB dump，`run_trace.py:1146` `_db_canon` + `sha256_canonical`（`src/retail_lab/trace.py:76` `canonical_json` 用 `separators=(",", ":")`）= `373f120d…a8a6ed0`；而 `server.py:145-165` `db_canonical_sha256` 用默认 `json.dumps`（separators 含空格）= `a3cf754a…a2b6b6115`。**同库不同哈希。**DESIGN §9.2 末行写「`db_canonical_sha256` 与 `scripts/run_trace.py` 的 `db-canon-v1` 规范化同构……M3-3 DB 三级判定直接复用该口径」——若照此执行，M3-3 拿 C 侧 `db_sha256` 对 τ² trace 的 `db_snapshot.db_sha256` 比对，第一级「DB 终态完全相同→通过」永远不成立，会把所有格误判成差异。测试 `test_db_canonical_sha256_stable_under_key_order` 只测了键序稳定性，没测与 run_trace 的逐字节 parity，所以没拦住。
+改法：`db_canonical_sha256` 改为复用 `retail_lab.trace.sha256_canonical`（或 `json.dumps(..., separators=(",", ":"))`），并加一条 parity 测试：同一 DB dump 两种口径哈希必须相等。M3-2 前修完即可，不阻塞 G1 判「机制可行」。
+
+## 三、MINOR
+
+- **54-2：`trial` 缺省静默为 0（`server.py:354`）。** `_context.task_id` 缺失会拒绝，但 `_context.trial` 缺失或传非数字时不报错（非数字会被 stdio 层包成 -32603，缺失则静默落 trial=0），写台账会记到错误桶。建议与 task_id 同等对待：缺失/非法即拒绝。
+- **54-3：`list_tools` 在 MCP 工具描述里加了非标准字段 `mutates_state`（`server.py:237`）。** 标准 MCP 客户端对未知字段的容忍度未验证；DSH 客户端若严格校验 schema 会在 M3-2 挂掉。smoke 时验证，或从对外 schema 移除、只在 bridge 内部台账保留。
+- **54-4：`RetailBridge.tasks_path` 是死字段（`server.py:172`），从未使用**；`test_negative_2` 用 module 级共享 bridge，`rec[0]` 断言的是「第一条被拒记录」而非本轮参数对应的那条，证据力弱（台账本身正确，只是断言松）。
+- **54-5：M3_PARAMS §2「judge 重试：格式重试不换结论、保留」缺一个数值阈值。** B4 的判据是重试率 >5% 触发复核（M2 复核 48）；建议表里补「>5% 按 M2 同判据上报」，避免执行时口径漂移。
+
+## 四、与基准的一致性结论
+
+- ADR-0020 负向测试 ①–④：真落地、有台账、可复跑；⑤按 charter 降级为静态断言。✓
+- DESIGN §9.1.3 第 5 条（隔离）：bridge 侧白名单+denied 台账已满足；DSH profile 侧禁 shell/file 属 M3-2，未越权提前实现。✓ 第 6 条（不破坏 M2）：无任何 M2 产物改动。✓ 第 1/2/3 条属 M3-4，不在本次范围。
+- charter M3-1 验收行（负向 ①–④ 全过 + ⑤ 降级 + Reviewer 0 BLOCKER）：**满足**；0 BLOCKER。
+- M0-2：本审核支持「机制可行（可行性 GO）」的判定输入；终决按 PC-024 留 G2。✓
+
+## 五、给 Chief 的话
+
+G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制可行」**；54-1（canon 哈希不同构）必须在 M3-3 开跑前修掉（M3-2 顺带验证即可），其余 MINOR 随手清。
