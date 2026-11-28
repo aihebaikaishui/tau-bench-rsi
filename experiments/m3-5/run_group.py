@@ -28,6 +28,36 @@ from guard import (  # noqa: E402
 from run_parity import segment_turns  # noqa: E402  # m3-4 已复核实现，单一来源
 import c0_driver as drv  # noqa: E402
 
+_DSH_ERR_PREFIX = "Error: "
+
+
+def _normalize_error_text(raw: str) -> tuple[str, str | None]:
+    """DSH isError 工具文本归一化：剥离恰好一层 DSH 客户端包装前缀。
+
+    背景：bridge 在 wire 上发单前缀 `Error: <msg>`（τ² environment.py:488 同构），
+    DSH 客户端对 isError:true 的文本块再包一层 `Error: `（会话存档实测
+    `Error: Error: Non-delivered order cannot be returned`）。轨迹重放时 τ²
+    get_response 对工具异常只产单前缀，若不剥离会导致 strict 比较失败
+    （task19 reward=None 的直接原因）。
+
+    规则：
+    - 仅对 status=="error" 的工具结果应用；
+    - 剥离规则：content 以 "Error: Error: " 开头 → 去掉最前面一层；
+    - 只剥一层，且仅当剩余部分仍以 "Error: " 开头（保证剥的是 DSH 包装层
+      而不是工具自身的单前缀）；
+    - 其他情形原样返回；
+    - 返回 (normalized, raw)，raw 保留原始文本写入 cell JSON 的
+      tool_error_raw 字段（若发生剥离）。
+
+    校验断言：raw="Error: Error: X" → ("Error: X", raw)；
+    raw="Error: X" → ("Error: X", None)（无剥离，raw 不记录）；
+    raw 非 "Error: " 开头 → (raw, None)。
+    """
+    if isinstance(raw, str) and raw.startswith("Error: Error: "):
+        return raw[len("Error: "):], raw
+    return raw, None
+
+
 RUN_ID = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-m3-5-c-group"
 OUT_DIR = os.path.join(REPO, "experiments", "m3-5")
 CELLS_DIR = os.path.join(OUT_DIR, "cells")
@@ -104,6 +134,17 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     apply_judge_override(args={"reasoning_effort": "low", "max_tokens": 1024,
                                "api_base": drv.GATEWAY})
 
+    # 方案 A 接线（Chief 22:27 指令）：状态目录按 run_id 隔离；新 (task,trial)
+    # 开跑前 reset_task_state，防止回灌旧 run / 旧 trial 的状态。
+    from retail_lab.mcp_bridge.server import RetailBridge
+    state_dir = os.path.join(OUT_DIR, "state", RUN_ID)
+    os.makedirs(state_dir, exist_ok=True)
+    os.environ["RETAIL_MCP_STATE_DIR"] = state_dir
+    _rb = RetailBridge()
+    _rb.reset_task_state(task_id, trial)
+    del _rb
+    _log(f"cell {task_id}:{trial} state_dir={state_dir} reset ok")
+
     user_sim = drv.make_user_simulator(task)
     agent_prompt = drv.build_agent_prompt()
     local_env = get_environment()
@@ -118,6 +159,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     write_ledger = []
     dsh_retries = 0   # 网关 5xx 单次调用级重试计数（逐格记录）
     tool_call_seq = []   # 全部调用名序列（报告用，含 guard 过滤前的）
+    normalized_errors = []  # 双前缀归一化记录（raw 保留，见 _normalize_error_text）
 
     fcfg = load_feature_config("B4")
     runtime = DshRuntime(fcfg)
@@ -232,9 +274,15 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
                 tc = next((tc for tc in kept_calls if tc.name == name), None)
                 if tc is None:
                     continue
+                raw_result = str(c.get("result") if c.get("result") is not None else "")
+                is_err = (c.get("status") == "error")
+                norm_result, raw_stripped = _normalize_error_text(raw_result) if is_err else (raw_result, None)
+                if raw_stripped is not None:
+                    normalized_errors.append({"call_id": tc.id, "tool": name,
+                                              "raw": raw_stripped, "normalized": norm_result})
                 tmsg = ToolMessage(id=tc.id, role="tool", requestor="assistant",
-                                   content=str(c.get("result") if c.get("result") is not None else ""),
-                                   error=(c.get("status") == "error"))
+                                   content=norm_result,
+                                   error=is_err)
                 trajectory.append(tmsg)
                 msgs_for_core.append(tmsg)
                 tool_results.append(tmsg)
@@ -274,6 +322,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         "write_ledger": [w[0] for w in write_ledger],
         "write_ledger_ok": [w[1] for w in write_ledger],
         "tool_call_seq": tool_call_seq,
+        "normalized_errors": normalized_errors,
     }
 
     if guard.tripped:

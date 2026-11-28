@@ -1,0 +1,64 @@
+# M3-5 作废台账（VOID_NOTE）
+
+- 日期：2026-11-28
+- 负责人：Evaluator
+- 事由：C 组批跑 21:34 停批。bridge env 为进程内缓存（`src/retail_lab/mcp_bridge/server.py:206-210 self.envs[key]`），DSH 每次调用新起 bridge 子进程 → **跨 DSH 调用（每个 turn）写状态全部丢失**，agent 每个新 turn 看到全新 DB。已用两个独立 bridge 子进程零付费实证（A `modify_pending_order_items` ok=True → B `get_order_details` 返回原始状态）。该缺陷影响所有跨 turn 读写链的格，整批作废。
+- 作废口径：**不占 C 组 $30**（Chief 21:36 拍板），计入 M3 总账。
+- 关键证据：
+  - task36（session-e48fa27a）：turn 9 modify ok → turn 10 `get_order_details` 显示原 items（首次写丢失）→ turn 10 重做 modify 也 ok → 轨迹重放第二次 modify 报 `Non-pending order cannot be modified`（tools.py:527 严格 `status != "pending"`，首次 modify 后 status 已变 `pending (item modified)`）→ strict ValueError → reward=None。
+  - task42（session-7cb1ea68）：`modify_pending_order_items` turn 7 与 turn 10 同 order（#W4082615）同 item 重做，同模式。
+  - task19（session-80fdf3ea）：turn 5 exchange + return 同 turn 内正常；重放 ValueError 的双前缀（`Error: Error:`）是 DSH 客户端对 `isError:true` 文本再包一层所致，与本缺陷同家族（跨 turn 状态失真下的行为畸变），单独归因待修复后复核。
+
+## 逐格清单（21 格，文件名前缀 `20261128T11xxxxZ/122346Z/124936Z-m3-5-c-group-<task>-<trial>.json`，experiments/m3-5/cells/）
+
+| task:trial | reward | 成本 $ | 写台账 | 归因 |
+|---|---|---|---|---|
+| 6:0 | 1.0 | 0.142035 | exchange×1 | 写后无跨 turn 读回（session 校验 exchange #W2890441 一次写后 user_stop），无重做，但整体批次仍按批级缺陷作废 |
+| 8:0 | 0.0 | 0.186873 | exchange×1 | 非缺陷类：单写、终态与金标不符，任务失败（reward 0 与 infra 无关，保留记录、非 infra，Chief 21:36 已注明） |
+| 11:0 | 1.0 | 0.173426 | return×2 | session 校验：两次 return 为不同 order（#W5490111 不同 item 集 + #W7387996），非重做；批级缺陷作废 |
+| 13:0 | 1.0 | 0.134210 | return×1 | 无跨 turn 读写链；批级缺陷作废 |
+| 14:0 | 1.0 | 0.149462 | return×2 | 同 11 模式（多单多 item 合法 return）；批级缺陷作废 |
+| 16:0 | 1.0 | 0.176750 | cancel×2 + return | session 校验：cancel 为不同 order（#W5199551、#W8665881），非重做；批级缺陷作废 |
+| 17:0 | 1.0 | 0.136892 | modify_address×1 | 单写；批级缺陷作废 |
+| 18:0 | 1.0 | 0.157149 | exchange×1 | 单写；批级缺陷作废 |
+| 19:0 | None | 0.211254 | exchange + return | **直接致害**：重放双前缀 ValueError（DSH isError 客户端包一层）+ 跨 turn 状态失真；归因「双前缀 + 跨进程状态丢失」 |
+| 21:0 | 1.0 | 0.281732 | modify_items×1 | 单写；批级缺陷作废 |
+| 22:0 | 1.0 | 0.185375 | modify_user_addr×2 + modify_order_addr | session-cc9571d6：`modify_user_address` turn 6 与 turn 9 同参数重做（DUP 特征）——**跨 turn 重做实锤** |
+| 23:0 | 1.0 | 0.307982 | exchange×2 + modify_items | session-b796b504：exchange 为不同 order（#W3947049、#W6876713），modify_items 单写；非重做；批级缺陷作废 |
+| 25:0 | 1.0 | 0.120552 | 无写 | 纯问答；批级缺陷作废 |
+| 26:0 | 1.0 | 0.114612 | return×1 | 单写；批级缺陷作废 |
+| 30:0 | 0.0 | 0.364821 | return + cancel | session-14bdaefb/4420856c：cancel #W9373487 出现在两个 session（turn 12 / turn 6 重复 cancel 不同 order？——14bdaefb 为 task30 主 session，cancel #W9373487 turn 12 与 #W7449508 return turn 16 均单次）；非 infra：任务失败保留记录 |
+| 32:0 | 1.0 | 0.241360 | cancel×2 + return | session-4420856c：cancel #W9373487、#W5481803 不同 order，非重做；批级缺陷作废 |
+| 36:0 | None | 0.337534 | modify_items×2 | **直接致害**：跨 turn 重做（session-e48fa27a turn 9→10 同参数 DUP）→ 重放 Non-pending ValueError → reward=None |
+| 38:0 | 0.0 | 0.201410 | cancel×1 | 非 infra：单写、终态不符，任务失败 |
+| 39:0 | 0.0 | 0.115698 | 无写 | 非 infra：纯问答无写，reward 0 为沟通失败 |
+| 40:0 | 1.0 | 0.107601 | modify_payment×1 | 单写；批级缺陷作废 |
+| 42:0 | None | 0.439915 | modify_user_addr + modify_order_addr×2 + modify_items×2 | **直接致害**：session-7cb1ea68 turn 7→10 同 order 同 item modify_items 重做 → ValueError → reward=None；tool_errors=3 亦为重做所致 |
+
+## 批外作废（未落盘）
+
+| 项 | 成本 | 说明 |
+|---|---|---|
+| 22:0 首跑（nohup 断，会话切换杀进程） | ≈$0.10 | 未落盘，无 JSON |
+| 47:0 中断（21:34 停批 job_kill 时在跑） | ≈$0.10 | 未落盘，无 JSON |
+
+## 汇总
+
+- 21 格合计：**$4.2866**（逐格见表）
+- 批外作废：≈$0.20
+- **总计 ≈$4.49**，单列「M3-5 作废」，不占 C 组 $30，计入 M3 总账。
+- reward 分布（作废格，仅记录不作数）：1.0×14、0.0×4、None×3。
+- 0.0 四格（8/30/38/39）为任务失败（非 infra），Chief 已注明保留清单内标注。
+
+## 复用说明
+
+- 21 格 JSON 保留在 `experiments/m3-5/cells/`，**不得**作为 C 组有效数据或用于任何优化（含失败轨迹），仅作缺陷取证与后续回归对照。
+- 修复合复测后，新批使用全新 run_id，不与本台账续跑（runner 的跨 run_id 跳过逻辑对作废格不适用——新批前须清空/隔离 cells 目录）。
+
+## 归因分类口径
+
+- **跨进程状态丢失（infra）**：bridge 每 turn 新进程，写状态不跨 turn 持久。
+- **跨 turn 重做（infra 连锁）**：agent 下一 turn 读回未见写入，同参数重发写操作（session 同 (name, order_id) DUP 实锤）：task 22、36、42。
+- **双前缀（infra 家族，待复核）**：DSH 客户端对 isError 文本再包 `Error: `，轨迹重放与 τ² 单前缀期望不等：task 19。
+- **非 infra 任务失败**：终态与金标不符且无重做/无写污染特征：task 8、30、38、39。
+- **批级作废**：其余 14 格虽无局部实锤，但 agent 决策链基于每 turn 重置 DB，凡跨 turn 读写均受污染，整批不计有效数据。
