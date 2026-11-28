@@ -1,0 +1,39 @@
+# M2-6 拆模块（LOO）专用组（Dev Owner，2026-11-28）。
+#
+# 为什么单独成文件：`configs/m2/groups.yaml` 被 `configs/m2/calibration.yaml`
+# 逐字节冻结（M2-3 标定锚点，`tests/test_m2_calibration.py` 校验），
+# 往里加组会触发「配置已漂移」，而 M2-3 不应为此重跑。B0–B4 的定义与
+# 选项因此保持不动；这里只新增两组，M2-6 实验按本文件的 sha256 冻结。
+#
+# 语义：以 B4 为底，各去掉一个模块；组级选项与 B4 完全一致
+# （policy_guard enforce、self_check enforce/max_feedback=2），
+# 保证与 B4 的差异只有被移除的那一个模块。
+groups:
+  B4_minus_dynamic_context:
+    - skills
+    - rag
+    - tool_routing
+    - state_tracking
+    - policy_guard
+    - self_check
+  B4_minus_skills:
+    - dynamic_context
+    - rag
+    - tool_routing
+    - state_tracking
+    - policy_guard
+    - self_check
+
+group_options:
+  B4_minus_dynamic_context:
+    policy_guard:
+      enforce: true
+    self_check:
+      enforce: true
+      max_feedback: 2
+  B4_minus_skills:
+    policy_guard:
+      enforce: true
+    self_check:
+      enforce: true
+      max_feedback: 2

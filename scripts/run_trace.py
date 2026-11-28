@@ -47,6 +47,7 @@ from retail_lab.trace import (  # noqa: E402
 from retail_lab.upstream import UPSTREAM_DIR, ensure_locked  # noqa: E402
 from retail_lab.agents import ENHANCED_AGENT_NAME, register_all  # noqa: E402
 from retail_lab.agents.features import (  # noqa: E402
+    available_feature_groups,
     load_feature_config,
     validate_feature_config,
 )
@@ -1523,7 +1524,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--enhanced-group",
         default="B0",
-        choices=["B0", "B1", "B2", "B3", "B4"],
+        choices=available_feature_groups(),
         help="enhanced Agent 的消融组（仅 --agent enhanced 生效；默认 B0=模块全关）",
     )
     parser.add_argument("--output", type=Path, default=None)

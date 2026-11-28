@@ -38,6 +38,8 @@ from tau2.environment.tool import Tool
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_MODULES_PATH = REPO_ROOT / "configs" / "m2" / "modules.yaml"
 DEFAULT_GROUPS_PATH = REPO_ROOT / "configs" / "m2" / "groups.yaml"
+# M2-6 LOO 组单独成文件：groups.yaml 被 M2-3 标定锚点逐字节冻结，不能加组。
+DEFAULT_LOO_GROUPS_PATH = REPO_ROOT / "configs" / "m2" / "groups_loo.yaml"
 DEFAULT_SKILLS_PATH = REPO_ROOT / "configs" / "m2" / "skills.yaml"
 
 MODULE_ORDER = (
@@ -204,6 +206,37 @@ class FeatureConfig:
         )
 
 
+def _load_groups_doc(path: Path) -> dict:
+    """读组开关文件并校验 `groups` 非空；`group_options` 允许缺省。"""
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    groups = doc.get("groups") or {}
+    if not isinstance(groups, dict) or not groups:
+        raise ValueError(f"{path} 的 groups 必须是非空映射")
+    if not isinstance(doc.get("group_options") or {}, dict):
+        raise ValueError(f"{path} 的 group_options 必须是映射")
+    return doc
+
+
+def _resolve_groups_doc(group: str, groups_path: Path) -> tuple[Path, dict]:
+    """返回声明该组的文件与内容；LOO 组从独立文件解析，不改 M2-3 冻结锚点。"""
+    base = _load_groups_doc(groups_path)
+    if group in base["groups"]:
+        return groups_path, base
+    loo: Optional[dict] = None
+    if DEFAULT_LOO_GROUPS_PATH.exists() and DEFAULT_LOO_GROUPS_PATH != groups_path:
+        loo = _load_groups_doc(DEFAULT_LOO_GROUPS_PATH)
+        overlap = set(loo["groups"]) & set(base["groups"])
+        if overlap:
+            raise ValueError(
+                f"{DEFAULT_LOO_GROUPS_PATH.name} 不得重定义 {groups_path.name} 的组："
+                f"{', '.join(sorted(overlap))}"
+            )
+        if group in loo["groups"]:
+            return DEFAULT_LOO_GROUPS_PATH, loo
+    available = list(base["groups"]) + (list(loo["groups"]) if loo else [])
+    raise ValueError(f"未知组 {group!r}；可用：{', '.join(available)}")
+
+
 def load_feature_config(
     group: str = "B0",
     modules: Optional[list[str]] = None,
@@ -213,13 +246,11 @@ def load_feature_config(
 ) -> FeatureConfig:
     """读取模块登记表与组开关；`modules` 非空时覆盖组定义（单测/手工用）。"""
     modules_doc = yaml.safe_load(modules_path.read_text(encoding="utf-8")) or {}
-    groups_doc = yaml.safe_load(groups_path.read_text(encoding="utf-8")) or {}
+    groups_path, groups_doc = _resolve_groups_doc(group, groups_path)
     all_modules = copy.deepcopy(modules_doc.get("modules") or {})
     if not isinstance(all_modules, dict):
         raise ValueError(f"{modules_path} 的 modules 必须是映射")
-    groups = groups_doc.get("groups") or {}
-    if group not in groups:
-        raise ValueError(f"未知组 {group!r}；可用：{', '.join(sorted(groups))}")
+    groups = groups_doc["groups"]
 
     enabled = list(modules if modules is not None else groups[group])
     unknown = [name for name in enabled if name not in all_modules]
@@ -270,6 +301,21 @@ def load_feature_config(
         skills_snapshot=skills_snapshot,
         skills_text=skills_text,
     )
+
+
+def available_feature_groups(*, groups_path: Path = DEFAULT_GROUPS_PATH) -> tuple[str, ...]:
+    """按声明顺序返回 B0–B4 与 LOO 组名，供 CLI choices 使用。"""
+    names = list(_load_groups_doc(groups_path)["groups"])
+    if DEFAULT_LOO_GROUPS_PATH.exists() and DEFAULT_LOO_GROUPS_PATH != groups_path:
+        loo = _load_groups_doc(DEFAULT_LOO_GROUPS_PATH)
+        overlap = set(loo["groups"]) & set(names)
+        if overlap:
+            raise ValueError(
+                f"{DEFAULT_LOO_GROUPS_PATH.name} 不得重定义 {groups_path.name} 的组："
+                f"{', '.join(sorted(overlap))}"
+            )
+        names.extend(loo["groups"])
+    return tuple(str(name) for name in names)
 
 
 _ENV_VAR = "RETAIL_LAB_FEATURES"
