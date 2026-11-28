@@ -40,3 +40,17 @@
 ## 五、给 Chief 的话
 
 G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制可行」**；54-1（canon 哈希不同构）必须在 M3-3 开跑前修掉（M3-2 顺带验证即可），其余 MINOR 随手清。
+
+## 六、修复复核（54-fix，2026-11-28，Dev commit `1c539b3`）——全部关闭
+
+独立复验（只读 + 本文件追加，未跑付费）：
+
+- **54-1 关闭**：`src/retail_lab/mcp_bridge/server.py:41` 现 import `canonical_json, sha256_canonical`（`retail_lab.trace`）；`:147-169` `_db_canon`（sorted keys/round 6/dict 列表按 canonical 序）+ `db_canonical_sha256 = sha256_canonical(_db_canon(db_dump))`。残留的 4 处 `json.dumps`（server.py:133/255/267/365）全部只用于 `arguments_sha256`，与 canon 哈希无关。parity 测试 `test_db_canonical_sha256_parity_with_run_trace` 用 importlib 载入 `scripts/run_trace.py`，同一 task 3 dump 走 `rt_mod.sha256_canonical(rt_mod._db_canon(dump))` vs bridge 两条真实路径并断言相等——我单独跑过：`pytest -k "parity_with_run_trace or missing_trial_rejected" tests/test_mcp_bridge.py` → **2 passed**。
+- **54-2 关闭**：`tools/call` 缺 `trial` 与缺 task_id 同等拒绝（错误「missing task routing: tools/call 需要 _context.task_id 与 _context.trial」），并记 `mcp_denied_call`（reason 含「route_error: 缺 _context.task_id 或 _context.trial」）；测试 `test_tools_call_missing_trial_rejected` 覆盖。
+- **54-4 关闭**：`tasks_path` 死字段已删；负向测试 ② 重写为逐名循环断言（每个禁止名恰好新增一条 denied，name/reason 精确匹配），不再取 `rec[0]`。
+- **54-3**：按指示不改协议字段，DESIGN §9.2 已注「`mutates_state` 为扩展字段，M3-2 smoke 验证 DSH 客户端是否接受」——记录在案，随 smoke 验证。
+- 改动范围：`git show 1c539b3 --stat` → 仅 `docs/DESIGN.md`(2 行)、`src/retail_lab/mcp_bridge/server.py`、`tests/test_mcp_bridge.py` 3 文件；frozen/experiments 零改动，工作树未跟踪文件与本次修复无关（旧实验日志）。零付费。✓
+- 测试总数解释成立：bridge 26→17（负向 ② 12 个 parametrize 并为单条 −11，新增 parity/缺 trial +2），全套独立复跑 → **248 passed, 2 warnings in 62.71s**。✓
+- 备注（MINOR，不挡）：`tests/test_mcp_bridge.py` 的 `test_negative_2` 里残留一行死代码 `expected = {name: name for name in ()}`，无副作用，下次顺手删。
+
+**结论：54-1/54-2/54-4 全部关闭，54-3/54-5 已按指示落档（54-5 在 PM commit `ff114ee` 的 M3_PARAMS:34：>5% 触发 RETRY_RATE_EXCEEDED 并报 Chief，B4 原判据）。无 BLOCKER/MAJOR 遗留，M3-2 smoke（≤$1）可放行。**
