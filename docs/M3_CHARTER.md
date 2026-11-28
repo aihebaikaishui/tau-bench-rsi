@@ -67,6 +67,10 @@ M3-4 可在 M3-2/M3-3 后并行推进；但 M3-5 前必须完成 C0→C1 与 par
 同一 Test50 task 集与 task sha；`num_trials=3`；`seed=20261124`；`max_steps=200`；`max_errors=10`；per-task user prompt sha；judge 的 model/prompt sha/max_tokens/effort/revision；七模块 `module_options`、skills sha、config sha；pricing 快照与汇率；addendum 语义；官方 reward + `nl_assertions`；`--workers 0`。
 B4 复用已跑 150 格不重跑；C 用相同 (task,trial) 集合；C 组同样报 judge 重试率并按同一判据决定保留或重跑。
 
+**C0/C1 frozen 字段**（M3-0b 写死）：`runtime=dsh`、DSH 版本 + commit、`group`、`enabled_modules`、`module_options`、`groups_sha256`、MCP server 版本 + config sha、两侧适配层 sha；C0 记「τ² 侧模块最小适配」、C1 记「中性 core 版本」。
+
+**写操作记录来源**（M3-0b 写死）：一级 = **DSH trace 中写类工具调用（`*_refund`/`*_exchange` 等白名单）的成功落库次数**；二级 = τ² 侧 DB diff 交叉校验；两者不一致视为判定失败，停机并记录，不静默。
+
 ## 4. 等价性与 DB 判定
 
 ### 4.0 C0 与 C1 的定义（frozen 必记）
