@@ -2836,3 +2836,21 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 ### 预算核对（算术层面无洞）
 
 $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.00**；C 组 $24 = 150 × $0.16，相对 B4 单价 +26%，作为「MCP 工具描述增加 token」的上界可接受，但必须在 smoke 后按实测重报（草案已写「先 smoke 实测再定」）。M2 余 $4.74 不结转、judge 探针 $1.4 需单独点头，口径正确。
+
+### 复核 53 补记：v0.2（`d5d93d5` + `6a2fcd2`）复核（2026-11-28）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR（剩余），可报用户批预算。**
+
+- **53-1 已关**：§1.1/§2 改为 agent `openai/global.moonshotai.kimi-k3`/none/4096、user `anthropic/zai.glm-5`/1024、judge GLM-5/1024/low，并注明以 `experiments/m2-4-b4/frozen.json` 为准；`docs/TASKS.md:201` 已同步（`6a2fcd2`）；摘要同口径。
+- **53-2 已关**：§9 只收口「机制可行（可行性 GO）」；M0-2 最终 GO/NO-GO 移到 G2、由用户确认；`docs/PLAN_CHANGES.md:334` PC-024 已记原时点、变更理由与影响（状态 DRAFT，随立项报批）。
+- **53-3 部分关**：M3-4 产出 C1、M3-5 必须用 C1、G3 加 C1 parity 复跑、顺序改为 M3-2/3 后并行推进——闭环；但 **C0 仍无定义**（见下 R1）。
+- **53-4 已关**：§3.1 列全 task sha/num_trials/seed/max_steps/max_errors/user prompt sha/judge 四要素/模块选项与 sha/pricing/汇率/addendum/reward+NL/workers；写明 B4 复用 150 格不重跑、C 用相同 (task,trial)、C 组报 judge 重试率并按同一判据处理。
+- **53-5~53-10 已关**：M3-0a/0b 拆分（PM/Dev 各一）、九维 $2.0 并给实测依据（$1.3–1.6）、M3-3 明确复用 `m2-5-b4-rollout` trial0 只新增 C 侧、M3-5 改「初始 DB sha == frozen / 终态 == trace db_snapshot」、G3 签署人写为「Reviewer 0 BLOCKER + 用户批预算」、负向测试 ⑤ 降为单测/静态断言。
+
+**剩余 3 MINOR（不挡报批，建议 v0.3 一并改）**
+
+- **R1（C0 定义仍缺）**：`M3-3` 写「C0 侧 5 格」、`M3-4` 写「C0→C1」，但全文没有定义 C0 是哪个实现、由谁写、frozen 记什么。建议加一句：「C0 = DSH loop + τ² 侧七模块（最小适配，不改判定语义）；frozen 记 group=C0、enabled_modules、DSH 版本与 commit」。否则执行时无从判断 C0 是否合规。
+- **R2（M3-3 cap 与预算表矛盾）**：任务表 M3-3 写 `≤$1.0`，§5 预算表写「等价 + C1 parity $2.00」，M3-4 又写 parity「计入 M3-3 cap」。按 $1.0 执行时，5 格等价后就没有余额做 parity，G3 会卡死。建议任务表 M3-3 改为 `≤$2.0`。
+- **R3（parity「逐字段相等」范围不清）**：C1 vs B4 是两次采样，DB 与对话不可能逐字节相等。应限定为「同一合成对话下 `policy_guard` 的 `status`、`violations` 顺序、`kept_call_ids`、`fallback_text`、trace event 逐字段相等」，与 DESIGN §9.1.3 第 2 条一致。
+
+预算算术复核：1 + 2 + 27 + 2 + 3 = **$35.00**；$27 = 150 × $0.18，$2 九维有实测依据，储备 9%，分项不挪用与 smoke 后重报口径正确。
