@@ -149,6 +149,36 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     os.environ["RETAIL_MCP_STATE_DIR"] = state_dir
     # R63-3：进程内显式设路由，不依赖外层 shell export。
     os.environ["RETAIL_MCP_TASK"] = f"{task_id}:{trial}"
+    # MCP attach 间歇失败（门禁 cell 2/3/4 实证）：bridge 冷启动时 litellm 拉远端
+    # 价格表最多 +12s 且随网络波动，DSH startupTimeoutMs=30000 内偶发超时 →
+    # retail 工具整组不挂载。改用本地备份价表，启动稳定 ~2s。
+    os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+    # 零成本硬门禁：付费调用前直接以 stdio 起 bridge，确认 16 工具可同步。
+    import subprocess as _sp, json as _json  # noqa: PLC0415
+    _probe_env = dict(os.environ)
+    _probe = _sp.Popen(
+        [".venv/bin/python", "-m", "retail_lab.mcp_bridge"],
+        cwd=REPO, stdin=_sp.PIPE, stdout=_sp.PIPE, text=True, env=_probe_env)
+    try:
+        _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                        "clientInfo": {"name": "gate", "version": "0"}}}) + "\n")
+        _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n")
+        _probe.stdin.flush()
+        _n = None
+        for _ in range(2):
+            _line = _probe.stdout.readline()
+            if not _line.strip():
+                raise RuntimeError(f"MCP preflight: bridge closed stdout: {_line!r}")
+            _r = _json.loads(_line)
+            if _r.get("id") == 2:
+                _n = len(_r.get("result", {}).get("tools", []))
+        if _n != 16:
+            raise RuntimeError(f"MCP preflight FAILED: tools/list={_n} != 16 (cell {task_id}:{trial})")
+        _log(f"cell {task_id}:{trial} MCP preflight ok: 16 retail tools via stdio")
+    finally:
+        _probe.kill()
+        _probe.wait()
     _rb = RetailBridge()
     _rb.reset_task_state(task_id, trial)
     del _rb
@@ -211,7 +241,9 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         cmd.append(task_text)
         env = dict(os.environ)
         env["DSH_HOME"] = drv.DSH_HOME
-        errf = tempfile.TemporaryFile(mode="w+")
+        errf_path = os.path.join(OUT_DIR, "dsh-stderr", f"{RUN_ID}-{task_id}-{trial}-{len(dsh_events_log)}.log")
+        os.makedirs(os.path.dirname(errf_path), exist_ok=True)
+        errf = open(errf_path, "w+")
         proc = subprocess.Popen(cmd, cwd=drv.C0_WORKSPACE, env=env,
                                 stdout=subprocess.PIPE, stderr=errf,
                                 text=True, bufsize=1)
