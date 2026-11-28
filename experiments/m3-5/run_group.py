@@ -365,6 +365,16 @@ def main():
 
     os.makedirs(CELLS_DIR, exist_ok=True)
     batch = BatchBudget(max_cost_usd=BATCH_CAP_USD, next_cell_estimate_usd=CELL_CAP_USD)
+    # 断点续跑：把已完成格的成本预载进 batch（跨 run 累计，防超 cap）
+    import glob as _glob2
+    for p in sorted(_glob2.glob(os.path.join(CELLS_DIR, "*.json"))):
+        try:
+            r = json.load(open(p))
+            batch.spent += float(r.get("cost_usd", 0.0))
+            batch.cells.append(r)
+        except Exception:  # noqa: BLE001
+            pass
+    _log(f"resume preload: {len(batch.cells)} prior cells, spent=${batch.spent:.4f}")
     completed = 0
     failed = None
     for trial in range(TRIALS):
@@ -373,9 +383,13 @@ def main():
         for tid in tasks:
             if only_task is not None and tid != only_task:
                 continue
+            # 断点续跑：任一 run_id 下已完成的格都跳过（RUN_ID 每次启动
+            # 变化，不能只查本 run 的文件名）
+            import glob as _glob
+            prior = _glob.glob(os.path.join(CELLS_DIR, f"*-{tid}-{trial}.json"))
             cell_path = os.path.join(CELLS_DIR, f"{RUN_ID}-{tid}-{trial}.json")
-            if os.path.exists(cell_path):
-                _log(f"cell {tid}:{trial} already on disk, skip")
+            if prior:
+                _log(f"cell {tid}:{trial} already on disk ({os.path.basename(prior[0])}), skip")
                 continue
             if not batch.can_start_next():
                 rec = batch.budget_exceeded_record()
