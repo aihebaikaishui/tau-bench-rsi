@@ -78,6 +78,9 @@ if GATE_C0:
     BATCH_CAP_USD = 1.5
     CELL_CAP_USD = 0.35
 C1_CORE_COMMIT = "50bf8d1"
+# 作废格跳过表（Chief 裁定 A，2026-11-29）：(task_id, trial) 永不重跑、不占
+# 150 格分母（本批 30:0 触闸作废 $0.3667 单列，不入 cells/）
+VOID_SKIP = {("30", 0)}
 
 # Test50 任务 ID 列表（FROZEN，与 A-002/B4 一致）
 
@@ -491,6 +494,12 @@ def main():
             # 变化，不能只查本 run 的文件名）
             import glob as _glob
             prior = _glob.glob(os.path.join(CELLS_DIR, f"*-{tid}-{trial}.json"))
+            # 作废格永不重跑（Chief 裁定 A 2026-11-29：30:0 触闸作废不重试；
+            # 移入 void 目录后 cells/ 无文件，须在此显式拦截，防止断点
+            # 续跑把作废格当未完成格重新付费）
+            if (tid, trial) in VOID_SKIP:
+                _log(f"cell {tid}:{trial} voided per ruling, skip (no retry)")
+                continue
             cell_path = os.path.join(CELLS_DIR, f"{RUN_ID}-{tid}-{trial}.json")
             if prior:
                 _log(f"cell {tid}:{trial} already on disk ({os.path.basename(prior[0])}), skip")
