@@ -1,7 +1,7 @@
 # M0-UPSTREAM — τ²-bench 版本锁定与 Retail 事实核实
 
 > 任务：M0-3a（环境可跑）+ M0-1（版本锁定与事实核实）
-> 负责人：Dev　分支：`feat/M0-1`　最后更新：2026-11-24
+> 负责人：Dev　分支：`feat/M0-4`　最后更新：2026-11-28（§6 磁盘复核）
 > 原则：本文件所有数字与行号均来自**实际执行命令**或**锁定 commit 的源码读取**；未执行的写「未测」。
 
 ## 0. 结论摘要
@@ -684,4 +684,82 @@ EOF
 - 已知 issue 任务 4/5/7 的具体问题内容未细读，只记录文件与体积；M1 报告时按 M0-6 单列。
 - 语音相关（`tasks_voice.json`、`--benchmark voice`、audio 参数）不在本实验范围，未核实。
 - 多语言：只核实了「`--language zh/hi` 会把任务人口换成对应语言包的 50 条、id 带 `_<lang>_identity` 后缀」（§1.3 注），语言包的 prompt/persona 内容与质量未读；本实验固定 `--language en`。
-- 本机 uv 环境的两个沙箱变通（不改上游、不入库）：`UV_CACHE_DIR=$PWD/.uv-cache`（默认 `~/.cache/uv` 在沙箱外不可写）、`UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple`（`pypi.org`/`files.pythonhosted.org` 直连超时）。`uv sync` 成功后可用 `uv run --offline --no-sync` 复跑；`upstream/tau2-bench/.uv-cache`（约 700MB）与 `.uv-python` 是本地缓存，`upstream/` 不入库故不影响仓库体积。
+- 本机 uv 环境的两个沙箱变通（不改上游、不入库）：`UV_CACHE_DIR=$PWD/.uv-cache`（默认 `~/.cache/uv` 在沙箱外不可写）、`UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple`（`pypi.org`/`files.pythonhosted.org` 直连超时）。`uv sync` 成功后可用 `uv run --offline --no-sync` 复跑；`upstream/tau2-bench/.uv-cache`（约 700MB）与 `.uv-python` 是本地缓存，`upstream/` 不入库故不影响仓库体积。项目根 `.uv-cache/` 已于 2026-11-28 清理；上游 `.uv-cache/` 保留供 `uv run --offline` 使用。
+
+## 6. 2026-11-28 磁盘复核（定稿）
+
+> 本节为新增的磁盘实测复核，不引用此前摘要：所有输出均来自本机当前 checkout 的实际命令；未发起任何模型调用（零付费）。
+
+### 6.1 锁定与工作树
+
+```bash
+git -C upstream/tau2-bench rev-parse HEAD
+# 768f3d8fe8528b4f32a5096f9ed008ae50f48ead
+git -C upstream/tau2-bench log -1 --format='%H %ci %s'
+# 768f3d8fe8528b4f32a5096f9ed008ae50f48ead 2026-11-20 23:12:57 -0800 Merge pull request #771 from ksukrit/submission/ava-zero-voice-v2-2026-11-19
+git -C upstream/tau2-bench status --short
+# （空）
+grep -n '^version' upstream/tau2-bench/pyproject.toml
+# 7:version = "2.0.0"
+.venv/bin/python -c "import importlib.metadata as m; print(m.version('tau2'))"
+# 2.0.0
+upstream/tau2-bench/.venv/bin/python -c "import importlib.metadata as m; print(m.version('tau2'))"
+# 2.0.0
+```
+
+- 上游 checkout 的 HEAD 与锁定值逐字相同，工作树干净；根 `.venv` 与 `upstream/tau2-bench/.venv` 的 `tau2` 均为 `2.0.0`。
+- 主库 `git status --short` 仅列出 Evaluator 的未跟踪实验产物（`experiments/**`），无 tracked 改动。
+
+### 6.2 `retail_50` verify
+
+```bash
+.venv/bin/python data/splits/verify_splits.py \
+  --tasks upstream/tau2-bench/data/tau2/domains/retail/tasks.json \
+  --split upstream/tau2-bench/data/tau2/domains/retail/split_tasks.json \
+  --subset upstream/tau2-bench/data/tau2/task_subsets/retail_50.json \
+  --dir data/splits
+```
+
+输出（exit=0）：
+
+```text
+retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes
+official40 [BACKUP-ALTERNATIVE]: test=40 dev=30 regression=39 smoke=5 union=114 disjoint=yes (0 overlapping pairs)
+hashes:
+  tasks.json     8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8  (114 tasks)
+  split_tasks    ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20
+  retail_50      dc7490f023d1bf9c345edf9c37a8e658298ac3a5be884e012bfb271b3678f2be
+ALL CHECKS PASSED
+```
+
+三份上游文件的实测字节数与 sha256 与 §2.1 一致：`tasks.json` 345,982 B / `8e03eb…12e8`；`split_tasks.json` 3,263 B / `ed0580…8f20`；`retail_50.json` 2,730 B / `dc7490…f2be`。`retail_50` 与官方 test 重叠 22、与官方 train 重叠 28；与 `data/splits/retail50/manifest.json` 的冻结口径一致。
+
+### 6.3 两条 `task_ids` 结果（零模型调用）
+
+1. 显式 `--task-ids` 的 smoke dry-run（`upstream/tau2-bench` 下，exit=0）：
+
+```bash
+UV_CACHE_DIR="$PWD/.uv-cache" uv run --offline tau2 run \
+  --domain retail --language en --task-ids 3 46 67 76 99 --dry-run --json
+# task_ids: ["3","46","67","76","99"]
+```
+
+2. `--benchmark text` 的 retail/en cell 解析（`--num-tasks 5`，exit=0）：
+
+```bash
+UV_CACHE_DIR="$PWD/.uv-cache" uv run --offline tau2 run \
+  --benchmark text --domain retail --language en --num-tasks 5 --dry-run --json
+# selection.cells[0].canonical_task_ids = ["6","8","11","13","14"]
+# 该 cell 的完整 retail_50 canonical 顺序（50 条）：
+# 6,8,11,13,14,16,17,18,19,21,22,23,25,26,30,32,36,38,39,40,
+# 42,47,49,50,52,53,56,58,59,63,64,65,66,68,70,71,74,78,79,80,
+# 83,85,86,89,97,102,104,105,107,112
+```
+
+两条命令均未产生 `data/simulations/` 目录、未写 trace、未调用模型；`upstream/tau2-bench` 的 `git status --short` 仍为空。结论：smoke 的 5 个 id 与 `retail_50` 前 5 个 id 分别对应两条合法加载路径，二者不是同一批任务；正式实验必须显式传 `--task-ids` 或固定 `--benchmark text`，禁止用 `--num-tasks` 代替冒烟集合。
+
+### 6.4 清理
+
+- 已删除项目根 `.uv-cache/`（uv 本地缓存；删除前确认不在 Git 跟踪内，`git status` 无 `tracked` 变化）。
+- 未发现 `.sync_loop.sh`（根目录不存在，未创建）。
+- 保留 `upstream/tau2-bench` 的 `768f3d8` checkout、`upstream/tau2-bench/.venv` 与根 `.venv`；上游 `.uv-cache/` 保留供离线命令使用。
