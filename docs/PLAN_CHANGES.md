@@ -320,3 +320,13 @@
 - 隔离：只用 Dev30+Regression16，Test50/Holdout18 一律不碰，`want` 与 Test 交集须为 0；先做 401/200 探测，key 不落盘。
 - 影响：`docs/TASKS.md` M2-5/§4.3、`docs/DASHBOARD.md`、`docs/RISKS.md` R21；`docs/EXPERIMENTS.md` 由 Evaluator 补记；`REPORT_STATE` 由 Chief 更新。
 - 状态：**APPROVED（用户，2026-11-28）**；付费前已冻结清单与 frozen，未产生调用。
+
+## PC-023 M2 验收方式：用户「有保留接受」
+
+- 日期：2026-11-28
+- 提出人：PM（记录用户 2026-11-28 选择「有保留接受」、Chief 指令）
+- 变更：M2-8 验收结论由「待用户确认」改为 **ACCEPTED_WITH_RESERVATIONS**；M2 里程碑关闭（9/9），M2-1 至 M2-7 状态与数据不变。
+- 保留点：① B2 在 Test50/Dev-Reg 点估计最高但配对 CI 均跨 0，**需更大样本验证**，报告与后续文档不得写「B2 优于 A」；② 单模块 LOO（`dynamic_context`/`skills`）单 trial、n=30，**只作探索性**、不写因果；③ B4 judge 重试 6.25%（1/16）与 3072 截断 2 例（A task92、B1 task43）**留待 M3 观察**。
+- 预算不变：M2 实花 **$115.2579/$120**，余额 $4.74；M3 范围/预算、judge 稳定性探针 $1.4 是否补跑，另在 M3 立项时报批。
+- 影响：`docs/TASKS.md` §4.3、`docs/DASHBOARD.md` §1/§2/§7、`docs/M2_ACCEPTANCE.md`、`docs/PROGRESS.md`；`REPORT_STATE` 由 Chief 更新。
+- 状态：**APPROVED（用户，2026-11-28）**。
