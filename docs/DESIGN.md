@@ -797,3 +797,9 @@ class ToolView:
 - ⑤ 方案 B：降为静态断言（未执行的工具调用记录 ok=False 且不计 write_count，不存在「未执行记为已执行」路径），不实测 DSH（`test_negative_5_plan_b_static_assertion`）。
 
 **边界（M3-2 前须注意）**：`_context.task_id` 与 `_context.trial` 路由由 DSH 侧每次调用携带，任一缺失即拒绝并记 `mcp_denied_call`；未知 task_id 拒绝。`db_canonical_sha256` 复用 `retail_lab.trace.sha256_canonical`（`separators=(",", ":")`），与 `scripts/run_trace.py` 的 `db-canon-v1` **同口径**（复核 54-1 修正，含 parity 测试 `test_db_canonical_sha256_parity_with_run_trace`），M3-3 DB 三级判定直接复用。`tools/list` 返回里的 `mutates_state` 为扩展字段：M3-2 smoke 验证 DSH 客户端是否接受；若不接受则从 `list_tools` 移除、仅内部保留（复核 54-3）。
+
+**双通道路由 + 冲突即拒 + route_source 审计（M3-2 阻塞修复，2026-11-28）**：DSH dsh-mcp-client 调工具只发 `{name, arguments}`（`@deepseek-ai/dsh-mcp-client/lib/index.js:492`，MCP SDK callTool 原样透传 `@modelcontextprotocol/client/dist/index.cjs:4213`），`params._context` 永远到不了 bridge。修复（Chief 拍板 A+B）：
+
+- **A（协议正道）**：tools/call 解析优先级 `arguments._context` > `params._context`（兼容旧客户端）> 进程 env（B）；`list_tools` 给 16 个工具 inputSchema 各加 optional `_context` 属性（object: `{task_id: string, trial: integer}`，不进 required），description 写明每次调用必须带，用于单执行者 DB 路由。`_context` 是路由信使：`call_tool` 在进上游 `Environment.get_response` 前从 arguments 剥掉，不作为工具参数。
+- **B（驱动兜底）**：`__main__.py` 读环境变量 `RETAIL_MCP_TASK="task_id:trial"`（trial 必须整数，启动时解析校验），stdio 子进程由 DSH `buildChildEnv` 注入。C0 驱动每个 (task,trial) 起一个 DSH 进程，env 固定。调用方完全没带 `_context` 时用 env 兜底；带残缺 `_context`（缺 task_id 或 trial）不静默用 env 补——按缺路由拒绝；env 与调用方 `_context` 指向不同 (task,trial) → 拒绝并记 `mcp_denied_call`（reason=`context_conflict`），不静默择一。
+- **审计**：`mcp_tool_call`/`mcp_denied_call` 新增 `route_source` 字段（`"arguments_context"`/`"params_context"`/`"env"`），供 trace 对齐与复核（`test_arguments_context_routes_call` 等 6+1 条）。

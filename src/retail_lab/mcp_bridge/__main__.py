@@ -3,19 +3,47 @@
 JSON-RPC over stdio（LSP 风格、Content-Length 头可选、行分隔 JSON 兼容）。
 DSH 的 MCP client 连接后：
   initialize → notifications/initialized → tools/list → tools/call
-每个 tools/call 携带 `_context: {task_id, trial}` 做 per-task DB 路由。
+每个 tools/call 的路由（task_id, trial）解析优先级：
+  arguments._context > params._context > 进程 env RETAIL_MCP_TASK（B 通道，
+  形如 "task_id:trial"，由 DSH buildChildEnv 注入；启动时解析校验，
+  与调用方 _context 冲突即拒、不静默择一）。
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 from .server import BridgeProtocolError, RetailBridge, handle_request
 
 
-def serve(stdin=None, stdout=None) -> None:
+def parse_env_task(raw: str) -> dict:
+    """解析 RETAIL_MCP_TASK="task_id:trial"；trial 必须整数，否则抛错。"""
+    raw = (raw or "").strip()
+    task_id, sep, trial_raw = raw.partition(":")
+    if not sep or not task_id:
+        raise ValueError(f"RETAIL_MCP_TASK 非法: {raw!r}（应为 task_id:trial）")
+    task_id = task_id.strip()
+    try:
+        trial = int(trial_raw)
+    except ValueError as e:
+        raise ValueError(
+            f"RETAIL_MCP_TASK 非法: {raw!r}（trial 必须整数，得 {trial_raw!r}）"
+        ) from e
+    return {"task_id": task_id, "trial": trial}
+
+
+def make_bridge() -> RetailBridge:
     bridge = RetailBridge()
+    raw = os.environ.get("RETAIL_MCP_TASK")
+    if raw is not None:
+        bridge.env_context = parse_env_task(raw)
+    return bridge
+
+
+def serve(stdin=None, stdout=None, bridge: RetailBridge | None = None) -> None:
+    bridge = bridge or make_bridge()
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
     for line in stdin:

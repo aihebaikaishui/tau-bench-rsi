@@ -36,7 +36,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 
 from retail_lab.trace import canonical_json, sha256_canonical
 
@@ -100,15 +100,19 @@ class DeniedCall:
     reason: str
     arguments_sha256: str
     at: str
+    route_source: Optional[str] = None
 
     def record(self) -> dict:
-        return {
+        out = {
             "record_kind": "mcp_denied_call",
             "name": self.name,
             "reason": self.reason,
             "arguments_sha256": self.arguments_sha256,
             "at": self.at,
         }
+        if self.route_source is not None:
+            out["route_source"] = self.route_source
+        return out
 
 
 @dataclass
@@ -122,6 +126,7 @@ class ExecutedCall:
     ok: bool
     mutates: bool
     call_seq: int
+    route_source: str = "unknown"
 
     def record(self) -> dict:
         return {
@@ -135,6 +140,7 @@ class ExecutedCall:
             "ok": self.ok,
             "mutates_state": self.mutates,
             "call_seq": self.call_seq,
+            "route_source": self.route_source,
         }
 
 
@@ -227,23 +233,56 @@ class RetailBridge:
 
     # -- MCP 语义 ----------------------------------------------------------
 
+    # tools/call 的路由上下文 schema：optional、不进 required（DSH MCP client
+    # 只透传 {name, arguments}，_context 必须在 arguments 里模型可见）。
+    CONTEXT_SCHEMA: ClassVar[dict] = {
+        "type": "object",
+        "properties": {
+            "task_id": {"type": "string"},
+            "trial": {"type": "integer"},
+        },
+        "required": ["task_id", "trial"],
+        "description": (
+            "每次调用必须携带，用于单执行者 DB 路由："
+            "_context: {task_id: string, trial: integer}"
+        ),
+    }
+
     def list_tools(self) -> list[dict]:
-        """tools/list：只返回白名单内的 retail 工具 schema。"""
+        """tools/list：只返回白名单内的 retail 工具 schema。
+
+        每个 inputSchema 增加 optional `_context` 属性（M3-2 Chief 拍板 A②）：
+        DSH dsh-mcp-client 只发 {name, arguments}，模型只能把路由信息放进
+        arguments._context；schema 里可见它才知道要带。`_context` 不进
+        required（B 通道 env 兜底，模型忘带不至于整条仿真报废）。
+        """
         env = self._env_factory()
         out = []
         for tool in sorted(env.get_tools(), key=lambda t: t.name):
+            schema = dict(tool.params.model_json_schema())
+            props = dict(schema.get("properties") or {})
+            props["_context"] = dict(self.CONTEXT_SCHEMA)
+            schema["properties"] = props
+            required = [r for r in (schema.get("required") or []) if r != "_context"]
+            schema["required"] = required
             out.append(
                 {
                     "name": tool.name,
                     "description": tool._get_description(),
-                    "inputSchema": tool.params.model_json_schema(),
+                    "inputSchema": schema,
                     "mutates_state": self._mutates_cache.get(tool.name),
                 }
             )
         return out
 
     def call_tool(
-        self, name: str, arguments: Optional[dict], *, task_id: str, trial: int
+        self,
+        name: str,
+        arguments: Optional[dict],
+        *,
+        task_id: str,
+        trial: int,
+        route_source: str = "unknown",
     ) -> dict:
         """tools/call 的实现。所有失败路径都返回结构化 error，不抛出。"""
         if _is_forbidden_name(name):
@@ -272,10 +311,12 @@ class RetailBridge:
             return {"ok": False, "error": f"unknown tool: {name!r}"}
         ToolCall, _, _ = _import_upstream()
         env = self.env_for(task_id, trial)
+        # _context 是路由信使，不是工具参数：进上游前剥掉
+        clean_args = {k: v for k, v in dict(arguments or {}).items() if k != "_context"}
         tc = ToolCall(
             id=f"mcp-{self._call_seq}",
             name=name,
-            arguments=dict(arguments or {}),
+            arguments=clean_args,
             requestor="assistant",
         )
         self._call_seq += 1
@@ -286,10 +327,11 @@ class RetailBridge:
                 task_id=task_id,
                 trial=int(trial),
                 name=name,
-                arguments=dict(arguments or {}),
+                arguments=clean_args,
                 ok=ok,
                 mutates=self._mutates_cache.get(name, True),
                 call_seq=self._call_seq - 1,
+                route_source=route_source,
             )
         )
         return {
@@ -351,12 +393,32 @@ def handle_request(
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments") or {}
-        # task 路由参数由 DSH 侧每次调用携带（防串任务）；trial 缺失与
-        # task_id 缺失同等拒绝（复核 54-2）。
-        ctx = params.get("_context") or {}
-        task_id = str(ctx.get("task_id", ""))
-        trial = ctx.get("trial")
-        if not task_id or trial is None:
+        # 路由解析（M3-2 Chief 拍板 A① + B④）：arguments._context >
+        # params._context（兼容旧单测）> 进程 env（RETAIL_MCP_TASK，由
+        # __main__.py 启动时校验后注入 bridge.env_context）。
+        args_ctx = None
+        if isinstance(arguments, dict):
+            args_ctx = arguments.get("_context")
+        params_ctx = params.get("_context")
+        ctx = None
+        route_source = None
+        caller_ctx_present = isinstance(args_ctx, dict) or isinstance(params_ctx, dict)
+        if isinstance(args_ctx, dict) and args_ctx.get("task_id") and args_ctx.get("trial") is not None:
+            ctx = args_ctx
+            route_source = "arguments_context"
+        elif isinstance(params_ctx, dict) and (
+            params_ctx.get("task_id") and params_ctx.get("trial") is not None
+        ):
+            ctx = params_ctx
+            route_source = "params_context"
+        # env 兜底（B）：调用方完全没带 _context 时才用进程级固定路由；
+        # 带了残缺 _context（缺 task_id 或 trial）不静默补 env——按缺路由
+        # 拒绝，防串任务。
+        env_ctx = getattr(bridge, "env_context", None)
+        if ctx is None and env_ctx is not None and not caller_ctx_present:
+            ctx = env_ctx
+            route_source = "env"
+        if ctx is None:
             bridge.denied.append(
                 DeniedCall(
                     name=str(name)[:200],
@@ -373,8 +435,40 @@ def handle_request(
                     "missing task routing: tools/call 需要 _context.task_id 与 _context.trial"
                 ),
             }
+        # 冲突即拒（B④）：env 与调用方 _context 不一致 → 不静默择一。
+        if (
+            env_ctx is not None
+            and route_source in ("arguments_context", "params_context")
+            and (
+                str(ctx.get("task_id")) != str(env_ctx.get("task_id"))
+                or int(ctx.get("trial")) != int(env_ctx.get("trial"))
+            )
+        ):
+            bridge.denied.append(
+                DeniedCall(
+                    name=str(name)[:200],
+                    reason=(
+                        "context_conflict: env 路由与调用方 _context 不一致，拒绝以防串任务"
+                    ),
+                    arguments_sha256=hashlib.sha256(
+                        json.dumps(arguments or {}, sort_keys=True).encode()
+                    ).hexdigest(),
+                    at=_now(),
+                    route_source=route_source,
+                )
+            )
+            return {
+                "ok": False,
+                "error": (
+                    "context conflict: RETAIL_MCP_TASK 与 _context 指向不同 (task,trial)"
+                ),
+            }
+        task_id = str(ctx.get("task_id"))
+        trial = int(ctx.get("trial"))
         try:
-            return bridge.call_tool(name, arguments, task_id=task_id, trial=int(trial))
+            return bridge.call_tool(
+                name, arguments, task_id=task_id, trial=trial, route_source=route_source
+            )
         except KeyError as e:
             return {"ok": False, "error": f"route error: {e}"}
     raise BridgeProtocolError(f"method not found: {method!r}")

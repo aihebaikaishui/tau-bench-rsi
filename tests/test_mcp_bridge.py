@@ -58,7 +58,6 @@ def test_mutating_classification_matches_upstream(bridge):
 
 
 def test_negative_2_forbidden_names_fail_with_evidence(bridge):
-    expected = {name: name for name in ()}
     for name in [
         "read_file",
         "shell",
@@ -252,7 +251,7 @@ def test_mcp_initialize_and_tools_list():
 def test_mcp_tools_call_requires_task_routing():
     b = RetailBridge()
     out = handle_request(
-        b, "tools/call", {"name": "get_user_details", "arguments": {"user_id": "x"}}
+        b, "tools/call", {"name": "get_user_details", "arguments": {"user_id": "noah_brown_6181"}}
     )
     assert out["ok"] is False and "task routing" in out["error"]
 
@@ -264,7 +263,7 @@ def test_mcp_unknown_task_id_rejected():
         "tools/call",
         {
             "name": "get_user_details",
-            "arguments": {"user_id": "x"},
+            "arguments": {"user_id": "noah_brown_6181"},
             "_context": {"task_id": "not-a-task", "trial": 0},
         },
     )
@@ -343,10 +342,140 @@ def test_tools_call_missing_trial_rejected(bridge):
         "tools/call",
         {
             "name": "get_user_details",
-            "arguments": {"user_id": "x"},
+            "arguments": {"user_id": "noah_brown_6181"},
             "_context": {"task_id": "3"},  # 缺 trial
         },
     )
     assert out["ok"] is False and "task routing" in out["error"]
     assert len(bridge.denied) == before + 1
     assert "缺 _context.task_id 或 _context.trial" in bridge.denied[-1].reason
+
+
+# -- M3-2 路由修复：双通道路由 + 冲突即拒 + route_source 审计 ---------------
+
+
+def test_arguments_context_routes_call(bridge):
+    """A①：DSH 只发 {name, arguments}，arguments._context 必须能路由。"""
+    before = len(bridge.calls)
+    out = handle_request(
+        bridge,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "noah_brown_6181", "_context": {"task_id": "3", "trial": 0}},
+        },
+    )
+    assert out["ok"] is True, out
+    rec = bridge.calls[-1]
+    assert rec.route_source == "arguments_context"
+    assert rec.task_id == "3" and rec.trial == 0
+    assert len(bridge.calls) == before + 1
+    # route_source 进 trace 记录
+    assert bridge.calls[-1].record()["route_source"] == "arguments_context"
+
+
+def test_params_context_still_compatible(bridge):
+    """A①：params._context 旧客户端兼容。"""
+    out = handle_request(
+        bridge,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "noah_brown_6181"},
+            "_context": {"task_id": "3", "trial": 0},
+        },
+    )
+    assert out["ok"] is True, out
+    assert bridge.calls[-1].route_source == "params_context"
+
+
+def test_env_context_fallback(tmp_path):
+    """B④：无 _context 时用 RETAIL_MCP_TASK env 兜底。"""
+    from retail_lab.mcp_bridge import parse_env_task
+
+    b = RetailBridge()
+    b.env_context = parse_env_task("3:0")
+    out = handle_request(
+        b,
+        "tools/call",
+        {"name": "get_user_details", "arguments": {"user_id": "noah_brown_6181"}},
+    )
+    assert out["ok"] is True, out
+    assert b.calls[-1].route_source == "env"
+    assert b.calls[-1].task_id == "3" and b.calls[-1].trial == 0
+
+
+def test_env_context_conflict_rejected():
+    """B④：env 与调用方 _context 冲突 → 拒绝并记 mcp_denied_call。"""
+    from retail_lab.mcp_bridge import parse_env_task
+
+    b = RetailBridge()
+    b.env_context = parse_env_task("3:0")
+    before = len(b.denied)
+    out = handle_request(
+        b,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "noah_brown_6181", "_context": {"task_id": "4", "trial": 0}},
+        },
+    )
+    assert out["ok"] is False and "context conflict" in out["error"]
+    assert len(b.denied) == before + 1
+    rec = b.denied[-1]
+    assert rec.reason.startswith("context_conflict")
+    assert rec.route_source == "arguments_context"
+    assert rec.record()["route_source"] == "arguments_context"
+    # 冲突不产生执行记录
+    assert b.calls == []
+
+
+def test_no_context_and_no_env_rejected():
+    """B④：两者都无 → 拒绝（原 54-2 行为保持）。"""
+    b = RetailBridge()
+    out = handle_request(
+        b,
+        "tools/call",
+        {"name": "get_user_details", "arguments": {"user_id": "noah_brown_6181"}},
+    )
+    assert out["ok"] is False and "task routing" in out["error"]
+    assert b.denied and "缺 _context.task_id 或 _context.trial" in b.denied[-1].reason
+    # 残缺 _context（有 task 无 trial）也不用 env 静默补
+    b2 = RetailBridge()
+    b2.env_context = {"task_id": "3", "trial": 0}
+    out2 = handle_request(
+        b2,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "noah_brown_6181", "_context": {"task_id": "3"}},
+        },
+    )
+    assert out2["ok"] is False and "task routing" in out2["error"]
+
+
+def test_list_tools_context_optional_property(bridge):
+    """A②：16 个工具 inputSchema 都有 optional _context，不进 required。"""
+    tools = bridge.list_tools()
+    assert len(tools) == 16
+    for t in tools:
+        props = t["inputSchema"]["properties"]
+        assert "_context" in props, t["name"]
+        ctx = props["_context"]
+        assert ctx["type"] == "object"
+        assert set(ctx["properties"]) == {"task_id", "trial"}
+        assert ctx["properties"]["task_id"]["type"] == "string"
+        assert ctx["properties"]["trial"]["type"] == "integer"
+        assert "_context" not in (t["inputSchema"].get("required") or [])
+
+
+def test_parse_env_task_validation():
+    """B③：RETAIL_MCP_TASK 解析与校验。"""
+    from retail_lab.mcp_bridge import parse_env_task
+
+    assert parse_env_task("3:0") == {"task_id": "3", "trial": 0}
+    assert parse_env_task(" 12 : 2 ") == {"task_id": "12", "trial": 2}
+    with pytest.raises(ValueError, match="trial 必须整数"):
+        parse_env_task("3:x")
+    with pytest.raises(ValueError, match="应为 task_id:trial"):
+        parse_env_task("30")

@@ -24,6 +24,7 @@ from .server import (
     db_canonical_sha256,
     handle_request,
 )
+from .__main__ import make_bridge, parse_env_task
 
 __all__ = [
     "RetailBridge",
@@ -32,4 +33,6 @@ __all__ = [
     "ExecutedCall",
     "db_canonical_sha256",
     "handle_request",
+    "make_bridge",
+    "parse_env_task",
 ]
