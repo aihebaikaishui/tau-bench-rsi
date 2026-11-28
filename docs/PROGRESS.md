@@ -816,3 +816,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 保留点三条（写入 TASKS §4.3 头与 `docs/M2_ACCEPTANCE.md` 页头，带入 M3 前提）：① B2 点估计最高但 CI 跨 0，需更大样本验证，不得写「B2 优于 A」；② 单模块 LOO 只作探索性、不写因果；③ B4 6.25% 重试与 3072 截断 2 例留待 M3 观察。
 - 成本 **$115.2579/$120**，余额 **$4.74**；M3 立项、预算与 judge 探针 $1.4 另报。
 - 文档：TASKS M2-8 DONE + §4.3 头、Dashboard §1/§2/§7、PLAN_CHANGES PC-023；全仓 grep 已清「待用户确认」。
+
+## 2026-11-28 M3 立项获批并启动 G1（PM）
+
+- 用户 2026-11-28 拍板「批」：① 立 M3、硬上限 $35（前置 $3 / C 组 $27 / 九维 $2 / 储备 $3，分项不挪用、每付费段先报 Chief、smoke 后按实测重报）；② judge 探针 $1.4 用 M2 余款补跑；③ 主比较预注册 C vs B4、次比较 C vs A。记 **PC-025**；PC-024（M0-2 终决移 G2）一并获批。
+- `docs/M3_CHARTER.md` 置 **APPROVED**（v0.3.1，`6b70d26`）；两轮复核收口：Reviewer 复核 53 的 1 BLOCKER/3 MAJOR/6 MINOR 全关（53-1 模型口径改 agent K3 / user+judge GLM-5，`6a2fcd2` 同步 TASKS §6）；Evaluator 3 MAJOR/5 MINOR 全关（单价硬门 ≤$0.16/cell 且 cache_read ≥60%、DB 三级判定、真实双写测试、九维 $2、探针 ≤2/3–4/≥5 flips、C0/C1 frozen 字段、写操作记录来源）。
+- G1 启动：Dev 做 M3-1 bridge 单测 + 5 条负向测试（$0）；PM 完成 M3-0a 落档（charter APPROVED、PC-024/025、TASKS §6 预算行、Dashboard）。
+- M3 花费 $0/$35。

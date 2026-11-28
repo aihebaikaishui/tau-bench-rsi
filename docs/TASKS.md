@@ -203,6 +203,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M3 模块可移植性 | 7 个模块核心判断逻辑不得依赖 τ² 类型（`AssistantMessage`/`ToolMessage`/`ToolCall`/`Tool`/`FeatureContext` 中的 τ² 对象）；τ² 侧只留薄适配层，DSH 侧只写薄适配层。M3 先用 `policy_guard` 单模块做 bridge spike：负向测试证明同一未认证/未确认写调用在 DSH 侧同样被拦截，判定与 trace 事件与 τ² 一致；通过后再评估其余 6 个。**验收：核心代码不 import τ² 类型；单模块可移植验证通过。** | ADR-0020 / Chief 2026-11-27 |
 | M3 隔离 | DSH profile 只挂 Retail MCP 工具、禁用 shell/file 工具；验收含**负向测试**「agent 尝试读 `data/` 必须失败」，白名单入 trace | PLAN-003 M1 / PLAN-001 MAJOR 2 |
 | M3 并发 | 默认 `--workers 0`（released 模式实际为 1 个 worker 进程，`DEFAULT_BENCHMARK_WORKERS=1`）；启用多进程须先证明进程内 MCP 与 per-task DB 路由不失效 | V2 §4.2 |
+| M3 预算与验收（PC-025） | **硬上限 $35**：前置 smoke/等价/parity $3、C 组 150 格 $27（150×$0.18 上界，smoke 后按实测重报，门槛 ≤$0.16/cell 且 cache_read ≥60%）、九维 46 条 $2、储备 $3；分项不挪用，每付费段先报 Chief。主比较预注册 **C vs B4**、次比较 C vs A；C 组必须用 **C1** 中性 core；G1 机制可行 → G2 M0-2 终决（用户）→ G3 用户批 C 组预算。判据与 C0/C1 定义见 `docs/M3_CHARTER.md`（APPROVED） | PC-025 / M3_CHARTER v0.3.1 / 复核 53 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
