@@ -412,6 +412,8 @@ def main():
     _log(f"{label} start; tasks={len(tasks)}; batch cap=${BATCH_CAP_USD}; "
          f"cell cap=${CELL_CAP_USD}/{CELL_MAX_CALLS}calls/{CELL_MAX_WALL}s; "
          f"c1_core={C1_CORE_COMMIT}; gate_c0={GATE_C0}")
+    # preflight 需要一个可 parse 的路由样本；run_cell 内每格会按 (task,trial) 覆盖。
+    os.environ.setdefault("RETAIL_MCP_TASK", f"{tasks[0]}:{0}")
     pf = preflight(repo=REPO)
     _log(f"preflight ok={pf['ok']} checks={ {k: v[0] for k, v in pf['checks'].items()} }")
     if not pf["ok"]:
