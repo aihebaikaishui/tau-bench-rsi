@@ -80,3 +80,12 @@
 - 缓解：① Dev 修 description（改 optional + env 说明）、冲突拒绝文本带 env 实际 (task_id,trial) 可自纠、54-6 `env_context` dataclass 化；② Evaluator 驱动侧首轮指示「_context 路由由环境处理」，$0.005 验证通过；③ **进 C1/C 组前必须加驱动级硬闸**：单 cell LLM 调用数、墙钟、单格成本三上限，超限记 `infra_error` 停机（Evaluator 实现）。
 - 预算处置（例外 9，2026-11-28 Chief 决定）：M3-3 从储备 $3 追加 **≤$1.5**，分项视为 **≤$3.5**；总盘不变 $35。M3-2 smoke **PASS $0.1200/$1.0**；M3-3 已花约 $2.00（含失控 $1.9812）；G2 合计约 $2.12。
 - 状态：OPEN→已缓解：三重硬闸已实现（`0204b32`）且 C0 重跑/parity/C 组均 0 触闸；headless 无 step 上限的结构性风险仍在，靠闸门兜底，C 组大批量盯触闸日志。**例外 10（2026-11-28 Chief 决定）**：parity 实测 C1 $0.1836/cell（比 C0 $0.1287 高 42.6%，DSH 每轮注入完整 task 文本，结构性），150 格 ≈$27.5 擦 $27 线；M3-5 C 组 cap 从 $27 上调 **≤$30**（从储备 $3 划），M3 总盘仍 ≤$35、不新增预算；judge 探针已花 $0.2348（批 $1.4 内）。
+
+## R24 M3-5 停批：bridge env 进程内缓存，跨 DSH 调用写状态丢失（21 格作废）
+
+- 发现：2026-11-28 M3-5 C 组批跑 21 格后 Evaluator 零成本实证停批（`experiments/m3-5/VOID_NOTE.md`，作废清单归 Evaluator）。
+- 根因：`src/retail_lab/mcp_bridge/server.py:206-210` 的 `self.envs[key]` 是**进程内缓存**；DSH headless 每次调用（每个 turn）新起 MCP bridge 子进程 → 跨 turn 所有写状态丢失，agent 每个新 turn 看到的是 fresh DB。
+- 证据（零付费三步复现）：两个独立 bridge 进程对同一 (task,trial)，进程 A `modify` 成功后进程 B `get_order_details` 返回原始状态（item 未改、status "pending"）；同进程内状态保留。task36（session e48fa27a）turn9 modify 成功 → turn10 新进程见未改 → agent 重做 modify → 重放时第二次报 `Non-pending`（tools.py:527 严格 status!="pending"）→ reward=None；task42 同模式；task19 双前缀（DSH 客户端在 isError text 上再包一层 `Error: `，与 τ² 单前缀期望不等）同族。C0/parity 5 格未暴露：均为「单写后 user 即 stop」的简单任务。
+- 影响：C 组已跑 21 格全部作废（agent 决策链基于每 turn 重置的失真 DB）；task 8/30 reward=0 是任务失败非 infra，清单保留但标注。**作废 $4.49**（21 格 + 22:0 首跑 + 47:0 中断 $4.2866 + ~$0.2 kill 损失）单列「M3-5 作废」，不占 C 组 $30，计入 M3 总账。
+- 缓解：**方案 A（Chief 定）**——per-(task,trial) 状态落盘（`RETAIL_MCP_STATE_DIR`，默认 `experiments/m3-5/state/<run_id>/`）+ 启动回灌（状态文件存在则 set_state，sha 校验失败 fail-closed）+ 原子写盘（tmp+fsync+rename，记 state_sha256/state_seq）+ flock 串行化 + 新 (task,trial) 清状态；Dev 实现、Reviewer 复核；Evaluator 修好后先零成本跨进程连续性测试，再重跑 C0 5 条（≤$1.5），Chief 确认后才放 C 组 150。双前缀由 driver 记录归一化（strip 一层 DSH 前缀、保留 raw）。
+- 状态：**OPEN**（方案 A 实现中；未修好前不跑任何付费格）。

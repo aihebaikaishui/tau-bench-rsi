@@ -859,3 +859,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - **例外 10（Chief 2026-11-28）**：parity 实测 $0.1836/cell，150 格 ≈$27.5 擦 $27 线，为跑满 150/150 避免半程停机，M3-5 C 组 cap 从 $27 上调 **≤$30**（从储备 $3 划），M3 总盘仍 ≤$35、不新增预算。已记 RISKS R23（例外台账）与 TASKS PC-025 预算行。
 - **M3-5 RUNNING**：C 组 150 格（Test50×3）已开跑；C1 pin `50bf8d1`、guard 单格 $0.35/40 调用/600s、逐格 JSON 落盘；run_id 与成本待 Evaluator 回报后补 TASKS。
 - **M3 累计 ≈$4.57**：G2 $2.7495 + judge 探针 $0.2348（批 $1.4 内、M3-5 后跑）+ parity $1.5873；九维 $2 未动。
+
+## 2026-11-28 M3-5 停批：R24 bridge 跨 turn 写状态丢失（PM）
+
+- Evaluator 21:34 停批：批跑 21 格后发现系统性 infra 缺陷——`src/retail_lab/mcp_bridge/server.py:206-210` env 为进程内缓存，DSH 每 turn 新起 bridge 子进程 → 跨 turn 写状态全丢，agent 每轮看 fresh DB。零付费实证：两独立进程对同一 (task,trial)，A modify 成功后 B get_order_details 返回原状；task36（turn9 modify → turn10 重做 → 重放 Non-pending → reward=None）、task42 同模式、task19 双前缀（DSH 客户端在 isError text 再包 `Error: `）同族。C0/parity 5 格未暴露（均单写简单任务）。
+- 判定：已跑 21 格全部作废；task 8/30 reward=0 是任务失败非 infra。**作废 $4.49**（$4.2866 + 47:0 中断 ~$0.2）单列「M3-5 作废」，不占 C 组 $30、计入 M3 总账；M3 累计有效 ≈$4.57 + 作废 $4.49 ≈ **$9.06/$35**。
+- 处置（Chief）：Dev 修方案 A（`RETAIL_MCP_STATE_DIR` 落盘 + 回灌 + sha fail-closed + 原子写 + flock + trial 隔离，六条新测试）；Evaluator 出 `experiments/m3-5/VOID_NOTE.md` 逐格清单 + driver 双前缀归一化（strip 一层、保留 raw）；门禁=零成本跨进程连续性测试 → C0 5 条重跑（≤$1.5）→ Chief 确认才放 C 组 150。
+- 预算缺口：C 组 ≈$28.4 + 九维 $2 按现 $35 硬顶超约 $5 → Chief 申请例外 11（总盘 ≤$40），未批前不跑付费。
+- PM 落档：RISKS **R24 OPEN**、TASKS M3-5 BLOCKED、DASHBOARD（71 行/718 字，§4 置顶 R24、§7 例外 11 待批）、PROGRESS 本段。

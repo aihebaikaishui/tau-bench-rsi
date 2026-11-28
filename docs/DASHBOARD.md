@@ -60,12 +60,11 @@
 2. **九维 46 条｜Evaluator**：C 组完成后 Dev/Reg 九维（≤$2），软判据按语义集合级口径。
 3. **M3-7 报告与 M3-8 验收｜Evaluator/用户**：C vs B4（主）、C vs A（次）+ MDE + 可移植性边界；报告过 Review 后交用户验收。
 
-## 7. M2 验收结果与待决策
+## 7. M3 待决策
 
-**结论：M2 已验收（有保留），下一步 M3 立项待批。**
+**结论：一项待批——例外 11（总盘 ≤$40）。**
 
-- 保留点三条：B2 需更大样本验证（不得写「优于 A」）；LOO 仅探索性；B4 重试与 3072 截断留待 M3 观察。
-- M3 已批三项（PC-025）：$35 硬上限、探针 $1.4、主比较 C vs B4；judge 探针与 C 组预算动用前按 goal 规则报 Chief。
-- 后续需用户参与：C1 parity 过 Review 后，批 C 组 150 格预算（$27）；M0-2 已确认，无待决。
+- **例外 11（待批）**：R24 作废 $4.49 后，C 组跑满 ≈$28.4 + 九维 $2，按现 $35 硬顶将**超约 $5**；Chief 已向用户申请总盘上调 **≤$40**。未批前不跑付费。
+- 已结：M0-2 CLOSED（用户确认）；judge 探针 $1.4 已批（已花 $0.2348）；例外 10 生效（C 组 cap $30）。
 
 **证据**：`reports/m2-6-report.md`（`be8d3c9`/`a7c3f7e`）、`docs/REVIEW.md` 复核 51（`28cab38`）、`docs/TASKS.md` §4.3、`docs/EXPERIMENTS.md` §20–§22、`experiments/m2-4/`、`experiments/m2-5/`、`experiments/m2-6/loo_summary.json`。
