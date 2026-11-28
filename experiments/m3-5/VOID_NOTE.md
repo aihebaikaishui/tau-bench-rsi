@@ -95,3 +95,14 @@ agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1
 修复：commit 8fc64f5 增加 VOID_SKIP = {("30", 0)}，作废格在主循环显式跳过、永不重跑。
 复核 173439Z 续跑 log 确认：`cell 30:0 voided per ruling, skip (no retry)`，批从 30:1 之后
 （32:0 起）正常续跑，guard $0.45 已生效，preload 14 格 $2.3883 计入 $27.8 硬停。
+
+## 补记（Chief 统一口径裁定，2026-11-29 01:53）
+
+- **42:0**（run 173439Z）：K3 死循环（turn 1 内同一组 7 调用重复 6 遍、零写、零工具错误，DSH 循环检测注入 6 次无效）。
+  裁定：**记 0 分、不作废、不重跑**（作废会抬高 C 组分数）。cell JSON 已改 `reward=0.0`、
+  `reward_basis=guard_interrupt_scored_zero`、`termination_reason=guard_llm_calls`、`note=deterministic_loop`。
+  $0.4058 计入 C 组 cap（不单列）。
+- **30:0**：撤销此前的作废裁定，**放行补跑一次**（$0.45/40 calls/600s）；跑通按实际结果计分，再触闸记 0 分（同 42:0 口径）。
+  此前作废的 $0.3667（run 153849Z）转为「首次触闸失败尝试」留档 void-20261128/cells-cgroup-trip/，计入 M3 总账、不占 C 组 cap。
+  VOID_SKIP 移除 ("30", 0)；173218Z 误启中止的花费（估 <$0.03）仍单列总账。
+- **M3-7 双口径**：主口径 150 格齐（guard 中断格按失败 0 计）；敏感性口径剔除 guard 中断格后的 TSR 与配对结果。两个数都报。
