@@ -169,3 +169,29 @@ Chief m01380 派单。独立复核（只读 + 独立 fuzz + 零付费，不改 s
 - **C1-3（MINOR）**：`tests/test_dsh_core.py:224` `test_event_fields_match_tau2` 只断言 `policy_guard["status"]` 一个字段；violations/enforced 未比对（虽被 test_policy_guard_matches_tau2 覆盖，但事件级字段建议补齐，防将来事件组装回归）。
 
 **结论：1 BLOCKER(无) / 1 MAJOR / 2 MINOR。**核心可移植性、七模块判定语义、开关矩阵、范围全部独立验证通过（fuzz 460 组零漂移）；唯一 MAJOR 是 guard→self_check 执行顺序的适配器契约缺口——修法明确、零成本、有现成探针场景。**建议：Dev 修 C1-1（含单测）后即可放行付费 parity（≤$2）；C1-2/C1-3 随后随手修。**
+
+## 十二、C1-1 修复复核：guard→self_check 顺序契约（2026-11-28，Dev commit `50bf8d1`）
+
+**结论：0 BLOCKER / 0 MAJOR / 0 MINOR。C1-1 关闭，建议放行付费 parity（≤$2）。**
+
+### 1. 实现核验（dsh_core.py:652-703）
+- 修复采用方案 A：`DshRuntime.post` 在 policy_guard 判定后、self_check 之前，把 guard 决定应用到**本地视图副本** `effective`——按 `kept_call_ids` 过滤 tool_calls、全拦时 content=fallback_text；触发条件 `enforced 且 (kept 数 < 原数 或 fallback 非空)`。仅共享字段与 τ² 对拍；`kept_call_ids`/`fallback_text` 为设计内新增字段（驱动写回契约）。
+- 输入 `MessageView` frozen 不变异：8 场景探针逐一 deep-compare 前后快照，全部未变。
+- 与 τ² `FeatureRuntime.post`（features.py:718-723 先 guard 原地清理、self_check 看清理后消息）同序同输入。
+
+### 2. 独立差分验证（零付费，全部以 τ² FeatureRuntime.post 为 oracle）
+定向 8 场景：① 混合批次（写+读、claim、未确认）——修复前分歧点：τ² warn+claim_without_receipt+feedback_sent=True vs C1 修复前 pass；**修复后两侧一致**；② 全拦+claim；③ 全拦+ unsupported $ 金额；④ 已确认+已认证写+claim；⑤ 非 enforce guard（τ² 不清理、C1 kept=全部 ids+fallback None）；⑥ guard pass 只读；⑦ transfer 需 auth 免确认（`_REQUIRE_CONFIRM = WRITE_TOOLS - {transfer}` 生效，带 auth 回执后 kept=['t1'] 两侧一致）；⑧ 无工具纯文本。共享事件字段全等；τ² 原地清理结果与 C1 extras 语义一致。**0 不符。**
+随机 fuzz 100 组（writes/reads/claim/neutral × auth receipt × confirm × enforce 开关随机组合）：共享字段 + kept/fallback 语义 + 非 enforce extras 语义全部一致，**0 mismatch**。
+self_check 反馈生命周期（warn→feedback×2→第 3 次 released）：两侧 feedback_sent/released 逐步同步。
+
+### 3. 测试质量
+- `test_post_guard_then_self_check_matches_tau2`：真 oracle（τ² FeatureRuntime.post 同输入），断言混合批次 guard 三共享字段、kept_call_ids=["r1"]、fallback None、self_check warn/feedback_sent=True（修复前分歧点）、输入视图不变异（len==2）。
+- `test_guard_blocked_then_self_check_event_fields`：全拦场景 guard 事件逐项（status/violations/enforced/kept_call_ids=[]/fallback_text==_GUARD_BLOCKED_MESSAGE）+ self_check 全字段相等（C1-3 补全）。
+- 独立复跑：`.venv/bin/python -m pytest -q -o addopts=''` → **279 passed, 2 warnings in 53.59s**（277+2，与 Dev 自报一致）。
+
+### 4. 范围与文档
+- `git show --stat 50bf8d1`：仅 src/retail_lab/dsh_core.py(+31)、tests/test_dsh_core.py(+92)、docs/DESIGN.md(+6)；a26b958→50bf8d1 无 frozen/experiments/features.py 改动。
+- C1-2 已修：DESIGN.md 等价表 `groups_for_core()` → `load_feature_config`；§9.3 新增「guard→self_check 顺序契约」段，测试计数 279 与实际一致。
+
+### 5. 遗留
+无新增问题。复核 60 的 C1-1/C1-2/C1-3 全部关闭。
