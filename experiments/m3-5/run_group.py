@@ -520,8 +520,19 @@ def main():
             reward = (rec.get("result") or {}).get("reward")
             _log(f"cell {tid}:{trial} done: reward={reward} ${rec['cost_usd']} "
                  f"spent=${batch.spent:.4f} ({completed}/150)")
-            if rec.get("guard_tripped") or rec.get("termination") == "infra_error":
-                failed = f"infra:{tid}:{trial}:{rec.get('guard_tripped') or rec.get('termination')}"
+            # Chief 统一口径（2026-11-29 01:53）：cost/llm_calls/wall 触闸格 = 该 trial
+            # 真实失败，记 0 分继续批（42:0 口径）；只有 attach 失败与 judge error 才
+            # 属 infra 停批。runner 在此把触闸格就地改写 reward=0.0。
+            if rec.get("guard_tripped") and reward is None:
+                rec = json.load(open(cell_path))
+                rec["result"] = {"reward": 0.0, "reward_basis": "guard_interrupt_scored_zero",
+                                 "note": f"guard {rec.get('guard_tripped')} per Chief ruling "
+                                         "2026-11-29: scored 0, batch continues"}
+                rec["termination_reason"] = "guard_" + str(rec.get("guard_tripped"))
+                json.dump(rec, open(cell_path, "w"), ensure_ascii=False, indent=1)
+                _log(f"cell {tid}:{trial} guard trip scored 0.0 per ruling; batch continues")
+            if rec.get("termination") == "infra_error" and not rec.get("guard_tripped"):
+                failed = f"infra:{tid}:{trial}:{rec.get('termination')}"
                 break
             # MCP attach 失败（preflight abort 的格 0 成本记 infra）连续两格 → 停批（Chief m01002-3）
             if rec.get("termination") == "mcp_preflight_failed":
