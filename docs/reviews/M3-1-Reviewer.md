@@ -195,3 +195,52 @@ self_check 反馈生命周期（warn→feedback×2→第 3 次 released）：两
 
 ### 5. 遗留
 无新增问题。复核 60 的 C1-1/C1-2/C1-3 全部关闭。
+
+## 十三、G3 C1 parity 5 格复核（2026-11-28，Evaluator 提交 `3bd7ccf`；run `20261128T105824Z`+`20261128T111823Z`）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR — C1 parity 成立（硬判据 5/5），软差异口径可接受，放行 C 组。**
+
+### 1. 硬 4 项独立重验（零付费，不信汇总）
+
+我用 7 个 DSH session 存档（`/tmp/dsh-home-m3/sessions/--private-tmp-c0-workspace--/`，18:57–19:21）重建工具调用对 → `local_env.set_state(None,None,trajectory,strict=True)` 严格重放 → `db_canonical_sha256`：
+
+| session mtime | 对应格 | 终态 DB sha 重放 | 写台账 | tool 错误 |
+|---|---|---|---|---|
+| 18:57 | task0（crash 复跑的备份格） | 8ac5a375… **== B4** | exchange×1 | 0 |
+| 19:00 | task0（有效格） | 8ac5a375… **== B4** | exchange×1 | 0 |
+| 19:03 | task2 | 307220ab… **== B4** | return×1 | 0 |
+| 19:06 | task3 | 643e865d… **== B4** | modify×1 | 0 |
+| 19:08 | task4 | 8bf79db2… **== B4** | modify×2 | 0 |
+| 19:13 | task5（502 崩格） | a6cc4626… == B4 | return×1 | 0 |
+| 19:21 | task5（有效格） | a6cc4626… **== B4** | return×1 | 0 |
+
+5 个有效格终态 DB sha 逐格 == B4 trial0（m2-5-b4-rollout，我此前已从 trace.jsonl 独立核过），写台账（工具名+次数+顺序）== B4，tool 错误全 0；reward 由 driver 调上游 `evaluate_simulation`（judge override GLM-5/1024/low）得 1.0，与 B4 相等。**driver log 的 `hard=EQUAL` 逐格为真。**
+
+### 2. 软差异口径裁定：可接受，判据改写如下
+
+「逐轮序列」FAIL 是真实结构差异（τ² orchestrator 每轮一次生成；DSH 单次调用内 agentic loop 多步），不是行为分歧。语义集合级我独立核验：task5 全量 JSON 的 14 个 C1 事件 pg status 全 `pass`、violations 总数 0、enabled_modules 恒 7 模块、无 kept/fallback 触发；B4 侧 28 条消息 pg status 全 `pass`、violations 0、7 模块一致。**建议 C 组及后续 parity 的判据 4/5 改为语义集合级**：① pg status 集合相等且 violations 总数相等（本例两侧 {pass}/0）；② enabled_modules 恒定集合相等；③ kept_call_ids/fallback_text 触发次数相等；④ 逐轮序列长度差如实记录不判等。
+
+### 3. 工具调用序列（非判据）：不逐名相等，如实记录
+
+task5 两侧序列逐名相等；task0 C1 多 `get_user_details`（6 vs 5 调）；task2/3/4 C1 是 B4 的近似重排（`list_all_product_types`+`get_product_details` 位置不同，task2 多 `calculate`）。全部是读操作差异，不影响终态 DB/写台账/reward。这正是「过程指标不要求序列一致」纪律的活例，但 C 组报告应如实记录序列不逐名相等。
+
+### 4. 作废与重跑不污染
+
+作废格（18:31=2 调 flip_roles 崩、18:42=4 调同 bug、18:48=5 调 ToolCall id 崩、19:13=502 崩）session 身份已核（工具序列与报告偏差描述吻合）；有效 5 格同一驱动（`run_parity.py`，c1_core=50bf8d1）、同 frozen/preflight（5 查全 True ×2 次日志）；task5 重跑新 run_id 干净重放 DB == B4。作废实花 $0.6695 单列不进 $/cell 分母（记录口径 $0.9178 = 5 有效格之和，逐格对账 $0.161235+$0.191007+$0.194530+$0.203591+$0.167425=$0.917788 ✓；总实花 $1.5873 ≤ $2.0 ✓）。task5 agent cost 由 usage tokens 独立复算 $0.1674249 == json ✓；cache 92.88% 复算 ✓（cr/(cr+in)=262743/282877）。其余 4 格 cache 92.9–94.5% 与 tokens 一致性由 log/guard 计费链覆盖（全量 JSON 缺失，见 MINOR-1）。
+
+### 5. 口径与隔离
+
+$/cell $0.1836 比 C0 $0.1287 高 +42.6% ✓（报告写 42.5%，同一数）；DSH 每轮注入完整 task 文本属结构性解释，合理；预警不判 FAIL 符合 plan。5 格 task 0/2/3/4/5 ⊂ dev30，∩Test=∅ ∩Holdout=∅（沿用复核 59 已核的 splits）；B4 未重跑（引用 m2-5-b4-rollout，`git diff 50bf8d1 cd7d9f1` dsh_core 零改动；执行 HEAD cd7d9f1→3bd7ccf 仅加实验产物 9 文件，src/tests 零改动）。
+
+### MINOR（不阻塞）
+
+- **M62-1**：run1 4 格全量 JSON 缺失（502 崩在 main 循环），逐项证据只有 driver log + 我的 session 重放；C 组正式跑要求逐格写盘后再继续（run_parity.py 应每格落盘）。
+- **M62-2**：par/COMPARISONS 的 policy_guard `equal=false` 由序列长度差导致，但 b4_trial0_messages.json 里 B4 28 条消息仅 13 条带 features 事件——B4 侧也有「消息数 vs 事件数」不同源，报告未区分。
+- **M62-3**：task5 `user_cost` $0.008329 无法从存档 usage 复算（user tokens 未存）；建议 C 组逐格存 user usage tokens。
+
+### 证据
+
+- 零付费重放脚本 `/tmp/parity-verify/replay_parity.py`（复用 m3-3 recompute_db_sha.py 口径）；输出：7 session 终态 sha 逐格 MATCH B4。
+- 成本对账：recorded sum 0.917788≈$0.9178；waste 0.6695；total 1.5873 ≤ 2.0；drift +42.6%。
+- `experiments/m3-4/run_parity.py:445-499`（6 项比对实现）、`:541-556`（硬 4 停批/软 2 记录）；`PARITY_RESULT.md` 与 log 逐行吻合。
+- `git diff cd7d9f1 3bd7ccf --stat`：9 文件全为 experiments 产物；src/tests 零改动。

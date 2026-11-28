@@ -2888,3 +2888,15 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - 测试质量 ✓：`test_post_guard_then_self_check_matches_tau2` 真以 τ² FeatureRuntime.post 为 oracle 逐字段断言（含修复前分歧点、输入不变异）；`test_guard_blocked_then_self_check_event_fields` 全拦场景 guard 事件三共享字段 + kept_call_ids=[] + fallback_text==_GUARD_BLOCKED_MESSAGE 逐项断言（C1-3 补全）。独立复跑 `pytest -q -o addopts=''` → **279 passed**（2 warnings）。
 - 范围 ✓：`git show --stat 50bf8d1` 仅 dsh_core.py(+31)/test_dsh_core.py(+92)/DESIGN.md(+6)；frozen/experiments/features.py 零改动（a26b958→50bf8d1 无 B4 frozen 与 features.py 变更）。C1-2 已修（DESIGN.md 等价表 `groups_for_core()` → `load_feature_config`），§9.3 新增顺序契约段与 279 计数一致。
 - 新引入差异：无（非 enforce / guard pass / 反向影响均核过）。
+
+## 复核 62：M3 G3 C1 parity 5 格（2026-11-28，Evaluator 提交 `3bd7ccf`；详情见 `docs/reviews/M3-1-Reviewer.md` §十三）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR — C1 parity 成立，放行 C 组（≤$27）。**
+
+- 硬 4 项独立重验 ✓（零付费）：7 个 DSH session 存档严格重放（set_state strict + db_canonical_sha256），5 个有效格终态 DB sha 逐格 == B4 trial0（8ac5a375/307220ab/643e865d/8bf79db2/a6cc4626…）；写台账 exchange×1/return×1/modify×1/modify×2/return×1 == B4；tool 错误全 0；reward 1.0 == B4。driver log 的 `hard=EQUAL` 为真。
+- 软差异口径可接受 ✓：逐轮序列不等是 τ² orchestrator（每轮一次生成）与 DSH agentic-loop（单次调用内多步）的结构性轮粒度差异，非行为分歧；语义集合级两侧 pg 全 pass、violations 0、7 模块恒定、零拦截。**建议 C 组判据 4/5 固化为语义集合级**（status 集合+violations 总数+kept/fallback 触发次数相等；序列长度差如实记录不判等）。
+- 工具调用序列不逐名相等（非判据）：task5 逐名相等；task0 C1 多 get_user_details；task2/3/4 近似重排、task2 多 calculate——全为读操作差异，不影响终态；C 组报告须如实记录。
+- 账目 ✓：记录口径 $0.9178 = 5 格逐项和（$0.161235+0.191007+0.194530+0.203591+0.167425）✓；作废 $0.6695（flip_roles×2/ToolCall id/502 各格 session 身份已核）单列 ✓；总实花 $1.5873 ≤ $2.0 ✓；task5 agent cost tokens 复算 $0.1674249 ✓、cache 92.88% ✓；$/cell $0.1836 vs C0 +42.6% 预警合理（DSH 结构性成本上移）。
+- 隔离 ✓：5 格 ⊂ dev30，∩Test=∩Holdout=∅；B4 未重跑（dsh_core 50bf8d1→cd7d9f1 零改动，3bd7ccf 仅实验产物）；执行 HEAD cd7d9f1 与报告一致。
+- MINOR：M62-1 run1 4 格全量 JSON 缺失（仅 driver log+session 重放可证），C 组驱动须逐格落盘；M62-2 b4_trial0_messages.json 28 消息 vs 13 事件两口径未区分；M62-3 user usage tokens 未存档致 user_cost 不可复算。
+- **放行意见：C 组（150 格 Test50）可开跑**；建议采纳软差异语义集合级判据 + 驱动逐格落盘两条改法（零成本）。
