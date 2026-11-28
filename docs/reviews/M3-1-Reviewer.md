@@ -244,3 +244,47 @@ $/cell $0.1836 比 C0 $0.1287 高 +42.6% ✓（报告写 42.5%，同一数）；
 - 成本对账：recorded sum 0.917788≈$0.9178；waste 0.6695；total 1.5873 ≤ 2.0；drift +42.6%。
 - `experiments/m3-4/run_parity.py:445-499`（6 项比对实现）、`:541-556`（硬 4 停批/软 2 记录）；`PARITY_RESULT.md` 与 log 逐行吻合。
 - `git diff cd7d9f1 3bd7ccf --stat`：9 文件全为 experiments 产物；src/tests 零改动。
+
+## 十四、R24 跨进程状态丢失修复复核（2026-11-28，Dev 提交 `096ed29`，零付费）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR — 修复成立，放行 C0 5 条门禁与 C 组 150 格。**
+（前置条件：C0/新批开跑前**必须**先清空或隔离 `experiments/m3-5/cells/` 中的 21 个作废格——见 R63-3，这是新批正确性的硬前提，不是建议。）
+
+### 逐检查点独立验证（零付费）
+
+1. **一致性/无 TOCTOU ✓**：`env_for`（server.py:365-401）锁内先 `_load_persisted_state`（存在→`RetailDB.model_validate` 回灌 + `get_environment(db=…)`，上游 environment.py:29 model_copy(deep=True) 同语义；不存在→fresh+`set_state`）；`call_tool` mutating 成功后 `_persist_after_write`（server.py:565-571，重新取锁、锁内 dump+seq+1+原子写）。我实测两进程交替写读单调前进：A 写 `1 Main St` → 子进程 B（全新解释器）读见同值 → B 写 `2 Proc B St` → 新 A' 读见 B 的写，`state_seq` 1→2 单调；只读调用不落盘（seq 不变）。每个 bridge 进程生命周期内同一 (task,trial) 只有 `self.envs` 单实例，进程内无竞态；跨进程由 flock 串行化。
+2. **原子写 ✓**：`_atomic_write_json` tmp(`.tmp.<pid>`)+fsync+`os.replace`；损坏半文件只会残留在 tmp 名（不污染正式文件）。注：未 fsync 父目录（`os.replace` 后无 `dirfd` fsync）——断电窗口内 rename 可能丢失，但 fail-closed（重启后回灌失败报错而非静默 fresh）使该窗口不产生脏数据，见 MINOR R63-1。
+3. **fail-closed ✓（独立复现）**：篡改状态文件注入 `users.injected` → sha 对不上 → `BridgeStateError: 状态文件 sha 校验失败`（抛错，**不**静默 fresh）；写 `{not json` → `状态文件损坏` 报错。Dev 的 `test_state_corrupt_file_fail_closed` 断言真实，我的独立探针输出 `CORRUPT_REJECTED`。
+4. **flock ✓**：同键第二把锁 0.3s 超时报 `状态锁等待超时`；不同键不互斥；**kill 后锁自动释放**——我起子进程持锁后 kill，父进程立即取锁成功（flock 随 fd 释放，输出 `LOCK_RELEASED_AFTER_KILL:True`）。
+5. **键安全 ✓**：`_safe_key_component` 拒空串/>128/`/``\`/`:`/首尾点空格；`..`、`../evil`、`a/b`、`a\b`、`C:evil`、`" "` 全部被拒（实测 6/6 `BAD_KEY_REJECTED`）。
+6. **契约不变 ✓**：16 工具 inputSchema/返回形状零改动（diff 仅加状态层）；frozen/experiments 未碰；**285 passed 独立复跑**（218.96s）。
+7. **审计字段 ✓**：`state_seq` 单调 1,2；`ExecutedCall.state_sha256/state_seq` 经 `record()` 进 trace 记录（`mutates_state && ok` 才带）；`db_sha256(task,trial)` 跨进程一致。注：C 组 cell JSON 目前不导出 bridge `trace_records()`，三级判定若要用 bridge 侧 state_sha256 需驱动补导出——MINOR R63-2。
+
+### 双前缀归一化口径：**认可**
+
+- 证据链核实：bridge wire 单前缀 = τ² `environment.py:488 resp = f"Error: {e}"` 同构（我读源码确认）；DSH 客户端会话存档实测双前缀（session-80fdf3ea）；τ² strict `compare_tool_responses`（environment.py:404-415）逐字比较——不剥必然 ValueError。
+- 规则正确性：仅 error 结果、仅 `"Error: Error: "` 开头剥一层、剥后必须仍是 `Error: ` 开头（保证剥的是 DSH 包装层而非 τ² 单前缀）、raw 保留进 `normalized_errors`。我独立跑 5 用例：双前缀剥一层✓、单前缀不动✓、纯文本不动✓、三前缀保守剥一层✓、空串✓。
+- **不破坏可比性**：归一化是把 C 组轨迹恢复到「τ² 假如原生跑会产出的形状」（单前缀），对齐 B4/A-002 的重放口径；剥离仅作用于 DSH 客户端注入的包装层，不改工具语义文本；raw 全保留可审计。B4 侧无此层（τ² 原生路径无双前缀），无需对称处理。
+
+### R24 修复前的 C 组驱动 wiring 复核（run_group.py，额外查证）
+
+- `RETAIL_MCP_STATE_DIR` 按 `RUN_ID` 隔离（run_group.py:140-142），每格开跑前 `reset_task_state`（:143-144）——Chief 检查点 4 已落实。env 经 `dict(os.environ)` 传给 DSH 子进程（:203-204），DSH mcp-client 用 `scrubbedParentEnv()`（@deepseek-ai/dsh-subprocess/lib/index.js:120-129——仅剔除 KEY/PASSWORD/SECRET/TOKEN 形与 `DSH_*` 名）+ 显式 `env` 合并；`RETAIL_MCP_STATE_DIR`/`RETAIL_MCP_TASK` 不匹配敏感模式、会随 parent env 传到 bridge 子进程——**路由链闭合**。
+- 工具路由走 B 通道 env `RETAIL_MCP_TASK`（无 `--only-task` 时不设？——查证：run_group.py 未设 `RETAIL_MCP_TASK`！**见 MAJOR 级问题排查如下**）
+
+#### ⚠ 排查后确认非问题：RETAIL_MCP_TASK 未在 run_group 设置
+
+run_group.py 全文无 `RETAIL_MCP_TASK` 赋值；grep 全仓只有 c0_driver.py:376 在设。若 DSH bridge 子进程无此 env 且工具参数无 `_context`，`call_tool` 会拒（`missing task routing`）→ 全格 0 工具成功。**但**：G3 parity 与 M3-5 作废批的 21 格都真实跑出了工具成功（写台账非空、reward 有值），说明实际执行时该 env 有值——最可能来自 Evaluator 跑批 shell 的外层环境（跑批命令行 export）。这暴露一个**流程脆弱点而非本次修复缺陷**：新批若不在同一 shell 口径下启动会全格失败（fail-fast，浪费 $0 但烧 wall time）。判 MINOR R63-3 附加：跑批脚本应显式 `os.environ["RETAIL_MCP_TASK"]=f"{tid}:{trial}"` 于 run_cell 内（与 state_dir 同段），把路由与格绑定，消除对启动 shell 的隐式依赖。
+
+### MINOR（不阻塞，修法已给）
+
+- **R63-1**：`_atomic_write_json` rename 后未 fsync 父目录，断电窗口 rename 丢失可能（fail-closed 兜底，不产脏数据）。改法：`dirfd = os.open(path.parent, ...); os.fsync(dirfd)`。
+- **R63-2**：C 组 cell JSON 未导出 bridge `trace_records()`（state_sha256/state_seq/调用台账在 bridge 进程内存里随进程消亡）；三级判定若要引用 bridge 侧审计字段，驱动需在格结束前导出（bridge 是 DSH 子进程，当前架构 driver 拿不到——建议 C0 门禁先用 DSH session 存档+重放口径，同 G2/G3）。
+- **R63-3**：**新批开跑前必须清空/隔离 `experiments/m3-5/cells/` 的 21 个作废格**——run_group.py:438-441 断点续跑 glob `*-{tid}-{trial}.json` 会把作废格当已完成跳过、:417-421 成本预载会把作废 $4.2866 计入新批 spent（挤占 $30 cap）。VOID_NOTE.md「复用说明」已自我声明此点，但代码不强制。**这是开跑前置动作，不清即跑会造成新批 21 格缺失 + cap 被虚占，等同 BLOCKER 级后果；因属操作规程而非代码缺陷、且 VOID_NOTE 已写明，判 MINOR + 硬前提。**
+
+### 证据
+
+- 改动文件：`docs/REVIEW.md`（复核 63）、本文件 §十四。
+- 独立探针：`/tmp/r24-verify/two_proc.py` + `child_b.py`（零付费）→ 输出 `PROC_B_SEES:1 Main St`、`PROC_B_WRITE_OK:True`、`STATE_SEQ:2`、`AFTER_B_WRITE_A_SEES:2 Proc B St`、`CORRUPT_REJECTED:状态文件 sha 校验失败…`、`LOCK_RELEASED_AFTER_KILL:True`、6×`BAD_KEY_REJECTED`、`ALL_R24_PROBES_PASS`。
+- 归一化独立复验：`experiments/m3-5/run_group.py::_normalize_error_text` 5/5 PASS。
+- 全量测试：`.venv/bin/python -m pytest -q -o addopts=''` → `285 passed, 2 warnings in 218.96s`。
+- 源码核对：`upstream/tau2-bench/src/tau2/environment/environment.py:404-415`（strict 比较）、`:473-492`（单前缀）；`retail/environment.py:18-30`（get_environment deep copy）；`/tmp/dsh-home-m3/profiles/headless/cordis.patch.yml`（bridge 挂载）；`@deepseek-ai/dsh-subprocess/lib/index.js:120-129`（env scrub 保留 RETAIL_MCP_*）。

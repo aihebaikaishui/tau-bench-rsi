@@ -2900,3 +2900,12 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - 隔离 ✓：5 格 ⊂ dev30，∩Test=∩Holdout=∅；B4 未重跑（dsh_core 50bf8d1→cd7d9f1 零改动，3bd7ccf 仅实验产物）；执行 HEAD cd7d9f1 与报告一致。
 - MINOR：M62-1 run1 4 格全量 JSON 缺失（仅 driver log+session 重放可证），C 组驱动须逐格落盘；M62-2 b4_trial0_messages.json 28 消息 vs 13 事件两口径未区分；M62-3 user usage tokens 未存档致 user_cost 不可复算。
 - **放行意见：C 组（150 格 Test50）可开跑**；建议采纳软差异语义集合级判据 + 驱动逐格落盘两条改法（零成本）。
+
+## 复核 63：M3-5 R24 跨进程状态丢失修复（2026-11-28，Dev 提交 `096ed29`；详情见 `docs/reviews/M3-1-Reviewer.md` §十四）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR — 修复成立；双前缀归一化口径认可。放行 C0 5 条门禁与 C 组 150 格，附一条硬前提。**
+
+- 7 检查点全部独立验证（零付费）：①无 TOCTOU——`env_for` 锁内回灌/fresh、mutating 成功后锁内落盘；实测两进程交替写读 DB 单调前进（A 写→B 读见→B 写→A' 读见，state_seq 1→2），只读不落盘。②原子写 tmp+fsync+rename；sha 校验 fail-closed 独立复现（篡改→`BridgeStateError: 状态文件 sha 校验失败`，绝不静默 fresh）。③flock 同键串行、0.3s 超时报错、不同键不互斥、kill 后锁立即释放（子进程持锁 kill 实测）。④`RETAIL_MCP_STATE_DIR` 按 run_id 隔离 + 每格 `reset_task_state` 已在 driver 落实（run_group.py:140-144）；env 经 DSH scrubbedParentEnv（仅剔 KEY/PASSWORD/SECRET/TOKEN/DSH_*，`RETAIL_MCP_*` 存活）传到 bridge 子进程，路由链闭合。⑤`_safe_key_component` 拒 `..`/`../evil`/`a/b`/`a\b`/`C:evil`/空格 6/6。⑥16 工具契约/frozen 零改动，**285 passed 独立复跑**。⑦state_sha256/state_seq 审计字段进 ExecutedCall.record()。
+- **双前缀归一化口径：认可。** bridge wire 单前缀与 τ² `environment.py:488` 同构；DSH 客户端对 isError 再包一层（session-80fdf3ea 实测）；τ² strict `compare_tool_responses`（environment.py:404-415）逐字比较，不剥必 ValueError。规则（仅 error 结果、仅双前缀剥一层、剥后仍须 Error: 开头、raw 保留）独立复验 5/5；归一化是把 C 轨迹恢复到 τ² 原生形状，**不破坏与 B4/A 可比性**，raw 全留可审计。
+- MINOR：R63-1 rename 后未 fsync 父目录（fail-closed 兜底）；R63-2 cell JSON 未导出 bridge trace_records（三级判定用 session 存档重放口径即可）；R63-3 **开跑硬前提——新批前必须清空/隔离 cells/ 的 21 个作废格**（断点续跑 glob 会把作废格当已完成跳过 + 成本预载虚占 $4.2866 cap；VOID_NOTE 已声明但代码不强制），另建议 run_cell 内显式设 `RETAIL_MCP_TASK`（当前依赖跑批 shell 外层环境，全格 fail-fast 风险）。
+- **放行意见：C0 5 条（≤$1.5）可跑**；通过后 C 组 150 格（≤$30）放行。前提：作废格隔离 + 两进程连续性零成本测试通过。
