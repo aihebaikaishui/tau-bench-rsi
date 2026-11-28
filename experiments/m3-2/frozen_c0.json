@@ -71,8 +71,10 @@
       "B4 policy 在 system prompt；C0 policy 经 DSH 工作区 AGENTS.md 注入（DSH 默认 system prompt 仍在，内容差异声明）",
       "B4 addendum 以 SystemMessage 插在消息流；C0 addendum 拼进当轮 DSH task 文本（与 user 消息合并为一条文本）",
       "B4 self_check feedback/policy_guard enforce 在生成中途改写后续轮 prompt；C0 的 post() 事件仅记录+feedback 拼入下一轮 task 文本（下一轮生效，非同轮重生成）",
-      "工具调用 id：B4 由 tau2 litellm 生成；C0 由 bridge 生成（mcp-N），重放按 id 配对"
-    ]
+      "工具调用 id：B4 由 tau2 litellm 生成；C0 由 bridge 生成（mcp-N），重放按 id 配对",
+      "首轮 task 文本指示模型不要在工具参数带 _context（schema description 会诱导模型编造错误 _context 值触发 context_conflict 拒绝→失控重试，实测 step 165+）；路由固定走 env RETAIL_MCP_TASK（B 通道）"
+    ],
+    "runaway_observed": "20261128T1000Z-m3-3-c0-task0 首跑第 2 轮 DSH 内部 step 失控至 165+（模型编造 _context={task_id:retail-exchange-W2378156,trial:1} 与 env 0:0 冲突，全部拒绝循环），600s timeout 终止，该次成本约 $0.6 量级未精确记账（session 32f59398）"
   },
   "tasks": {
     "selection_rule": "Chief 派单（2026-11-28 群内）指定：task 0/2/3/4/5（与 m2-3 标定同 5 条，均在 Dev30），trial0；与 m2-5-b4-rollout 的 B4 trial0 同 (task,trial)。注：5 条在 B4 参考中 reward 全 1.0，与 charter §4.1「1.0/1.0/0.0 各≥1」字面不符，按 Chief 派单执行。",

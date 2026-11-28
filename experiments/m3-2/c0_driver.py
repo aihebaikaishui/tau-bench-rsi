@@ -63,11 +63,11 @@ def build_agent_prompt() -> str:
 def make_user_simulator(task):
     """与 build_user 相同的 user simulator 构造（retail 无 elicitation complication）。"""
     from tau2.domains.retail.environment import get_environment
-    from tau2.user.user_simulator import LLMUserSimulator
+    from tau2.user.user_simulator import UserSimulator
     from tau2.runner.build import user_tools_for_task
     env = get_environment()
     tools = user_tools_for_task(env, task)
-    return LLMUserSimulator(
+    return UserSimulator(
         tools=tools,
         instructions=str(task.user_scenario),
         llm="anthropic/zai.glm-5",
@@ -82,8 +82,7 @@ def run_dsh(task_text: str, session_id: str | None, timeout_s: int = 600) -> tup
         cmd += ["--session-id", session_id]
     cmd.append(task_text)
     env = dict(os.environ)
-    env["DSH_HOME"] = DSH_HOME
-    env.pop("KARE_GATEWAY_KEY", None)  # DSH 自身从 profile apiKeyEnv 拿；避免污染
+    env["DSH_HOME"] = DSH_HOME  # DSH profile apiKeyEnv 需要 KARE_GATEWAY_KEY（已由 main 注入 os.environ）
     proc = subprocess.run(
         cmd, cwd=C0_WORKSPACE, env=env, capture_output=True, text=True, timeout=timeout_s
     )
@@ -164,6 +163,7 @@ def run_cell(task_id: str, trial: int, out_dir: str, run_id: str,
     num_errors = 0
     step_count = 0
     records: list[dict] = []  # DSH 侧事件日志
+    user_cost_acc = 0.0
 
     dsh_events_log = []
 
@@ -183,6 +183,9 @@ def run_cell(task_id: str, trial: int, out_dir: str, run_id: str,
     # 计数：usage（DSH 侧 LLM 每轮 usage 来自 status 事件）
     total_input = 0
     total_output = 0
+    total_cache_read = 0
+    total_cache_write = 0
+    user_input = user_output = user_cache_read = user_cache_write = 0
     cost_usd = 0.0
     dsh_calls = 0
 
@@ -194,6 +197,7 @@ def run_cell(task_id: str, trial: int, out_dir: str, run_id: str,
         # --- 产 user 消息 ---
         user_msg, user_state = user_sim.generate_next_message(current_incoming, user_state)
         user_msg.validate()
+        user_cost_acc += float(getattr(user_msg, "cost", 0.0) or 0.0)
         if UserSimulator.is_stop(user_msg):
             termination = TerminationReason.USER_STOP.value
             trajectory.append(user_msg)
@@ -211,6 +215,13 @@ def run_cell(task_id: str, trial: int, out_dir: str, run_id: str,
         dsh_calls += 1
         session_id, events = run_dsh(task_text, session_id)
         dsh_events_log.extend(events)
+        for ev in events:
+            if ev.get("type") == "status" and "usage" in ev:
+                u = ev["usage"]
+                total_input += u.get("inputTokens", 0)
+                total_output += u.get("outputTokens", 0)
+                total_cache_read += u.get("cacheReadTokens", 0)
+                total_cache_write += u.get("cacheWriteTokens", 0)
         turn = extract_agent_turn(events)
 
         # --- 从事件流重建轨迹 ---
@@ -289,11 +300,20 @@ def run_cell(task_id: str, trial: int, out_dir: str, run_id: str,
     except Exception as e:  # noqa: BLE001
         eval_result = {"error": f"{type(e).__name__}: {e}"}
 
+    n_tool_calls = sum(1 for m in trajectory if getattr(m, "tool_calls", None))
+    usage = {
+        "agent": {"input": total_input, "output": total_output,
+                  "cache_read": total_cache_read, "cache_write": total_cache_write},
+        "user": {"input": user_input, "output": user_output,
+                 "cache_read": user_cache_read, "cache_write": user_cache_write},
+    }
     return {
         "task_id": str(task.id), "trial": trial,
         "termination": termination,
         "steps": step_count, "dsh_calls": dsh_calls,
-        "n_tool_calls": sum(len([1]) for _ in [1]) if False else None,
+        "n_tool_calls": n_tool_calls,
+        "usage": usage,
+        "user_cost": user_cost_acc,
         "result": eval_result,
         "dsh_events": dsh_events_log,
     }
@@ -305,12 +325,19 @@ def agent_prompt_domain_policy():
     return agent_domain_policy(get_environment())
 
 
+_NO_CONTEXT_NOTE = (
+    "Note: the retail tools' _context routing is handled automatically by the "
+    "environment - do NOT include a _context parameter in your tool calls."
+)
+
+
 def build_task_text(agent_prompt: str, addendum: str, user_text: str, first_round: bool) -> str:
     parts = []
     if first_round:
         parts.append(
             "You are the customer service agent in this conversation. Follow your operating instructions below strictly.\n\n"
             + agent_prompt
+            + "\n\n" + _NO_CONTEXT_NOTE
         )
     if addendum:
         parts.append(addendum)
