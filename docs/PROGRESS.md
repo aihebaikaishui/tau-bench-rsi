@@ -852,3 +852,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 落档：`docs/M0-2_FINAL.md` 置 **CLOSED（2026-11-28，用户确认）**；ADR-0020 尾补结案行；TASKS M0-2 行 CLOSED、PC-025 行加「judge 探针 ≤$1.4（已批，M3-5 后）」；Dashboard 更新（M0 10/10）；本段。
 - goal：stage 2 passed，G3 current——Dev 做 C1 中性 core 零成本移植（DESIGN §9.3 设计 + 桩单测），Evaluator 写 C1 parity 方案与零成本 dry-run（付费 ≤$2 等 Dev 交付后）。
 - 费用口径未变：G2 全口径 $2.75；M3 累计 **$2.75/$35**。
+
+## 2026-11-28 G3 收口与例外 10（PM）
+
+- **G3 PASSED**：M3-4 C1 移植 DONE（Dev `a26b958`→`50bf8d1`，279 tests passed、`rg import tau2` core = 0）；C1 parity 5 格（task 0/2/3/4/5 trial0，c1_core `50bf8d1`、执行 HEAD `cd7d9f1`）：硬 4 项（reward / 终态 DB sha / 写台账 / tool 错误数）**5/5 全等 B4 trial0**；软 2 项（policy_guard、trace 逐轮序列）因 DSH agentic-loop 与 τ² 轮粒度结构性不同，语义集合级全等（0 violations、0 拦截、7 模块恒定）；$/cell **$0.1836**（比 C0 高 42.6%，DSH 每轮注入完整 task 文本）、cache ≥92.9%；记录 $0.9178、作废 $0.6695（3 次驱动 bug + 1 次网关 502）、合计 **$1.5873 ≤$2**。Reviewer 复核 60/61/62（0 BLOCKER，`09f29a8`）：7 session 独立重放 DB sha 逐格 == B4；建议软判据固化为语义集合级（C 组采纳）；MINOR 62-1 逐格 JSON 落盘（C 组已要求）、62-2 消息/事件口径、62-3 user_cost 不可复算。
+- **例外 10（Chief 2026-11-28）**：parity 实测 $0.1836/cell，150 格 ≈$27.5 擦 $27 线，为跑满 150/150 避免半程停机，M3-5 C 组 cap 从 $27 上调 **≤$30**（从储备 $3 划），M3 总盘仍 ≤$35、不新增预算。已记 RISKS R23（例外台账）与 TASKS PC-025 预算行。
+- **M3-5 RUNNING**：C 组 150 格（Test50×3）已开跑；C1 pin `50bf8d1`、guard 单格 $0.35/40 调用/600s、逐格 JSON 落盘；run_id 与成本待 Evaluator 回报后补 TASKS。
+- **M3 累计 ≈$4.57**：G2 $2.7495 + judge 探针 $0.2348（批 $1.4 内、M3-5 后跑）+ parity $1.5873；九维 $2 未动。

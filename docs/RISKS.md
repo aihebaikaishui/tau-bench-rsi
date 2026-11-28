@@ -79,4 +79,4 @@
 - 根因：Dev `95fa8f9` 在 16 个工具的 inputSchema description 写「每次调用必须携带 _context」，K3 据此自行编造 `_context={"task_id":"retail-exchange-W2378156","trial":1}`，与 env 路由 `0:0` 冲突 → bridge 按设计拒绝 → 模型死循环重试；DSH headless 单次调用内 step 无上限，166 次 LLM 调用后 600s 超时被终止。**烧 $1.9812**（39,537 in / 23,183 out / 5,049,315 cache_read），0 次工具成功、0 DB 写入。
 - 缓解：① Dev 修 description（改 optional + env 说明）、冲突拒绝文本带 env 实际 (task_id,trial) 可自纠、54-6 `env_context` dataclass 化；② Evaluator 驱动侧首轮指示「_context 路由由环境处理」，$0.005 验证通过；③ **进 C1/C 组前必须加驱动级硬闸**：单 cell LLM 调用数、墙钟、单格成本三上限，超限记 `infra_error` 停机（Evaluator 实现）。
 - 预算处置（例外 9，2026-11-28 Chief 决定）：M3-3 从储备 $3 追加 **≤$1.5**，分项视为 **≤$3.5**；总盘不变 $35。M3-2 smoke **PASS $0.1200/$1.0**；M3-3 已花约 $2.00（含失控 $1.9812）；G2 合计约 $2.12。
-- 状态：OPEN（M3-3 剩余 5 条待跑；硬闸未实现前不进 C1/C 组）。
+- 状态：OPEN→已缓解：三重硬闸已实现（`0204b32`）且 C0 重跑/parity/C 组均 0 触闸；headless 无 step 上限的结构性风险仍在，靠闸门兜底，C 组大批量盯触闸日志。**例外 10（2026-11-28 Chief 决定）**：parity 实测 C1 $0.1836/cell（比 C0 $0.1287 高 42.6%，DSH 每轮注入完整 task 文本，结构性），150 格 ≈$27.5 擦 $27 线；M3-5 C 组 cap 从 $27 上调 **≤$30**（从储备 $3 划），M3 总盘仍 ≤$35、不新增预算；judge 探针已花 $0.2348（批 $1.4 内）。
