@@ -62,3 +62,17 @@
 - **双前缀（infra 家族，待复核）**：DSH 客户端对 isError 文本再包 `Error: `，轨迹重放与 τ² 单前缀期望不等：task 19。
 - **非 infra 任务失败**：终态与金标不符且无重做/无写污染特征：task 8、30、38、39。
 - **批级作废**：其余 14 格虽无局部实锤，但 agent 决策链基于每 turn 重置 DB，凡跨 turn 读写均受污染，整批不计有效数据。
+
+## 补记（M64-2，2026-11-28）：C0 门禁第 1 批 3 个 infra 败格
+
+第 1 批（run_id 20261128T144829Z）task 2/3/4 因 MCP attach 失败（0 个 retail 工具挂载，
+agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1 运行日志逐格复原：
+
+| task:trial | reward | cost_usd | 归因 |
+|---|---|---|---|
+| 2:0 | 0.0 | $0.247769 | MCP attach 失败（infra，session-9e2dcc39：23 工具 0 retail） |
+| 3:0 | 0.0 | $0.110756 | MCP attach 失败（infra，session-e351d738：bash×7 兜底实锤） |
+| 4:0 | 0.0 | $0.070169 | MCP attach 失败（infra，session-8847140a：23 工具 0 retail） |
+
+败格小计 **$0.428694**，单列作废口径（不占 C 组 cap，计入总账）。
+修复链见 GATE_REPORT.md「第 1 批失败根因」（commit f93b36b）。
