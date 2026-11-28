@@ -251,7 +251,7 @@
  },
  "analysis": {
   "three_level_verdict": {
-   "level1_db": "PASS 5/5 — official db_check (evaluate_simulation strict_replay, reward_basis contains DB, reward=1.0) ⇒ predicted DB == gold DB; B4 trial0 also db_check pass ⇒ same terminal state by transitivity",
+   "level1_db": "PASS 5/5 — db_sha256 recomputed from stored DSH session state (zero paid calls, recompute_db_sha.py, commit 0d6de71): C0 terminal DB sha exactly equals B4 trial0 terminal sha per task (8ac5a3755895 / 307220ab6b75 / 643e865d36f6 / 8bf79db2d1a5 / a6cc4626f48a); also consistent with official db_check pass (reward_basis contains DB, reward=1.0)",
    "level2_reward": "PASS 5/5 — C0 reward 1.0 == B4 reward 1.0 per task",
    "level3_write_ledger": "PASS 5/5 — C0 write executions vs B4 ref: task0 1:1 (exchange_delivered_order_items), task2 1:1 (return_delivered_order_items), task3 1:1 (modify_pending_order_items), task4 2:2 (modify x2), task5 1:1 (return)",
    "write_ledger_source": "DSH session.v4.jsonl.zstd tool/call records (5 sessions, mtime-ordered to tasks 0/2/3/4/5)",
@@ -275,6 +275,13 @@
     "4": 0.147812,
     "5": 0.136201
    }
+  },
+  "db_sha_recompute": {
+   "method": "rebuild tool pairs from DSH session.v4.jsonl.zstd → set_state(None,None,traj,strict=True) → db_canonical_sha256",
+   "paid_calls": 0,
+   "result": "5/5 recomputed, all exactly match B4 reference shas",
+   "original_error_preserved_as": "db_sha256_original_error: replay_error:TypeError",
+   "commit": "0d6de71"
   }
  }
 }
