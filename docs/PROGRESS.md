@@ -838,3 +838,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - **Chief 决定（落档）**：① M3-3 剩余 5 条从储备追加 **≤$1.5**、分项视为 **≤$3.5**、总盘 $35 不变（**例外 9**）；② Dev 修 description 措辞 + 冲突自纠提示 + MINOR 54-6；③ 进 C1/C 组前必须加驱动级硬闸（单 cell LLM 调用数、墙钟、单格成本三上限，超限记 infra_error 停机）；④ 事故入 RISKS **R23**（OPEN）。
 - 账目：M3-3 已花 ≈$2.00/$2.0 触顶；G2 合计 ≈**$2.12/$3.0**；M3 累计 ≈$2.12/$35。
 - PM 落 RISKS R23（含例外 9 台账）、TASKS M3 阶段状态（M3-2 PASSED、M3-3 INCIDENT/RETRY）、DASHBOARD、本段。
+
+## 2026-11-28 G2 判据全过与 M0-2 终决材料（PM）
+
+- **M3-3 C0 重跑 PASS**（Evaluator，run `20261128T092235Z-m3-3-c0-rerun`，HEAD `af9cb4d`/执行 `d7dce75`）：task 0/2/3/4/5 全 reward 1.0；$/cell $0.1174–$0.1478（均值 **$0.1287** ≤$0.16）；cache_read **86.2–94.7%**（≥60%）；LLM 调用 9–15、墙钟 80–120s、guard 0 触发；合计 **$0.6433/$1.5**。三级判定 vs B4 同 5 条 trial0：级1 官方 db_check strict 重放（predicted==gold）、级2 reward 5/5==B4、级3 写台账 1/1/1/2/1 与 B4 完全一致。自报缺口：驱动侧 `db_sha256` 字段曾为 `replay_error:TypeError`，Evaluator 正按 Chief 指令零成本重算，证据以级1 db_check 为准。
+- 修复链全部过复核：description/冲突自纠/54-6 `1c9109e`（Reviewer `2c1dfb4` **0/0/0**）；三重硬闸 `0204b32`（单 cell 40 LLM 调用/600s/$0.35、batch $1.5，桩自测全过、preflight 五查 OK、集成桩测 kill 成功）；驱动 key 只从 env 读 `7a1c31b`。
+- **G2 账 ≈$2.75**：smoke $0.1200 + 事故 $1.9812 + 修法验证 $0.005 + 重跑 $0.6433（$3.0 + 例外 9 $1.5 口径内，与台账一致）。
+- **M0-2 终决材料**：PM 新建 `docs/M0-2_FINAL.md`（34 行：M0-2 是什么、当初 NO-GO 根因、方案 A 证据链、建议 CLOSED、残余风险三档、待用户确认项）；ADR-0020 追加「M0-2 终决证据」节；TASKS M0-2 行与 M3 阶段状态更新；Dashboard 同步。**结论为建议，待用户确认（PC-024 定的 G2 时点），PM 不替用户拍板。**
