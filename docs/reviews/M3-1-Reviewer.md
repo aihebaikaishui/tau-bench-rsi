@@ -54,3 +54,18 @@ G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制�
 - 备注（MINOR，不挡）：`tests/test_mcp_bridge.py` 的 `test_negative_2` 里残留一行死代码 `expected = {name: name for name in ()}`，无副作用，下次顺手删。
 
 **结论：54-1/54-2/54-4 全部关闭，54-3/54-5 已按指示落档（54-5 在 PM commit `ff114ee` 的 M3_PARAMS:34：>5% 触发 RETRY_RATE_EXCEEDED 并报 Chief，B4 原判据）。无 BLOCKER/MAJOR 遗留，M3-2 smoke（≤$1）可放行。**
+
+## 七、M3-2 阻塞修复复核（_context 双通道路由，2026-11-28，Dev commit `95fa8f9`）
+
+背景：DSH dsh-mcp-client 调工具只发 `{name, arguments}`，原 `params._context` 路由在真实链路永远到不了 bridge。Chief 拍板 A+B。独立复核（只读 + 本节追加，零付费）：
+
+- **优先级与拒绝语义 ✓**（server.py:395-442）：`arguments._context` > `params._context` > env；三源全无 → 拒绝记 denied（54-2 行为保留）；残缺 `_context`（caller_ctx_present 但缺字段）不静默用 env 补、按缺路由拒（`not caller_ctx_present` 才走 env 兜底）；env 与调用方 `_context` 指向不同 (task,trial) → 拒绝记 denied（reason 前缀 `context_conflict`），冲突路径不产生执行记录（测试 `test_env_context_conflict_rejected` 断言 `b.calls == []`）。
+- **剥离 ✓**（server.py:314-315）：`clean_args` 只剥 `_context` 键，进上游 `Environment.get_response` 前剥离，其余参数原样；`mcp_tool_call` 台账记的是剥后的 `clean_args` 哈希。
+- **list_tools ✓**（server.py:236-244, CONTEXT_SCHEMA :241-252）：16 工具 inputSchema 全部加 optional `_context`（object，task_id string/trial integer，required 内层完整但 `_context` 不进外层 required）；`test_list_tools_context_optional_property` 逐工具断言。
+- **route_source ✓**：ExecutedCall 恒带（server.py:129/137 默认 "unknown"，实际路径必为三值之一），DeniedCall 有来源才带（:103-113），取值域 arguments_context/params_context/env，测试覆盖三值 + conflict 场景。
+- **parse_env_task ✓**（__main__.py:26-39）：`task_id:trial` 校验、trial 非整数启动即抛；`make_bridge` 注入 `bridge.env_context`（__main__.py:41）；DESIGN §9.2:801-805 注明 stdio 子进程由 DSH `buildChildEnv` 的 config.env 通道注入。注意：`env_context` 是动态属性、不在 dataclass 字段里（server.py 用 `getattr(bridge, "env_context", None)` 防御），功能正确，属实现风格而非缺陷。
+- **范围与测试 ✓**：`git show 95fa8f9 --stat` → 5 文件（DESIGN 6 行/__init__ 3 行/__main__ 32 行/server.py 122 行/tests 137 行），frozen/experiments 零改动，零付费；全套独立复跑 → **255 passed, 2 warnings in 52.69s**（248+7）；6 条指定测试 + `test_parse_env_task_validation` 全在（tests/test_mcp_bridge.py:357/377/392/408/433/457/472）；复核 54 备注的死代码行 `expected = {name: name for name in ()}` 已删（diff 第 15 行）。
+
+**结论：0 BLOCKER / 0 MAJOR / 1 MINOR（新增）。放行 M3-2 smoke（≤$1）。**
+
+- MINOR 54-6：`RetailBridge.env_context` 未声明为 dataclass 字段，靠 `getattr` 动态取；建议下次改成 `env_context: Optional[dict] = None` 显式字段，防未来 `__init__` 顺序或序列化踩坑。不挡 smoke。
