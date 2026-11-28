@@ -68,6 +68,13 @@ BATCH_CAP_USD = 30.0
 CELL_CAP_USD = 0.55
 CELL_MAX_CALLS = 45
 CELL_MAX_WALL = 900.0
+# C0 门禁复用（Chief 22:44 派单）：--gate-c0 时 cap $1.5、单格 $0.35/40 calls/600s
+GATE_C0 = "--gate-c0" in sys.argv
+if GATE_C0:
+    BATCH_CAP_USD = 1.5
+    CELL_CAP_USD = 0.35
+    CELL_MAX_CALLS = 40
+    CELL_MAX_WALL = 600.0
 C1_CORE_COMMIT = "50bf8d1"
 
 # Test50 任务 ID 列表（FROZEN，与 A-002/B4 一致）
@@ -140,10 +147,12 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     state_dir = os.path.join(OUT_DIR, "state", RUN_ID)
     os.makedirs(state_dir, exist_ok=True)
     os.environ["RETAIL_MCP_STATE_DIR"] = state_dir
+    # R63-3：进程内显式设路由，不依赖外层 shell export。
+    os.environ["RETAIL_MCP_TASK"] = f"{task_id}:{trial}"
     _rb = RetailBridge()
     _rb.reset_task_state(task_id, trial)
     del _rb
-    _log(f"cell {task_id}:{trial} state_dir={state_dir} reset ok")
+    _log(f"cell {task_id}:{trial} state_dir={state_dir} task_route={task_id}:{trial} reset ok")
 
     user_sim = drv.make_user_simulator(task)
     agent_prompt = drv.build_agent_prompt()
@@ -398,10 +407,11 @@ def main():
         if a == "--only-trial" and i + 1 < len(sys.argv):
             only_trial = int(sys.argv[i + 1])
 
-    tasks = _load_test50()
-    _log(f"C-group start; tasks={len(tasks)}×{TRIALS}=150; batch cap=${BATCH_CAP_USD}; "
+    tasks = _load_test50() if not GATE_C0 else ["0", "2", "3", "4", "5"]
+    label = "C0-gate(5)" if GATE_C0 else f"C-group({len(tasks)}×{TRIALS}=150)"
+    _log(f"{label} start; tasks={len(tasks)}; batch cap=${BATCH_CAP_USD}; "
          f"cell cap=${CELL_CAP_USD}/{CELL_MAX_CALLS}calls/{CELL_MAX_WALL}s; "
-         f"c1_core={C1_CORE_COMMIT}")
+         f"c1_core={C1_CORE_COMMIT}; gate_c0={GATE_C0}")
     pf = preflight(repo=REPO)
     _log(f"preflight ok={pf['ok']} checks={ {k: v[0] for k, v in pf['checks'].items()} }")
     if not pf["ok"]:
@@ -426,7 +436,7 @@ def main():
     _log(f"resume preload: {len(batch.cells)} prior cells, spent=${batch.spent:.4f}")
     completed = 0
     failed = None
-    for trial in range(TRIALS):
+    for trial in ([0] if GATE_C0 else range(TRIALS)):
         if only_trial is not None and trial != only_trial:
             continue
         for tid in tasks:
