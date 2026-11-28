@@ -2877,3 +2877,14 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - 测试 277 passed 独立复跑一致；15 条真断言；范围干净（仅 dsh_core.py/tests/DESIGN §9.3，frozen/experiments/features.py 零改动）。
 - **MAJOR C1-1**：guard→self_check 顺序契约缺口。τ² 侧 FeatureRuntime.post 先 guard（直接改 assistant）后 self_check（features.py:718-723 → :757）；C1 侧 guard 不改输入、self_check 看到原始调用。混合批次探针（写+读、claim、未确认）：τ² 报 claim_without_receipt + feedback_sent=True，C1 报 pass —— 事件真实分歧。parity 6 项含 policy_guard 与 self_check 事件，C 组出 guard 拦截轮必然 FAIL。修法：驱动在 core.post 前按 kept_call_ids/fallback_text 写回（与 τ² 同序），或 dsh_core.post 内部先应用 guard 决定；补「guard 拦截后 self_check 事件逐字段相等」单测。**未钉住不得放付费 parity。**
 - MINOR C1-2：DESIGN.md:832 等价表 `groups_for_core()` 不存在（正文 load_feature_config 正确），笔误。MINOR C1-3：test_event_fields_match_tau2 未比对 violations/enforced（被 guard 单测覆盖，建议补齐防回归）。
+
+## 复核 61：M3 G3 C1-1 修复（guard→self_check 顺序契约）（2026-11-28，Dev commit `50bf8d1`；详情见 `docs/reviews/M3-1-Reviewer.md` §十二）
+
+**结论：0 BLOCKER / 0 MAJOR / 0 MINOR — C1-1 确认关闭，放行付费 parity（≤$2）。**
+
+- 顺序契约 ✓（dsh_core.py:652-703）：`DshRuntime.post` 在 policy_guard 判定后、self_check 之前，把 guard 决定应用到本地视图副本 `effective`（按 kept_call_ids 过滤 tool_calls、全拦时 content=fallback_text）；仅当 enforced 且确有拦截（kept 数 < 原数 或 fallback 非空）才重建副本。输入 `MessageView` frozen 不变异（8 场景探针逐一验证）；驱动写回仍按 `event["policy_guard"]` 的 kept_call_ids/fallback_text。与 τ² `FeatureRuntime.post`（features.py:718-723 先 guard 后 self_check）同序同输入。
+- 修复前分歧点消失 ✓：混合批次（写+读、claim、未确认）——τ² 报 warn + claim_without_receipt + feedback_sent=True，C1 修复后同样报 warn + feedback_sent=True（修复前 C1 误报 pass）。
+- 我独立重跑全部场景（8 项定向 + 100 组随机 fuzz，全部以 τ² `FeatureRuntime.post` 为 oracle 逐字段比对）：混合批次、全拦+claim、全拦+金额、已确认+已认证写、非 enforce guard（τ² 不原地清理、C1 kept=全部 ids+fallback None）、guard pass 只读、transfer 需 auth 但免确认（REQUIRE_CONFIRM 排除生效）、无工具纯文本——共享字段全等；guard 无违规/未 enforce 时 extras 语义正确（kept_call_ids=全部、fallback None）；τ² 原地清理结果（kept ids + content）与 C1 kept_call_ids/fallback_text 语义一致。**0 不符**。self_check 反馈生命周期（warn→feedback×2→released）两侧同步。
+- 测试质量 ✓：`test_post_guard_then_self_check_matches_tau2` 真以 τ² FeatureRuntime.post 为 oracle 逐字段断言（含修复前分歧点、输入不变异）；`test_guard_blocked_then_self_check_event_fields` 全拦场景 guard 事件三共享字段 + kept_call_ids=[] + fallback_text==_GUARD_BLOCKED_MESSAGE 逐项断言（C1-3 补全）。独立复跑 `pytest -q -o addopts=''` → **279 passed**（2 warnings）。
+- 范围 ✓：`git show --stat 50bf8d1` 仅 dsh_core.py(+31)/test_dsh_core.py(+92)/DESIGN.md(+6)；frozen/experiments/features.py 零改动（a26b958→50bf8d1 无 B4 frozen 与 features.py 变更）。C1-2 已修（DESIGN.md 等价表 `groups_for_core()` → `load_feature_config`），§9.3 新增顺序契约段与 279 计数一致。
+- 新引入差异：无（非 enforce / guard pass / 反向影响均核过）。
