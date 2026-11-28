@@ -1,0 +1,64 @@
+{
+ "task_id": "104",
+ "trial": 1,
+ "run_id": "20261128T175422Z-m3-5-c-group",
+ "llm_calls": 33,
+ "cost_usd": 0.459775,
+ "wall_s": 254.6,
+ "steps": 16,
+ "user_cost": 0.0,
+ "termination": "infra_error",
+ "events_n": 187,
+ "dsh_5xx_retries": 0,
+ "write_ledger": [
+  "return_delivered_order_items",
+  "return_delivered_order_items",
+  "return_delivered_order_items",
+  "modify_pending_order_items"
+ ],
+ "write_ledger_ok": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "tool_call_seq": [
+  "find_user_id_by_email",
+  "get_user_details",
+  "get_order_details",
+  "get_order_details",
+  "get_order_details",
+  "get_order_details",
+  "get_order_details",
+  "return_delivered_order_items",
+  "return_delivered_order_items",
+  "return_delivered_order_items",
+  "get_order_details",
+  "get_product_details",
+  "modify_pending_order_items",
+  "get_user_details",
+  "get_order_details",
+  "get_order_details",
+  "get_order_details"
+ ],
+ "normalized_errors": [],
+ "error": "infra_error",
+ "guard_tripped": "cell_cost_exceeded",
+ "guard_detail": {
+  "cost_usd": 0.459775,
+  "limit_usd": 0.45
+ },
+ "termination_reason": "guard_cell_cost_exceeded",
+ "evaluated": false,
+ "guard_thresholds": {
+  "llm_calls": 40,
+  "wall_s": 600.0,
+  "cost_usd": 0.45
+ },
+ "result": {
+  "reward": 0.0,
+  "reward_basis": "guard_interrupt_scored_zero",
+  "note": "guard cell_cost_exceeded per Chief ruling 2026-11-29: scored 0, batch continues"
+ },
+ "db_sha256": null
+}

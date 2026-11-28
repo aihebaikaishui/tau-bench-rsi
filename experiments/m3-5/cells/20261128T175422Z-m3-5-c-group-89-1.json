@@ -1,0 +1,62 @@
+{
+ "task_id": "89",
+ "trial": 1,
+ "run_id": "20261128T175422Z-m3-5-c-group",
+ "llm_calls": 16,
+ "cost_usd": 0.192428,
+ "wall_s": 164.6,
+ "steps": 9,
+ "user_cost": 0.0,
+ "termination": "user_stop",
+ "events_n": 96,
+ "dsh_5xx_retries": 0,
+ "write_ledger": [
+  "return_delivered_order_items"
+ ],
+ "write_ledger_ok": [
+  true
+ ],
+ "tool_call_seq": [
+  "find_user_id_by_email",
+  "list_all_product_types",
+  "get_product_details",
+  "get_item_details",
+  "find_user_id_by_name_zip",
+  "get_user_details",
+  "get_order_details",
+  "return_delivered_order_items"
+ ],
+ "normalized_errors": [
+  {
+   "call_id": "dsh-1-0-0",
+   "tool": "find_user_id_by_email",
+   "raw": "Error: Error: User not found",
+   "normalized": "Error: User not found"
+  }
+ ],
+ "usage": {
+  "agent": {
+   "input": 20651,
+   "output": 2529,
+   "cache_read": 308468,
+   "cache_write": 0
+  }
+ },
+ "cache_read_ratio": 0.9373,
+ "n_tool_calls": 8,
+ "n_tool_errors": 1,
+ "result": {
+  "reward": 1.0,
+  "reward_basis": [
+   "DB",
+   "NL_ASSERTION"
+  ],
+  "info": {
+   "env": null,
+   "nl": null,
+   "communicate": null,
+   "action": null
+  }
+ },
+ "db_sha256": "7fd883e690b05bc5fc8d570ac27aa9432401cec1db47ee4a4f5732560f661512"
+}

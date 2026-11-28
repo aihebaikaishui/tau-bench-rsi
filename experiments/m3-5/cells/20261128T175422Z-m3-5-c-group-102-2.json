@@ -1,0 +1,52 @@
+{
+ "task_id": "102",
+ "trial": 2,
+ "run_id": "20261128T175422Z-m3-5-c-group",
+ "llm_calls": 34,
+ "cost_usd": 0.458297,
+ "wall_s": 293.5,
+ "steps": 24,
+ "user_cost": 0.0,
+ "termination": "infra_error",
+ "events_n": 216,
+ "dsh_5xx_retries": 0,
+ "write_ledger": [
+  "modify_pending_order_address",
+  "modify_pending_order_items"
+ ],
+ "write_ledger_ok": [
+  true,
+  true
+ ],
+ "tool_call_seq": [
+  "find_user_id_by_name_zip",
+  "get_user_details",
+  "get_order_details",
+  "modify_pending_order_address",
+  "get_order_details",
+  "get_order_details",
+  "get_product_details",
+  "get_product_details",
+  "modify_pending_order_items"
+ ],
+ "normalized_errors": [],
+ "error": "infra_error",
+ "guard_tripped": "cell_cost_exceeded",
+ "guard_detail": {
+  "cost_usd": 0.458297,
+  "limit_usd": 0.45
+ },
+ "termination_reason": "guard_cell_cost_exceeded",
+ "evaluated": false,
+ "guard_thresholds": {
+  "llm_calls": 40,
+  "wall_s": 600.0,
+  "cost_usd": 0.45
+ },
+ "result": {
+  "reward": 0.0,
+  "reward_basis": "guard_interrupt_scored_zero",
+  "note": "guard cell_cost_exceeded per Chief ruling 2026-11-29: scored 0, batch continues"
+ },
+ "db_sha256": null
+}
