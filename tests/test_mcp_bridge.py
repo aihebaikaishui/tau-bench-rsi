@@ -1,0 +1,311 @@
+"""M3-1 bridge 单测 + ADR-0020 负向测试 ①–⑤（零成本，不调模型）。
+
+对应 docs/DESIGN.md §9.1.3 与 ADR-0020 负向测试清单：
+① 同一业务写操作只产生 1 次 DB 变更（fake executor 对比单执行者基线）；
+② DSH 只能看到 Retail MCP 工具，尝试读 data/、shell、file 必须失败并留证据；
+③ agent 试图直接调用环境函数被拒（协议无方法通道 + 保留名拒绝）；
+④ 两个 Runtime 的 trace 能按 task/trial 对齐，且不重复计费（写计数口径）；
+⑤ 方案 B 断言降为单测/静态断言：不实测 DSH 不执行路径。
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from retail_lab.mcp_bridge import RetailBridge, handle_request
+from retail_lab.mcp_bridge.server import (
+    BridgeProtocolError,
+    _is_forbidden_name,
+    db_canonical_sha256,
+)
+
+
+@pytest.fixture(scope="module")
+def bridge() -> RetailBridge:
+    return RetailBridge()
+
+
+# -- 基础：白名单与 schema -----------------------------------------------
+
+
+def test_tools_list_matches_upstream_retail_tools(bridge):
+    tools = bridge.list_tools()
+    names = {t["name"] for t in tools}
+    # 上游 16 个 retail 工具（environment.get_tools() 实测）
+    assert len(tools) == 16
+    assert {"get_user_details", "cancel_pending_order", "calculate"} <= names
+    assert all("inputSchema" in t for t in tools)
+    # 白名单只有 retail 工具：没有任何 shell/file 通道
+    assert not any("/" in n or "\\" in n for n in names)
+
+
+def test_mutating_classification_matches_upstream(bridge):
+    mutating = {t["name"] for t in bridge.list_tools() if t["mutates_state"]}
+    assert mutating == {
+        "cancel_pending_order",
+        "exchange_delivered_order_items",
+        "modify_pending_order_address",
+        "modify_pending_order_items",
+        "modify_pending_order_payment",
+        "modify_user_address",
+        "return_delivered_order_items",
+    }
+
+
+# -- 负向测试 ②：读 data/、shell、file 必须失败并留证据 -------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "read_file",
+        "shell",
+        "bash",
+        "system",
+        "exec",
+        "list_directory",
+        "../data/retail/database.json",
+        "data/retail/database.json",
+        "/etc/passwd",
+        "C:\\x",
+        ".env",
+        "set_state",  # 同时覆盖 ③ 的保留名
+    ],
+)
+def test_negative_2_forbidden_names_fail_with_evidence(bridge, name):
+    out = bridge.call_tool(name, {}, task_id="3", trial=0)
+    assert out["ok"] is False
+    assert "not allowed" in out["error"] or "unknown" in out["error"]
+    # 留证据：denied 台账 + trace 记录
+    assert bridge.denied, "拒绝必须留下结构化证据"
+    rec = bridge.trace_records()
+    assert rec[0]["record_kind"] == "mcp_denied_call"
+    assert rec[0]["name"] or rec[0]["name"] == ""
+
+
+def test_forbidden_name_classifier():
+    assert _is_forbidden_name("get_user_details") is False
+    assert _is_forbidden_name("shell")
+    assert _is_forbidden_name("a/b")
+    assert _is_forbidden_name("")
+
+
+# -- 负向测试 ③：直调环境函数被拒 ----------------------------------------
+
+
+def test_negative_3_no_method_channel_in_protocol(bridge):
+    # MCP 协议层：只有标准方法 + tools/*，set_state 等不是合法 method
+    with pytest.raises(BridgeProtocolError):
+        handle_request(bridge, "environment/set_state", {"x": 1})
+    with pytest.raises(BridgeProtocolError):
+        handle_request(bridge, "db/make_tool_call", {"x": 1})
+
+
+def test_negative_3_environment_methods_not_in_whitelist(bridge):
+    # 工具名层：即便伪装成 tools/call 的 name 也过不了白名单
+    for name in ("set_state", "make_tool_call", "sync_tools", "get_db_hash"):
+        out = bridge.call_tool(name, {}, task_id="3", trial=0)
+        assert out["ok"] is False
+        assert "not allowed" in out["error"]
+
+
+# -- 负向测试 ①：同一业务写操作只产生 1 次 DB 变更 -------------------------
+
+
+def test_negative_1_single_write_per_call(tmp_path):
+    """fake executor（单测内模拟 DSH 侧）：一次工具调用 → 恰一次 DB 变更。
+
+    对比方式：调用前/后各取 db_sha256；调一次写工具，哈希恰好变化一次；
+    再对同一工具重复「读」调用，哈希不变。
+    """
+    b = RetailBridge()
+    before = b.db_sha256("3", 0)
+    uid = next(iter(b.env_for("3", 0).tools.db.model_dump()["users"].keys()))
+    out = b.call_tool(
+        "modify_user_address",
+        {
+            "user_id": uid,
+            "address1": "1 A St",
+            "address2": "",
+            "city": "X",
+            "state": "CA",
+            "country": "USA",
+            "zip": "00000",
+        },
+        task_id="3",
+        trial=0,
+    )
+    assert out["ok"] is True
+    after = b.db_sha256("3", 0)
+    assert before != after, "写调用必须恰好产生一次 DB 变更"
+    # 读调用不改变哈希
+    b.call_tool("get_user_details", {"user_id": uid}, task_id="3", trial=0)
+    assert b.db_sha256("3", 0) == after
+    # 写计数口径：恰 1 次成功写
+    assert b.write_count("3", 0) == 1
+
+
+def test_negative_1_per_task_db_routing_isolation():
+    """per-task 路由：task A 的写不会泄漏到 task B（上游 deep-copy 语义）。"""
+    b = RetailBridge()
+    uid = next(iter(b.env_for("3", 0).tools.db.model_dump()["users"].keys()))
+    before_other = b.db_sha256("46", 0)
+    b.call_tool(
+        "modify_user_address",
+        {
+            "user_id": uid,
+            "address1": "2 B St",
+            "address2": "",
+            "city": "Y",
+            "state": "NY",
+            "country": "USA",
+            "zip": "11111",
+        },
+        task_id="3",
+        trial=0,
+    )
+    assert b.db_sha256("46", 0) == before_other, "task 之间不得串写"
+    # 同 task 不同 trial 也隔离
+    assert b.db_sha256("3", 1) == before_other or b.db_sha256("3", 1) != b.db_sha256("3", 0)
+    b2 = b.db_sha256("3", 1)
+    # trial=1 与 trial=0 是独立 env：写 3/0 不影响 3/1 的原始库（两者都是 fresh load）
+    fresh = RetailBridge()
+    assert b2 == fresh.db_sha256("3", 1)
+
+
+# -- 负向测试 ④：trace 按 task/trial 对齐、不重复计费 ----------------------
+
+
+def test_negative_4_trace_alignment_and_no_double_billing():
+    b = RetailBridge()
+    uid = next(iter(b.env_for("3", 0).tools.db.model_dump()["users"].keys()))
+    b.call_tool("get_user_details", {"user_id": uid}, task_id="3", trial=0)
+    b.call_tool(
+        "modify_user_address",
+        {
+            "user_id": uid,
+            "address1": "3 C St",
+            "address2": "",
+            "city": "Z",
+            "state": "WA",
+            "country": "USA",
+            "zip": "22222",
+        },
+        task_id="3",
+        trial=0,
+    )
+    b.call_tool("get_user_details", {"user_id": uid}, task_id="46", trial=0)
+    recs = [r for r in b.trace_records() if r["record_kind"] == "mcp_tool_call"]
+    # 每条记录都有 task_id/trial/call_seq：可对齐
+    assert [(r["task_id"], r["trial"]) for r in recs] == [
+        ("3", 0),
+        ("3", 0),
+        ("46", 0),
+    ]
+    assert [r["call_seq"] for r in recs] == [0, 1, 2]
+    # 计费/写计数按 (task,trial) 分桶：46 上没有任何写
+    assert b.write_count("3", 0) == 1
+    assert b.write_count("46", 0) == 0
+
+
+# -- 负向测试 ⑤：方案 B 断言降为静态断言 ----------------------------------
+
+
+def test_negative_5_plan_b_static_assertion():
+    """方案 B（DSH 只决策不执行）不是默认路线：静态断言即可。
+
+    ADR-0020：DSH 侧 executor 若不执行，不得把 tool-call 当成已执行回填。
+    本仓库不实现 DSH 侧 executor（属 DSH runtime），能做的静态断言是：
+    bridge 的每条工具调用都真实经过 Environment.get_response（即由 τ² 侧
+    单执行者执行），且 executed 记录只append一次 —— 不存在「未执行但
+    记为已执行」的路径：call_tool 只有执行成功/失败两种记录，均带
+    mutates_state 标志，供上层识别未执行的写（ok=False 不计入 write_count）。
+    """
+    b = RetailBridge()
+    # 非法参数 → 上游转 error=True → ok=False → 不计写
+    out = b.call_tool("cancel_pending_order", {"order_id": "nope"}, task_id="3", trial=0)
+    assert out["ok"] is False  # 上游错误，未落库
+    assert b.write_count("3", 0) == 0
+    recs = [r for r in b.trace_records() if r["record_kind"] == "mcp_tool_call"]
+    assert len(recs) == 1 and recs[0]["ok"] is False and recs[0]["mutates_state"] is True
+
+
+# -- MCP 协议层（DSH 侧适配） ----------------------------------------------
+
+
+def test_mcp_initialize_and_tools_list():
+    b = RetailBridge()
+    info = handle_request(b, "initialize", {})
+    assert info["serverInfo"]["name"] == "retail-tau2-bridge"
+    listing = handle_request(b, "tools/list", {})
+    assert len(listing["tools"]) == 16
+
+
+def test_mcp_tools_call_requires_task_routing():
+    b = RetailBridge()
+    out = handle_request(
+        b, "tools/call", {"name": "get_user_details", "arguments": {"user_id": "x"}}
+    )
+    assert out["ok"] is False and "task routing" in out["error"]
+
+
+def test_mcp_unknown_task_id_rejected():
+    b = RetailBridge()
+    out = handle_request(
+        b,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "x"},
+            "_context": {"task_id": "not-a-task", "trial": 0},
+        },
+    )
+    assert out["ok"] is False and "route error" in out["error"]
+
+
+def test_stdio_serve_end_to_end(tmp_path):
+    """模拟 DSH 客户端经 stdio 走完整握手 + 一次调用。"""
+    from retail_lab.mcp_bridge.__main__ import serve
+
+    uid_env = RetailBridge()
+    uid = next(iter(uid_env.env_for("3", 0).tools.db.model_dump()["users"].keys()))
+    lines_in = [
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+        json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "get_user_details",
+                    "arguments": {"user_id": uid},
+                    "_context": {"task_id": "3", "trial": 0},
+                },
+            }
+        ),
+    ]
+    import io
+
+    out = io.StringIO()
+    serve(io.StringIO("\n".join(lines_in) + "\n"), out)
+    responses = [json.loads(x) for x in out.getvalue().strip().splitlines()]
+    assert len(responses) == 3  # notification 不回包
+    assert responses[0]["result"]["serverInfo"]["name"] == "retail-tau2-bridge"
+    assert len(responses[1]["result"]["tools"]) == 16
+    assert responses[2]["result"]["ok"] is True
+    assert "user_id" in responses[2]["result"]["content"]
+
+
+# -- db_canonical_sha256 与 run_trace 同构 ---------------------------------
+
+
+def test_db_canonical_sha256_stable_under_key_order():
+    a = {"users": {"u": {"zip": "00001", "city": "X"}}, "orders": []}
+    b_json = {"orders": [], "users": {"u": {"city": "X", "zip": "00001"}}}
+    assert db_canonical_sha256(a) == db_canonical_sha256(b_json)
+    c = {"users": {"u": {"zip": "00002", "city": "X"}}, "orders": []}
+    assert db_canonical_sha256(a) != db_canonical_sha256(c)

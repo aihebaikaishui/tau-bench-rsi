@@ -777,3 +777,23 @@ class ToolView:
 - 并发默认 `--workers 0`（实际 1 个 worker 进程），多进程须先证明进程内 MCP 与 per-task DB 路由不失效（`docs/TASKS.md:203`）。
 
 **非目标（本次）**：不重构已 DONE 的 M2-1，不新增付费调用；M2-2/M2-3 仍按已批预算由 Evaluator 执行。M3 的抽取与 bridge spike 另开任务，不在 M2-6 内改代码。
+
+### 9.2 M3-1 Retail MCP bridge（τ² 工具经 MCP 暴露给 DSH，2026-11-28，零成本）
+
+**结论**：bridge 机制可行（G1 只判机制，不判 M0-2 终决）。实现为 `src/retail_lab/mcp_bridge/`（server.py + `__main__.py` stdio 入口），测试 `tests/test_mcp_bridge.py` 26 条，全套 257 passed，未调任何模型。
+
+**方案与理由**：
+- **工具暴露**：`RetailBridge.list_tools()` 枚举 `tau2.domains.retail.environment.get_environment().get_tools()` 的 16 个工具（上游 `environment.py:77`），schema 取 `Tool.openai_schema` 同源数据（`tool.py:140-147`）；mutating 分类用 `ToolKit.tool_mutates_state()`（`toolkit.py:202-209`），实测写工具恰 7 个（cancel/exchange/return + 4 modify），`calculate`/`transfer_to_human_agents` 为 GENERIC 不落库。
+- **执行归属（ADR-0020 方案 A）**：所有调用走 `Environment.get_response(ToolCall)`（`environment.py:473-490`）——与 τ² orchestrator `_execute_tool_calls`（`orchestrator.py:327-339`）同一条执行路径，异常由上游转 `error=True`。DB 只在 τ² environment 侧写一次，bridge 不复制任何写逻辑。
+- **per-task DB 路由**：每个 `(task_id, trial)` 一个独立 `Environment`（`get_environment()` 每次 fresh `RetailDB.load`，`retail/environment.py:22-30`），task 初始状态复刻 orchestrator `initialize()` 的 `set_state` 调用（`orchestrator.py:507-528`）。实测跨 task/跨 trial 无泄漏（测试 `test_negative_1_per_task_db_routing_isolation`）。
+- **MCP 协议**：自实现 JSON-RPC over stdio（`handle_request` 与 stdio 循环解耦便于单测）；只注册 MCP 标准方法 + tools/*，其余 method 一律 `method not found`——协议层没有「直调环境方法」的逃生通道（负向测试 ③）。
+- **写操作台账（M3-0b 口径）**：`write_count(task,trial)` = 写类工具（mutates_state=True）成功调用数；失败调用（ok=False）不计写。每条调用记 `mcp_tool_call`（task_id/trial/call_seq/arguments_sha256/mutates_state），拒绝记 `mcp_denied_call`，供 M3-3 与 DSH trace 对齐（负向测试 ④）。
+
+**负向测试 ①–⑤（ADR-0020）落地方式**：
+- ① 单次 DB 写：前后 `db_canonical_sha256` 对比，一次写工具恰变一次、读工具不变、失败写不计（`test_negative_1_*`）。真实路径双写测试按 charter 留 M3-2。
+- ② 隔离：白名单只有 16 个零售工具；路径分隔符/盘符/`..`/保留名（shell、bash、read_file 等 12 个）一律拒绝且入 `mcp_denied_call` 台账（`test_negative_2_*`）。
+- ③ 直调环境函数：协议层 method-not-found + 工具名层 `set_state`/`make_tool_call`/`sync_tools`/`get_db_hash` 显式在拒绝名单（`test_negative_3_*`）。
+- ④ 对齐不重复计费：mcp_tool_call 全带 task_id/trial/call_seq 可对齐；write_count 按 (task,trial) 分桶（`test_negative_4_*`）。
+- ⑤ 方案 B：降为静态断言（未执行的工具调用记录 ok=False 且不计 write_count，不存在「未执行记为已执行」路径），不实测 DSH（`test_negative_5_plan_b_static_assertion`）。
+
+**边界（M3-2 前须注意）**：`_context.task_id` 路由由 DSH 侧每次调用携带，缺路由拒绝；未知 task_id 拒绝。`db_canonical_sha256` 与 `scripts/run_trace.py` 的 `db-canon-v1` 规范化同构（键排序/浮点 round 6/对象列表按 canonical 串排序），M3-3 DB 三级判定直接复用该口径。
