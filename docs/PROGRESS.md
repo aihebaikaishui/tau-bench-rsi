@@ -845,3 +845,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 修复链全部过复核：description/冲突自纠/54-6 `1c9109e`（Reviewer `2c1dfb4` **0/0/0**）；三重硬闸 `0204b32`（单 cell 40 LLM 调用/600s/$0.35、batch $1.5，桩自测全过、preflight 五查 OK、集成桩测 kill 成功）；驱动 key 只从 env 读 `7a1c31b`。
 - **G2 账 ≈$2.75**：smoke $0.1200 + 事故 $1.9812 + 修法验证 $0.005 + 重跑 $0.6433（$3.0 + 例外 9 $1.5 口径内，与台账一致）。
 - **M0-2 终决材料**：PM 新建 `docs/M0-2_FINAL.md`（34 行：M0-2 是什么、当初 NO-GO 根因、方案 A 证据链、建议 CLOSED、残余风险三档、待用户确认项）；ADR-0020 追加「M0-2 终决证据」节；TASKS M0-2 行与 M3 阶段状态更新；Dashboard 同步。**结论为建议，待用户确认（PC-024 定的 G2 时点），PM 不替用户拍板。**
+
+## 2026-11-28 M0-2 结案与 G3 开跑（PM）
+
+- 用户 2026-11-28「1 确认、2 跑」：① **M0-2 终决 CLOSED**（方案 A 成立；Reviewer 复核 59 `66e2178` 判 0 BLOCKER/0 MAJOR/3 MINOR，5/5 终态 DB sha 独立重放 == B4、G2 $2.7495 账目一致、3 MINOR 随 C1 处理）；② **judge 稳定性探针 $1.4 获批**（48 calls，按 M3_CHARTER 定义，排 M3-5 后跑、不预支）。
+- 落档：`docs/M0-2_FINAL.md` 置 **CLOSED（2026-11-28，用户确认）**；ADR-0020 尾补结案行；TASKS M0-2 行 CLOSED、PC-025 行加「judge 探针 ≤$1.4（已批，M3-5 后）」；Dashboard 更新（M0 10/10）；本段。
+- goal：stage 2 passed，G3 current——Dev 做 C1 中性 core 零成本移植（DESIGN §9.3 设计 + 桩单测），Evaluator 写 C1 parity 方案与零成本 dry-run（付费 ≤$2 等 Dev 交付后）。
+- 费用口径未变：G2 全口径 $2.75；M3 累计 **$2.75/$35**。
