@@ -243,10 +243,13 @@ def run_cell_guarded(task_id: str, trial: int, batch: BatchBudget) -> dict:
     # evaluate_simulation 内部已做 strict 重放校验；DB 终态对比走三级判定，
     # 这里补一个「驱动侧 predicted DB」：local_env 重放轨迹后取 model_dump 的
     # canonical sha（与 bridge db_canonical_sha256 同口径）。
+    # set_state 签名：(initialization_data, initialization_actions, message_history, strict)
+    # （tau2 environment.py:293-410）—— 前两个位置参数必须显式传 None。
     db_sha = None
     try:
-        local_env.set_state(message_history=trajectory, strict=True)
         from retail_lab.mcp_bridge.server import db_canonical_sha256
+        local_env.set_state(initialization_data=None, initialization_actions=None,
+                            message_history=trajectory, strict=True)
         db_sha = db_canonical_sha256(local_env.tools.db.model_dump())
     except Exception as e:  # noqa: BLE001
         db_sha = f"replay_error:{type(e).__name__}"
