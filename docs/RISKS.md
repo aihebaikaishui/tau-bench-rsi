@@ -72,3 +72,11 @@
 - 后续（Reviewer 复核 42，`067e4d6`，**不阻塞 B1 出数**）：`54b6e48` 的未评估判据取错字段——`run_trace.py:845` 用 `reward_info is None`，但线上 `too_many_errors` cell 的 `reward_info` 存在、只是 `nl_assertions=[]`，仍会误报 `judge_missing_assertion`。四组跑完再修：判据结合 `termination_reason`（非 agent_stop/user_stop 不产断言记录），并补「reward_info 存在 + too_many_errors」回归测试。
 - 报告口径：judge 错误数按 `reward.evaluated`/`termination_reason` 统计，**不得按 `error.kind`**，否则重演把未评估读成 judge 故障。
 - 状态：CLOSED（2026-11-27，B1 merged 150/150、0 infra 后关闭）；未评估分类 MAJOR（复核 42）挂 M2-7 MINOR，报告按 `reward.evaluated/termination_reason` 统计 judge 错误。
+
+## R23 M3-3 task0 失控：DSH headless 单 cell 无 step 上限，成本失控（例外 9）
+
+- 发现：2026-11-28 M3-3 C0 等价 task0（Evaluator `2199255`，事故报告 `experiments/m3-3/INCIDENT_task0_runaway.md`）。
+- 根因：Dev `95fa8f9` 在 16 个工具的 inputSchema description 写「每次调用必须携带 _context」，K3 据此自行编造 `_context={"task_id":"retail-exchange-W2378156","trial":1}`，与 env 路由 `0:0` 冲突 → bridge 按设计拒绝 → 模型死循环重试；DSH headless 单次调用内 step 无上限，166 次 LLM 调用后 600s 超时被终止。**烧 $1.9812**（39,537 in / 23,183 out / 5,049,315 cache_read），0 次工具成功、0 DB 写入。
+- 缓解：① Dev 修 description（改 optional + env 说明）、冲突拒绝文本带 env 实际 (task_id,trial) 可自纠、54-6 `env_context` dataclass 化；② Evaluator 驱动侧首轮指示「_context 路由由环境处理」，$0.005 验证通过；③ **进 C1/C 组前必须加驱动级硬闸**：单 cell LLM 调用数、墙钟、单格成本三上限，超限记 `infra_error` 停机（Evaluator 实现）。
+- 预算处置（例外 9，2026-11-28 Chief 决定）：M3-3 从储备 $3 追加 **≤$1.5**，分项视为 **≤$3.5**；总盘不变 $35。M3-2 smoke **PASS $0.1200/$1.0**；M3-3 已花约 $2.00（含失控 $1.9812）；G2 合计约 $2.12。
+- 状态：OPEN（M3-3 剩余 5 条待跑；硬闸未实现前不进 C1/C 组）。

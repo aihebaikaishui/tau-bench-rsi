@@ -830,3 +830,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - M3-0b（PM `ddaa10a`）：`docs/M3_PARAMS.md` 参数表 + C0/C1 frozen 字段 + 写操作记录来源。
 - Reviewer 复核 54（`c6fcac9`，`docs/reviews/M3-1-Reviewer.md`）：**0 BLOCKER / 1 MAJOR / 4 MINOR，机制可行（可行性 GO），可进 G2**。MAJOR 54-1：bridge `server.py:163` `db_canonical_sha256` 用默认 `json.dumps`，与 run_trace `sha256_canonical`（`separators=(",",":")`）不同构，task3 同 dump 两哈希 `a3cf754a…`/`373f120d…`——三级判定第一级会全量误判；Dev 须 M3-3 前修并加 parity 测试。MINOR：54-2 trial 缺失静默落 0、54-3 `mutates_state` 非标字段（smoke 验证）、54-4 `tasks_path` 死字段 + 断言取 `rec[0]`、54-5 judge 重试阈值（PM 已补：>5% 触发 `RETRY_RATE_EXCEEDED.txt` 并报 Chief，沿用 B4 判据，引 `EXPERIMENTS.md:1157`）。
 - goal stage 1 **passed**；G2 current：Dev 修 54-1（+54-2/54-4）→ Reviewer 复看 → Evaluator 跑 M3-2 smoke（≤$1）与 M3-3 C0 等价（≤$2）。M3 花费仍 $0/$35。
+
+## 2026-11-28 G2 半程：M3-2 smoke PASS、M3-3 task0 失控事故与例外 9（PM）
+
+- M3-2 smoke **PASS**（Evaluator `0286411`/`403fc67`）：五判据全过——真实 DSH→bridge 读+写工具链路通、单执行者无双写、一笔退款一次 DB 变更（write_count 0→1）、台账带 task/trial/call_seq/route_source、成本分列；`mutates_state`/`structuredContent` DSH 容忍均实测通过；成本 **$0.1200/$1.0**（含阻塞期 $0.077）。CallToolResult 出栈修复 `7291d5e`（stdio 边界统一包装），Reviewer 复核 `45c1b66` 判 **0/0/0** 放行。
+- **M3-3 task0 失控事故**（`experiments/m3-3/INCIDENT_task0_runaway.md`，Evaluator `2199255`）：根因是 `95fa8f9` 在 16 个工具 inputSchema description 写「每次调用必须携带 _context」，诱导 K3 编造 `_context={"task_id":"retail-exchange-W2378156","trial":1}` 与 env `0:0` 冲突 → bridge 按设计拒绝 → 模型死循环重试，DSH headless 单次调用内 step 无上限，166 次 LLM 调用后 600s timeout；**烧 $1.9812**（39,537 in / 23,183 out / 5,049,315 cache_read）、0 工具成功、0 DB 写入。session log `experiments/m3-3-logs/task0_runaway_session.jsonl.gz`。Evaluator 驱动侧修复（首轮指示 `_context` 由环境路由）$0.005 验证通过。
+- **Chief 决定（落档）**：① M3-3 剩余 5 条从储备追加 **≤$1.5**、分项视为 **≤$3.5**、总盘 $35 不变（**例外 9**）；② Dev 修 description 措辞 + 冲突自纠提示 + MINOR 54-6；③ 进 C1/C 组前必须加驱动级硬闸（单 cell LLM 调用数、墙钟、单格成本三上限，超限记 infra_error 停机）；④ 事故入 RISKS **R23**（OPEN）。
+- 账目：M3-3 已花 ≈$2.00/$2.0 触顶；G2 合计 ≈**$2.12/$3.0**；M3 累计 ≈$2.12/$35。
+- PM 落 RISKS R23（含例外 9 台账）、TASKS M3 阶段状态（M3-2 PASSED、M3-3 INCIDENT/RETRY）、DASHBOARD、本段。
