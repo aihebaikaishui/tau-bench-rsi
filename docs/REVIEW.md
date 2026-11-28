@@ -2774,3 +2774,38 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 
 - 我复核了 §1–§3 的 17 行数字（差分、CI、好/差/同）全部与脚本输出一致；§2 A 的 46 条 = 5+25+16 三份 trace 之和。
 - LOO 两组只有 Dev30，Test/Holdout 未被用于拆模块，符合预注册与实验纪律。
+
+## 复核 52：M2-7 总复核（报告 + 验收页 + 聚合闸门）（2026-11-28）
+
+范围：`e6b21d3`（51-1…51-4）、`45d3a87`/`7407ae8`（验收页与台账）、`8fd0025`（`--batch-plan` 聚合闸门），并回看 `a7c3f7e`/`be8d3c9`/`f99871c`。**结论：PASS，0 BLOCKER / 0 MAJOR / 3 MINOR —— M2-6 报告可交用户验收。**
+
+### 一、51-1…51-4 已真关（逐条实测）
+
+- **51-1**：报告 §4.5 现写「CI 由 `experiments/m2-6/analyze_loo.py` 产出，单流 `Random(20261124)`、dc→sk 顺序、percentile 250/9750」，并列出替代口径 fresh-rng 的 skills CI `[−0.2000,+0.1667]`。我实跑 `analyze_loo.py --print`：dc `[−0.2,+0.1333]`、sk `[−0.2,+0.2]`，`paired_vs_B4_fresh_rng` 的 sk 为 `[−0.2,+0.1667]`，与文字完全一致；两种口径都可复现。
+- **51-2**：报告 §4.5 与验收页都改成事实口径——frozen 逐组 cap ¥29.0 / ¥32.4 = $4.00 / $4.47、合计 **$8.47**，M2-6 无聚合计费闸门，$7.6 只是授权，靠单组 cap 与人工盯。与实际产物一致。
+- **51-3**：`reports/m2-6-report.md` §8.1 第 4 条已是 **$115.26**；`grep -rn 108.59 reports` 无输出；PROGRESS 的旧值保留并逐处标「【2026-11-28 更正】M2-6 前旧值」，TASKS/DASHBOARD 已统一 $115.26。
+- **51-4**：`loo_summary.json` 现含 `run_meta.{run_id,trace_sha256,group}`（sha `c46e291a…` / `9e76edbf…`）、`run_end`、`cost_check{run_end_equals_role_sum:true, recompute_costs_ratio:1.0}`，自洽。
+
+### 二、聚合闸门 `8fd0025`（独立复现，零成本）
+
+- 直接调用 `validate_batch_plan`，用 M2-6 真实 cap：`total_cap_usd=7.6`、两组 `4.0 / 4.47` → 抛 `BatchBudgetError`：`各组 cap 之和 $8.4700 > 总 cap $7.6000，拒绝启动`；把总 cap 改为 $8.47 则通过并返回 `batch_id/total_cap_usd/per_group_caps/sum_group_caps_usd/current_group/current_group_cap_usd/check`。校验位于 `out_dir.mkdir()` **之前**（`scripts/run_trace.py:1759-1798`），拒绝时不会创建 run 产物。
+- 运行中止路径：`budget_stop_reason()`（`:736-750`）每格结算后按「单组优先、再批次累计」返回 `single`/`batch`；中止时先 `validate_trace` 再写 `BUDGET_EXCEEDED.txt`（含批次累计口径、run_id、trace_sha256、n_records），`return 3`，trace 保留（`:2201-2222`）。
+- 测试：`pytest -q tests/test_run_trace.py -k batch` → **9 passed**（拒绝、接受并记录、非法值、台账累计与同 run_id 幂等、frozen batch、CLI exit 2 无产物、假成本累计超限 exit 3）。
+- 删除行是 `budget_stop_reason` 抽取的等价重构，未改变无 `--batch-plan` 时的单组语义；`docs/DESIGN.md:436` 已写清字段与行为。
+
+### 三、报告数字与口径（我自己从 trace 重算）
+
+- Test50（150 格/组）：A **0.8000**、B1 **0.8067**、B2 **0.8467**、B3 **0.8133**、B4 **0.8133**；Dev/Reg（46）：A **0.7174**、B1/B2/B4 **0.7826**、B3 **0.7609**；九维 A 29/11/6、B4 26/15/5、B4 vs A **8 好/10 差/28 同**——与报告/验收页逐个相同。
+- 成本：$3.0853（M2-2+M2-3）+ $76.9028（M2-4）+ $28.6028（M2-5）+ $6.6670（M2-6）= **$115.2579**，余额 $4.7421，≤$120 例外口径。
+- 分母纪律：Test50 与 Dev/Reg 46 分两栏、无合并；A 的 Test50（A-002）与 Dev/Reg（M1-8）来源写明不可互替；四个 Test50 trace 与 Dev/Reg 46 的 reward 任务集 ∩Holdout **= 0**，Trace 里 Holdout task 数均为 0；LOO 只用 Dev30。
+- 措辞：B2 +4.67pp 明确写「CI 上界含 0、不能称显著」；LOO 全程「单 trial、n=30、探索性、不写因果」；Test50 只报原生，九维只做诊断；B4 6.25% 重试、3072 截断 2 例、B1/A 差额不可复算均在 §6 与验收页披露。
+
+### 四、MINOR（不挡验收）
+
+- **52-1（PM 状态残留）**：`docs/DASHBOARD.md:21` 仍写「未关 MINOR：复核 51 的 51-1…51-4，清理中；51-4 留 M2-7」，`:57` 仍列「51-1…51-4 清理」为待做；`docs/TASKS.md:165` 写「MINOR 51-1…51-4 清理中」。三者与 `e6b21d3` 已全部关闭的事实不符，需 PM 同步。
+- **52-2（验收页自相矛盾）**：`docs/M2_ACCEPTANCE.md` §4 已写「当前无未关 MINOR」，但 §5 选项 B 仍写「要求先清 51-1…51-4 再关闭」。建议把 B 改成「要求补 M2-7 新发现或其他保留项」，或直接删掉该理由。
+- **52-3（缺 MDE，脚本头略窄）**：报告与验收页只给 CI，没有给最小可检测效应（MDE）/功效说明；以 Test50 n=150、CI 半宽约 ±8pp 计，应写明「只能排除 ≥8pp 量级的效应」。另外报告头「可复算脚本：`reports/m2-6-bootstrap.py`」未提 §4.5 的 `analyze_loo.py`（§4.5 正文已注明，头部补一句即可）。
+
+### 五、给 Chief
+
+0 BLOCKER、0 MAJOR。**M2-6 报告可交用户验收**；上述 3 个 MINOR 建议在 M2-8 关闭前由 PM/Evaluator 一并清掉，不影响用户先看结论。
