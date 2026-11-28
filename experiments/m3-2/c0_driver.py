@@ -346,18 +346,13 @@ def build_task_text(agent_prompt: str, addendum: str, user_text: str, first_roun
 
 
 def _ensure_gateway_keys():
-    """把网关口令映射到 litellm 的 ANTHROPIC_API_KEY（进程内，不落盘）。"""
-    env_file = os.path.expanduser("~/Projects/my_github/kare_harness/.env")
+    """key 只从进程环境变量 KARE_GATEWAY_KEY 读（Chief m02800 跑前检查第 4 条）。
+
+    不再回退读 kare_harness/.env；未注入就直接退出，不发起任何付费调用。
+    """
     key = os.environ.get("KARE_GATEWAY_KEY", "").strip()
     if not key:
-        with open(env_file) as f:
-            for line in f:
-                if line.startswith("KARE_GATEWAY_KEY="):
-                    key = line.split("=", 1)[1].strip().strip('"')
-                    break
-    if not key:
-        raise SystemExit("KARE_GATEWAY_KEY 未找到（env 或 kare_harness/.env）")
-    os.environ["KARE_GATEWAY_KEY"] = key
+        raise SystemExit("KARE_GATEWAY_KEY 未在环境变量中注入（跑前检查第 4 条不通过，退出）")
     os.environ.setdefault("ANTHROPIC_API_KEY", key)
 
 
