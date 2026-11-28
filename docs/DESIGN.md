@@ -807,3 +807,30 @@ class ToolView:
 **M3-3 task0 失控事故根因修复（2026-11-28）**：事故：schema description「每次调用必须携带」诱导 K3 编造 `_context`，与 env 0:0 冲突 → 按设计拒绝 → 模型 166 次死循环（$1.9812，Evaluator `experiments/m3-3/INCIDENT_task0_runaway.md`）。修复三点：① description 改为 optional 措辞「不传时由进程环境变量 RETAIL_MCP_TASK 提供路由；不要自行编造 task_id/trial」，16 工具统一；② `context_conflict` 拒绝文本可自纠——带 env 实际 `(task_id, trial)` 与两条改法（去掉 _context 重试 / 改用正确值），仍拒绝不静默择一（`test_conflict_error_text_is_self_correcting`）；③ MINOR 54-6：`env_context` 改为 dataclass 显式字段（默认 None），getattr 兼容保留（`test_env_context_is_dataclass_field`）。description 措辞断言见 `test_context_description_no_must_carry_wording`。
 
 **对外响应按 MCP CallToolResult（M3-2 阻塞 #2 修复，2026-11-28）**：DSH 的 MCP SDK 对 tools/call 结果做 zod 校验：`CallToolResultSchema = ResultSchema.extend({ content: z.array(ContentBlockSchema).default([]), structuredContent: unknown().optional(), isError: boolean().optional() })`，text block 为 `{ type: "text", text: string }`（`@modelcontextprotocol/core/dist/auth-D1CeV_Jr.cjs:787-791` 与 `:647-651`，Evaluator 实测内部形状被拒：`expected array, received string`）。因此：**对外 MCP 响应按规范 CallToolResult**（`content` 为 text block 数组、`isError` 布尔、`ok`/`error`/`mutates_state` 放可选 `structuredContent`），**内部台账结构不变**——`handle_request`/`call_tool` 保持内部 dict 形状（单测口径与 trace 记录不受影响），由 `server.py:to_call_tool_result()` 在 stdio 边界（`__main__.py` serve 循环）统一包装；错误路径（执行失败/缺路由/冲突/白名单外）也走 isError=true 的 text block，MCP 层不抛协议错。`structuredContent` 若被 DSH 客户端拒收，smoke 实测后再决定去留。
+
+### 9.3 C1 中性 core（DSH 侧 7 模块移植，G3 零成本段，2026-11-28）
+
+**结论**：C 组（DSH Runtime）与 B4 的等价性前提是 7 模块判定逻辑同一份。实现为 `src/retail_lab/dsh_core.py`：**核心零 tau2 import**（`rg "from tau2|import tau2"` = 0），以中性数据类重述 `features.py` 的判定语义；τ² 侧 `features.py` 一行不改（M2-2/M2-3 frozen 不受影响），DSH 侧由 `DshRuntime` 驱动。
+
+**边界（决策在核心、执行在 runtime，ADR-0020 方案 A）**：
+- **搬入核心**（纯函数，输入中性 view）：`_collect_state`/`_empty_state`/`_has_confirmation`（状态抽取）、`dynamic_context`/`skills`/`rag`/`tool_routing`/`state_tracking` 的 prepare 文本与 source、`tool_routing.select_names`（按名裁剪）、`policy_guard` 判定（返回 `{status,violations,enforced,kept_call_ids,fallback_text}`，不直接改消息）、`self_check` 判定（issues/feedback_required/金额诊断）。模块编排顺序沿用 `MODULE_ORDER`，self_check 反馈计数/attempts/max_feedback 逻辑同 `FeatureRuntime.post`。
+- **留在 runtime 适配层**：消息对象 ↔ `MessageView` 映射、`kept_call_ids` 写回各自的消息结构（τ² 改 `AssistantMessage.tool_calls`；DSH 由 loop 放行/删除 tool-call）、工具执行（B 组 τ² orchestrator；C 组 DSH 经 bridge MCP，见 §9.2）、addendum 持久化策略（τ² `SystemMessage`；DSH 侧 system 消息）。
+- **不搬**：`load_feature_config` 的 YAML 加载与 frozen 序列化（两 runtime 各自调用同一函数即可，配置读取属基础设施，非判定逻辑）。
+
+**与 bridge 对接**：C1 不内嵌 MCP client；产出中性请求结构 `{name, arguments(+_context 或 env)}`，由 Evaluator 的 C 组驱动转 JSON-RPC（B4 等价已由 §9.2 `_context`/env 双通道保证）。**state/messages 归属**：状态由核心从 `MessageView` 全历史重建（每轮 `_collect_state` 重算，无跨轮隐藏态），消息列表归 DSH loop。**_context 路由**：C0 驱动每 (task,trial) 一起进程、`RETAIL_MCP_TASK` 固定，模型按 §9.2 修复后的 optional 措辞不带 `_context`。**生命周期**：一个 `DshRuntime` 实例 = 一个 (task, trial) 会话。
+
+**与 B4 逐项等价表**（差异 0 项；逐项有单测）：
+
+| 项 | B4（τ² 侧） | C1（DSH 侧） | 等价手段 |
+|---|---|---|---|
+| 模块开关 | groups.yaml B4：7 模块全开 | `load_feature_config("B4")` 同一函数 | `test_core_b4_loads_all_seven_modules` |
+| 模块参数 | group_options：policy_guard.enforce=true、self_check.enforce=true/max_feedback=2 | 同上 | 同 |
+| 提示词 addendum | `FeatureRuntime.prepare` | `DshRuntime.prepare` 同序拼装 | `test_core_prepare_output_matches_tau2_runtime`（同输入逐字段） |
+| policy_guard | 改 `AssistantMessage` | 返回 kept_call_ids/fallback_text | `test_policy_guard_matches_tau2` |
+| self_check 反馈 | `FeatureRuntime.post` attempts 逻辑 | `DshRuntime.post` 同逻辑 | `test_self_check_feedback_matches_tau2` |
+| 工具集 | tool_routing.select_tools | select_names 按名 | `test_tool_routing_names_match_tau2` |
+| B0–B4 开关矩阵 | groups.yaml | `groups_for_core()` 同源 | `test_core_group_switches_match_groups_yaml` |
+| tau2 依赖 | 允许（适配层） | 核心 0 import | `test_core_does_not_import_tau2` |
+| tool call 路由 | — | `_context` 或 env | `test_tool_call_request_includes_context` |
+
+**已测**（`tests/test_dsh_core.py`，假输入零模型）：262+9=271 passed。
