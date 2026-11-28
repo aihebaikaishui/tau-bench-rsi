@@ -116,6 +116,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     user_cost_acc = 0.0
     dsh_events_log = []
     write_ledger = []
+    dsh_retries = 0   # 网关 5xx 单次调用级重试计数（逐格记录）
     tool_call_seq = []   # 全部调用名序列（报告用，含 guard 过滤前的）
 
     fcfg = load_feature_config("B4")
@@ -175,6 +176,14 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         stderr_tail = errf.read()[-800:]
         errf.close()
         if proc.returncode not in (0, None) and not guard.tripped:
+            if ("SERVER: 502" in stderr_tail or "SERVER: 5" in stderr_tail[:200]) \
+                    and dsh_retries < 2:
+                # 上游网关瞬时 5xx（实测 SSL EOF）：同一 session 重试一次。
+                # 502 是握手层失败，未到达模型，session log 无 usage 即未计费。
+                dsh_retries += 1
+                _log(f"cell {task_id}:{trial} DSH exit={proc.returncode} "
+                     f"(gateway 5xx) → retry #{dsh_retries} (same session)")
+                continue
             raise RuntimeError(f"DSH exit={proc.returncode} stderr={stderr_tail}")
         for ev in events:
             if ev.get("type") == "session":
@@ -261,6 +270,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         "steps": step_count, "user_cost": round(user_cost_acc, 6),
         "termination": termination or "infra_error",
         "events_n": len(dsh_events_log),
+        "dsh_5xx_retries": dsh_retries,
         "write_ledger": [w[0] for w in write_ledger],
         "write_ledger_ok": [w[1] for w in write_ledger],
         "tool_call_seq": tool_call_seq,
