@@ -183,6 +183,10 @@ class RetailBridge:
     tool_names: frozenset = frozenset()
     denied: list[DeniedCall] = field(default_factory=list)
     calls: list[ExecutedCall] = field(default_factory=list)
+    # 进程级固定路由（B 通道，RETAIL_MCP_TASK="task_id:trial"，由
+    # __main__.py make_bridge 启动时解析校验后注入；无则 None）。
+    # 显式字段（复核 54-6），getattr 兼容路径保留。
+    env_context: Optional[dict] = None
     _call_seq: int = 0
 
     def __post_init__(self) -> None:
@@ -243,8 +247,9 @@ class RetailBridge:
         },
         "required": ["task_id", "trial"],
         "description": (
-            "每次调用必须携带，用于单执行者 DB 路由："
-            "_context: {task_id: string, trial: integer}"
+            "可选。不传时由进程环境变量 RETAIL_MCP_TASK 提供路由；"
+            "不要自行编造 task_id/trial，仅在明确知道目标 (task_id, trial) 时"
+            "才传 _context: {task_id: string, trial: integer}"
         ),
     }
 
@@ -495,7 +500,12 @@ def handle_request(
             return {
                 "ok": False,
                 "error": (
-                    "context conflict: RETAIL_MCP_TASK 与 _context 指向不同 (task,trial)"
+                    "context conflict: RETAIL_MCP_TASK 与 _context 指向不同 (task,trial)。"
+                    f"当前进程路由为 (task_id={env_ctx.get('task_id')!r}, "
+                    f"trial={env_ctx.get('trial')!r})。"
+                    "请去掉 _context 参数重试，或改用 "
+                    f"{{'task_id': {str(env_ctx.get('task_id'))!r}, "
+                    f"'trial': {int(env_ctx.get('trial'))}}}"
                 ),
             }
         task_id = str(ctx.get("task_id"))

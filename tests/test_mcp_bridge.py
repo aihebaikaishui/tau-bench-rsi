@@ -578,3 +578,46 @@ def test_stdio_tools_call_all_outbound_shapes_are_call_tool_result():
         assert all(b["type"] == "text" for b in r["content"])
         assert r["isError"] in (True, False)
     assert [r["isError"] for r in responses] == [False, True, True]
+
+
+# -- M3-3 task0 失控事故根因修复（2026-11-28） ------------------------------
+
+
+def test_context_description_no_must_carry_wording(bridge):
+    """① schema 措辞：不说「必须携带」，写明 optional + env 兜底 + 不要编造。"""
+    for t in bridge.list_tools():
+        desc = t["inputSchema"]["properties"]["_context"]["description"]
+        assert "每次调用必须携带" not in desc, t["name"]
+        assert "可选" in desc
+        assert "RETAIL_MCP_TASK" in desc
+        assert "不要自行编造" in desc
+
+
+def test_conflict_error_text_is_self_correcting():
+    """② 冲突拒绝文本带 env 实际 (task_id, trial) 与两条改法。"""
+    b = RetailBridge()
+    b.env_context = {"task_id": "0", "trial": 0}
+    out = handle_request(
+        b,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "x", "_context": {"task_id": "3", "trial": 1}},
+        },
+    )
+    assert out["ok"] is False
+    err = out["error"]
+    assert "task_id='0'" in err
+    assert "trial=0" in err
+    assert "去掉 _context 参数重试" in err
+    # 提示的正确值可直接复制使用
+    assert "'task_id': '0'" in err and "'trial': 0" in err
+
+
+def test_env_context_is_dataclass_field():
+    """③ MINOR 54-6：env_context 是显式 dataclass 字段，默认 None。"""
+    import dataclasses
+
+    fields = {f.name: f for f in dataclasses.fields(RetailBridge)}
+    assert "env_context" in fields
+    assert RetailBridge().env_context is None
