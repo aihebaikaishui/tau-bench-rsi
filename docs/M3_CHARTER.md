@@ -52,8 +52,8 @@
 | M3-0b | 设计落地：ADR-0020 实施设计、两 Runtime 参数对照表（逐项「上游默认→本实验取值」） | Dev | $0 | 参数表覆盖 §3.1 全部控制变量；Reviewer 0 BLOCKER |
 | M3-1 | τ² 工具 MCP 暴露 bridge + 零成本单测：Retail MCP server（工具白名单、per-task DB 路由）、DSH 侧适配、fake executor 负向测试 | Dev | $0 | ADR-0020 负向测试 ①–④ 全过：单次 DB 写、读 `data/`/shell/file 失败、直调环境函数被拒、trace 可对齐不重复计费；⑤（方案 B 断言）降为单测/静态断言，不实测；Reviewer 0 BLOCKER |
 | M3-2 | 单条 smoke：C 路径 1 条 Dev 任务×1 trial 打通 MCP→DSH→DB→评估 | Dev | ≤$1.0，需批 | 1/1 scored、0 infra；**真实路径双写测试：一笔退款只产生一条退款记录**；报告 `cache_read/input` 与 `$/cell`；DB 终态与 B4 参考一致或差异按 §4 三级判定解释 |
-| M3-3 | 等价性：同 5 条 Dev×1 trial，B4 参考**复用 `experiments/m2-5-b4-rollout` 的 trial0，不重跑 B4**；只新增 C0 侧 5 格，测 `cache_read/input`、`$/cell`、MCP p50/p95 | Evaluator | ≤$1.0，需批 | 5 条按预注册选（§4.1）；DB 三级判定；**实测 $/cell ≤$0.16 且 cache_read ≥60%** 才可进 C 组，否则停并重报 |
-| M3-4 | 模块移植：抽 `retail_lab.agents.core` 中性层 + τ²/DSH 两侧薄适配；C0→C1 | Dev | $0 | DESIGN §9.1.3 第 1/2/3/5/6 条全过；`rg "from tau2\|import tau2" src/retail_lab/agents/core` = 0；pytest 全绿；C1 与 B4 同 5 条 parity 复跑（C 侧 5 格，计入 M3-3 cap）逐字段相等 |
+| M3-3 | 等价性：同 5 条 Dev×1 trial，B4 参考**复用 `experiments/m2-5-b4-rollout` 的 trial0，不重跑 B4**；只新增 C0 侧 5 格，测 `cache_read/input`、`$/cell`、MCP p50/p95 | Evaluator | ≤$2.0，需批 | 5 条按预注册选（§4.1）；DB 三级判定；**实测 $/cell ≤$0.16 且 cache_read ≥60%** 才可进 C 组，否则停并重报 |
+| M3-4 | 模块移植：抽 `retail_lab.agents.core` 中性层 + τ²/DSH 两侧薄适配；C0→C1 | Dev | $0 | DESIGN §9.1.3 第 1/2/3/5/6 条全过；`rg "from tau2\|import tau2" src/retail_lab/agents/core` = 0；pytest 全绿；C1 与 B4 同 5 条 parity 复跑（C 侧 5 格，计入 M3-3 cap）——**同一组合成对话下 `policy_guard` 的 `status`、`violations` 顺序、`kept_call_ids`、`fallback_text`、trace event 逐字段相等**（不做两次采样逐字节比对） |
 | M3-5 | C 组 50×3 Test50 正式对照（**必须用 C1**） | Evaluator | ≤$27.0，单独批 | 150/150 scored、0 infra/error；初始 DB sha == frozen、终态 == trace `db_snapshot`；`validate_trace` OK；触顶即停 |
 | M3-6 | C 组九维诊断（Dev30+Reg16，46 条，1 trial） | Evaluator | ≤$2.0，需批 | 46/46、0 error；只诊断不改判；Test 不做九维；与 M2 同口径（K3.1/3072/effort none） |
 | M3-7 | C 组报告：C vs B4 主比较、C vs A 次比较、效应量 + 配对 Bootstrap CI、成本分账、MDE、per-success、MCP 延迟与工具错误率 | Evaluator | $0 | 预注册比较；CI 与 MDE 并列；成本 = Σ三角色 + judge；不写「显著/不显著」 |
@@ -68,6 +68,11 @@ M3-4 可在 M3-2/M3-3 后并行推进；但 M3-5 前必须完成 C0→C1 与 par
 B4 复用已跑 150 格不重跑；C 用相同 (task,trial) 集合；C 组同样报 judge 重试率并按同一判据决定保留或重跑。
 
 ## 4. 等价性与 DB 判定
+
+### 4.0 C0 与 C1 的定义（frozen 必记）
+
+- **C0**：DSH loop + **τ² 侧七模块**（最小适配层直接复用 M2 实现、不改判定语义），用于 M3-3 等价性与 M3-4 移植基线。frozen 记 `group=C0`、`enabled_modules`（= B4 七模块）、DSH 版本 + commit、适配层 config sha；不记中性接口。
+- **C1**：M3-4 抽出 `retail_lab.agents.core` 后的版本，判定语义必须与 C0 相同；M3-5 正式 C 组**只用 C1**。frozen 记 core 版本 + 两侧适配 sha。
 
 ### 4.1 M3-3 的 5 条怎么选（预注册）
 
