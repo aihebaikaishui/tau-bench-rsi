@@ -338,4 +338,13 @@
 - 原计划：`docs/DEVELOPMENT_PLAN_V2_1.md` §9 要求「M0-2 在 M2-1 前重决」，原定时点为 M2 内。
 - 变更：M0-2 的 mechanism 层在 **M3-1** 收口（5 条负向测试、fake executor，判「机制可行（可行性 GO）」）；**最终 GO/NO-GO 移到 M3 G2（M3-3 之后）由用户确认**，理由是 M3-1 不能证明真实 MCP 传输、schema 保真、延迟与评估器对齐。若 G2 判 NO-GO，C 组缺席，报告只给 A/B。
 - 影响：`docs/M3_CHARTER.md` §6/§9、`docs/TASKS.md` §6 M3 工具归属行、`docs/DASHBOARD.md`；不改变 M2 已完成产物。
-- 状态：**DRAFT（随 M3 立项一并报用户批）**。
+- 状态：**APPROVED（用户 2026-11-28「批」，随 M3 立项一并确认）**。
+
+## PC-025 M3 立项获批
+
+- 日期：2026-11-28
+- 提出人：PM（记录用户拍板）
+- 内容：用户批准 M3 立项三项：① 立 M3，总付费硬上限 **$35.00**（前置 smoke/等价/parity $3、C 组 150 格 $27、九维 $2、储备 $3；分项不挪用、每付费段先报 Chief、超限即停、smoke 后按实测单价重报）；② **judge 稳定性探针 $1.4** 用 M2 余款（$4.74 内）补跑，判据 ≤2 / 3–4 / ≥5 flips；③ 主比较预注册 **C vs B4**、次比较 **C vs A**。
+- 口径：C 组模型以 B4 frozen 为准（agent K3/effort none/4096，user+judge GLM-5/1024，judge effort low）；B4 不重跑，C 复用相同 (task,trial)；Test50 只作评估集；九维只用 Dev30+Reg16；Holdout 不碰；C 组正式跑必须用 C1 中性 core。
+- 影响：`docs/M3_CHARTER.md`（APPROVED）、`docs/TASKS.md` §6/§4.4、`docs/DASHBOARD.md`；PC-024 一并生效（M0-2 终决在 G2）。
+- 状态：**APPROVED（用户，2026-11-28）**。

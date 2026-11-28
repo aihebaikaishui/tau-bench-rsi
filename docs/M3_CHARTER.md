@@ -1,7 +1,7 @@
 # M3 立项草案：DSH Runtime 对照（C 组）
 
 - 版本：v0.2 DRAFT（2026-11-28，PM；并入 Reviewer 复核 53 与 Evaluator 复核意见）
-- 状态：**DRAFT，未经用户批准不派任何付费单**
+- 状态：**APPROVED（用户 2026-11-28「批」；预算 $35、judge 探针 $1.4 用 M2 余款、主比较 C vs B4）**
 - 依据：`docs/DEVELOPMENT_PLAN_V2_1.md` §9、ADR-0020（ACCEPTED，方案 A）、`docs/DESIGN.md` §9.1、M2 验收保留点（PC-023）、`docs/TASKS.md` §6
 - 预算：**建议新增 ≤$35.00**（独立盘，不与 M1/M2 余额混用）；M2 余 $4.74 不自动结转，其中 $1.4 仅供 judge 探针且需用户点头
 
