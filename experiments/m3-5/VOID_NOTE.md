@@ -84,3 +84,14 @@ agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1
 | 30:0 | 20261128T153849Z-m3-5-c-group | None（guard 拦截） | $0.3667 | 单格 guard 触闸（cell_cost_exceeded，$0.3667 > $0.35 上限，超 $0.0167）；合法长任务（用户多轮改单，return→cancel→return 3 次写），Chief 裁定 A：单格上限调 $0.45，本格作废不重试 |
 
 单列口径：不占 C 组 cap，计入 M3 总账。裁定依据：已跑 14 格 p90 $0.243 / max $0.256，$0.45 保留护栏；批硬停 $27.8 不变。
+
+## 补记（Evaluator 操作事故，2026-11-29 01:32–01:34）：173218Z 误启 30:0 重跑、即时中止
+
+裁定 A 落地时我先移走 30:0 JSON 再续跑，runner 的断点续跑按「cells/ 无文件即未完成」判定，
+误将 30:0 当未完成格重新启动（run_id 20261128T173218Z，约 2 分钟，8 个 user-sim 轮次，
+未写任何 DB、未落盘 cell JSON）。我在约 90 秒内发现并 kill（managed job bash-e8eab1176f094a21）。
+该次误启的 gateway 侧花费单列（估算 < $0.03，以 gateway usage 事件精确核账后填入 M3 总账，
+不占 C 组 cap）。
+修复：commit 8fc64f5 增加 VOID_SKIP = {("30", 0)}，作废格在主循环显式跳过、永不重跑。
+复核 173439Z 续跑 log 确认：`cell 30:0 voided per ruling, skip (no retry)`，批从 30:1 之后
+（32:0 起）正常续跑，guard $0.45 已生效，preload 14 格 $2.3883 计入 $27.8 硬停。
