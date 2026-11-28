@@ -868,3 +868,4 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 预算缺口：C 组 ≈$28.4 + 九维 $2 按现 $35 硬顶超约 $5 → Chief 申请例外 11（总盘 ≤$40），未批前不跑付费。
 - PM 落档：RISKS **R24 OPEN**、TASKS M3-5 BLOCKED、DASHBOARD（71 行/718 字，§4 置顶 R24、§7 例外 11 待批）、PROGRESS 本段。
 - 用户 2026-11-28 批**例外 11**（选 A）：M3 总盘 $35 上调 **≤$40**（新增约 $5），C 组 150 格 + 九维全做；作废 $4.49 单列不占 C 组 $30。已记 RISKS R24 例外台账、TASKS PC-025 预算行、DASHBOARD §2/§7。
+- R24 修复链（2026-11-28）：Dev `096ed29`（状态落盘+回灌+原子写+flock+trial 隔离+审计字段，285 passed）；Evaluator `83a45a4`（VOID_NOTE 21 格 $4.49 五类归因、NORMALIZATION 双前缀剥一层保 raw、gate_continuity.py 零成本 9/9）；Reviewer 复核 63（`a38eae0`）**0/0/3 放行**，认可归一化口径；R63-3 硬前提处置：21 作废格移 `experiments/m3-5/void-20261128/cells/`、新 run_id + 新 state 目录、run_cell 显式 `RETAIL_MCP_TASK`。M3-5 置 GATE（C0 5 条门禁 ≤$1.5 执行中），门禁过 Chief 批后放 C 组 150（≤$30）。花费仍 $9.06/$40。
