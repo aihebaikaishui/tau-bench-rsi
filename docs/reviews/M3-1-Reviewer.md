@@ -99,3 +99,34 @@ G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制�
 **结论：0 BLOCKER / 0 MAJOR / 0 新增 MINOR。54-6 关闭。放行 Evaluator 重跑 M3-3（≤$1.5 追加预算内）。**
 
 - 备注：新措辞对真实 K3 的遵从度属 M3-3 重跑的实测项；若重跑仍现 context_conflict 死循环，优先考虑 C1 前驱动级硬闸（Chief 已定三重闸：LLM 调用数/墙钟/单格成本）而不是再改文案。
+
+## 十、M3 G2 证据复核：M3-2 smoke + M3-3 C0 重跑 + 三级判定 + 预算（2026-11-28，run `20261128T092235Z-m3-3-c0-rerun`，提交 `af9cb4d`/`0d6de71`/`8019929`）
+
+Chief m01131 派单。独立复核（只读 + 独立重算 + 零成本重放，不改任何文件，零付费）：
+
+### 1. M3-2 smoke 五判据与 $0.1200 对账 ✓
+- 五判据证据链完整：读+写链路通（`7291d5e` 后重跑全过）；单执行者 1 CALL→1 RESULT（我逐条核 `experiments/m3-2-logs/` 三个写会话事件文件，每个恰 1 tool_call + 1 tool_result）；一笔退款一次写（write_count 0→1、DB sha 单次变化）；台账含 task/trial/call_seq/route_source；成本分列含 cacheReadTokens。
+- $0.1200 精确对账：阻塞期 $0.0771（list-tools 10311/85 无 cache $0.0322 + 探针 3635/675/79679cr $0.0449）+ 修复后 $0.0429（4785 in/556 out/67311 cr = 93.4%）——我从三个会话事件原始 token 数按 pricing v2026-11-26.4（in $3/M、out $15/M、cr $0.30/M）独立复算，逐项相等，合计 $0.1200 ✓。
+
+### 2. M3-3 C0 重跑逐格数字 ✓
+- 5/5 全 `user_stop`、guard 0 触发（guard 日志逐格 `tripped=None`、`infra_error` 0 条）；阈值与 Chief 指令一致（cell 40 calls/600s/$0.35、batch $1.5，rerun.json guard_constants 与日志首行一致）。
+- 合计 $0.64328 == 逐格加总（0.12262+0.117384+0.119263+0.147812+0.136201）✓；均值 $0.1287/cell ≤ $0.16 ✓；cache_read 最低 86.21%（task0）≥ 60% ✓（口径 = cache_read/(cache_read+input)，5 格全复算一致）。
+- 每格 cost_usd 按 token 数×pricing 复算逐格相等 ✓。注：cost_usd 只含 agent token 成本，user_cost（$0.0034–0.0091/格）单列未计入 $0.6433——与 B4 单价口径（agent-only）一致，不影响闸门，但对账时不要把两口径混用（agent+user 全含均值 $0.1348）。
+- `head` 字段 = `d7dce75`（执行时代码），产物提交于 `af9cb4d`，两者关系已在 §TASKS 记录，无混账。
+
+### 3. 三级判定独立核验（重点：不止看报告）
+- **级2 reward ✓**：rerun.json 5 格 reward 1.0、reward_basis [DB, NL_ASSERTION]；B4 参考源我独立确认 = `experiments/m2-5-b4-rollout/trace.jsonl`（非 m2-4-b4，Test50 id 不同），task 0/2/3/4/5 trial0 reward 全 1.0。
+- **级1 DB 终态 ✓（零成本独立重放）**：我从 `/tmp/dsh-home-m3/sessions/--private-tmp-c0-workspace--/` 5 个 session.v4.jsonl.zstd（mtime 17:22/17:24/17:25/17:27/17:29，与 run 窗口一一对应）重建全部工具调用对（5/10/10/11/6 格），在 fresh env 上 `set_state(None,None,traj,strict=True)` 严格重放后取 `db_canonical_sha256`——**5/5 全部等于 B4 trial0 终态 sha**（8ac5a375…/307220ab…/643e865d…/8bf79db2…/a6cc4626…，与 rerun.json b4_ref.db 及 m2-5-b4-rollout trace db_snapshot 三方一致）。官方 db_check（evaluate_simulation strict 重放，reward_basis 含 DB）同结论。
+- **级3 写台账 ✓**：从同 5 个 session 存档数 mutating 工具成功执行数 = 1/1/1/2/1，与 B4 参考完全一致（task0 exchange、task2 return、task3 modify、task4 modify×2、task5 return）。
+- **`db_sha256` 缺口根因（已定案）**：原驱动 run_batch.py 调 `local_env.set_state(message_history=trajectory, strict=True)` **漏传前两个必填位置参数**（upstream `tau2/environment/environment.py:293` 签名 `(initialization_data, initialization_actions, message_history, strict=True)`）→ `TypeError: set_state() missing 2 required positional arguments`。**不影响级1 结论**：judge 走 evaluate_simulation 自建 env，与该字段无关；且 `0d6de71` 已修（显式传 None×2）并零成本重算 5/5 sha（recompute_db_sha.py，与我的独立重放方法等价、结果一致；4 条单测过）。原错误保留为 `db_sha256_original_error`，可追溯。
+
+### 4. 预算与混账检查 ✓
+- G2 累计 = smoke $0.1200 + 事故 $1.9812 + 修法验证 $0.005 + 重跑 $0.6433 = **$2.7495 ≈ $2.75**，与 PM/RISKS R23 例外 9 台账一致；原始 G2 $3.0 + 例外 9 追加 $1.5 = $4.5 口径内，M3-3 分项 $2.6295 ≤ $3.5。事故 run 与重跑 run 分开记账，无混账。
+- Test/Holdout 泄漏检查：task 0/2/3/4/5 均在 `data/splits/retail50/dev.json`，∩Test=∅、∩Holdout=∅（与 m2-3 标定同 5 条）；驱动/重放脚本无 test.json/holdout 引用。
+
+### 问题清单
+- **G2-1（MINOR）**：`experiments/m3-3/20261128T092235Z-m3-3-c0-rerun.json` 每格 `write_count`/`route_source` 字段为 `null`（run_batch.py:206-207 只在触闸分支写入占位，正常分支从未填值），级3 证据实际来自 session 存档计数（可行但字段名承诺未兑现）。C1 驱动应填上这两个字段，避免下轮复核再绕道存档。
+- **G2-2（MINOR）**：rerun.json `analysis.hard_gates.per_cell_usd=0.1287` 是 5 格 agent-only 均值；M0-2_FINAL.md「$0.1287/cell ≤$0.16」未注明不含 user_cost（全含 $0.1348 仍 ≤$0.16，结论不变，但口径要写明）。
+- **G2-3（MINOR）**：recompute_db_sha.py 以 `os.path.getmtime > 1795857600` 过滤 + mtime 排序 zip 到 task 顺序，隐含「mtime 顺序 = 跑动顺序」假设；本次 5 个会话时间隔 >1min 成立，但该脚本是一次性修复工具，不宜在 C1 复用此假设（应在 run 时直接落 session_id↔task 映射）。
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR。G2 判据（smoke 五判据、C0 三级判定 5/5、$/cell ≤$0.16、cache_read ≥60%、guard 0 触发）全部独立复算通过；`db_sha256` 缺口已定案为驱动参数遗漏、已修已重算、不污染级1 证据。建议：G2 通过、可进 G3；M0-2 终决材料（docs/M0-2_FINAL.md）事实与数字与我独立复核一致，建议用户按「方案 A 成立、CLOSED」确认 M0-2。3 条 MINOR 不阻塞，随 C1 一并处理。**
