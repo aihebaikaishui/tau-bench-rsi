@@ -2854,3 +2854,14 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - **R3（parity「逐字段相等」范围不清）**：C1 vs B4 是两次采样，DB 与对话不可能逐字节相等。应限定为「同一合成对话下 `policy_guard` 的 `status`、`violations` 顺序、`kept_call_ids`、`fallback_text`、trace event 逐字段相等」，与 DESIGN §9.1.3 第 2 条一致。
 
 预算算术复核：1 + 2 + 27 + 2 + 3 = **$35.00**；$27 = 150 × $0.18，$2 九维有实测依据，储备 9%，分项不挪用与 smoke 后重报口径正确。
+
+## 复核 59：M3 G2 证据（M3-2 smoke + M3-3 C0 重跑 + 三级判定 + 预算）（2026-11-28，run `20261128T092235Z-m3-3-c0-rerun`，提交 `af9cb4d`/`0d6de71`/`8019929`；详情见 `docs/reviews/M3-1-Reviewer.md` §十）
+
+**结论：0 BLOCKER / 0 MAJOR / 3 MINOR — G2 PASS，可进 G3；M0-2 建议按「方案 A 成立、CLOSED」交用户确认。**
+
+- smoke 五判据证据齐全，$0.1200 逐 token 对账相等（阻塞期 $0.0771 + 修复后 $0.0429）。
+- C0 重跑 5/5 user_stop、guard 0 触发、合计 $0.64328、均值 $0.1287/cell（agent-only）≤$0.16、cache_read 最低 86.21% ≥60%，全部独立复算相等。
+- 三级判定独立核验（不止看报告）：级1 我从 5 个 DSH session 存档重建工具对、strict 重放，5/5 终态 DB sha == B4 trial0（三方一致：我的重放 / recompute_db_sha.py / 官方 db_check）；级2 reward 5/5==B4（参考源 m2-5-b4-rollout 独立确认）；级3 写台账 1/1/1/2/1 == B4。
+- `db_sha256` 缺口定案：原驱动 `set_state(message_history=…)` 漏传前两个位置参数（environment.py:293）→ TypeError；`0d6de71` 已修并零成本重算，不污染级1 证据；原错误保留可追溯。
+- G2 账 $2.7495（smoke 0.12 + 事故 1.9812 + 修法 0.005 + 重跑 0.6433），$3.0+例外 9 $1.5 口径内；事故与重跑分开记账；task 0/2/3/4/5 ⊂ Dev30，∩Test=∩Holdout=∅。
+- MINOR：G2-1 rerun.json 正常格 `write_count`/`route_source` 为 null（承诺字段未填，级3 实靠存档计数）；G2-2 $/cell 口径未注明 agent-only（全含 $0.1348 仍过闸）；G2-3 recompute_db_sha.py 依赖 mtime 排序假设，C1 须落 session↔task 映射。三条随 C1 处理，不阻塞。
