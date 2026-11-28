@@ -44,6 +44,11 @@ def make_bridge() -> RetailBridge:
     raw = os.environ.get("RETAIL_MCP_TASK")
     if raw is not None:
         bridge.env_context = parse_env_task(raw)
+    # 方案 A（M3-5 缺陷修复）：DSH 每次调用新起 bridge 子进程，
+    # per-(task,trial) DB 状态经 RETAIL_MCP_STATE_DIR 落盘共享。
+    from .server import _state_env_dir
+
+    bridge.state_dir = _state_env_dir()
     return bridge
 
 

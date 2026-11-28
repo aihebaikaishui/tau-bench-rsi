@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -621,3 +622,148 @@ def test_env_context_is_dataclass_field():
     fields = {f.name: f for f in dataclasses.fields(RetailBridge)}
     assert "env_context" in fields
     assert RetailBridge().env_context is None
+
+
+# -- 方案 A：per-(task,trial) 状态落盘（M3-5 infra 缺陷修复，Chief 派单） --
+
+from retail_lab.mcp_bridge.server import (  # noqa: E402
+    BridgeStateError,
+    RetailBridge as _RB,
+    _atomic_write_json,
+    _load_persisted_state,
+    _persist_state,
+    _reset_persisted_state,
+    _state_file_path,
+    _state_lock,
+)
+from retail_lab.mcp_bridge.__main__ import make_bridge as _make_bridge  # noqa: E402
+
+
+def _write_address(b: RetailBridge, task_id: str, trial: int, street: str) -> dict:
+    uid = next(iter(b.env_for(task_id, trial).tools.db.model_dump()["users"].keys()))
+    return b.call_tool(
+        "modify_user_address",
+        {
+            "user_id": uid,
+            "address1": street,
+            "address2": "",
+            "city": "X",
+            "state": "CA",
+            "country": "USA",
+            "zip": "00000",
+        },
+        task_id=task_id,
+        trial=trial,
+    )
+
+
+def test_state_persistence_across_processes(tmp_path):
+    """① 两个独立 bridge 进程（同 state_dir）：A 写 → B 读回可见。"""
+    b1 = RetailBridge(state_dir=tmp_path)
+    out = _write_address(b1, "3", 0, "1 Persistent St")
+    assert out["ok"] is True
+    # 独立进程模拟：全新 RetailBridge，仅靠状态文件回灌
+    b2 = RetailBridge(state_dir=tmp_path)
+    env2 = b2.env_for("3", 0)
+    dump2 = env2.tools.db.model_dump()
+    uid = next(iter(dump2["users"].keys()))
+    assert dump2["users"][uid]["address"]["address1"] == "1 Persistent St"
+    # db_sha256 跨进程一致
+    assert b1.db_sha256("3", 0) == b2.db_sha256("3", 0)
+    # ② 同进程仍正常（旧行为不回归）
+    out2 = _write_address(b1, "3", 0, "2 Same Proc St")
+    assert out2["ok"] is True
+    assert "2 Same Proc St" in b1.env_for("3", 0).tools.db.model_dump()["users"][uid]["address"]["address1"]
+    # 只读调用不落盘（mtime/seq 不变）
+    seq_before = b1._state_seqs[("3", 0)]
+    b1.call_tool("get_user_details", {"user_id": uid}, task_id="3", trial=0)
+    assert b1._state_seqs[("3", 0)] == seq_before
+
+
+def test_state_atomic_write_no_partial_file(tmp_path):
+    """③ 原子性：写盘中断不留半文件（tmp 残留不污染正式文件名）。"""
+    payload = {"a": 1}
+    path = tmp_path / "state.json"
+    _atomic_write_json(path, payload)
+    assert json.loads(path.read_text()) == payload
+    # 模拟中断：写 tmp 到一半崩溃 → 正式文件不受影响
+    bad_tmp = path.with_name(path.name + ".tmp.crash")
+    with open(bad_tmp, "w") as f:
+        f.write('{"partial": ')
+    # 正式文件仍完整
+    assert json.loads(path.read_text()) == payload
+    bad_tmp.unlink()
+
+
+def test_state_corrupt_file_fail_closed(tmp_path):
+    """④ 损坏状态文件 → fail-closed 报错，不静默 fresh。"""
+    _persist_state(tmp_path, "3", 0, {"users": {}}, 1)
+    # 篡改状态文件（sha 将对不上）
+    p = _state_file_path(tmp_path, "3", 0)
+    data = json.loads(p.read_text())
+    data["db"]["users"]["injected"] = {"evil": True}
+    p.write_text(json.dumps(data, separators=(",", ":")))
+    b = RetailBridge(state_dir=tmp_path)
+    with pytest.raises(BridgeStateError, match="sha 校验失败"):
+        b.env_for("3", 0)
+    # 解析失败同样 fail-closed
+    p.write_text("{not json")
+    with pytest.raises(BridgeStateError, match="状态文件损坏"):
+        b.env_for("3", 0)
+
+
+def test_state_lock_serializes_same_key(tmp_path):
+    """⑤ 锁并发：同 (task,trial) 串行化，持锁时第二把锁超时报错。"""
+    fh1 = _state_lock(tmp_path, "3", 0, timeout_s=0.3)
+    try:
+        with pytest.raises(BridgeStateError, match="状态锁等待超时"):
+            _state_lock(tmp_path, "3", 0, timeout_s=0.3)
+    finally:
+        fh1.close()
+    # 释放后可再取
+    fh2 = _state_lock(tmp_path, "3", 0, timeout_s=1.0)
+    fh2.close()
+    # 不同键不互斥
+    fh3 = _state_lock(tmp_path, "3", 1, timeout_s=0.3)
+    fh3.close()
+
+
+def test_state_trial_isolation(tmp_path):
+    """⑥ 不同 trial 隔离：trial0 的写不进 trial1；reset 清空状态。"""
+    b = RetailBridge(state_dir=tmp_path)
+    _write_address(b, "3", 0, "Trial Zero St")
+    fresh = RetailBridge(state_dir=tmp_path)
+    dump1 = fresh.env_for("3", 1).tools.db.model_dump()
+    uid = next(iter(dump1["users"].keys()))
+    assert dump1["users"][uid]["address"]["address1"] != "Trial Zero St"
+    assert not _state_file_path(tmp_path, "3", 1).exists()
+    # reset：清进程缓存+删文件
+    b.reset_task_state("3", 0)
+    assert not _state_file_path(tmp_path, "3", 0).exists()
+    after = b.env_for("3", 0).tools.db.model_dump()
+    assert after["users"][uid]["address"]["address1"] != "Trial Zero St"
+
+
+def test_state_seq_and_audit_fields(tmp_path):
+    """state_seq 单调递增且记录到 ExecutedCall；make_bridge 读 env 目录。"""
+    import os
+
+    b = RetailBridge(state_dir=tmp_path)
+    _write_address(b, "3", 0, "A St")
+    _write_address(b, "3", 0, "B St")
+    writes = [c for c in b.calls if c.mutates and c.ok]
+    assert [c.state_seq for c in writes] == [1, 2]
+    assert all(c.state_sha256 for c in writes)
+    assert writes[0].state_sha256 != writes[1].state_sha256
+    ps = _load_persisted_state(tmp_path, "3", 0)
+    assert ps.state_seq == 2
+    # trace 记录含审计字段
+    recs = [r for r in b.trace_records() if r["record_kind"] == "mcp_tool_call"]
+    assert all("state_seq" in r for r in recs if r["mutates_state"] and r["ok"])
+    # make_bridge 注入 state_dir（env 未设 → 默认目录；不写盘仅设属性）
+    os.environ["RETAIL_MCP_STATE_DIR"] = str(tmp_path / "mk")
+    try:
+        mb = _make_bridge()
+        assert mb.state_dir == Path(str(tmp_path / "mk"))
+    finally:
+        os.environ.pop("RETAIL_MCP_STATE_DIR", None)

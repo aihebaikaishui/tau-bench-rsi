@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Optional
@@ -92,6 +93,154 @@ def _is_forbidden_name(name: str) -> bool:
     return False
 
 
+def _safe_key_component(value: str) -> str:
+    """状态文件名组件：拒绝路径分隔符/盘符/../空串（防注入路径）。"""
+    if not value or len(value) > 128:
+        raise ValueError(f"非法状态键组件: {value!r}")
+    if any(ch in value for ch in "/\\") or value.strip(". ") != value or ":" in value:
+        raise ValueError(f"非法状态键组件: {value!r}（不得含路径分隔符/盘符/../冒号）")
+    return value
+
+
+def _state_env_dir() -> Path:
+    """状态目录：RETAIL_MCP_STATE_DIR（默认 <repo>/experiments/m3-5/state/default）。
+
+    Chief 方案 A：DSH 每次调用新起 bridge 子进程，per-(task,trial) 的
+    DB 状态必须落盘共享（M3-5 停批缺陷：进程内 self.envs 缓存跨进程
+    不共享，写状态每 turn 丢失）。目录由 env 指定，driver 按 run_id
+    隔离；trial 作为键组件之一，天然不跨 trial 泄漏。
+    """
+    raw = os.environ.get("RETAIL_MCP_STATE_DIR", "").strip()
+    if raw:
+        return Path(raw)
+    return (
+        Path(__file__).resolve().parents[3] / "experiments" / "m3-5" / "state" / "default"
+    )
+
+
+@dataclass
+class _PersistedState:
+    """per-(task,trial) 的落盘状态载荷。"""
+
+    task_id: str
+    trial: int
+    state_seq: int          # 单调递增：每次成功写 +1（首个写 = 1）
+    state_sha256: str       # db dump 的 canonical sha256（写盘时计算）
+    db: dict                # RetailDB.model_dump()（写盘时快照）
+
+
+class BridgeStateError(Exception):
+    """状态回灌/写盘失败（fail-closed：绝不静默回退 fresh DB）。"""
+
+
+def _state_file_path(state_dir: Path, task_id: str, trial: int) -> Path:
+    return Path(state_dir) / f"task-{_safe_key_component(task_id)}-trial-{int(trial)}.json"
+
+
+def _lock_file_path(state_dir: Path, task_id: str, trial: int) -> Path:
+    return Path(state_dir) / f"task-{_safe_key_component(task_id)}-trial-{int(trial)}.lock"
+
+
+def _atomic_write_json(path: Path, payload: dict) -> None:
+    """tmp + fsync + rename 原子写；不留半文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + f".tmp.{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _state_lock(state_dir: Path, task_id: str, trial: int, timeout_s: float = 10.0):
+    """per-(task,trial) flock；同键串行化，等待超时抛 BridgeStateError。"""
+    import fcntl  # noqa: PLC0415
+    import time as _time  # noqa: PLC0415
+
+    lock_path = _lock_file_path(state_dir, task_id, trial)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(lock_path, "w")
+    deadline = _time.monotonic() + timeout_s
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except OSError:
+            if _time.monotonic() >= deadline:
+                fh.close()
+                raise BridgeStateError(
+                    f"状态锁等待超时（{timeout_s}s）: task={task_id} trial={trial}"
+                )
+            _time.sleep(0.1)
+
+
+def _load_persisted_state(
+    state_dir: Path, task_id: str, trial: int
+) -> Optional[_PersistedState]:
+    """读状态文件；不存在返回 None；损坏/校验失败抛 BridgeStateError。
+
+    fail-closed（Chief 要求 2）：状态文件存在但 sha 对不上/解析失败，
+    必须报错退出，绝不静默当 fresh DB 用。
+    """
+    path = _state_file_path(state_dir, task_id, trial)
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            payload = json.load(f)
+        ps = _PersistedState(
+            task_id=str(payload["task_id"]),
+            trial=int(payload["trial"]),
+            state_seq=int(payload["state_seq"]),
+            state_sha256=str(payload["state_sha256"]),
+            db=payload["db"],
+        )
+    except Exception as e:  # noqa: BLE001
+        raise BridgeStateError(
+            f"状态文件损坏（task={task_id} trial={trial}）: {type(e).__name__}: {e}"
+        ) from e
+    actual = sha256_canonical(_db_canon(ps.db))
+    if actual != ps.state_sha256:
+        raise BridgeStateError(
+            f"状态文件 sha 校验失败（task={task_id} trial={trial}）: "
+            f"记录 {ps.state_sha256} != 实际 {actual}，拒绝静默回退 fresh DB"
+        )
+    return ps
+
+
+def _persist_state(
+    state_dir: Path, task_id: str, trial: int, db_dump: dict, state_seq: int
+) -> str:
+    """成功写调用后原子落盘；返回 state_sha256。"""
+    sha = sha256_canonical(_db_canon(db_dump))
+    ps = _PersistedState(
+        task_id=task_id,
+        trial=int(trial),
+        state_seq=state_seq,
+        state_sha256=sha,
+        db=db_dump,
+    )
+    _atomic_write_json(
+        _state_file_path(state_dir, task_id, trial),
+        {
+            "task_id": ps.task_id,
+            "trial": ps.trial,
+            "state_seq": ps.state_seq,
+            "state_sha256": ps.state_sha256,
+            "db": ps.db,
+            "at": _now(),
+        },
+    )
+    return sha
+
+
+def _reset_persisted_state(state_dir: Path, task_id: str, trial: int) -> None:
+    """新 (task,trial) 开始：清空该键状态文件（Chief 要求 5）。"""
+    path = _state_file_path(state_dir, task_id, trial)
+    if path.exists():
+        path.unlink()
+
+
 @dataclass
 class DeniedCall:
     """被拒绝的调用（进入 trace 的结构化证据）。"""
@@ -127,9 +276,12 @@ class ExecutedCall:
     mutates: bool
     call_seq: int
     route_source: str = "unknown"
+    # 方案 A 落盘审计：最近一次成功 mutating 写后的状态指纹
+    state_sha256: Optional[str] = None
+    state_seq: Optional[int] = None
 
     def record(self) -> dict:
-        return {
+        out = {
             "record_kind": "mcp_tool_call",
             "task_id": self.task_id,
             "trial": self.trial,
@@ -142,6 +294,10 @@ class ExecutedCall:
             "call_seq": self.call_seq,
             "route_source": self.route_source,
         }
+        if self.state_sha256 is not None:
+            out["state_sha256"] = self.state_sha256
+            out["state_seq"] = self.state_seq
+        return out
 
 
 def _now() -> str:
@@ -187,6 +343,12 @@ class RetailBridge:
     # __main__.py make_bridge 启动时解析校验后注入；无则 None）。
     # 显式字段（复核 54-6），getattr 兼容路径保留。
     env_context: Optional[dict] = None
+    # 状态落盘目录（方案 A，M3-5 缺陷修复）：None=进程内缓存旧行为
+    # （单测默认），env RETAIL_MCP_STATE_DIR 由 __main__ 注入后跨进程
+    # 共享 per-(task,trial) DB。
+    state_dir: Optional[Path] = None
+    # 本进程内各 (task,trial) 已见的写序号（落盘文件里的 state_seq 同源）
+    _state_seqs: dict = field(default_factory=dict)
     _call_seq: int = 0
 
     def __post_init__(self) -> None:
@@ -201,13 +363,77 @@ class RetailBridge:
     # -- per-task 路由 ------------------------------------------------------
 
     def env_for(self, task_id: str, trial: int) -> Any:
-        """每个 (task,trial) 独立 Environment；初始化用 set_state（同上游）。"""
+        """每个 (task,trial) 独立 Environment；初始化用 set_state（同上游）。
+
+        方案 A（M3-5 缺陷修复）：当 state_dir 配置时，若状态文件存在则
+        回灌 DB（fail-closed：损坏/校验失败抛 BridgeStateError，绝不静默
+        fresh）；否则新建 Environment 并 set_state。每次 mutating 写成功
+        后由 call_tool 落盘（见 _persist_after_write）。
+        """
         key = (task_id, int(trial))
         if key not in self.envs:
-            env = self._env_factory()  # fresh RetailDB load（深拷贝隔离）
-            self.envs[key] = env
-            self._init_task_state(env, task_id)
+            lock = None
+            if self.state_dir is not None:
+                lock = _state_lock(self.state_dir, task_id, int(trial))
+            try:
+                ps = (
+                    _load_persisted_state(self.state_dir, task_id, int(trial))
+                    if self.state_dir is not None
+                    else None
+                )
+                if ps is not None:
+                    _, get_environment, _ = _import_upstream()
+                    from tau2.domains.retail.data_model import RetailDB  # noqa: PLC0415
+
+                    db = RetailDB.model_validate(ps.db)
+                    # get_environment(db=…) 会 model_copy(deep=True)，语义同上游
+                    env = get_environment(db=db)
+                    self.envs[key] = env
+                    self._state_seqs[key] = ps.state_seq
+                else:
+                    env = self._env_factory()  # fresh RetailDB load（深拷贝隔离）
+                    self.envs[key] = env
+                    self._init_task_state(env, task_id)
+                    self._state_seqs[key] = 0
+            finally:
+                if lock is not None:
+                    lock.close()
         return self.envs[key]
+
+    def _persist_after_write(self, task_id: str, trial: int) -> None:
+        """mutating 写成功后原子落盘（Chief 要求 3）。只写调用不触发。"""
+        if self.state_dir is None:
+            return
+        key = (task_id, int(trial))
+        lock = _state_lock(self.state_dir, task_id, int(trial))
+        try:
+            env = self.envs[key]
+            db_dump = env.tools.db.model_dump()
+            seq = self._state_seqs.get(key, 0) + 1
+            sha = _persist_state(self.state_dir, task_id, int(trial), db_dump, seq)
+            self._state_seqs[key] = seq
+            # 附到最近一条已执行调用记录（供 trace 审计）
+            for c in reversed(self.calls):
+                if (
+                    c.task_id == task_id
+                    and c.trial == int(trial)
+                    and c.mutates
+                    and c.ok
+                    and c.state_sha256 is None
+                ):
+                    c.state_sha256 = sha
+                    c.state_seq = seq
+                    break
+        finally:
+            lock.close()
+
+    def reset_task_state(self, task_id: str, trial: int) -> None:
+        """新 (task,trial) 开始：清进程缓存 + 删状态文件（Chief 要求 5）。"""
+        key = (task_id, int(trial))
+        self.envs.pop(key, None)
+        self._state_seqs.pop(key, None)
+        if self.state_dir is not None:
+            _reset_persisted_state(self.state_dir, task_id, int(trial))
 
     def _init_task_state(self, env: Any, task_id: str) -> None:
         """复刻上游 orchestrator.initialize 的环境初始化。
@@ -339,6 +565,10 @@ class RetailBridge:
                 route_source=route_source,
             )
         )
+        # 方案 A（M3-5 缺陷修复）：mutating 写成功 → 原子落盘，
+        # 下一个 bridge 进程回灌可见。只读调用不写盘。
+        if ok and self._mutates_cache.get(name):
+            self._persist_after_write(task_id, trial)
         return {
             "ok": ok,
             "content": resp.content,
