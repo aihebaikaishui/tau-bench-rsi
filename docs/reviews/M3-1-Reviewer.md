@@ -69,3 +69,18 @@ G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制�
 **结论：0 BLOCKER / 0 MAJOR / 1 MINOR（新增）。放行 M3-2 smoke（≤$1）。**
 
 - MINOR 54-6：`RetailBridge.env_context` 未声明为 dataclass 字段，靠 `getattr` 动态取；建议下次改成 `env_context: Optional[dict] = None` 显式字段，防未来 `__init__` 顺序或序列化踩坑。不挡 smoke。
+
+## 八、M3-2 阻塞 #2 修复复核（CallToolResult 出栈，2026-11-28，Dev commit `7291d5e`）
+
+背景：smoke 实测 DSH→bridge 的 tools/call 被 MCP SDK zod 拒（`content` 需 `ContentBlock[]`，bridge 给的是 str）。smoke 已花 $0.0532。独立复核（只读 + 本节追加，零付费）：
+
+- **包装点与作用域 ✓**（`__main__.py:69-73`）：stdio serve 循环仅对 `method == "tools/call"` 调 `to_call_tool_result`；`initialize`/`tools/list`/`notifications` 原样（我子进程实测 tools/list 仍返回 16 工具 dict，未被误包）。
+- **形状 ✓**（`server.py:373-407`）：`content: [{"type":"text","text":<str>}]`、`isError` 布尔、`ok`/`error`/`mutates_state` → 可选 `structuredContent`；已是 list content 的输入原样透传；错误路径 text 取 `content` 空则 `error`。对照 SDK（`@modelcontextprotocol/core/dist/auth-D1CeV_Jr.cjs:787-791` CallToolResultSchema、:647-651 TextContentSchema）逐字段一致（Dev 摘录，我核对 diff 无出入）。
+- **内部形状未破坏 ✓**：`handle_request`/`call_tool` 仍返回旧 dict，`test_call_tool_result_failure_is_error_text` 显式断言 `inner["ok"] is False`（内部口径不变），台账 `mcp_tool_call`/`mcp_denied_call` 字段不受影响。
+- **零成本子进程实测（验证级别：raw JSON-RPC 形状断言，非 SDK zod）**：我起 `python -m retail_lab.mcp_bridge` stdio 子进程各两次——①设 `RETAIL_MCP_TASK=0:0`：initialize/tools/list 未误包，tools/call（get_order_details, #W0000000 不存在）出栈 `content` 为 text-block 数组、`isError=true`、text 可 JSON 解析、`structuredContent` 含 ok/error/mutates_state 三键；无 `_context` 的调用按 B 通道 env 兜底成功（isError=false）——**这是预期行为**，我的首轮断言误把它当拒绝路径。②去掉 env：无三源的 tools/call `isError=true`，text=「missing task routing: tools/call 需要 _context.task_id 与 _context.trial」。
+- **测试 ✓**：全套独立复跑 → **259 passed, 2 warnings in 53.55s**（255+4）；4 条新测试覆盖成功/执行失败/拒绝（缺路由+白名单外）/stdio 三类出栈，`test_stdio_serve_end_to_end` 已改按新对外形状断言。
+- **范围 ✓**：`7291d5e` 只动 5 文件（server.py:35 行新增/__main__.py:12 行/__init__.py 导出/DESIGN 2 行/tests 103 行），frozen/experiments 零改动，零付费。Evaluator 的 `4c5ba6b`（C0 驱动与 smoke 中间报告）不属本次复核范围但已确认其存在与归属。
+
+**结论：0 BLOCKER / 0 MAJOR / 0 新增 MINOR。放行 Evaluator 重跑 smoke（剩余 $0.95 内）。**
+
+- 待 smoke 验证的既知点（不新开问题）：54-3 `mutates_state` 扩展字段、54-6 env_context 动态属性、`structuredContent` 的 DSH 客户端容忍度——三条都属 smoke 判据，Evaluator 报结果时逐条带上即可。
