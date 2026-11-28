@@ -1,0 +1,80 @@
+{
+  "split": "data/splits/retail50/dev.json",
+  "n_tasks": 30,
+  "n_trials": 1,
+  "baseline": {
+    "exp_id": "m2-5-b4-rollout",
+    "n": 30,
+    "mean_reward": 0.8333
+  },
+  "arms": {
+    "B4_minus_dynamic_context": {
+      "trace": "experiments/m2-6-loo-dc/trace.jsonl",
+      "n": 30,
+      "mean_reward": 0.8,
+      "paired_vs_B4": {
+        "n_pairs": 30,
+        "mean_arm": 0.8,
+        "mean_base": 0.8333,
+        "delta": -0.0333,
+        "ci95": [
+          -0.2,
+          0.1333
+        ],
+        "better": 3,
+        "worse": 4,
+        "same": 23
+      },
+      "run_end": {
+        "run_id": "20261128T022353Z-m2-6-loo-dc-0d04a888",
+        "n_scored": 30,
+        "n_infra_error": 0,
+        "n_errors": 0,
+        "n_judge_errors": 0,
+        "n_judge_retries": 0,
+        "n_judge_calls": 13,
+        "cost_total_usd": 3.1233752,
+        "cost_by_role_usd": {
+          "agent": 2.7952518,
+          "user_simulator": 0.2694934,
+          "judge": 0.05863000000000001
+        },
+        "trace_sha256": null
+      }
+    },
+    "B4_minus_skills": {
+      "trace": "experiments/m2-6-loo-sk/trace.jsonl",
+      "n": 30,
+      "mean_reward": 0.8333,
+      "paired_vs_B4": {
+        "n_pairs": 30,
+        "mean_arm": 0.8333,
+        "mean_base": 0.8333,
+        "delta": 0.0,
+        "ci95": [
+          -0.2,
+          0.2
+        ],
+        "better": 4,
+        "worse": 4,
+        "same": 22
+      },
+      "run_end": {
+        "run_id": "20261128T024739Z-m2-6-loo-sk-737358d1",
+        "n_scored": 30,
+        "n_infra_error": 0,
+        "n_errors": 0,
+        "n_judge_errors": 0,
+        "n_judge_retries": 0,
+        "n_judge_calls": 13,
+        "cost_total_usd": 3.5436227000000002,
+        "cost_by_role_usd": {
+          "agent": 3.2150571,
+          "user_simulator": 0.27110999999999996,
+          "judge": 0.05745560000000001
+        },
+        "trace_sha256": null
+      }
+    }
+  }
+}

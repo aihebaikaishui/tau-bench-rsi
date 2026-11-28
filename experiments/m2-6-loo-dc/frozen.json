@@ -1,0 +1,568 @@
+{
+  "finish": {
+    "aborted": false,
+    "finished_at": "2026-11-28T02:47:27Z",
+    "n_errors": 0,
+    "n_infra_error": 0,
+    "n_judge_errors": 0,
+    "n_judge_retries": 0,
+    "n_not_evaluated": 0,
+    "n_records": 881,
+    "n_scored": 30,
+    "trace_sha256": "c46e291a16cd718eaf3d0afdd5d7bf1bd5a3cfe461c411dbb6a92f5c6da37077",
+    "verdicts_sha256": null
+  },
+  "frozen": {
+    "agent": {
+      "api_base": "http://127.0.0.1:8787/v1",
+      "implementation": "enhanced",
+      "is_upstream_default": false,
+      "max_tokens": 4096,
+      "max_tokens_source": "cli:--agent-max-tokens",
+      "model": "openai/global.moonshotai.kimi-k3",
+      "patch_sha256": null,
+      "prompt_sha256": "N/A：非上游 agent 实现（enhanced）",
+      "prompt_sha256_scope": "N/A：enhanced 不是上游 agent 实现，未采其 prompt",
+      "provider": "openai",
+      "reasoning_effort": "none",
+      "region": "us-west-2",
+      "region_source": "http://127.0.0.1:8787/health",
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "llm_agent",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    },
+    "agent_features": {
+      "config_sha256": "f390d721710966b6ab89ccaf6cc98a3056d82a84d9b726cc6d21a96600f51718",
+      "enabled_modules": [
+        "skills",
+        "rag",
+        "tool_routing",
+        "state_tracking",
+        "policy_guard",
+        "self_check"
+      ],
+      "group": "B4_minus_dynamic_context",
+      "groups_path": "configs/m2/groups_loo.yaml",
+      "groups_sha256": "9fc298d122eb856438fb6b865af88d7d2dfa39df20ede58a59cbf2c8b45dbf7b",
+      "module_bad_cases": {
+        "dynamic_context": {
+          "dev": [
+            "93",
+            "43"
+          ],
+          "regression": [
+            "92"
+          ]
+        },
+        "policy_guard": {
+          "dev": [
+            "27",
+            "43"
+          ],
+          "regression": [
+            "20"
+          ]
+        },
+        "rag": {
+          "dev": [
+            "27"
+          ],
+          "regression": [
+            "20",
+            "92"
+          ]
+        },
+        "self_check": {
+          "dev": [
+            "93"
+          ],
+          "regression": [
+            "20",
+            "92"
+          ]
+        },
+        "skills": {
+          "dev": [
+            "27",
+            "93"
+          ],
+          "regression": [
+            "92"
+          ]
+        },
+        "state_tracking": {
+          "dev": [
+            "43"
+          ],
+          "regression": [
+            "92"
+          ]
+        },
+        "tool_routing": {
+          "dev": [
+            "27",
+            "93"
+          ],
+          "regression": [
+            "92"
+          ]
+        }
+      },
+      "module_options": {
+        "dynamic_context": {
+          "max_chars": 2400,
+          "recent_messages": 8
+        },
+        "policy_guard": {
+          "enforce": true
+        },
+        "rag": {
+          "max_chars_per_section": 700,
+          "top_k": 3
+        },
+        "self_check": {
+          "enforce": true,
+          "max_feedback": 2
+        },
+        "skills": {
+          "max_skills": 2
+        },
+        "state_tracking": {
+          "max_orders": 8
+        },
+        "tool_routing": {
+          "strict": false
+        }
+      },
+      "module_sources": {
+        "dynamic_context": [
+          "conversation:recent",
+          "state:tracked"
+        ],
+        "policy_guard": [
+          "policy:retail#write-actions",
+          "state:tracked"
+        ],
+        "rag": [
+          "policy:retail#section"
+        ],
+        "self_check": [
+          "conversation:tool-receipts",
+          "state:tracked"
+        ],
+        "skills": [
+          "skill:retail-sop",
+          "policy:retail"
+        ],
+        "state_tracking": [
+          "conversation:entities",
+          "tools:receipts"
+        ],
+        "tool_routing": [
+          "tools:catalog",
+          "intent:rules"
+        ]
+      },
+      "modules_path": "configs/m2/modules.yaml",
+      "modules_sha256": "ddd307afe564ef639a799bdf57644f04f38e0a3f924bfb51d904c6caa62d281a",
+      "skills_sha256": "97f51d6ae7f75e289f2ece30b3f14c4f8417f07534b531bcc2fd3eb758998a89",
+      "skills_snapshot": [
+        {
+          "id": "exchange-delivered",
+          "intent": "exchange",
+          "policy_refs": [
+            "Exchange delivered order items",
+            "Authenticate"
+          ],
+          "steps": [
+            "先完成身份认证（邮箱或 name+zip 定位用户，再 get_user_details）",
+            "确认订单已 delivered，并确认要换的 item / 新 variant 有库存",
+            "向用户复述旧 item 与新 item、差额与支付方式，取得明确 yes",
+            "确认后才调用 exchange_delivered_order_items"
+          ],
+          "triggers": [
+            "exchange",
+            "swap",
+            "换货",
+            "换一个",
+            "different size",
+            "different color"
+          ]
+        },
+        {
+          "id": "return-delivered",
+          "intent": "return",
+          "policy_refs": [
+            "Return delivered order items",
+            "Authenticate"
+          ],
+          "steps": [
+            "先完成身份认证",
+            "确认订单 delivered、item 属于该订单、支付方式支持退款",
+            "复述退回商品与退款路径，取得明确 yes",
+            "确认后才调用 return_delivered_order_items"
+          ],
+          "triggers": [
+            "return",
+            "refund",
+            "退货",
+            "退款",
+            "send it back"
+          ]
+        },
+        {
+          "id": "cancel-pending",
+          "intent": "cancel",
+          "policy_refs": [
+            "Cancel pending order",
+            "Authenticate"
+          ],
+          "steps": [
+            "先完成身份认证",
+            "确认订单状态为 pending；已 delivered 的不能取消",
+            "选择政策允许的取消原因，复述后取得明确 yes",
+            "确认后才调用 cancel_pending_order"
+          ],
+          "triggers": [
+            "cancel",
+            "取消",
+            "do not want it",
+            "changed my mind"
+          ]
+        },
+        {
+          "id": "modify-pending",
+          "intent": "modify",
+          "policy_refs": [
+            "Modify pending order",
+            "Authenticate"
+          ],
+          "steps": [
+            "先完成身份认证",
+            "确认订单仍为 pending，并确认要改的是 items / address / payment",
+            "复述修改内容与影响，取得明确 yes 后再调用对应 modify_* 工具"
+          ],
+          "triggers": [
+            "modify",
+            "change",
+            "修改",
+            "改地址",
+            "改支付",
+            "change address",
+            "payment method"
+          ]
+        },
+        {
+          "id": "modify-user-address",
+          "intent": "address",
+          "policy_refs": [
+            "Modify user address",
+            "Authenticate"
+          ],
+          "steps": [
+            "先完成身份认证",
+            "确认要改的是用户默认地址（不是某个 pending 订单）",
+            "复述新地址，取得明确 yes 后调用 modify_user_address"
+          ],
+          "triggers": [
+            "default address",
+            "my address",
+            "默认地址",
+            "改地址"
+          ]
+        },
+        {
+          "id": "transfer-human",
+          "intent": "transfer",
+          "policy_refs": [
+            "Transfer to human"
+          ],
+          "steps": [
+            "只有政策范围内确实无法处理时才转人工",
+            "先调用 transfer_to_human_agents，再发送固定的转接提示"
+          ],
+          "triggers": [
+            "human",
+            "agent",
+            "转人工",
+            "真人",
+            "supervisor"
+          ]
+        }
+      ],
+      "skills_text": "# 零售客服 SOP 片段（M2-1 骨架，Dev Owner）。\n#\n# 只从官方零售政策与开发经验提炼，不读取任何 Test/Holdout 金标或失败轨迹。\n# policy_refs 仅指向 `upstream/tau2-bench/data/tau2/domains/retail/policy.md`\n# 的小节标题，便于报告里追溯，不复制金标答案。\nversion: 1\nskills:\n  - id: exchange-delivered\n    intent: exchange\n    triggers: [\"exchange\", \"swap\", \"换货\", \"换一个\", \"different size\", \"different color\"]\n    policy_refs: [\"Exchange delivered order items\", \"Authenticate\"]\n    steps:\n      - \"先完成身份认证（邮箱或 name+zip 定位用户，再 get_user_details）\"\n      - \"确认订单已 delivered，并确认要换的 item / 新 variant 有库存\"\n      - \"向用户复述旧 item 与新 item、差额与支付方式，取得明确 yes\"\n      - \"确认后才调用 exchange_delivered_order_items\"\n\n  - id: return-delivered\n    intent: return\n    triggers: [\"return\", \"refund\", \"退货\", \"退款\", \"send it back\"]\n    policy_refs: [\"Return delivered order items\", \"Authenticate\"]\n    steps:\n      - \"先完成身份认证\"\n      - \"确认订单 delivered、item 属于该订单、支付方式支持退款\"\n      - \"复述退回商品与退款路径，取得明确 yes\"\n      - \"确认后才调用 return_delivered_order_items\"\n\n  - id: cancel-pending\n    intent: cancel\n    triggers: [\"cancel\", \"取消\", \"do not want it\", \"changed my mind\"]\n    policy_refs: [\"Cancel pending order\", \"Authenticate\"]\n    steps:\n      - \"先完成身份认证\"\n      - \"确认订单状态为 pending；已 delivered 的不能取消\"\n      - \"选择政策允许的取消原因，复述后取得明确 yes\"\n      - \"确认后才调用 cancel_pending_order\"\n\n  - id: modify-pending\n    intent: modify\n    triggers: [\"modify\", \"change\", \"修改\", \"改地址\", \"改支付\", \"change address\", \"payment method\"]\n    policy_refs: [\"Modify pending order\", \"Authenticate\"]\n    steps:\n      - \"先完成身份认证\"\n      - \"确认订单仍为 pending，并确认要改的是 items / address / payment\"\n      - \"复述修改内容与影响，取得明确 yes 后再调用对应 modify_* 工具\"\n\n  - id: modify-user-address\n    intent: address\n    triggers: [\"default address\", \"my address\", \"默认地址\", \"改地址\"]\n    policy_refs: [\"Modify user address\", \"Authenticate\"]\n    steps:\n      - \"先完成身份认证\"\n      - \"确认要改的是用户默认地址（不是某个 pending 订单）\"\n      - \"复述新地址，取得明确 yes 后调用 modify_user_address\"\n\n  - id: transfer-human\n    intent: transfer\n    triggers: [\"human\", \"agent\", \"转人工\", \"真人\", \"supervisor\"]\n    policy_refs: [\"Transfer to human\"]\n    steps:\n      - \"只有政策范围内确实无法处理时才转人工\"\n      - \"先调用 transfer_to_human_agents，再发送固定的转接提示\"\n"
+    },
+    "budget": {
+      "approved_at": null,
+      "approved_by": "user",
+      "cap_amount": 29.0,
+      "cap_currency": "CNY",
+      "cap_usd": 4.0,
+      "fx": {
+        "as_of": "2026-11-24",
+        "file_sha256": "baeb0964c693f5784e65a8ed8aa59142469ae0b774b7e5b9f789f539c45dde03",
+        "fx_cny_per_usd": 7.25,
+        "source": "M0 报批口径：用户批准的 M0 总花费硬上限 ¥20，按 1 USD = 7.25 CNY 折算； 与 docs/EXPERIMENTS.md 的 ¥0.75/任务、¥3.41、累计 ¥5.5 同一汇率。",
+        "version": "2026-11-24.1"
+      },
+      "scope": "B 组 m2-6-loo-dc 的花费上限"
+    },
+    "code": {
+      "project_commit": "d5bf79423024a83af780d6bcf374d6297c960012",
+      "project_dirty": false,
+      "project_status_excluded": [
+        "experiments/**"
+      ],
+      "project_status_n": 0,
+      "project_status_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "created_at": "2026-11-28T02:23:53Z",
+    "exp_id": "m2-6-loo-dc",
+    "group": "B",
+    "judges": {
+      "nl_assertions": {
+        "api_key_present": true,
+        "api_key_source": "env:KARE_GATEWAY_KEY",
+        "applied_at": [
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.config.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS",
+          "tau2.evaluator.evaluator_nl_assertions.DEFAULT_LLM_NL_ASSERTIONS_ARGS",
+          "tau2.evaluator.evaluator_nl_assertions.generate"
+        ],
+        "applied_at_utc": "2026-11-28T02:23:53Z",
+        "args": {
+          "api_base": "http://127.0.0.1:8787",
+          "max_tokens": 1024,
+          "reasoning_effort": "low"
+        },
+        "code_commit": "d5bf79423024a83af780d6bcf374d6297c960012",
+        "file_patch": null,
+        "is_upstream_default": false,
+        "max_tokens": 1024,
+        "max_tokens_source": "cli:--judge-max-tokens",
+        "model": "anthropic/zai.glm-5",
+        "prompt_sha256": null,
+        "provider": "anthropic",
+        "purpose": "nl_assertions",
+        "region": "us-west-2",
+        "region_source": "http://127.0.0.1:8787/health",
+        "retry_policy": {
+          "is_upstream_default": false,
+          "max_retries": 1,
+          "patch_sha256": "e96e0d94abc275a915517b7984d9e91e959da06d8d2fd7c880dfdcddcdde1136",
+          "retry_on": "json_parse_error_only"
+        },
+        "revision": "unknown",
+        "source": "runtime_override",
+        "upstream_original": {
+          "args": {
+            "reasoning_effort": "low"
+          },
+          "model": "gpt-5.4-mini-2026-03-17"
+        }
+      }
+    },
+    "max_errors": 10,
+    "max_steps": 200,
+    "mode": "experiment",
+    "num_trials": 1,
+    "pricing": {
+      "effective_date": "2026-11-26",
+      "file_sha256": "144e3ce3238664e9eb4414dd43b53f164b8decea08d04b6151e09dc4319c901f",
+      "version": "2026-11-26.4"
+    },
+    "run": {
+      "argv": [
+        "scripts/run_trace.py",
+        "--exp-id",
+        "m2-6-loo-dc",
+        "--group",
+        "B",
+        "--mode",
+        "experiment",
+        "--subset",
+        "dev",
+        "--task-ids",
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "7",
+        "24",
+        "27",
+        "31",
+        "43",
+        "44",
+        "46",
+        "57",
+        "61",
+        "67",
+        "69",
+        "72",
+        "76",
+        "82",
+        "87",
+        "90",
+        "93",
+        "94",
+        "96",
+        "99",
+        "101",
+        "106",
+        "108",
+        "109",
+        "111",
+        "--allow-partial",
+        "--num-trials",
+        "1",
+        "--max-steps",
+        "200",
+        "--seed",
+        "20261124",
+        "--agent",
+        "enhanced",
+        "--enhanced-group",
+        "B4_minus_dynamic_context",
+        "--llm-agent",
+        "openai/global.moonshotai.kimi-k3",
+        "--llm-user",
+        "anthropic/zai.glm-5",
+        "--agent-reasoning-effort",
+        "none",
+        "--agent-max-tokens",
+        "4096",
+        "--user-max-tokens",
+        "1024",
+        "--judge-max-tokens",
+        "1024",
+        "--max-errors",
+        "10",
+        "--api-base",
+        "http://127.0.0.1:8787",
+        "--budget-cap-cny",
+        "29.0"
+      ],
+      "command": "python scripts/run_trace.py --exp-id m2-6-loo-dc --group B --mode experiment --subset dev --task-ids 0 2 3 4 5 7 24 27 31 43 44 46 57 61 67 69 72 76 82 87 90 93 94 96 99 101 106 108 109 111 --allow-partial --num-trials 1 --max-steps 200 --seed 20261124 --agent enhanced --enhanced-group B4_minus_dynamic_context --llm-agent openai/global.moonshotai.kimi-k3 --llm-user anthropic/zai.glm-5 --agent-reasoning-effort none --agent-max-tokens 4096 --user-max-tokens 1024 --judge-max-tokens 1024 --max-errors 10 --api-base http://127.0.0.1:8787 --budget-cap-cny 29.0",
+      "cwd": "/Users/ghhe/Projects/my_github/retail-agent-evolution-lab",
+      "execution": "in-process sequential",
+      "gateway_key_source": "env:KARE_GATEWAY_KEY",
+      "python": "3.12.4",
+      "workers": 0
+    },
+    "seed": 20261124,
+    "tasks": {
+      "n": 30,
+      "split": "dev",
+      "task_ids": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "7",
+        "24",
+        "27",
+        "31",
+        "43",
+        "44",
+        "46",
+        "57",
+        "61",
+        "67",
+        "69",
+        "72",
+        "76",
+        "82",
+        "87",
+        "90",
+        "93",
+        "94",
+        "96",
+        "99",
+        "101",
+        "106",
+        "108",
+        "109",
+        "111"
+      ],
+      "task_ids_sha256": "591a861fc403d028f71d2fcc3f50f2016b5b50822fd181b23da0ec806020ab6f",
+      "tasks_sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+    },
+    "upstream": {
+      "commit": "768f3d8fe8528b4f32a5096f9ed008ae50f48ead",
+      "commit_committed_at": "2026-11-20T23:12:57-08:00",
+      "dirty": false,
+      "repo": "https://github.com/sierra-research/tau2-bench",
+      "version": "2.0.0"
+    },
+    "user_simulator": {
+      "api_base": "http://127.0.0.1:8787",
+      "implementation": "user_simulator",
+      "is_upstream_default": false,
+      "max_tokens": 1024,
+      "max_tokens_source": "cli:--user-max-tokens",
+      "model": "anthropic/zai.glm-5",
+      "patch_sha256": null,
+      "prompt_sha256": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec",
+      "prompt_sha256_by_task": {
+        "0": "9bd836b850c1eaade0540bd8ef4f1492bd278d272c6e8d706b77385867af685b",
+        "101": "ce39eded73d33431526b4f6688bac546e0e6a568d491ea239a1195d7aaf80720",
+        "106": "d4343ab62dcaedc61ea2f0019e423e2404b04471747a456a58969b7b774fd45d",
+        "108": "1c93da7d078c41ebf6795885465e76b381c2e3167805853655fd5426f11a5ccb",
+        "109": "47013ec15a9d409257cce69ea72f079e64f79b562d8f24b8d3b190b51155af28",
+        "111": "5a817f1fe2849b42c9861c85cd7a8de39e5c45d8d010832607124e0b85823555",
+        "2": "de51ddb6a01ed1f2b97d10253adcb60788031765689c66dff5af79a565faaf89",
+        "24": "3538eb92e6727dddb89e89dcec208b734a1b33f33308b7391a18a8594dc81133",
+        "27": "9094a38dea4cfc12712917f3a58e62289c276c3259ba2e08d67ebc463d2ed6c4",
+        "3": "fabf39800b4738921546bad6fc7846319c3d00488553716fa8b505328c138de2",
+        "31": "273f8dec50bf00efd6438043c29727fcfbb802ee14b662ae9ff94909100fad55",
+        "4": "7e4b188f461f97cb066f000669a48bae8780cb310a5170c5cbac130275371851",
+        "43": "7d14ec3f4dc632d6e1e8bc31fdebf3a0d8c8e39d1521c95f549bdfeef6bf274f",
+        "44": "da4e04e7ef14d84e39df01f670fed418409238a0cef827b067088d2f2c6a45ef",
+        "46": "2edb9a9751d37376e012cc23b85ef6306220fcee3cda2bd9beabf2b59f4f3ac8",
+        "5": "6ef6b95a41c312981e6c06a562c43716f8e81f1ab75a78745a5e6d6266201dd0",
+        "57": "1be0fa190c757191f83ad5d655ec4f183772edd47490a368ae41db5ce32477b0",
+        "61": "55f464359b4a585ec0d44e52f035368f85c7658101d146bf82067ddcc0e9f6ec",
+        "67": "1e8f9331a3f96d84590a3814b7519b71aec1ba2b3b250a9d1143f20209731f80",
+        "69": "e25470e17a589854ed3639f9ae4089005e53bba1e9bcb94b712338ab882fc556",
+        "7": "6003126c542de96f1502682f9bb9e46cc94b1afb1d210e96b897ecfad5a22594",
+        "72": "e9b3acf306f0a05b50e2b78727062783ec43402d246eb3191eaddc0337daada0",
+        "76": "0d12e9f95ef579a96c2cf3c2979112ba86809ec02c3a5122464c02652a154bdc",
+        "82": "8655acb72d15915eb0fe989ff787d6f77a96961eb8dcd544af19cf5e7eee6e21",
+        "87": "66f3626658e9d6884ec9b837eafc184b954d3189df59e61730b5d48ac036c666",
+        "90": "f7500853f5bbd96113229c1d9bd17877cc4256acb98959fc7289377196ee88e3",
+        "93": "784aaed8996b5cbe45cfdf92554ef9dc39fbd2e4c35a871df6d5d34740ee502b",
+        "94": "aa546bc36b1e2ae6e098b1da1ee91d144673cc263df39e7b40f5fe68ea6c59f0",
+        "96": "7384c5266112b1f729db91d2be98a715b88666a105a3735ff1355b4ce72841f5",
+        "99": "5575fb98b993da52a83360796600d59e2373b0f1763a1eb6465dd8e01bba6e2d"
+      },
+      "prompt_sha256_files": {
+        "guidelines.py": "6545ae179b31cc0c58361175eaa150ba5a00d76b6b2170404e510ad7a995aeea",
+        "user_simulator.py": "01e27b999fa531950b889368958be5b61ab6a57b8d5eca3cc80f978904bbcbec"
+      },
+      "prompt_sha256_scope": "模板文件 sha256（upstream/tau2-bench/src/tau2/user/user_simulator.py:29 SYSTEM_PROMPT + :40 build_user_system_prompt）；逐任务 instructions 见 prompt_sha256_by_task",
+      "provider": "anthropic",
+      "reasoning_effort": null,
+      "region": "us-west-2",
+      "region_source": "http://127.0.0.1:8787/health",
+      "revision": "unknown",
+      "temperature": null,
+      "upstream_original": {
+        "args": {
+          "temperature": 0.0
+        },
+        "implementation": "user_simulator",
+        "model": "gpt-4.1-2025-04-14"
+      }
+    }
+  },
+  "frozen_sha256": "9e0cdcee872a4c6ffe853b2fbee20683e90804862ab0a212e0c974886091154e"
+}

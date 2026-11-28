@@ -1199,3 +1199,20 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - `cost_of` 把 Anthropic 的 `input_tokens` 当作总 prompt（含 cache read），量级可忽略、未修（MINOR）。
 - D7 全 N/A（无书面确认的在线 verifier），不进分母。
 - 未做：显著性检验/CI、B4 重试重跑（Reviewer 判「保留」，见复核记录）、标注者一致性（M4 前未测）。
+
+## 22. M2-6 拆模块：B4 减一个模块（LOO，2026-11-28，n=30 单 trial，探索性）
+
+- **目的**：M2-4 的模块链（A→B1→…→B4）逐层叠加看不出单个模块的作用，用 leave-one-out 从 B4 各扣一个模块，看是否有塌方式下降。**这不是因果检验**：单 trial、n=30，配对 CI 宽 ±0.17–0.20，跨 0 无判别力。
+- **配置**：`configs/m2/groups_loo.yaml`（`9fc298d1…bf7b`，Dev 提交 `d5bf794`），两组 `B4_minus_dynamic_context`、`B4_minus_skills` = B4 模块集精确减一个，`group_options` 与 B4 全等；`groups.yaml` 保持原字节 `9ade55a9…29b4`（避免触发 M2-3 标定锚点漂移）。两组 `agent_features.config_sha256` 同为 `f390d721…1718`，复现依据是 `group` + `enabled_modules` + `module_options` + `groups_sha256`。
+- **任务集**：`data/splits/retail50/dev.json`（Dev30，FROZEN），1 trial，与 Test/Holdout 交集 0。参数同 M2-4：seed 20261124、max_steps 200、`--max-errors 10`、K3 agent/none/4096、GLM-5 user/1024、GLM-5 judge/1024，走本地网关。
+- **cap**：两组共 $7.6（例外 8），逐组 cap ¥29.0 / ¥32.4（= 剩余额度），均未触顶。
+- **结果**（对照 = 同 30 个 Dev task 上 B4 的 1 trial，`experiments/m2-5-b4-rollout`，mean 0.8333）：
+
+| 组 | 30 格 mean | Δ vs B4 | 配对 CI95 | 好/差/同 | 成本 | run_id | trace sha256 |
+|---|---|---|---|---|---|---|---|
+| B4 − dynamic_context | 0.8000 | −0.0333 | [−0.2000, +0.1333] | 3/4/23 | $3.1234 | `20261128T022353Z-m2-6-loo-dc-0d04a888` | `c46e291a16cd718eaf3d0afdd5d7bf1bd5a3cfe461c411dbb6a92f5c6da37077` |
+| B4 − skills | 0.8333 | 0.0000 | [−0.2000, +0.2000] | 4/4/22 | $3.5436 | `20261128T024739Z-m2-6-loo-sk-737358d1` | `9e76edbf7d5e25e14259bbd5788d984b55432a667a669b1ae7cd3ad7901c6680` |
+
+- 质量闸门：两组 30/30 scored、0 infra / 0 error / 0 judge_error，judge 各 13 调用 0 重试；`validate_trace` OK（881 / 889 records）；`recompute_costs` 两组 `ratio 1.0`。合计 **$6.6670 / $7.6**。
+- **读法**：两个 Δ 都在噪声内，且 CI 比 Δ 宽一个数量级；只能得出「去掉 `dynamic_context` 或 `skills` 都没有塌方式下降」，与 §20 模块链「逐层叠加无正收益」一致。要定位单模块价值需 ≥3 trial。
+- 产物：`experiments/m2-6-loo-dc/`、`experiments/m2-6-loo-sk/`（各 `trace.jsonl` + `frozen.json`）、`experiments/m2-6/loo_summary.json`、`experiments/m2-6/analyze_loo.py`、日志 `experiments/m2-6-logs/{loo-dc,loo-sk}.log`、启动器 `experiments/m2-6-logs/run_loo.sh`。
