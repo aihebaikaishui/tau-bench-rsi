@@ -1205,7 +1205,7 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **目的**：M2-4 的模块链（A→B1→…→B4）逐层叠加看不出单个模块的作用，用 leave-one-out 从 B4 各扣一个模块，看是否有塌方式下降。**这不是因果检验**：单 trial、n=30，配对 CI 宽 ±0.17–0.20，跨 0 无判别力。
 - **配置**：`configs/m2/groups_loo.yaml`（`9fc298d1…bf7b`，Dev 提交 `d5bf794`），两组 `B4_minus_dynamic_context`、`B4_minus_skills` = B4 模块集精确减一个，`group_options` 与 B4 全等；`groups.yaml` 保持原字节 `9ade55a9…29b4`（避免触发 M2-3 标定锚点漂移）。两组 `agent_features.config_sha256` 同为 `f390d721…1718`，复现依据是 `group` + `enabled_modules` + `module_options` + `groups_sha256`。
 - **任务集**：`data/splits/retail50/dev.json`（Dev30，FROZEN），1 trial，与 Test/Holdout 交集 0。参数同 M2-4：seed 20261124、max_steps 200、`--max-errors 10`、K3 agent/none/4096、GLM-5 user/1024、GLM-5 judge/1024，走本地网关。
-- **cap**：两组共 $7.6（例外 8），逐组 cap ¥29.0 / ¥32.4（= 剩余额度），均未触顶。
+- **cap**：批预算 $7.6（例外 8），但 frozen 里是两个**独立单组 cap**：¥29.0 = $4.00 与 ¥32.4 = $4.47（合计 $8.47），**M2-6 时没有聚合计费闸门**，靠单组 cap + 人工盯；实花 $3.1234 / $3.5436 均未触单组 cap，合计 $6.6670。
 - **结果**（对照 = 同 30 个 Dev task 上 B4 的 1 trial，`experiments/m2-5-b4-rollout`，mean 0.8333）：
 
 | 组 | 30 格 mean | Δ vs B4 | 配对 CI95 | 好/差/同 | 成本 | run_id | trace sha256 |

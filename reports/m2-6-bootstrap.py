@@ -8,13 +8,16 @@
 口径：
 - 配对单位：Test50 为 (task_id, trial) 共 150 格；Dev/Reg 为 task_id 共 46 条。
 - 重采样：10,000 次，有放回，按配对差值均值。
-- 随机源：random.Random(20261124) —— 全报告共用一个实例，按以下固定顺序消费，
+- 随机源：random.Random(20261124) —— **本脚本内部**用一个实例单流消费（不是全报告唯一来源：
+  §4.5 的 LOO 由 experiments/m2-6/analyze_loo.py 产出，它有自己的单流顺序），按以下固定顺序消费，
   顺序变了数字就会变，所以必须照抄：
     1) Test50 B1..B4 vs A（格级）
     2) Test50 B1..B4 vs A（任务级，逐任务对 3 trial 取均值）
     3) Dev/Reg B1..B4 vs A（任务级）
     4) Test50 相邻链 A→B1→B2→B3→B4
 - 区间：percentile 法取 2.5% / 97.5%，不插值（直接取排序后第 250/9750 个样本）。
+- 本脚本不产出 §4.5：把 LOO 的 skills 用本脚本的单流顺序算，CI 是 [−0.1667,+0.1667] 一类的合法变体；
+  §4.5 用 analyze_loo.py 的单流顺序得 [−0.2000,+0.2000]（skills）。两种都合法，差在随机流顺序，不是手改。
 """
 
 from __future__ import annotations

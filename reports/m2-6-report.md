@@ -66,13 +66,15 @@
 
 口径：Dev30 × 1 trial = 30 格/组，不是 150 格；对照是同 30 个 Dev task 上 B4 的 1 trial rollout（`experiments/m2-5-b4-rollout`，取 Dev30 子集，mean 0.8333）。**单 trial、n=30，只作探索性归因，不写因果。**
 
+CI 来源：本节数字由 `experiments/m2-6/analyze_loo.py` 产出（`experiments/m2-6/loo_summary.json`），排序口径是**单一 `Random(20261124)`、按 `B4_minus_dynamic_context` → `B4_minus_skills` 的顺序消费**，percentile 取第 250/9750 个样本。它不是 `reports/m2-6-bootstrap.py`（那个只算 §1–§3）。若改成每个 arm 各新开一个随机流（同样合法），skills 的 CI 是 [−0.2000,+0.1667]；报告取单流值，两个口径都能复现，不是手改。
+
 | 组（B4 减一个模块） | 30 格 mean | Δ vs B4 | 配对 95% CI | 好/差/同 | 成本 | run_id | trace sha256 |
 |---|---|---|---|---|---|---|---|
 | `B4_minus_dynamic_context` | 0.8000 | −0.0333 | [−0.2000, +0.1333] | 3 / 4 / 23 | $3.1234 | `20261128T022353Z-m2-6-loo-dc-0d04a888` | `c46e291a16cd718eaf3d0afdd5d7bf1bd5a3cfe461c411dbb6a92f5c6da37077` |
 | `B4_minus_skills` | 0.8333 | 0.0000 | [−0.2000, +0.2000] | 4 / 4 / 22 | $3.5436 | `20261128T024739Z-m2-6-loo-sk-737358d1` | `9e76edbf7d5e25e14259bbd5788d984b55432a667a669b1ae7cd3ad7901c6680` |
 
 - 两组 30/30 scored、0 infra、0 error、0 judge error；judge 各 13 次调用、0 重试；`validate_trace` OK（881 / 889 records），`recompute_costs` 两组 `ratio 1.0`。
-- 拆模块成本合计 **$6.6670 / cap $7.6**（例外 8），未触顶。
+- 拆模块成本合计 **$6.6670**（例外 8）。**闸门口径要写清**：frozen 里是两个独立的单组 cap ——`B4_minus_dynamic_context` ¥29.0 = $4.00、`B4_minus_skills` ¥32.4 = $4.47，合计 **$8.47**；M2-6 时**没有聚合计费闸门**，$7.6 只是批预算授权，实际靠单组 cap 与人工盯控，两组分别花 $3.1234 / $3.5436 都未触单组 cap。
 - 逐任务翻转（相对 B4 同任务）：`−dynamic_context` 变差 task 31/43/109/90、变好 7/57/76；`−skills` 变差 31/46/87/93、变好 7/57/76/82。
 - 读法：两个 CI 都跨 0 且很宽（单 trial 方差占主导），**不能据此说哪两个模块"有用"或"没用"**；能说的只有：去掉 `dynamic_context` 或 `skills` 都没有出现塌方式的性能下降（相对 B4 各 −3.3pp / 0.0pp），与 §3 模块链"逐层叠加无正收益"一致。真要定位模块价值需要多 trial（≥3）才能把 CI 收窄到有意义的宽度。
 - 为什么此前未启动：`scripts/run_trace.py` 的 `--enhanced-group` 原先只接受 B0–B4、`configs/m2/groups.yaml` 也没有"减一个模块"的组，60 格无法启动；已由 Dev 用 `configs/m2/groups_loo.yaml`（`d5bf794`）补上两个显式 LOO 组，`groups.yaml` 保持原字节以免触发 M2-3 标定漂移。
@@ -117,7 +119,7 @@
 1. Test50 上 B1–B4 相对 A-002 **均无显著提升**（配对 CI 全跨 0），B2 点估计最高（+4.67pp）。
 2. Dev/Reg 46 条上四组也都跨 0；**模块链没有正收益**，七模块叠加（B4）相对 A 在九维上反而是「8 好 / 10 差 / 28 同」。
 3. 唯一稳定的正效应是**稳定性**：B1–B4 的任务级 trial 间波动低于 A（sd 0.12–0.15 vs 0.198），全 1 任务更多。
-4. 成本已压到 $0.09–0.13/格；M2 累计 $108.59，仍在 ≤$120 例外口径内。
+4. 成本已压到 $0.09–0.13/格；M2 累计实花 **$115.26**（含 M2-6 拆模块 $6.6670），仍在 ≤$120 例外口径内。
 
 ### 8.2 九维 class 配对（不是原生配对）
 
