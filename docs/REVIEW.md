@@ -2809,3 +2809,30 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 ### 五、给 Chief
 
 0 BLOCKER、0 MAJOR。**M2-6 报告可交用户验收**；上述 3 个 MINOR 建议在 M2-8 关闭前由 PM/Evaluator 一并清掉，不影响用户先看结论。
+
+## 复核 53：M3 立项草案 v0.1 只读复核（2026-11-28）
+
+对象：`docs/M3_CHARTER.md`（`1f32ff6`，114 行）、`docs/M3_SUMMARY.md`；对照 `docs/DEVELOPMENT_PLAN_V2_1.md` §9、`docs/DECISIONS.md` ADR-0020、`docs/DESIGN.md` §9.1.3、`docs/TASKS.md` §6。**结论：不通过（作为待批草案可继续修），1 BLOCKER / 3 MAJOR / 6 MINOR。**
+
+### BLOCKER
+
+- **53-1（§2 模型事实错误，会烧掉 C 组 $24）**：草案写「Agent/User/Judge 统一 Bedrock GLM-5 网关」，但 B4 的 frozen 是：agent `openai/global.moonshotai.kimi-k3`、`reasoning_effort=none`、`max_tokens=4096`；user simulator `anthropic/zai.glm-5`、1024；judge GLM-5、1024、`reasoning_effort=low`（`experiments/m2-4-b4/frozen.json` 的 `agent.model` / `user_simulator.model` / `judges.nl_assertions.args`）。若 C 用 GLM-5 当 agent，C vs B4 就把 **Runtime 差异与模型差异混在一起**，预注册的主比较直接失效。`docs/TASKS.md:201` 的同一行是 M1-10 切 K3 之前的旧口径，也要改。建议 §2 逐项写「agent K3/none/4096；user GLM-5/1024；judge GLM-5/1024/low」，并注明该表是 M3-1 参数对照表的基线。
+
+### MAJOR
+
+- **53-2（§8 把「机制 GO」写成「M0-2 收口 GO」，越权且证据不足）**：ADR-0020 的 5 条负向测试作用在 fake executor 上，只能证明「单执行者、单次 DB 写、白名单隔离」这套机制成立；它证明不了真实 MCP 传输、工具 schema 保真、延迟/超时、评估器对齐、per-task DB 路由在真实任务下可用。把这些写成 M0-2 最终 GO，等于用单测替代端到端证据。建议：M3-1 只关「M0-2 机制结论：可行」；M0-2 的最终 GO/NO-GO 放到 G2（M3-3 之后），由用户确认；若因此跳过计划 §9 的「M0-2 前置」，记一条 PLAN_CHANGES 并写明批准人。
+- **53-3（M3-3 的 C0 定义与 M3-4 顺序矛盾）**：M3-3 在 M3-4（模块移植）之前跑「C0 模块全开」，但此时 7 个模块还是 τ² 类型实现。要么 C0 用「τ² 侧模块 + 临时适配」跑（则它不等于最终 C，且 DESIGN §9.1.3 第 1 条尚未满足），要么 M3-4 必须先于 M3-3。草案只写「可并行」，没说 C0 用的是哪套代码。建议明确：C0 = DSH loop + τ² 侧七模块（最小适配）；M3-4 产出 C1 = 中性 core；G3 增加「同 5 条 B4 vs C1 parity 复跑」（C 侧约 $5–6，可从储备或 M3-5 上界内出），正式 C 组必须用 C1，不用 C0。
+- **53-4（公平对照控制变量没写全，预注册只有一句话）**：主比较的可信度取决于逐项同参。草案 §2 只有一行「同网关同参数」，缺少：同一 Test50 的 task 集与 task sha、`num_trials=3`、`seed=20261124`、`max_steps=200`、`max_errors=10`、per-task user-sim prompt sha、judge model/prompt sha/max_tokens/effort/revision、七模块 `module_options`/skills sha/config sha、pricing 快照与汇率、addendum 语义与字符口径、官方 reward 与 `nl_assertions` 评估链；并要写明允许的差异只有「runtime loop、工具传输（MCP）、trace 格式」。另外要写死「B4 复用 M2 已跑 150 格，不重跑；C 用完全相同的 (task,trial) 集合」。B4 judge 重试 6.25% 是已知噪声源，需在协议里写「C 组 judge 重试率同样报，>5% 按同一判据决定保留/重跑」。
+
+### MINOR
+
+- **53-5（M3-0 双负责人）**：表格写「Dev（设计）/ PM（立项）」，与「每任务唯一负责人」冲突。建议拆 M3-0a 立项定稿（PM）、M3-0b 设计/参数表（Dev），或指定 Dev 为唯一 owner。
+- **53-6（M3-6 预算依据错）**：46 × $0.152 = $6.99，但 M2 九维实测 $0.027–0.034/call（46 条约 $1.24–$1.55）。$7.0 是 5 倍余量，应写清「含重判/双跑/截断重试的余量」，否则分项依据不可信；或压到 $2.0 并把差额留给 C 组上界。
+- **53-7（M3-3 读起来像重跑 B4）**：「分别过 B4 与 C0」会被执行成 B4 侧也新增 5 格。应写「B4 侧复用 `m2-5-b4-rollout` 同 5 条 trial0，只新增 C 侧 5 格」，否则分母与成本都变。
+- **53-8（M3-5「DB 与冻结一致」歧义）**：终态必然变。应改为「run 前初始 DB sha256 == frozen 记录」+「终态 == trace 的 db_snapshot hash」。
+- **53-9（G3「参数对照表签字」无签署人）**：建议写「Reviewer 核对 0 BLOCKER + 用户批准 M3-5 预算」，避免执行时无人负责。
+- **53-10（负向测试 ⑤ 在方案 A 下不可实测）**：⑤ 是方案 B 的断言，A 方案不实现 B；建议降为单测/静态断言（executor 不执行时 trace 必须标 `not_executed`），并注明「B 仅保留为待验证备选」。
+
+### 预算核对（算术层面无洞）
+
+$1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.00**；C 组 $24 = 150 × $0.16，相对 B4 单价 +26%，作为「MCP 工具描述增加 token」的上界可接受，但必须在 smoke 后按实测重报（草案已写「先 smoke 实测再定」）。M2 余 $4.74 不结转、judge 探针 $1.4 需单独点头，口径正确。
