@@ -370,6 +370,41 @@ class BridgeProtocolError(Exception):
     """JSON-RPC 层协议错误（MCP initialize 握手失败等）。"""
 
 
+def to_call_tool_result(result: Any) -> dict:
+    """把 bridge 内部工具结果包装为 MCP 规范 CallToolResult（阻塞 #2 修复）。
+
+    MCP 规范（`@modelcontextprotocol/core/dist/auth-D1CeV_Jr.cjs:787-791` 的
+    zod 校验）：`content` 必须是 ContentBlock 数组（text block 为
+    `{"type": "text", "text": str}`），`isError?: boolean`。内部形状
+    `{"ok", "content"(str), "error", "mutates_state"}` 会被 SDK 拒收
+    （Evaluator 实测：`expected array, received string`）。
+
+    * 成功：content=[text block]，isError=false；
+    * 失败：错误文本进 text block，isError=true（MCP 层不抛协议错）；
+    * `ok`/`error`/`mutates_state` 放 `structuredContent`（DSH 客户端若
+      不接受该可选字段，smoke 实测后再决定去留）。
+    * 已是 CallToolResult 形状（content 为 list）的输入原样透传。
+    """
+    if isinstance(result, dict) and isinstance(result.get("content"), list):
+        return result
+    ok = bool(result.get("ok"))
+    text = result.get("content")
+    if text in (None, ""):
+        text = result.get("error") or ""
+    out: dict = {
+        "content": [{"type": "text", "text": str(text)}],
+        "isError": not ok,
+    }
+    sc = {
+        k: result[k]
+        for k in ("ok", "error", "mutates_state")
+        if isinstance(result, dict) and k in result
+    }
+    if sc:
+        out["structuredContent"] = sc
+    return out
+
+
 def handle_request(
     bridge: RetailBridge,
     method: str,

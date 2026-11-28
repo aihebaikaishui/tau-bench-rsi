@@ -15,7 +15,12 @@ import json
 import os
 import sys
 
-from .server import BridgeProtocolError, RetailBridge, handle_request
+from .server import (
+    BridgeProtocolError,
+    RetailBridge,
+    handle_request,
+    to_call_tool_result,
+)
 
 
 def parse_env_task(raw: str) -> dict:
@@ -61,6 +66,11 @@ def serve(stdin=None, stdout=None, bridge: RetailBridge | None = None) -> None:
         req_id = req.get("id")
         try:
             result = handle_request(bridge, method, req.get("params") or {})
+            # 对外 MCP 响应按规范：tools/call 必须是 CallToolResult
+            # （content: ContentBlock[] + isError），内部形状在 stdio 边界
+            # 包装（阻塞 #2 修复）。其余方法（tools/list 等）原样。
+            if method == "tools/call":
+                result = to_call_tool_result(result)
             if method.startswith("notifications/"):
                 continue  # notification 不回包
             resp = {"jsonrpc": "2.0", "id": req_id, "result": result}

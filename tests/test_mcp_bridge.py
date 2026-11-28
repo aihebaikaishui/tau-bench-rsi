@@ -301,8 +301,12 @@ def test_stdio_serve_end_to_end(tmp_path):
     assert len(responses) == 3  # notification 不回包
     assert responses[0]["result"]["serverInfo"]["name"] == "retail-tau2-bridge"
     assert len(responses[1]["result"]["tools"]) == 16
-    assert responses[2]["result"]["ok"] is True
-    assert "user_id" in responses[2]["result"]["content"]
+    # 对外形状按 MCP 规范 CallToolResult（阻塞 #2 修复）
+    r = responses[2]["result"]
+    assert isinstance(r["content"], list) and r["content"][0]["type"] == "text"
+    assert "user_id" in r["content"][0]["text"]
+    assert r["isError"] is False
+    assert r["structuredContent"]["ok"] is True
 
 
 # -- db_canonical_sha256 与 run_trace 同构 ---------------------------------
@@ -479,3 +483,98 @@ def test_parse_env_task_validation():
         parse_env_task("3:x")
     with pytest.raises(ValueError, match="应为 task_id:trial"):
         parse_env_task("30")
+
+
+# -- 阻塞 #2 修复：对外 MCP 响应按 CallToolResult 规范 ---------------------
+
+
+def test_call_tool_result_content_is_text_block_array(bridge):
+    """成功：content 为 [{type:"text",text}]，isError=false，structuredContent 带 ok/mutates_state。"""
+    from retail_lab.mcp_bridge import to_call_tool_result
+
+    inner = bridge.call_tool(
+        "get_user_details",
+        {"user_id": "noah_brown_6181"},
+        task_id="3",
+        trial=0,
+        route_source="params_context",
+    )
+    r = to_call_tool_result(inner)
+    assert isinstance(r["content"], list)
+    assert all(b["type"] == "text" for b in r["content"])
+    assert r["isError"] is False
+    assert r["structuredContent"]["ok"] is True
+    assert "mutates_state" in r["structuredContent"]
+
+
+def test_call_tool_result_failure_is_error_text(bridge):
+    """失败：错误文本进 text block，isError=true，MCP 层不抛协议错。"""
+    from retail_lab.mcp_bridge import to_call_tool_result
+
+    inner = bridge.call_tool(
+        "get_order_details",
+        {"order_id": "#W9999999", "user_id": "noah_brown_6181"},
+        task_id="3",
+        trial=0,
+        route_source="params_context",
+    )
+    assert inner["ok"] is False  # 内部形状仍是旧 dict（单测口径不变）
+    r = to_call_tool_result(inner)
+    assert isinstance(r["content"], list) and r["content"][0]["type"] == "text"
+    assert r["isError"] is True
+    assert r["content"][0]["text"]  # 错误文本非空
+    assert r["structuredContent"]["ok"] is False
+
+
+def test_call_tool_result_denied_and_missing_routing_shapes():
+    """拒绝路径（缺路由/冲突/白名单外）也必须包装为规范 CallToolResult。"""
+    from retail_lab.mcp_bridge import to_call_tool_result
+
+    b = RetailBridge()
+    missing = handle_request(
+        b, "tools/call", {"name": "get_user_details", "arguments": {"user_id": "x"}}
+    )
+    r = to_call_tool_result(missing)
+    assert r["isError"] is True and r["content"][0]["type"] == "text"
+    assert "task routing" in r["content"][0]["text"]
+    # 白名单外
+    denied = handle_request(
+        b, "tools/call", {"name": "shell", "arguments": {}, "_context": {"task_id": "3", "trial": 0}}
+    )
+    r2 = to_call_tool_result(denied)
+    assert r2["isError"] is True and r2["content"][0]["type"] == "text"
+
+
+def test_stdio_tools_call_all_outbound_shapes_are_call_tool_result():
+    """stdio 边界：成功、失败、拒绝三类 tools/call 出栈响应全部为规范形状。"""
+    from retail_lab.mcp_bridge.__main__ import serve
+    import io
+
+    b_lines = [
+        {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": p}
+        for i, p in enumerate(
+            [
+                {  # 成功
+                    "name": "get_user_details",
+                    "arguments": {"user_id": "noah_brown_6181", "_context": {"task_id": "3", "trial": 0}},
+                },
+                {  # 失败（订单不存在）
+                    "name": "get_order_details",
+                    "arguments": {"order_id": "#W9999999", "user_id": "noah_brown_6181", "_context": {"task_id": "3", "trial": 0}},
+                },
+                {  # 拒绝（缺路由）
+                    "name": "get_user_details",
+                    "arguments": {"user_id": "noah_brown_6181"},
+                },
+            ]
+        )
+    ]
+    out = io.StringIO()
+    serve(io.StringIO("\n".join(json.dumps(x) for x in b_lines) + "\n"), out)
+    responses = [json.loads(x)["result"] for x in out.getvalue().strip().splitlines()]
+    assert len(responses) == 3
+    for r in responses:
+        assert isinstance(r["content"], list)
+        assert all(b["type"] == "text" for b in r["content"])
+        assert r["isError"] in (True, False)
+    assert [r["isError"] for r in responses] == [False, True, True]
