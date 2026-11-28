@@ -1,0 +1,61 @@
+{
+ "task_id": "105",
+ "trial": 2,
+ "run_id": "20261128T230606Z-m3-5-c-group",
+ "llm_calls": 25,
+ "cost_usd": 0.372961,
+ "wall_s": 199.1,
+ "steps": 19,
+ "user_cost": 0.0,
+ "termination": "user_stop",
+ "events_n": 161,
+ "dsh_5xx_retries": 0,
+ "write_ledger": [
+  "exchange_delivered_order_items"
+ ],
+ "write_ledger_ok": [
+  false
+ ],
+ "tool_call_seq": [
+  "find_user_id_by_name_zip",
+  "get_order_details",
+  "get_product_details",
+  "get_user_details",
+  "exchange_delivered_order_items",
+  "get_user_details",
+  "get_user_details"
+ ],
+ "normalized_errors": [
+  {
+   "call_id": "dsh-11-0-0",
+   "tool": "exchange_delivered_order_items",
+   "raw": "Error: Error: Payment method not found",
+   "normalized": "Error: Payment method not found"
+  }
+ ],
+ "usage": {
+  "agent": {
+   "input": 34919,
+   "output": 4411,
+   "cache_read": 673463,
+   "cache_write": 0
+  }
+ },
+ "cache_read_ratio": 0.9507,
+ "n_tool_calls": 7,
+ "n_tool_errors": 1,
+ "result": {
+  "reward": 0.0,
+  "reward_basis": [
+   "DB",
+   "NL_ASSERTION"
+  ],
+  "info": {
+   "env": null,
+   "nl": null,
+   "communicate": null,
+   "action": null
+  }
+ },
+ "db_sha256": "373f120dd8c7e1e306c213b66da17924a7032244650e2df30f3b50719a8a6ed0"
+}
