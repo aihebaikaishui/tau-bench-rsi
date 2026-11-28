@@ -1,0 +1,19 @@
+parity start; batch cap=$2.0; cell cap=$0.35/40calls/600s; c1_core=50bf8d1
+preflight ok=True checks={'frozen_sha_unchanged': True, 'pricing_sha_unchanged': True, 'retail_mcp_task_route': True, 'gateway_health': True, 'gateway_auth': True}
+cell 0:0 start; guard=(40 calls / 600s / $0.35)
+cell 0:0 loop end; tripped=None calls=14 $0.161235 151.4s
+cell 0 done: reward=1.0 $0.161235 spent=$0.1612
+cell 0 parity: hard=EQUAL soft(记录不停批)=['policy_guard', 'trace_events']
+cell 2:0 start; guard=(40 calls / 600s / $0.35)
+cell 2:0 loop end; tripped=None calls=17 $0.191007 142.5s
+cell 2 done: reward=1.0 $0.191007 spent=$0.3522
+cell 2 parity: hard=EQUAL soft(记录不停批)=['policy_guard', 'trace_events']
+cell 3:0 start; guard=(40 calls / 600s / $0.35)
+cell 3:0 loop end; tripped=None calls=17 $0.19453 159.2s
+cell 3 done: reward=1.0 $0.19453 spent=$0.5468
+cell 3 parity: hard=EQUAL soft(记录不停批)=['policy_guard', 'trace_events']
+cell 4:0 start; guard=(40 calls / 600s / $0.35)
+cell 4:0 loop end; tripped=None calls=18 $0.203591 173.8s
+cell 4 done: reward=1.0 $0.203591 spent=$0.7504
+cell 4 parity: hard=EQUAL soft(记录不停批)=['policy_guard', 'trace_events']
+cell 5:0 start; guard=(40 calls / 600s / $0.35)

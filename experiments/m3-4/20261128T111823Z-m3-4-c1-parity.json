@@ -1,0 +1,1163 @@
+{
+ "run_id": "20261128T111823Z-m3-4-c1-parity",
+ "head": "cd7d9f1331bed1f78870364e12194ea082425286",
+ "c1_core_commit": "50bf8d1",
+ "guard_constants": {
+  "cell": {
+   "llm_calls": 40,
+   "wall_s": 600,
+   "cost_usd": 0.35
+  },
+  "batch": {
+   "cost_usd": 2.0
+  }
+ },
+ "tasks": [
+  "5"
+ ],
+ "trial": 0,
+ "spent_total_usd": 0.167425,
+ "stopped": null,
+ "results": [
+  {
+   "task_id": "5",
+   "trial": 0,
+   "run_id": "20261128T111823Z-m3-4-c1-parity",
+   "llm_calls": 14,
+   "cost_usd": 0.167425,
+   "wall_s": 198.8,
+   "steps": 9,
+   "user_cost": 0.008329,
+   "termination": "user_stop",
+   "events_n": 85,
+   "write_ledger": [
+    "return_delivered_order_items"
+   ],
+   "usage": {
+    "agent": {
+     "input": 20134,
+     "output": 1880,
+     "cache_read": 262743,
+     "cache_write": 0
+    }
+   },
+   "cache_read_ratio": 0.9288,
+   "n_tool_calls": 6,
+   "n_tool_errors": 0,
+   "result": {
+    "reward": 1.0,
+    "reward_basis": [
+     "DB",
+     "NL_ASSERTION"
+    ],
+    "info": {
+     "env": null,
+     "nl": {
+      "note": "No nl_assertions to evaluate"
+     },
+     "communicate": null,
+     "action": null
+    }
+   },
+   "db_sha256": "a6cc4626f48a175b3b4926f3949f35abdabd34908f45bb732433dcc88a198ec9",
+   "c1_events": [
+    {
+     "step": 1,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:exchange-delivered",
+       "skill:modify-pending",
+       "policy:retail#0-exchange-delivered-order",
+       "policy:retail#1-overview",
+       "policy:retail#2-domain-basic",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "80372e65e9847e77e27d416bf904d12e82bc5f8fdf739d916b5cfb039252878a",
+      "addendum_chars": 3408,
+      "skills": {
+       "matched": [
+        "exchange-delivered",
+        "modify-pending"
+       ],
+       "triggers": [
+        "exchange",
+        "change"
+       ]
+      },
+      "tool_routing": {
+       "intent": "exchange",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": false
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-2-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-2-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-2-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-2-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "unsupported_number",
+         "value": "137.94",
+         "trigger": "137.94"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "45.13",
+         "trigger": "45.13"
+        }
+       ],
+       "feedback_required": false,
+       "feedback_suppressed_reason": "number_is_diagnostic_only",
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-2-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 2,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-generic-action-rules",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "d25055887631ba696a22b2a124bb86e2ef4e2d061e2c25c8bb82a2c032908a65",
+      "addendum_chars": 2727,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [],
+       "authenticated": false,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "unsupported_number",
+         "value": "137.94",
+         "trigger": "137.94"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "45.13",
+         "trigger": "45.13"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "54.85",
+         "trigger": "54.85"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "9.72",
+         "trigger": "9.72"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "46.51",
+         "trigger": "46.51"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "1.38",
+         "trigger": "1.38"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "153.23",
+         "trigger": "153.23"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "15.29",
+         "trigger": "15.29"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "143.02",
+         "trigger": "143.02"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "5.08",
+         "trigger": "5.08"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "150.01",
+         "trigger": "150.01"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "12.07",
+         "trigger": "12.07"
+        }
+       ],
+       "feedback_required": false,
+       "feedback_suppressed_reason": "number_is_diagnostic_only",
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 3,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "policy:retail#0-overview",
+       "policy:retail#1-domain-basic",
+       "policy:retail#2-modify-pending-order",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "3a8be24b43de4ea6b610e737d077f915230b552f7b74ad10977e4184b432fa5a",
+      "addendum_chars": 4354,
+      "skills": {},
+      "tool_routing": {
+       "intent": null,
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "unsupported_number",
+         "value": "9.72",
+         "trigger": "9.72"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "1.38",
+         "trigger": "1.38"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "15.29",
+         "trigger": "15.29"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "5.08",
+         "trigger": "5.08"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "12.07",
+         "trigger": "12.07"
+        }
+       ],
+       "feedback_required": false,
+       "feedback_suppressed_reason": "number_is_diagnostic_only",
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 4,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:exchange-delivered",
+       "skill:modify-pending",
+       "policy:retail#0-modify-pending-order",
+       "policy:retail#1-overview",
+       "policy:retail#2-domain-basic",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "68d50759510b3cda1500d2b267f73158259a7aa6461fb4cdfef488837e886096",
+      "addendum_chars": 4959,
+      "skills": {
+       "matched": [
+        "exchange-delivered",
+        "modify-pending"
+       ],
+       "triggers": [
+        "exchange",
+        "change"
+       ]
+      },
+      "tool_routing": {
+       "intent": "exchange",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": false
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "unsupported_number",
+         "value": "9.72",
+         "trigger": "9.72"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "12.07",
+         "trigger": "12.07"
+        },
+        {
+         "kind": "unsupported_number",
+         "value": "21.79",
+         "trigger": "21.79"
+        }
+       ],
+       "feedback_required": false,
+       "feedback_suppressed_reason": "number_is_diagnostic_only",
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 5,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:exchange-delivered",
+       "skill:modify-pending",
+       "policy:retail#0-overview",
+       "policy:retail#1-modify-pending-order",
+       "policy:retail#2-domain-basic",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "68a2f0cb9ad6377d3373748f7dd096fec18533a1a80b98db9074e92774830026",
+      "addendum_chars": 4864,
+      "skills": {
+       "matched": [
+        "exchange-delivered",
+        "modify-pending"
+       ],
+       "triggers": [
+        "exchange",
+        "change"
+       ]
+      },
+      "tool_routing": {
+       "intent": "exchange",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": false
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "unsupported_number",
+         "value": "12.07",
+         "trigger": "12.07"
+        }
+       ],
+       "feedback_required": false,
+       "feedback_suppressed_reason": "number_is_diagnostic_only",
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 6,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:exchange-delivered",
+       "skill:return-delivered",
+       "policy:retail#0-overview",
+       "policy:retail#1-modify-pending-order",
+       "policy:retail#2-exchange-delivered-order",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "c5047a9d48b1fa016c376bb129d4c14fc211bbd868f47bd9257a8d2c8b059a5a",
+      "addendum_chars": 5083,
+      "skills": {
+       "matched": [
+        "exchange-delivered",
+        "return-delivered"
+       ],
+       "triggers": [
+        "exchange",
+        "return"
+       ]
+      },
+      "tool_routing": {
+       "intent": "exchange",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": false
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 7,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:return-delivered",
+       "policy:retail#0-overview",
+       "policy:retail#1-modify-pending-order",
+       "policy:retail#2-exchange-delivered-order",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "6cf68cd459695d3b4893aec79b72056ce2662148c8d966940a76f1b1a7aec46c",
+      "addendum_chars": 4698,
+      "skills": {
+       "matched": [
+        "return-delivered"
+       ],
+       "triggers": [
+        "return"
+       ]
+      },
+      "tool_routing": {
+       "intent": "return",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [
+        "dsh-7-0-0"
+       ],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    },
+    {
+     "step": 7,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:return-delivered",
+       "policy:retail#0-overview",
+       "policy:retail#1-modify-pending-order",
+       "policy:retail#2-exchange-delivered-order",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "6cf68cd459695d3b4893aec79b72056ce2662148c8d966940a76f1b1a7aec46c",
+      "addendum_chars": 4698,
+      "skills": {
+       "matched": [
+        "return-delivered"
+       ],
+       "triggers": [
+        "return"
+       ]
+      },
+      "tool_routing": {
+       "intent": "return",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "warn",
+       "issues": [
+        {
+         "kind": "claim_without_receipt",
+         "trigger": "returned"
+        }
+       ],
+       "feedback_required": true,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": true
+      }
+     }
+    },
+    {
+     "step": 8,
+     "kind": "turn",
+     "event": {
+      "enabled_modules": [
+       "dynamic_context",
+       "skills",
+       "rag",
+       "tool_routing",
+       "state_tracking",
+       "policy_guard",
+       "self_check"
+      ],
+      "context_sources": [
+       "conversation:recent",
+       "state:tracked",
+       "skill:return-delivered",
+       "policy:retail#0-overview",
+       "policy:retail#1-exchange-delivered-order",
+       "policy:retail#2-modify-pending-order",
+       "tools:catalog",
+       "intent:rules",
+       "conversation:entities",
+       "tools:receipts"
+      ],
+      "addendum_sha256": "f51b75187646deb9b336dab8afd071ea4280aa554b81b6ee7d1afd43ac0fff3c",
+      "addendum_chars": 4846,
+      "skills": {
+       "matched": [
+        "return-delivered"
+       ],
+       "triggers": [
+        "return"
+       ]
+      },
+      "tool_routing": {
+       "intent": "return",
+       "strict": false
+      },
+      "state_tracking": {
+       "orders": [
+        "W6390527",
+        "W7800651",
+        "W8065207"
+       ],
+       "authenticated": true,
+       "explicit_confirmation": true
+      },
+      "policy_guard": {
+       "status": "pass",
+       "violations": [],
+       "enforced": true,
+       "kept_call_ids": [],
+       "fallback_text": null
+      },
+      "self_check": {
+       "status": "pass",
+       "issues": [],
+       "feedback_required": false,
+       "feedback_suppressed_reason": null,
+       "enforced": true,
+       "overwritten": false,
+       "feedback_sent": false
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "comparisons": {
+  "5": {
+   "reward": {
+    "equal": true,
+    "c1": 1.0,
+    "b4": 1.0
+   },
+   "db_sha256": {
+    "equal": true,
+    "c1": "a6cc4626f48a175b3b4926f3949f35abdabd34908f45bb732433dcc88a198ec9",
+    "b4": "a6cc4626f48a175b3b4926f3949f35abdabd34908f45bb732433dcc88a198ec9"
+   },
+   "write_ledger": {
+    "equal": true,
+    "c1": [
+     "return_delivered_order_items"
+    ],
+    "b4": [
+     "return_delivered_order_items"
+    ]
+   },
+   "policy_guard": {
+    "equal": false,
+    "b4_n": 13,
+    "c1_n": 14,
+    "b4_seq": [
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass"
+    ],
+    "c1_seq": [
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass",
+     "pass"
+    ]
+   },
+   "trace_events": {
+    "equal": false,
+    "b4_n": 13,
+    "c1_n": 14
+   },
+   "tool_errors": {
+    "equal": true,
+    "b4": 0,
+    "c1": 0
+   }
+  }
+ },
+ "b4_reference": {
+  "0": {
+   "reward": 1.0,
+   "db": "8ac5a3755895b65f8634734460833691302d7b71813f0d0be905dd57b2a90753",
+   "writes": [
+    "exchange_delivered_order_items"
+   ]
+  },
+  "2": {
+   "reward": 1.0,
+   "db": "307220ab6b75e57d873eb1b72d7df84a2e38fdd8c44badc9e06bcb24934142c1",
+   "writes": [
+    "return_delivered_order_items"
+   ]
+  },
+  "3": {
+   "reward": 1.0,
+   "db": "643e865d36f6577d0ebc146d9cdb9d18507f6f0e1473e232af4cf905c3780c3c",
+   "writes": [
+    "modify_pending_order_items"
+   ]
+  },
+  "4": {
+   "reward": 1.0,
+   "db": "8bf79db2d1a59fbc2b9ea1232da7860c815ac0a013d9c88273ed200ffb3b44be",
+   "writes": [
+    "modify_pending_order_items",
+    "modify_pending_order_items"
+   ]
+  },
+  "5": {
+   "reward": 1.0,
+   "db": "a6cc4626f48a175b3b4926f3949f35abdabd34908f45bb732433dcc88a198ec9",
+   "writes": [
+    "return_delivered_order_items"
+   ]
+  }
+ }
+}

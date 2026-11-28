@@ -1,0 +1,7 @@
+parity start; batch cap=$2.0; cell cap=$0.35/40calls/600s; c1_core=50bf8d1
+preflight ok=True checks={'frozen_sha_unchanged': True, 'pricing_sha_unchanged': True, 'retail_mcp_task_route': True, 'gateway_health': True, 'gateway_auth': True}
+cell 0:0 start; guard=(40 calls / 600s / $0.35)
+cell 0:0 loop end; tripped=None calls=14 $0.171254 161.2s
+cell 0 done: reward=1.0 $0.171254 spent=$0.1713
+cell 0 parity: ['policy_guard', 'trace_events']
+done → /Users/ghhe/Projects/my_github/retail-agent-evolution-lab/experiments/m3-4/20261128T105434Z-m3-4-c1-parity.json; spent=$0.1713; stopped=parity_fail:0:policy_guard,trace_events
