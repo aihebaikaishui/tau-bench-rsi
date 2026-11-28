@@ -823,3 +823,10 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - `docs/M3_CHARTER.md` 置 **APPROVED**（v0.3.1，`6b70d26`）；两轮复核收口：Reviewer 复核 53 的 1 BLOCKER/3 MAJOR/6 MINOR 全关（53-1 模型口径改 agent K3 / user+judge GLM-5，`6a2fcd2` 同步 TASKS §6）；Evaluator 3 MAJOR/5 MINOR 全关（单价硬门 ≤$0.16/cell 且 cache_read ≥60%、DB 三级判定、真实双写测试、九维 $2、探针 ≤2/3–4/≥5 flips、C0/C1 frozen 字段、写操作记录来源）。
 - G1 启动：Dev 做 M3-1 bridge 单测 + 5 条负向测试（$0）；PM 完成 M3-0a 落档（charter APPROVED、PC-024/025、TASKS §6 预算行、Dashboard）。
 - M3 花费 $0/$35。
+
+## 2026-11-28 M3 G1 通过，G2 待修（PM）
+
+- M3-1（Dev `9c511bc`，$0）：`src/retail_lab/mcp_bridge/`（server + stdio 入口）+ `tests/test_mcp_bridge.py` 26 条 + DESIGN §9.2；16 个 retail 工具经 `Environment.get_response` 单执行路径暴露；per-(task,trial) 独立 Environment；全套 pytest **257 passed**；frozen/experiments 零改动。
+- M3-0b（PM `ddaa10a`）：`docs/M3_PARAMS.md` 参数表 + C0/C1 frozen 字段 + 写操作记录来源。
+- Reviewer 复核 54（`c6fcac9`，`docs/reviews/M3-1-Reviewer.md`）：**0 BLOCKER / 1 MAJOR / 4 MINOR，机制可行（可行性 GO），可进 G2**。MAJOR 54-1：bridge `server.py:163` `db_canonical_sha256` 用默认 `json.dumps`，与 run_trace `sha256_canonical`（`separators=(",",":")`）不同构，task3 同 dump 两哈希 `a3cf754a…`/`373f120d…`——三级判定第一级会全量误判；Dev 须 M3-3 前修并加 parity 测试。MINOR：54-2 trial 缺失静默落 0、54-3 `mutates_state` 非标字段（smoke 验证）、54-4 `tasks_path` 死字段 + 断言取 `rec[0]`、54-5 judge 重试阈值（PM 已补：>5% 触发 `RETRY_RATE_EXCEEDED.txt` 并报 Chief，沿用 B4 判据，引 `EXPERIMENTS.md:1157`）。
+- goal stage 1 **passed**；G2 current：Dev 修 54-1（+54-2/54-4）→ Reviewer 复看 → Evaluator 跑 M3-2 smoke（≤$1）与 M3-3 C0 等价（≤$2）。M3 花费仍 $0/$35。

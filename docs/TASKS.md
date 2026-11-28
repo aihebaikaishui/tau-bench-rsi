@@ -204,6 +204,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M3 隔离 | DSH profile 只挂 Retail MCP 工具、禁用 shell/file 工具；验收含**负向测试**「agent 尝试读 `data/` 必须失败」，白名单入 trace | PLAN-003 M1 / PLAN-001 MAJOR 2 |
 | M3 并发 | 默认 `--workers 0`（released 模式实际为 1 个 worker 进程，`DEFAULT_BENCHMARK_WORKERS=1`）；启用多进程须先证明进程内 MCP 与 per-task DB 路由不失效 | V2 §4.2 |
 | M3 预算与验收（PC-025） | **硬上限 $35**：前置 smoke/等价/parity $3、C 组 150 格 $27（150×$0.18 上界，smoke 后按实测重报，门槛 ≤$0.16/cell 且 cache_read ≥60%）、九维 46 条 $2、储备 $3；分项不挪用，每付费段先报 Chief。主比较预注册 **C vs B4**、次比较 C vs A；C 组必须用 **C1** 中性 core；G1 机制可行 → G2 M0-2 终决（用户）→ G3 用户批 C 组预算。判据与 C0/C1 定义见 `docs/M3_CHARTER.md`（APPROVED） | PC-025 / M3_CHARTER v0.3.1 / 复核 53 |
+| M3 阶段状态 | **G1 PASSED（2026-11-28）**：M3-1 bridge 交付 `9c511bc`（26 负向/单测，全套 257 passed），Reviewer 复核 54 `c6fcac9` 判 0 BLOCKER/1 MAJOR/4 MINOR——**机制可行（可行性 GO）**；MAJOR 54-1（`db_canonical_sha256` 与 `sha256_canonical` 不同构，同一 task3 dump 两哈希 `a3cf754a…`/`373f120d…`）须 M3-3 前由 Dev 修，MINOR 54-2/54-4 一并修、54-3 只注记、54-5 已补 M3_PARAMS。**G2 CURRENT**：未开跑，等 Dev 修完 54-1 后 Evaluator 跑 M3-2 smoke 与 M3-3 C0 等价（≤$3） | 复核 54 / `docs/reviews/M3-1-Reviewer.md` / goal stage 1 pass |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |

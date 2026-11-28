@@ -30,7 +30,7 @@
 | workers | 1 | `--workers 0` |
 | reward 口径 | — | 官方 reward + `nl_assertions`；Test 不做九维 |
 | B4 参考 | — | 复用 `m2-4-b4`（Test）与 `m2-5-b4-rollout`（Dev trial0），不重跑；C 用相同 (task,trial) |
-| judge 重试 | — | C 组同样报告重试率；按 B4 同判据（格式重试不换结论、保留） |
+| judge 重试 | — | 同 B4 判据：重试率 **>5% 触发 `RETRY_RATE_EXCEEDED.txt` 并报 Chief**（B4 口径：1/16=6.25% 曾触发，Reviewer 复审后保留、不重跑；重试=非法 JSON 格式重试，只取最终成功调用，不换结论）；C 组照此执行，不另设阈值 |
 | addendum 语义 | — | 与 M2 修复后一致（append-only 持久化、不回读，`47cbfcf`/`b444dc7`） |
 
 ## 3. C0 / C1 frozen 字段（除上表外，额外必记）
