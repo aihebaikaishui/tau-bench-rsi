@@ -91,3 +91,10 @@
 - 预算处置（**例外 11，2026-11-28 用户批「A」**）：作废 $4.49 + C 组 ≈$28.4 + 九维 $2 按原 $35 超约 $5 → M3 总盘 **$35 上调 ≤$40**（新增约 $5）；C 组 150 格与九维全做，作废 $4.49 单列不占 C 组 $30。
 - 修复与门禁（2026-11-28）：方案 A 已交付（Dev `096ed29`，285 passed）并经 Reviewer 复核 63（`a38eae0`，0/0/3）放行；双前缀归一化口径认可（Evaluator `83a45a4`）；零成本连续性 gate_continuity 9/9。C0 门禁两批 5/5 通过（`experiments/m3-5/GATE_REPORT.md`，`f2dac47`）：第 1 批 2/5，task 2/3/4 会话首请求 **0 个 retail MCP 工具**（仅 23 个 DSH 原生），agent bash 兜底 → reward=0，属 **MCP attach 间歇失败**（根因=litellm 冷启动拉远端价格表 +10–12s 撞 DSH startupTimeoutMs=30000，超时静默降级）；修复 `f93b36b`（仅 driver 侧）：`LITELLM_LOCAL_MODEL_COST_MAP=True`（启动 ~2s，不影响自建 cost 台账）+ **逐格付费前 stdio preflight 断言 16 工具**（挂不上 abort 不烧钱）+ stderr 落盘；第 2 批补跑 3/3。门禁真实总 **$1.32648**（复核 64-1 修正：原 $1.6698 误把第 2 批 preload $0.3433 重复计入），第 1 批 3 败格 **$0.428694** 单列作废口径；门禁有效 **$0.897786**、$0.1796/格 → C 组 150 投影 $26.9；门禁 5 格不进 C 组 150。
 - 状态：**CLOSED**（2026-11-28：修复+复核 63+门禁全过；C 组放行，逐格 preflight 兜底生效）。
+
+## R25 单格 guard 语义从「停批」改为「记 0 继续」（M3-5 执行中）
+
+- 变更（**Chief 裁定 2026-11-29**，M3-5 C 组批跑中途生效，runner `8199964`）：cost/calls/wall 三闸触发的 cell **就地记 0 分**（`reward=0.0`、`reward_basis=guard_interrupt_scored_zero`、`termination_reason=guard_llm_calls/cost/wall`、`guard_tripped=true`、note 记循环特征）并**继续批**；只有 attach 连续失败 2 次、judge error 仍停批。此前口径是任一触闸即停整批。
+- 触发实例：42:0 K3 确定性死循环（turn 1 内同一组 7 调用重复 6 遍、零写零错误，41 调用 >40 上限，$0.4058）——模型行为故障非 infra，记 0 分不重跑、$0.4058 计 C 组 cap；30:0 为合法长任务触成本闸，$0.3667（run 153849Z）作废单列计总账不占 C cap，`VOID_SKIP` 撤除后按新闸（单格 $0.45，2026-11-29 用户裁定 A，gate-c0 仍 $0.35）补跑一次，再触闸记 0。
+- **残余风险**：单格记 0 继续后，批内失控的兜底只剩**批硬停 $27.8**——单格死循环最多烧到单格 cost 闸（$0.45），但多格连续触闸会持续消耗 cap，需盯累计成本与触闸频次（M3-7 报告 guard_tripped 计数）。
+- 报告要求：**M3-7 双口径**——主口径 150 格齐（guard 中断格按 0 计）+ 敏感性口径（剔除 guard 中断格的 TSR 与配对结果），两个都报、不许只报好看的。
