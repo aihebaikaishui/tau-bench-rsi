@@ -2749,3 +2749,28 @@ B4 放行后续（M2-5）：九维只用 Dev30+Regression16，Test/Holdout 不�
 ### C. 判定
 
 报告的主结论（Test50 与 Dev/Reg 上四组相对 A 均不显著、模块链无正收益、稳定性是唯一稳定正向、B4 九维「变差」最多）**成立**，且没有挑对自己有利的口径。三个 MINOR 都是可复现性与文字问题，不挡 M2-6 的拆模块执行；报告在 M2-7 终审前把 §B 三项改完即可。
+
+## 复核 51：M2-6 拆模块（LOO）+ 报告 MINOR 修正 + 预算（2026-11-28）
+
+范围：`be8d3c9`（三个 MINOR + 报告修订）、`a7c3f7e`（LOO 两组 + EXPERIMENTS §22 + 报告 §4.5）、`f99871c`（实花更新）。**结论：PASS，0 BLOCKER / 0 MAJOR / 4 MINOR。** 不阻塞 stage 5 通过。
+
+### 独立复核通过项（均为我自己跑命令的结果）
+
+1. **LOO 数据**：`experiments/m2-6-loo-dc`、`-loo-sk` 各 30/30、0 infra / 0 error / 0 judge_error、全部 user_stop；`validate_trace` OK（881 / 889 records，sha `c46e291a…37077` / `9e76edbf…1c6680`）；`recompute_costs --exp-id` 两组 `ratio 1.0`，`new_usd` 3.1233752 / 3.5436227，合计 **$6.6669979**；judge 各 13 次调用、13 个唯一 call_id、模型 `anthropic/zai.glm-5`、0 重试。
+2. **同批对照**：`experiments/m2-5-b4-rollout` 46 格里取 Dev30 子集，mean **0.8333**（25/30）；两组 Δ = −0.0333（24/30）与 0.0000（25/30），好/差/同 3/4/23 与 4/4/22，逐任务翻转与报告一致（dc 差 31/43/90/109、好 7/57/76；sk 差 31/46/87/93、好 7/57/76/82）。
+3. **frozen 可复现**：`group`、`groups_path=configs/m2/groups_loo.yaml`、`groups_sha256=9fc298d1…bf7b`、`enabled_modules` = B4 精确减一个（dc 缺 dynamic_context、sk 缺 skills）、`module_options` 与 B4 **逐字段相等**、`config_sha256=f390d721…1718`、`tasks.split=dev`、30 个 id 与 `data/splits/retail50/dev.json` **完全相同**、∩Test=0 ∩Holdout=0 ∩Reg=0、seed 20261124、num_trials 1、max_steps 200、max_errors 10、`code.project_commit=d5bf794`（dirty=False）、pricing 2026-11-26.4。`configs/m2/groups.yaml` 字节未变，sha `9ade55a9…29b4` 与 M2-3 标定锚点相同。
+4. **报告口径**：§4.5 明确「Dev30 × 1 trial = 30 格，不是 150」「单 trial、n=30，只作探索性归因，不写因果」「CI 跨 0，不能判别单模块价值」；Δ/CI/翻转/成本/run_id/sha 与产物逐项对得上。
+5. **三个 MINOR 落地**：`reports/m2-6-bootstrap.py` 存在（docstring 写 `random.Random(20261124)`、消费顺序、percentile 250/9750），我实跑得到 §1–§3 全部数字，含 Dev/Reg B1 CI 上界 **+0.1739**（与修订一致）；`:78` 已补 `$80→$81`；§7 指向 `docs/DESIGN.md` §9.1.1/§9.1.3；§8.2 已标「九维 class 配对」并写原生 10 好/7 差/29 同。
+6. **预算**：$115.2579 = M2-2 $0.7344608 + M2-3 $2.3508 + M2-4 实花 $76.9029 + M2-5 $28.6028 + M2-6 $6.6670，与报告 §5 的 $115.26 一致，≤$120 例外口径。
+
+### MINOR
+
+- **51-1（复现口径分裂）**：`reports/m2-6-bootstrap.py` docstring 称「全报告共用一个 `Random(20261124)`」，但 §4.5 的两个 CI 实际来自 `experiments/m2-6/analyze_loo.py`（独立 rng、`diffs` 按字符串 task 排序）。两个脚本都能复现各自数字，但同一组数据在 bootstrap 脚本的消费顺序下得到 skills CI `[−0.1667, +0.1667]`，与报告的 `[−0.2, +0.2]` 不同。建议 §4.5 注明「数字由 analyze_loo.py 生成」并写清排序口径，或把 LOO 表并入 bootstrap 脚本。
+- **51-2（聚合 cap 不是代码约束）**：报告/§22 写「两组共 $7.6（例外 8）」，但 frozen 逐组 `cap_amount` 为 ¥29.0 / ¥32.4 = **$4.00 / $4.47，合计 $8.47 > $7.6**；两个 run 各按自己的 cap 停，没有跨组聚合闸门。实际 $6.6670 未超，不影响数据，但「两组共 $7.6」目前只是事后陈述。
+- **51-3（$108.59 残留）**：`reports/m2-6-report.md` §8.1 第 4 条仍写「M2 累计 $108.59」，与 §5 已更新的 $115.26 矛盾；`docs/TASKS.md:165`、`docs/DASHBOARD.md:37/76`、`docs/PROGRESS.md:776/787/795` 也仍是 $108.59（属 pre-M2-6 口径但未标注「不含 M2-6」）。报告内必须先统一，PM 文件建议标注口径。
+- **51-4（分析产物缺 sha）**：`experiments/m2-6/loo_summary.json` 的 `run_end.trace_sha256` 为 `null`（run_end 记录里本就没有该字段，sha 在 `frozen.finish.trace_sha256`），报告表里的 sha 是对的但 summary 自身不自洽；建议 analyze_loo 从 frozen 读 sha。
+
+### 说明
+
+- 我复核了 §1–§3 的 17 行数字（差分、CI、好/差/同）全部与脚本输出一致；§2 A 的 46 条 = 5+25+16 三份 trace 之和。
+- LOO 两组只有 Dev30，Test/Holdout 未被用于拆模块，符合预注册与实验纪律。
