@@ -796,4 +796,4 @@ class ToolView:
 - ④ 对齐不重复计费：mcp_tool_call 全带 task_id/trial/call_seq 可对齐；write_count 按 (task,trial) 分桶（`test_negative_4_*`）。
 - ⑤ 方案 B：降为静态断言（未执行的工具调用记录 ok=False 且不计 write_count，不存在「未执行记为已执行」路径），不实测 DSH（`test_negative_5_plan_b_static_assertion`）。
 
-**边界（M3-2 前须注意）**：`_context.task_id` 路由由 DSH 侧每次调用携带，缺路由拒绝；未知 task_id 拒绝。`db_canonical_sha256` 与 `scripts/run_trace.py` 的 `db-canon-v1` 规范化同构（键排序/浮点 round 6/对象列表按 canonical 串排序），M3-3 DB 三级判定直接复用该口径。
+**边界（M3-2 前须注意）**：`_context.task_id` 与 `_context.trial` 路由由 DSH 侧每次调用携带，任一缺失即拒绝并记 `mcp_denied_call`；未知 task_id 拒绝。`db_canonical_sha256` 复用 `retail_lab.trace.sha256_canonical`（`separators=(",", ":")`），与 `scripts/run_trace.py` 的 `db-canon-v1` **同口径**（复核 54-1 修正，含 parity 测试 `test_db_canonical_sha256_parity_with_run_trace`），M3-3 DB 三级判定直接复用。`tools/list` 返回里的 `mutates_state` 为扩展字段：M3-2 smoke 验证 DSH 客户端是否接受；若不接受则从 `list_tools` 移除、仅内部保留（复核 54-3）。

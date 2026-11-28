@@ -38,6 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from retail_lab.trace import canonical_json, sha256_canonical
+
 # ---------------------------------------------------------------------------
 # 上游 import 集中在此（bridge 属 τ² 侧适配，允许 import tau2）。
 # ---------------------------------------------------------------------------
@@ -142,34 +144,35 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def db_canonical_sha256(db_dump: Any) -> str:
-    """与 scripts/run_trace.py 的 db-canon-v1 同构的规范化哈希（对齐用）。
+def _db_canon(obj: Any) -> Any:
+    """db-canon-v1：键排序、浮点 round 6、对象列表按 canonical 字符串排序。
 
-    键排序、浮点 round 6、对象列表按 canonical 字符串排序。
+    与 scripts/run_trace.py 的 `_db_canon` 保持一致；最终哈希复用
+    `retail_lab.trace.sha256_canonical`（`canonical_json` 用
+    `separators=(",", ":")`），保证与 run_trace 的 db_snapshot.db_sha256
+    同一口径（复核 54-1）。
     """
+    if isinstance(obj, dict):
+        return {str(k): _db_canon(obj[k]) for k in sorted(obj, key=str)}
+    if isinstance(obj, list):
+        items = [_db_canon(x) for x in obj]
+        if all(isinstance(x, dict) for x in items):
+            return sorted(items, key=canonical_json)
+        return items
+    if isinstance(obj, float):
+        return round(obj, 6)
+    return obj
 
-    def canon(obj: Any) -> Any:
-        if isinstance(obj, dict):
-            return {str(k): canon(obj[k]) for k in sorted(obj, key=str)}
-        if isinstance(obj, list):
-            items = [canon(x) for x in obj]
-            if all(isinstance(x, dict) for x in items):
-                return sorted(items, key=lambda x: json.dumps(x, sort_keys=True))
-            return items
-        if isinstance(obj, float):
-            return round(obj, 6)
-        return obj
 
-    return hashlib.sha256(
-        json.dumps(canon(db_dump), sort_keys=True).encode()
-    ).hexdigest()
+def db_canonical_sha256(db_dump: Any) -> str:
+    """与 scripts/run_trace.py 的 db-canon-v1 同口径（复核 54-1 修正）。"""
+    return sha256_canonical(_db_canon(db_dump))
 
 
 @dataclass
 class RetailBridge:
     """单进程 bridge：按 (task_id, trial) 路由到独立 Environment。"""
 
-    tasks_path: Optional[str] = None  # 默认上游 tasks.json
     envs: dict[tuple[str, int], Any] = field(default_factory=dict)
     tool_names: frozenset = frozenset()
     denied: list[DeniedCall] = field(default_factory=list)
@@ -348,17 +351,30 @@ def handle_request(
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments") or {}
-        # task 路由参数由 DSH 侧每次调用携带（防串任务）
+        # task 路由参数由 DSH 侧每次调用携带（防串任务）；trial 缺失与
+        # task_id 缺失同等拒绝（复核 54-2）。
         ctx = params.get("_context") or {}
         task_id = str(ctx.get("task_id", ""))
-        trial = int(ctx.get("trial", 0))
-        if not task_id:
+        trial = ctx.get("trial")
+        if not task_id or trial is None:
+            bridge.denied.append(
+                DeniedCall(
+                    name=str(name)[:200],
+                    reason="route_error: 缺 _context.task_id 或 _context.trial",
+                    arguments_sha256=hashlib.sha256(
+                        json.dumps(arguments or {}, sort_keys=True).encode()
+                    ).hexdigest(),
+                    at=_now(),
+                )
+            )
             return {
                 "ok": False,
-                "error": "missing task routing: tools/call 需要 _context.task_id",
+                "error": (
+                    "missing task routing: tools/call 需要 _context.task_id 与 _context.trial"
+                ),
             }
         try:
-            return bridge.call_tool(name, arguments, task_id=task_id, trial=trial)
+            return bridge.call_tool(name, arguments, task_id=task_id, trial=int(trial))
         except KeyError as e:
             return {"ok": False, "error": f"route error: {e}"}
     raise BridgeProtocolError(f"method not found: {method!r}")

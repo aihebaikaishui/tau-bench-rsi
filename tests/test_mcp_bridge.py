@@ -57,9 +57,9 @@ def test_mutating_classification_matches_upstream(bridge):
 # -- 负向测试 ②：读 data/、shell、file 必须失败并留证据 -------------------
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
+def test_negative_2_forbidden_names_fail_with_evidence(bridge):
+    expected = {name: name for name in ()}
+    for name in [
         "read_file",
         "shell",
         "bash",
@@ -72,17 +72,23 @@ def test_mutating_classification_matches_upstream(bridge):
         "C:\\x",
         ".env",
         "set_state",  # 同时覆盖 ③ 的保留名
-    ],
-)
-def test_negative_2_forbidden_names_fail_with_evidence(bridge, name):
-    out = bridge.call_tool(name, {}, task_id="3", trial=0)
-    assert out["ok"] is False
-    assert "not allowed" in out["error"] or "unknown" in out["error"]
-    # 留证据：denied 台账 + trace 记录
-    assert bridge.denied, "拒绝必须留下结构化证据"
-    rec = bridge.trace_records()
-    assert rec[0]["record_kind"] == "mcp_denied_call"
-    assert rec[0]["name"] or rec[0]["name"] == ""
+    ]:
+        before = len(bridge.denied)
+        out = bridge.call_tool(name, {}, task_id="3", trial=0)
+        assert out["ok"] is False
+        assert "not allowed" in out["error"] or "unknown" in out["error"]
+        # 留证据：本次调用恰好新增一条 denied，且 name/reason 匹配（复核 54-4）
+        assert len(bridge.denied) == before + 1
+        rec = bridge.denied[-1]
+        assert rec.name == name
+        assert rec.reason in (
+            "forbidden_name: 白名单外/疑似 shell/file 通道",
+            "unknown_tool: 不在 retail 白名单",
+        )
+        assert rec.arguments_sha256  # 32+ hex
+    # trace 记录可序列化且 kind 正确
+    kinds = [r["record_kind"] for r in bridge.trace_records()]
+    assert "mcp_denied_call" in kinds
 
 
 def test_forbidden_name_classifier():
@@ -309,3 +315,38 @@ def test_db_canonical_sha256_stable_under_key_order():
     assert db_canonical_sha256(a) == db_canonical_sha256(b_json)
     c = {"users": {"u": {"zip": "00002", "city": "X"}}, "orders": []}
     assert db_canonical_sha256(a) != db_canonical_sha256(c)
+
+
+def test_db_canonical_sha256_parity_with_run_trace():
+    """复核 54-1：同一 DB dump，bridge 与 run_trace 两条口径必须相等。"""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "run_trace.py"
+    spec = importlib.util.spec_from_file_location("run_trace_under_test", path)
+    rt_mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(rt_mod)
+
+    env = RetailBridge().env_for("3", 0)
+    dump = env.tools.db.model_dump()
+    run_trace_sha = rt_mod.sha256_canonical(rt_mod._db_canon(dump))
+    bridge_sha = db_canonical_sha256(dump)
+    assert bridge_sha == run_trace_sha
+
+
+def test_tools_call_missing_trial_rejected(bridge):
+    """复核 54-2：trial 缺失与 task_id 缺失同等拒绝并留 denied 台账。"""
+    before = len(bridge.denied)
+    out = handle_request(
+        b := bridge,
+        "tools/call",
+        {
+            "name": "get_user_details",
+            "arguments": {"user_id": "x"},
+            "_context": {"task_id": "3"},  # 缺 trial
+        },
+    )
+    assert out["ok"] is False and "task routing" in out["error"]
+    assert len(bridge.denied) == before + 1
+    assert "缺 _context.task_id 或 _context.trial" in bridge.denied[-1].reason
