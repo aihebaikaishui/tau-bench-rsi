@@ -64,16 +64,19 @@ CELLS_DIR = os.path.join(OUT_DIR, "cells")
 LOG = os.path.join(REPO, "experiments", "m3-5-logs")
 TEST50_FILE = os.path.join(REPO, "data", "splits", "retail50", "test.json")
 TRIALS = 3
-# Chief 放行裁定（m01002，2026-11-28）：C 组硬停 $27.8（非 $30）；
-# 单格 guard 收紧到 $0.35/40 calls/600s（与门禁一致）。
+# Chief 放行裁定（m01002，2026-11-28）：C 组硬停 $27.8（非 $30）；单格 guard $0.35/40 calls/600s。
+# Chief 裁定 A（2026-11-29 01:31，cell 30:0 触闸后）：单格成本上限 $0.35 → $0.45。
+# 依据：task 30 合法长任务 $0.3667 超 $0.0167；已跑 14 格 p90 $0.243/max $0.256，
+# $0.45 保留护栏且不反复打断；批硬停 $27.8 不变；gate-c0 仍维持 $0.35。
 BATCH_CAP_USD = 27.8
-CELL_CAP_USD = 0.35
+CELL_CAP_USD = 0.45
 CELL_MAX_CALLS = 40
 CELL_MAX_WALL = 600.0
 # C0 门禁复用（Chief 22:44 派单）：--gate-c0 时 cap $1.5、单格 $0.35/40 calls/600s
 GATE_C0 = "--gate-c0" in sys.argv
 if GATE_C0:
     BATCH_CAP_USD = 1.5
+    CELL_CAP_USD = 0.35
 C1_CORE_COMMIT = "50bf8d1"
 
 # Test50 任务 ID 列表（FROZEN，与 A-002/B4 一致）

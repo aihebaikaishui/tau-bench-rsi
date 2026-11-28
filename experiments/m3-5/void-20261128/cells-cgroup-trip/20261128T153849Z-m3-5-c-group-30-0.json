@@ -1,0 +1,53 @@
+{
+ "task_id": "30",
+ "trial": 0,
+ "run_id": "20261128T153849Z-m3-5-c-group",
+ "llm_calls": 28,
+ "cost_usd": 0.3667,
+ "wall_s": 317.7,
+ "steps": 16,
+ "user_cost": 0.0,
+ "termination": "infra_error",
+ "events_n": 170,
+ "dsh_5xx_retries": 0,
+ "write_ledger": [
+  "return_delivered_order_items",
+  "cancel_pending_order",
+  "return_delivered_order_items"
+ ],
+ "write_ledger_ok": [
+  true,
+  true,
+  true
+ ],
+ "tool_call_seq": [
+  "find_user_id_by_name_zip",
+  "get_user_details",
+  "get_order_details",
+  "get_order_details",
+  "get_order_details",
+  "get_product_details",
+  "return_delivered_order_items",
+  "get_order_details",
+  "cancel_pending_order",
+  "get_order_details",
+  "get_order_details",
+  "return_delivered_order_items"
+ ],
+ "normalized_errors": [],
+ "error": "infra_error",
+ "guard_tripped": "cell_cost_exceeded",
+ "guard_detail": {
+  "cost_usd": 0.3667,
+  "limit_usd": 0.35
+ },
+ "termination_reason": "infra_error:cell_cost_exceeded:{\"cost_usd\": 0.3667, \"limit_usd\": 0.35}",
+ "evaluated": false,
+ "guard_thresholds": {
+  "llm_calls": 40,
+  "wall_s": 600.0,
+  "cost_usd": 0.35
+ },
+ "result": null,
+ "db_sha256": null
+}

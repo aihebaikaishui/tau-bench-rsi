@@ -76,3 +76,11 @@ agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1
 
 败格小计 **$0.428694**，单列作废口径（不占 C 组 cap，计入总账）。
 修复链见 GATE_REPORT.md「第 1 批失败根因」（commit f93b36b）。
+
+## 补记（Chief 裁定 A，2026-11-29 01:31）：C 组 cell 30:0 触闸作废
+
+| task:trial | run_id | reward | cost_usd | 归因 |
+|---|---|---|---|---|
+| 30:0 | 20261128T153849Z-m3-5-c-group | None（guard 拦截） | $0.3667 | 单格 guard 触闸（cell_cost_exceeded，$0.3667 > $0.35 上限，超 $0.0167）；合法长任务（用户多轮改单，return→cancel→return 3 次写），Chief 裁定 A：单格上限调 $0.45，本格作废不重试 |
+
+单列口径：不占 C 组 cap，计入 M3 总账。裁定依据：已跑 14 格 p90 $0.243 / max $0.256，$0.45 保留护栏；批硬停 $27.8 不变。
