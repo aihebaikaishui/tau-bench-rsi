@@ -2865,3 +2865,15 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 - `db_sha256` 缺口定案：原驱动 `set_state(message_history=…)` 漏传前两个位置参数（environment.py:293）→ TypeError；`0d6de71` 已修并零成本重算，不污染级1 证据；原错误保留可追溯。
 - G2 账 $2.7495（smoke 0.12 + 事故 1.9812 + 修法 0.005 + 重跑 0.6433），$3.0+例外 9 $1.5 口径内；事故与重跑分开记账；task 0/2/3/4/5 ⊂ Dev30，∩Test=∩Holdout=∅。
 - MINOR：G2-1 rerun.json 正常格 `write_count`/`route_source` 为 null（承诺字段未填，级3 实靠存档计数）；G2-2 $/cell 口径未注明 agent-only（全含 $0.1348 仍过闸）；G2-3 recompute_db_sha.py 依赖 mtime 排序假设，C1 须落 session↔task 映射。三条随 C1 处理，不阻塞。
+
+## 复核 60：M3 G3 C1 中性 core（可移植性 + parity）（2026-11-28，Dev commit `a26b958`；详情见 `docs/reviews/M3-1-Reviewer.md` §十一）
+
+**结论：0 BLOCKER / 1 MAJOR / 2 MINOR — 核心判定语义与可移植性通过；C1-1（guard→self_check 适配器顺序）修掉并补单测后放行付费 parity（≤$2）。**
+
+- 可移植性 ✓：源码 0 tau2 import（代码行级）；我独立 AST 扫描无隐藏依赖；meta_path 拦截 tau2 后 dsh_core 可正常导入使用（DshRuntime/build_tool_call_requests 就位，零泄漏）。
+- 语义等价 ✓：常量 9 组逐一相等；我独立差分 fuzz——B4 随机对话 200 组 + 跨组 B1–B4×60 + strict 七意图 + frozen round-trip + self_check 生命周期七步 + SystemMessage 回环防护，**全部 0 漂移**（共 460+ 组对照）。
+- 工具请求构造 ✓：`_context` 注入/不覆盖/env 不注入/不变异输入，四边界独立断言通过，与 §9.2 bridge 冲突即拒一致。
+- 开关矩阵 ✓：B1–B4 enabled 与 groups.yaml 逐组一致；group_options（B3 pg.enforce、B4 pg+sc enforce/max_feedback=2）round-trip 后逐模块相等；与 B4 frozen agent_features 同源。
+- 测试 277 passed 独立复跑一致；15 条真断言；范围干净（仅 dsh_core.py/tests/DESIGN §9.3，frozen/experiments/features.py 零改动）。
+- **MAJOR C1-1**：guard→self_check 顺序契约缺口。τ² 侧 FeatureRuntime.post 先 guard（直接改 assistant）后 self_check（features.py:718-723 → :757）；C1 侧 guard 不改输入、self_check 看到原始调用。混合批次探针（写+读、claim、未确认）：τ² 报 claim_without_receipt + feedback_sent=True，C1 报 pass —— 事件真实分歧。parity 6 项含 policy_guard 与 self_check 事件，C 组出 guard 拦截轮必然 FAIL。修法：驱动在 core.post 前按 kept_call_ids/fallback_text 写回（与 τ² 同序），或 dsh_core.post 内部先应用 guard 决定；补「guard 拦截后 self_check 事件逐字段相等」单测。**未钉住不得放付费 parity。**
+- MINOR C1-2：DESIGN.md:832 等价表 `groups_for_core()` 不存在（正文 load_feature_config 正确），笔误。MINOR C1-3：test_event_fields_match_tau2 未比对 violations/enforced（被 guard 单测覆盖，建议补齐防回归）。

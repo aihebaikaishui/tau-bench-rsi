@@ -130,3 +130,42 @@ Chief m01131 派单。独立复核（只读 + 独立重算 + 零成本重放，�
 - **G2-3（MINOR）**：recompute_db_sha.py 以 `os.path.getmtime > 1795857600` 过滤 + mtime 排序 zip 到 task 顺序，隐含「mtime 顺序 = 跑动顺序」假设；本次 5 个会话时间隔 >1min 成立，但该脚本是一次性修复工具，不宜在 C1 复用此假设（应在 run 时直接落 session_id↔task 映射）。
 
 **结论：0 BLOCKER / 0 MAJOR / 3 MINOR。G2 判据（smoke 五判据、C0 三级判定 5/5、$/cell ≤$0.16、cache_read ≥60%、guard 0 触发）全部独立复算通过；`db_sha256` 缺口已定案为驱动参数遗漏、已修已重算、不污染级1 证据。建议：G2 通过、可进 G3；M0-2 终决材料（docs/M0-2_FINAL.md）事实与数字与我独立复核一致，建议用户按「方案 A 成立、CLOSED」确认 M0-2。3 条 MINOR 不阻塞，随 C1 一并处理。**
+
+## 十一、M3 G3 C1 中性 core 复核（2026-11-28，Dev commit `a26b958`）
+
+Chief m01380 派单。独立复核（只读 + 独立 fuzz + 零付费，不改 src/**）：
+
+### 1. 可移植性（要点 1）✓
+- 源码级：`grep -n "tau2" src/retail_lab/dsh_core.py` 仅 5 处 docstring/注释提及，代码行 0 import。
+- AST 级：我独立跑 AST 扫描（Import/ImportFrom/Attribute/字符串 import/`__import__`）——无任何 tau2 依赖；两条命中均为 docstring 文本。
+- 隔离导入：我独立写 Blocker（meta_path 拦截 tau2 + 清空 sys.modules）后 `import retail_lab.dsh_core` 成功，`DshRuntime`/`build_tool_call_requests` 可用，tau2 模块零泄漏。
+- 无 isinstance/issubclass/字符串导入等隐藏依赖；类型注解全部用本模块中性 view（dsh_core.py:141-166）。
+
+### 2. 语义等价（要点 2）✓（含独立差分 fuzz）
+- 常量逐一相等（我独立断言）：`MODULE_ORDER`/`AUTH_TOOLS`/`WRITE_TOOLS`/`CONFIRM_WORDS`/`_NEGATION_PATTERNS`/`_POSITIVE_NEGATION_IDIOMS`/`_GUARD_BLOCKED_MESSAGE`/`_ACTION_CLAIMS`/`ToolRoutingModule._INTENTS` 全部与 features.py 一致；`_slug`/`_terms` 逐输入相等。
+- **独立差分 fuzz（超出 Dev 测试）**：随机对话 200 组（B4，含 tool 回执 error 率 20%、中英文确认/否定、$ 金额、SystemMessage）逐字段比对 prepare addendum/sha/chars/sources/state 全 12 键/results —— **0 漂移**；post 事件 enabled_modules/context_sources/addendum_*/tool_routing/skills/state_tracking + self_check 8 字段 + policy_guard status/violations/enforced/kept 语义 —— **0 漂移**。
+- 跨组 fuzz：B1/B2/B3/B4 × 60 组 + strict select 七意图逐个比对 `select_tools` vs `select_names` —— **0 漂移**；frozen round-trip（to_frozen→from_frozen）后四组 options 仍逐模块一致。
+- self_check 反馈生命周期：warn/warn/warn(→released)/clean(→reset)/warn/warn/warn(→released) 七步序列 tau 侧与 core 侧 feedback_sent/released/_self_check_feedback 文本全同步。
+- 系统消息回环防护（SystemMessage 不进 state/最近消息）、跨轮 orders/emails/zips 累积去重——两侧一致。
+
+### 3. 工具请求构造（要点 3）✓
+- `_context` 注入（dsh_core.py:715-733）：显式 call_context 且 arguments 原有 `_context` 时**不覆盖**（留给 bridge 冲突拒）；env 路由时不注入（B 通道）；输入 view 不被变异（我独立断言三种边界）。
+- DESIGN §9.2 一致：冲突裁决归 bridge，核心不做静默择一。
+
+### 4. 开关矩阵（要点 4）✓
+- B1–B4 enabled 集与 `configs/m2/groups.yaml` 逐组一致（我独立复算 groups.yaml group_options：B3 pg.enforce=true；B4 pg.enforce=true + sc.enforce=true/max_feedback=2；四组 tr.strict=false——与 `experiments/m2-4-b4/frozen.json` agent_features.module_options 一致，C parity 口径同源）。
+- options「漂移」表象核查：DshRuntime._module_options 对**未启用**模块也返回基础 options，与 FeatureRuntime（未启用模块无实例）形状不同——但 enabled 模块的 options 两侧逐组相等（round-trip 验证），且未启用模块 options 从不进入任何判定/事件，无行为影响。
+
+### 5. 测试质量（要点 5）基本 ✓，1 处未钉住（见问题清单）
+- 15 条全是真断言（无同义反复）：parity 五条直接对拍 FeatureRuntime 同输入输出；guard 测试覆盖 fallback 逐字（`== _GUARD_BLOCKED_MESSAGE`）与 assistant 不被核侧变异（deepcopy 对照）；self_check 测试覆盖 warn/feedback/released 三态；B4 enforce/max_feedback 断言在位。
+- 我独立重跑：`.venv/bin/python -m pytest -q -o addopts=''` → **277 passed**（与 Dev 自报一致）；`tests/test_dsh_core.py` 单跑 15 passed。
+
+### 6. 范围（要点 6）✓
+- `git show --stat a26b958`：仅 `docs/DESIGN.md`(+27)/`src/retail_lab/dsh_core.py`(+733)/`tests/test_dsh_core.py`(+307)；frozen/experiments 零改动；`features.py` 未动（`git diff 5af0fcb..a26b958 -- src/retail_lab/agents/` 为空）。
+
+### 问题清单
+- **C1-1（MAJOR，放行前必须钉住）**：**guard→self_check 的适配器顺序未约定、无测试覆盖**。τ² 侧 `FeatureRuntime.post` 按 MODULE_ORDER 先跑 policy_guard（直接改 `assistant.tool_calls`/`content`，features.py:718-723），self_check 看到的是**拦截后**的 assistant；而 `DshRuntime.post`（dsh_core.py:648-707）中 guard 只返回 kept_call_ids 不改输入，self_check_decide 看到的是**原始** tool_calls/content。我构造混合批次探针（写+读调用、claim 文本、未确认）：τ² 侧 guard 保留读调用后 self_check 报 `claim_without_receipt` 并 feedback_sent=True；C1 侧 self_check 看到原始写调用 → pass、feedback_sent=False —— **事件字段真实分歧**。DESIGN §9.3「kept_call_ids 写回归适配层」没有规定写回必须发生在 core.post 之前。**修法（二选一，零成本）**：① C1 驱动在调 core.post 前，先 policy_guard_decide 并按 kept_call_ids/fallback_text 写回 MessageView（与 τ² 侧同序）；或 ② dsh_core.post 内部在 self_check_decide 前应用 guard 决定。两者都要补一条「guard 拦截后 self_check 事件与 τ² 侧逐字段相等」的单测（我的探针场景可直接复用）。**未钉住前不得放付费 parity**——parity 6 项里 policy_guard 与 self_check 事件都是比对项，C 组一旦出现 guard 拦截轮，两侧事件必然不等，150 格 C 组有白跑风险。
+- **C1-2（MINOR）**：`docs/DESIGN.md:832` 等价表写 `groups_for_core()`「同源」，但该函数不存在（grep 全仓 0 命中）——实际等价手段是 `load_feature_config` 同一函数（DESIGN §9.3 正文正确）。表格笔误，修文档即可。
+- **C1-3（MINOR）**：`tests/test_dsh_core.py:224` `test_event_fields_match_tau2` 只断言 `policy_guard["status"]` 一个字段；violations/enforced 未比对（虽被 test_policy_guard_matches_tau2 覆盖，但事件级字段建议补齐，防将来事件组装回归）。
+
+**结论：1 BLOCKER(无) / 1 MAJOR / 2 MINOR。**核心可移植性、七模块判定语义、开关矩阵、范围全部独立验证通过（fuzz 460 组零漂移）；唯一 MAJOR 是 guard→self_check 执行顺序的适配器契约缺口——修法明确、零成本、有现成探针场景。**建议：Dev 修 C1-1（含单测）后即可放行付费 parity（≤$2）；C1-2/C1-3 随后随手修。**
