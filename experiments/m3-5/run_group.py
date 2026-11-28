@@ -64,17 +64,16 @@ CELLS_DIR = os.path.join(OUT_DIR, "cells")
 LOG = os.path.join(REPO, "experiments", "m3-5-logs")
 TEST50_FILE = os.path.join(REPO, "data", "splits", "retail50", "test.json")
 TRIALS = 3
-BATCH_CAP_USD = 30.0
-CELL_CAP_USD = 0.55
-CELL_MAX_CALLS = 45
-CELL_MAX_WALL = 900.0
+# Chief 放行裁定（m01002，2026-11-28）：C 组硬停 $27.8（非 $30）；
+# 单格 guard 收紧到 $0.35/40 calls/600s（与门禁一致）。
+BATCH_CAP_USD = 27.8
+CELL_CAP_USD = 0.35
+CELL_MAX_CALLS = 40
+CELL_MAX_WALL = 600.0
 # C0 门禁复用（Chief 22:44 派单）：--gate-c0 时 cap $1.5、单格 $0.35/40 calls/600s
 GATE_C0 = "--gate-c0" in sys.argv
 if GATE_C0:
     BATCH_CAP_USD = 1.5
-    CELL_CAP_USD = 0.35
-    CELL_MAX_CALLS = 40
-    CELL_MAX_WALL = 600.0
 C1_CORE_COMMIT = "50bf8d1"
 
 # Test50 任务 ID 列表（FROZEN，与 A-002/B4 一致）
@@ -169,12 +168,20 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         for _ in range(2):
             _line = _probe.stdout.readline()
             if not _line.strip():
-                raise RuntimeError(f"MCP preflight: bridge closed stdout: {_line!r}")
+                # bridge 提前关闭 stdout 同样按 attach 失败处理（0 成本 abort）
+                _n = -1
+                break
             _r = _json.loads(_line)
             if _r.get("id") == 2:
                 _n = len(_r.get("result", {}).get("tools", []))
         if _n != 16:
-            raise RuntimeError(f"MCP preflight FAILED: tools/list={_n} != 16 (cell {task_id}:{trial})")
+            # Chief m01002-3：挂不上 → abort 该格、0 成本、记 infra，不烧钱。
+            _log(f"cell {task_id}:{trial} MCP preflight FAILED: tools/list={_n} != 16 → abort cell (infra)")
+            return {"task_id": task_id, "trial": trial, "run_id": RUN_ID,
+                    "llm_calls": 0, "cost_usd": 0.0, "wall_s": 0.0, "steps": 0,
+                    "termination": "mcp_preflight_failed", "n_tool_calls": 0,
+                    "write_ledger": [], "write_ledger_ok": [], "tool_call_seq": [],
+                    "normalized_errors": [], "result": {"reward": None, "reward_basis": "mcp_preflight_failed"}}
         _log(f"cell {task_id}:{trial} MCP preflight ok: 16 retail tools via stdio")
     finally:
         _probe.kill()
@@ -470,6 +477,7 @@ def main():
     _log(f"resume preload: {len(batch.cells)} prior cells, spent=${batch.spent:.4f}")
     completed = 0
     failed = None
+    _attach_fail_streak = 0
     for trial in ([0] if GATE_C0 else range(TRIALS)):
         if only_trial is not None and trial != only_trial:
             continue
@@ -502,6 +510,14 @@ def main():
             if rec.get("guard_tripped") or rec.get("termination") == "infra_error":
                 failed = f"infra:{tid}:{trial}:{rec.get('guard_tripped') or rec.get('termination')}"
                 break
+            # MCP attach 失败（preflight abort 的格 0 成本记 infra）连续两格 → 停批（Chief m01002-3）
+            if rec.get("termination") == "mcp_preflight_failed":
+                _attach_fail_streak += 1
+                if _attach_fail_streak >= 2:
+                    failed = f"attach_fail_streak2:{tid}:{trial}"
+                    break
+            else:
+                _attach_fail_streak = 0
         if failed:
             break
 
