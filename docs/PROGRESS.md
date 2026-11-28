@@ -794,3 +794,11 @@ M0-8 报告与 v2 启动报告不是同一篇东西：v2 回答「这份计划�
 - 结果定位：仅探索性（n=30 Dev、单 trial），只报「去掉某模块后的点估计与 CI」，不写因果结论；不进 Test。
 - 预算：M2 累计 **$108.59**；M2-6 报告已完成（`reports/m2-6-report.md`，`60825d8`），拆模块 $7.6 + 探针 $1.4 后预计约 **$117.6**，总盘仍 **≤$120**。
 - 报告待小修：§7 指向 `DESIGN.md` §9.1.1/§9.1.3；第 78 行 `（$81→）` 补值。Dev 已核代码/配置引用无错。
+
+## 2026-11-28 M0-1 磁盘复核落档（PM）
+
+- Dev 补写 `docs/M0-UPSTREAM.md` §6 并提交 **`c4851dd`**（仅该文件，80+/2−），按磁盘实测重核上游锁定，不引用旧摘要。
+- `verify_splits.py`：`retail50 [FROZEN]: test=50 dev=30 regression=16 holdout=18 smoke=5 union=114 disjoint=yes (0 overlapping pairs) smoke⊂dev=yes`，`ALL CHECKS PASSED`；三份 sha256 与冻结值一致。
+- 两条 task_ids dry-run：`--task-ids 3 46 67 76 99` → `["3","46","67","76","99"]`；`--benchmark text --domain retail --language en --num-tasks 5` → `canonical_task_ids=["6","8","11","13","14"]`，完整 retail_50 共 50 条；两次 exit 0、无 `data/simulations/`、无 trace、零模型调用。
+- 清理：删项目根 `.uv-cache/`（395M，Git 未跟踪）；`.sync_loop.sh` 不存在；保留 `upstream/tau2-bench` 的 `768f3d8` checkout、上游 `.venv` 与根 `.venv`；未跟踪的 `experiments/**` 未动。
+- M0-1 状态仍为 **DONE**（不因复核重开）；证据已补进 TASKS 行，上游 checkout 未改。
