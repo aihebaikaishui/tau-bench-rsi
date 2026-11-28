@@ -2,14 +2,14 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-26T22:36:00+08:00",
-    "kind": "M2 已批准（用户 2026-11-26，≤$80）；M2-0 结论 NO-GO（ADR-0020 PROPOSED 待拍板）、M2-1 骨架已交付（84186a9，待 Reviewer 复核）；本阶段零付费",
-    "git_commit": "84186a9",
-    "data_cutoff": "2026-11-26T22:36:00+08:00",
+    "delivered_at": "2026-11-28T12:30:00+08:00",
+    "kind": "M2 完成并由用户有保留接受（2026-11-28）；B4 未跑赢原生 A，B2 点估计最高但未达显著；下一步 M3 立项待批",
+    "git_commit": "48f4dc2",
+    "data_cutoff": "2026-11-28T12:30:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "ACCEPTED（2026-11-26，用户）",
-      "M2": "APPROVED（2026-11-26，用户；≤$80）／执行中"
+      "M2": "ACCEPTED_WITH_RESERVATIONS（2026-11-28，用户）"
     },
     "tasks": {
       "M0-1": "DONE",
@@ -33,39 +33,36 @@
       "M1-8": "DONE",
       "M1-9": "DONE",
       "M1-10": "DONE",
-      "M2-0": "PROPOSED（NO-GO，ADR-0020 待 Reviewer/用户）",
-      "M2-1": "DELIVERED（84186a9，193 tests passed，待 Reviewer）",
-      "M2-2": "TODO",
-      "M2-3": "TODO",
-      "M2-4": "TODO",
-      "M2-5": "TODO",
-      "M2-6": "TODO",
-      "M2-7": "TODO",
-      "M2-8": "TODO"
+      "M2-0": "DONE",
+      "M2-1": "DONE",
+      "M2-2": "DONE",
+      "M2-3": "DONE",
+      "M2-4": "DONE",
+      "M2-5": "DONE",
+      "M2-6": "DONE",
+      "M2-7": "DONE",
+      "M2-8": "DONE"
     },
     "counts": {
       "total": 30,
-      "done": 19,
-      "in_progress": 2,
+      "done": 28,
+      "in_progress": 0,
       "blocked_or_deferred": 1,
       "withdrawn": 1,
-      "not_started": 7,
+      "not_started": 0,
       "draft": 0
     },
     "open_items": [
-      "M1 已验收（用户 2026-11-26）：19/21、M1 10/11、known $21.6363、含 A-001 估 $23.64–24.34 / $60；M1 结果不变，仅状态改为 ACCEPTED（68aeaba）",
-      "M2 立项草案 docs/M2_CHARTER.md（DRAFT，68aeaba）：M2-1…M2-8；A 复用冻结 m1-k3-A-002、B0 5 任务等价性 smoke、B1–B4 各 50×3=600 条、九维 46×4 仅 Dev+Reg；预算建议 ≤$72（B1–B4 $58、九维 $7、标定 $1、judge 探针 $1.2、储备 $4.8），待 Reviewer/Evaluator 复核与用户批预算",
-      "预算冲突待决：M1 的 $60 盘已用 $21.6363（含估 $23.64–24.34），余量 $35.66–36.36；M2 草案 $72 属于新增预算，须用户单独批准，批前不跑任何付费调用",
-      "M1-5 DONE：Reviewer b438c36 复核 28 = 0 BLOCKER/0 MAJOR/1 MINOR PASS；唯一 MINOR（R4 M1-8 total $9.2187→$9.2150）已由 aa3f001 关闭",
-      "M1-10 新 K3 A 基线：run_id m1-k3-A-002（run commit 9569174），150/150 scored、0 infra；TSR 80.00%（120/150）[72.67,86.67]、pass³ 56.0%（28/50）[42,70]、分 trial 78/84/78；A-001 aborted 不计入",
-      "A-002 trace 本地产物：experiments/m1-k3-A-002/trace.jsonl，231,970,032 字节、file sha256 0c646b28…45fe、内部 trace_sha256 85c7b4a4…c0c9ef3ac1d2b9、.gitignore:53 排除、frozen file sha256 60ddcec3…ab4bc5；无法低成本重生成，禁止删除",
-      "成本口径（aa3f001）：known $21.6363（旧台账 $20.8704 + 补计 $0.7659）；$0.46 已含在 rollout 3.9463094 不得重复加；M1-8+9 $10.3252/≤16、M1-10 $10.3895/≤42、M1-9 $1.1102/≤1.5；余量 $35.66–36.36",
-      "M1-8 九维 27/14/5（Dev30+Regression16 共 46 条，与 Test/Holdout 交集为空）；Test 九维未跑、只报原生指标；41/91 不跨 v1/v2 合并",
-      "§4.2 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#8/#9/#10/#11/#12），#8 B/C/D register_all() 须 M2-1 前修",
-      "M1-3 已归档（WITHDRAWN，2026-11-26 用户确认，不计待办）：0 判定/$0，不恢复 GLM-5 judge 重跑，judge 复评由 M1-9 覆盖；M0-2 NO-GO 后置（唯一 blocked_or_deferred），最迟 M2-1 重决",
-      "旧 M1-A-001 冻结为 legacy-glm5（TSR 76.67%、pass³ 60.0%、$14.9218），禁止与新 K3 横比",
-      "未测/未对账：κ/P/R/F1 未测；A-001 与被 kill 的 dev 首跑无 trace 只能估算；未拉云账单（usage×价目应计）；DSH 能力未验证"
+      "M2 已由用户有保留接受（2026-11-28）：B4 未跑赢 A；保留点 = B2 需更大样本、单模块 LOO 仅探索性、B4 重试 6.25% 与 3072 截断留待 M3",
+      "M2 关键数：Test50 n=150 A 0.8000/B1 0.8067/B2 0.8467/B3 0.8133/B4 0.8133（CI 全跨 0，MDE ±8pp）；Dev/Reg 46 A 0.7174、B1/B2/B4 0.7826、B3 0.7609；九维 A 29/11/6、B4 26/15/5、B4 vs A 8/10/28；成本 $115.2579/$120（余 $4.7421，例外 1–8 见 RISKS R21）",
+      "M2 交付物：reports/m2-6-report.md（§1.1 功效/MDE）、docs/M2_ACCEPTANCE.md；Reviewer 复核 52 b921911 = 0 BLOCKER/0 MAJOR/3 MINOR；51-1~51-4 已关（e6b21d3），52-1~52-3 已关（94ee7d6、1a3d4ef）",
+      "M2-4 B1–B4 各 150/150、0 infra；M2-5 四组各 46 条 Dev/Reg + 184 次九维（A 复用 M1-8，29/11/6）；Test 九维未跑、Holdout 未碰",
+      "M2 异常/例外：B1 实花 $19.0957（超 $0.126）、B2 补格后实花 $19.3031、M2-5 方案 2 总盘 ≤$120 例外、A 重判 $1.5465、LOO 两组 cap 合计 $8.47 无聚合闸门（Dev 8fd0025 已补 --batch-plan，M3 起强制）",
+      "下一步待用户：M3 立项（DSH bridge spike 方案 A，预算另批）；judge 稳定性探针 $1.4 未决",
+      "M0-2 NO-GO 未按「最迟 M2-1 重决」重决：M3 立项时必须给结论（bridge spike 方案 A 即其延续）",
+      "M1 遗留不变：A-002 trace 本地产物（231,970,032 字节，禁删）、旧 A-001 legacy-glm5 禁横比、κ/P/R/F1 未测",
+      "§4.2 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#9/#10/#11/#12）；#8 register_all() 已在 M2-1 修复"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准（§4.3 M2 任务板 M2-0…M2-8；M2-0/M2-1 READY→交付）；M2 已批准 ≤$80，零成本阶段已开始，未跑任何 M2 付费调用；Q7 未启动、未改 frozen。"
+    "notes": "任务状态以 docs/TASKS.md 为准；M2 已验收（有保留）、M2-0…M2-8 全 DONE；Q7 未启动、未改 frozen；本轮新增付费由用户按例外 1–8 批准，总盘 ≤$120。"
   }
 }
