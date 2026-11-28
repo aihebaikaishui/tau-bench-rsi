@@ -84,3 +84,18 @@ G1 的 M3-1 + M3-0a/0b 两项从机制与文档层面成立，**可判「机制�
 **结论：0 BLOCKER / 0 MAJOR / 0 新增 MINOR。放行 Evaluator 重跑 smoke（剩余 $0.95 内）。**
 
 - 待 smoke 验证的既知点（不新开问题）：54-3 `mutates_state` 扩展字段、54-6 env_context 动态属性、`structuredContent` 的 DSH 客户端容忍度——三条都属 smoke 判据，Evaluator 报结果时逐条带上即可。
+
+## 九、M3-3 task0 失控事故根因修复复核（2026-11-28，Dev commit `1c9109e`）
+
+背景：95fa8f9 的 schema description「每次调用必须携带」诱导 K3 编造 `_context`，与 env 冲突 → 死循环 166 次调用/$1.9812/600s（事故报告 experiments/m3-3/INCIDENT_task0_runaway.md）。独立复核（只读 + 本节追加，零付费）：
+
+- **① 措辞 ✓**（server.py CONTEXT_SCHEMA :250-253）：我独立起 bridge 实测 16 工具出栈 schema——全部带新文案「可选。不传时由进程环境变量 RETAIL_MCP_TASK 提供路由；不要自行编造 task_id/trial…」，「每次调用必须携带」在 src 零残留（grep 仅测试断言里出现）。单点改 ClassVar、16 工具同源，无遗漏风险。
+- **② 冲突文本 ✓**（server.py:503-508）：实测错误文本含 env 实际值与两条可复制改法（`当前进程路由为 (task_id='0', trial=0)。请去掉 _context 参数重试，或改用 {'task_id': '0', 'trial': 0}`）；拒绝语义未变——仍记 `mcp_denied_call`（reason=context_conflict，route_source=arguments_context）、`calls == []` 零执行、不写 DB。
+- **③ 54-6 ✓**（server.py:187）：`env_context: Optional[dict] = None` 显式 dataclass 字段；`getattr(bridge, "env_context", None)` 兼容保留；`make_bridge` 注入路径未动。
+- **测试非同义反复 ✓**：`test_context_description_no_must_carry_wording` 逐 16 工具断言四要素（无「必须携带」/含「可选」/含 RETAIL_MCP_TASK/含「不要自行编造」）；`test_conflict_error_text_is_self_correcting` 断言 env 值 + 两条改法 + 可直接复制的正确值；`test_env_context_is_dataclass_field` 用 `dataclasses.fields` 验显式字段。
+- **全量独立复跑 ✓**：**262 passed, 2 warnings in 40.40s**（259+3）。
+- **范围与事实一致 ✓**：`1c9109e` 只动 server.py/tests/DESIGN 3 文件（+58/−3），frozen/experiments 零改动，零付费；DESIGN §9.2 事故段与 INCIDENT_task0_runaway.md 关键事实一致（$1.9812、166 次、600s、0 工具成功 0 DB 写）。
+
+**结论：0 BLOCKER / 0 MAJOR / 0 新增 MINOR。54-6 关闭。放行 Evaluator 重跑 M3-3（≤$1.5 追加预算内）。**
+
+- 备注：新措辞对真实 K3 的遵从度属 M3-3 重跑的实测项；若重跑仍现 context_conflict 死循环，优先考虑 C1 前驱动级硬闸（Chief 已定三重闸：LLM 调用数/墙钟/单格成本）而不是再改文案。
