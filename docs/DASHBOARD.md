@@ -57,7 +57,7 @@
 ## 6. 下一步计划
 
 1. **M3-8 验收｜用户**：确认 `docs/M3_ACCEPTANCE.md`（C vs B4 不显著、总账 $49.9333/$50、R23 残余），签认后 M3 收口。
-2. **M66-1~4 注记补丁｜Evaluator**：零成本（paired_vs_b4.json 注记/重生成、MCP 延迟口径、78.0s→69.2s 措辞、cache 字段备注），不改数字结论。
+2. ~~M66-1~4 注记补丁~~ **已完成（`ea0db7e`，2026-11-29）**：paired_vs_b4.json 重生成、MCP 延迟口径 n=1172（p50 0.014s/p95 0.200s）、时长措辞、cache 字段备注；bootstrap 复跑逐字不变。
 3. **M3 收口｜PM**：用户签认后更新 TASKS/DASHBOARD/PROGRESS 结项，M3 置 ACCEPTED。
 
 ## 7. M3 待决策
@@ -70,5 +70,5 @@
 **证据**：`reports/m2-6-report.md`（`be8d3c9`/`a7c3f7e`）、`docs/REVIEW.md` 复核 51（`28cab38`）、`docs/TASKS.md` §4.3、`docs/EXPERIMENTS.md` §20–§22、`experiments/m2-4/`、`experiments/m2-5/`、`experiments/m2-6/loo_summary.json`。
 
 - **M3-6 DONE（复核 66 前置抽查 5 项全过）**：rollout 46/46 mean **0.8478**（$8.498823）+ 九维 46/46 **Good 30/Imp 12/Bad 3/Unc 1**（judge $1.5762708）；总 $10.0751 ≤$10.2；配对同 27/异 19（升 12/降 7）。
-- **M3-7 报告 DONE**（`f9f91ba`+`5e20cae`；复核 66 `a6919ec`/`01a941d` **0 BLOCKER/0 MAJOR/4 MINOR 注记级**）：C vs B4 **+0.0067、CI [−0.0800,+0.0933]** 不显著、MDE ±8.9pp；DevReg46 +0.0652 不显著；per-success $0.2352 vs $0.1566；M65 五条全落；M0-2 CLOSED。4 条 M66 MINOR 为交付后注记（Evaluator 补丁中）。
+- **M3-7 报告 DONE**（`f9f91ba`+`5e20cae`；复核 66 `a6919ec`/`01a941d` **0 BLOCKER/0 MAJOR/4 MINOR 注记级**）：C vs B4 **+0.0067、CI [−0.0800,+0.0933]** 不显著、MDE ±8.9pp；DevReg46 +0.0652 不显著；per-success $0.2352 vs $0.1566；M65 五条全落；M0-2 CLOSED。4 条 M66 MINOR 已由补丁 `ea0db7e` 零成本关闭（bootstrap 复跑逐字不变、MCP n=1172 精确复现）。
 - **M3-8 验收页定稿**：`docs/M3_ACCEPTANCE.md`（引用复核 65+66、成本 $49.9333/$50、约束遵守、R23 残余），待用户确认。
