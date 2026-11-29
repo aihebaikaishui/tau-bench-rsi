@@ -6,6 +6,8 @@
 
 用 DSH 承载 C 组（与 B4 同等七模块增强、C1 中性 core `50bf8d1`），在 Test50 与 B4/A 公平对照；先过零成本 bridge 与等价性（G1–G3），再跑 C 组 150 格与 Dev/Reg 46 条九维；顺带 M0-2 终决。总盘 ≤$50（例外 12）。
 
+**交付物**：`reports/m3-7-report.md`（`f9f91ba`+`5e20cae`+`ea0db7e`）、`docs/EXPERIMENTS.md` §24、复核 65 `03a170d` + 复核 66 `a6919ec`/`01a941d`（均 0 BLOCKER/0 MAJOR）、可复现材料 `experiments/m3-6/REPRODUCE.md`（Dev `0493edb`）。
+
 ## 2. 阶段门与结果（真实数据）
 
 | 项 | 结果 | 状态 |
@@ -33,12 +35,13 @@
 - M3-6 trace 为轻量 schema（已零成本回填 run_meta/run_end，统计以 cells/*.json 与 run json 为准）；配对结论 CI 均跨 0，**不得写「C 优于 B4」**。
 - Test 九维未跑（C 组 Test50 只报原生指标）；C1 core `50bf8d1` 全程、B4/A-002 frozen 未改。
 
-## 6. 交付后注记（复核 66 的 4 条 MINOR，Evaluator 补丁中）
+## 6. 交付后注记（复核 66 的 4 条 MINOR，已由 Evaluator 零成本补丁关闭，commit **`ea0db7e`**）
 
-- M66-1 `experiments/m3-5/paired_vs_b4.json` C 侧 10 任务 trial 值与 cells 标签错位（多集不变，结论不受影响，Reviewer 已验证置换不变性）——加注记或重生成。
-- M66-2 MCP 延迟 n=1172 须补 session 过滤规则口径（全窗 2045 对 p50 0.015/p95 0.196 量级一致）。
-- M66-3 M65-2「实测 78.0s」措辞改请求跨度 69.2s。
-- M66-4 cache 表加两侧字段约定备注（B4 input 含 cached；C 为 exclusive，比 cr/(cr+in)）。
+- M66-1 ✓：`experiments/m3-5/paired_vs_b4.json` 按 (task_id,trial) 精确键重生成（内嵌 note），bootstrap 复跑逐字不变（+0.0067、CI [−0.0800,+0.0933]）；报告 §7 加注。
+- M66-2 ✓：MCP 延迟口径全公开（152 sessions 窗口、只计 mcp__retail__* 1175、配对后 **n=1172**），复算 p50 **0.014s**/p95 **0.200s**/max 0.45s，报告 :41 同步。
+- M66-3 ✓：「session 持续 78.0s（agent 请求跨度 69.2s）」措辞统一（报告 :84 + VOID_NOTE:118）。
+- M66-4 ✓：cache 两侧字段约定注明（B4 input 含 cached ratio=0.8969；C exclusive ratio=cr/(cr+in)=0.9326；报告 :40）。
+- 数字结论零变化；未重跑任何付费实验。
 
 ## 7. 待用户确认
 
