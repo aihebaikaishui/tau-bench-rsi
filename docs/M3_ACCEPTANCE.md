@@ -1,6 +1,6 @@
 # M3 验收清单（一页）
 
-> 2026-11-29，PM 起草，复核 66 后定稿。状态：**待用户确认（M3-8）**——M3-7 报告 `f9f91ba`+`5e20cae` 经 Reviewer 复核 66（`a6919ec`，REVIEW.md；`01a941d`，docs/reviews/M3-7-Report-Review.md）判 **0 BLOCKER/0 MAJOR/4 MINOR（注记级）** 通过。数字以 `reports/m3-7-report.md` 与复核 65/66 为准。
+> 2026-11-29，PM 起草，复核 66 后定稿。状态：**已验收 ACCEPTED（用户 2026-11-29 确认「接受」）**——M3-7 报告 `f9f91ba`+`5e20cae` 经 Reviewer 复核 66（`a6919ec`，REVIEW.md；`01a941d`，docs/reviews/M3-7-Report-Review.md）判 **0 BLOCKER/0 MAJOR/4 MINOR（注记级）** 通过。数字以 `reports/m3-7-report.md` 与复核 65/66 为准。
 
 ## 1. 要做什么
 
@@ -43,6 +43,6 @@
 - M66-4 ✓：cache 两侧字段约定注明（B4 input 含 cached ratio=0.8969；C exclusive ratio=cr/(cr+in)=0.9326；报告 :40）。
 - 数字结论零变化；未重跑任何付费实验。
 
-## 7. 待用户确认
+## 7. 用户确认
 
-□ 有保留接受（接受「CI 跨 0、无显著差异」结论）　□ 要求补充实验　□ 其他
+**已确认：接受（2026-11-29，用户在项目群回复「接受」）**。签字请求依据：报告 `f9f91ba`/`5e20cae`/`ea0db7e` + Reviewer 复核 65 `03a170d`、复核 66 `a6919ec`/`01a941d`（均 0 BLOCKER/0 MAJOR）。M3 置 ACCEPTED。
