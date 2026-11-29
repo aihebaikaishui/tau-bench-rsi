@@ -16,7 +16,7 @@
 
 | 格 | 闸 | 实花 | 行为特征 |
 |---|---|---|---|
-| 42:0 | llm_calls 41>40 | $0.4058 | K3 确定性循环（同一 7 调用组重复 6 遍，loop-detector 注入 6 次被无视，零写零错误）——模型行为故障非 infra（session-c0dec239 取证） |
+| 42:0 | llm_calls 41>40 | $0.4058 | K3 确定性循环（同一 7 调用组重复 6 遍，loop-detector 注入 12 次全部被无视，零写零错误）——模型行为故障非 infra（session-c0dec239 取证） |
 | 74:0 | llm_calls | $0.4401 | 同类调用循环 |
 | 63:0 | cell_cost $0.4539>$0.45 | $0.4539 | 合法长对话超本闸 |
 | 102:2 | cell_cost $0.4583>$0.45 | $0.4583 | 合法长对话超本闸 |
@@ -56,7 +56,7 @@
 | C | **30** | 12 | 3 | 1 | $1.5762708 | 50 次（含 27/84 首轮 3072 截断重试成功） |
 | B4 | 26 | 15 | 5 | 0 | $1.2395 | 49/3 |
 
-- 配对（46 条）：**同类 27 / 异类 19**；异类按序 Bad<Uncertain<Improvable<Good 计 **C 升 12 / C 降 7**（升 12：3、7、31、34、37、76、82、87 为 Imp/Bad→Good；41、46、81 为 Bad→Imp；57 为 Bad→Good。降 7：2、4 为 Good→Bad；12、93、111 为 Good→Imp；55 为 Imp→Uncertain（guard 截断无完整轨迹）；99 为 Imp→Bad。全表见 `experiments/m3-6/nine_dim_c.json` × `experiments/m2-5/nine_dim_b4.json`）。Uncertain=55（guard 截断，如实记）。
+- 配对（46 条）：**同类 27 / 异类 19**；异类按序 Bad<Uncertain<Improvable<Good 计 **C 升 12 / C 降 7**（升 12：3、7、31、34、37、76、82、87 为 Imp/Bad→Good；41、46、81 为 Bad→Imp；57 为 Bad→Good。降 7：2、4 为 Good→Bad；12、93、111 为 Good→Imp；55 为 Imp→Uncertain（横移降档：guard 截断无完整轨迹，判 Uncertain 是保守处理非任务质量下降）；99 为 Imp→Bad。全表见 `experiments/m3-6/nine_dim_c.json` × `experiments/m2-5/nine_dim_b4.json`）。Uncertain=55（guard 截断，如实记）。
 - prompt_sha256 46/46 唯一、同版本；0 judge error 终态。- **native × 九维 2×2（C）**：native=1 判 Bad 1 条、判 Improvable 8 条；native=0 判 Improvable 4 条（27/41/91/111）、Bad 2 条（2/99）、Uncertain 1 条（55）。与 B4 的同类不一致（native=1 判 Bad 1 条 task 46）结构相近。
 - 27/84 重试口径：首轮两次尝试 completion=3072 截断 JSONDecodeError；`--resume` 后重试成功，最终 record 只保留**最终成功调用**（attempts=1、cost 为成功那次 $0.0103/$0.0089），首轮失败花费计入 summary 累计 $1.5762708（首轮 $1.3604892 + resume $0.2157816）。
 
@@ -91,6 +91,7 @@
 ## 7. 口径与可复现性
 
 - **轻量 trace 口径（复核 64/Dev 核对）**：M3-6 trace.jsonl 为 m0-4-lite schema（message 1347 + reward 46 + run_meta/run_end **零成本回填**），无 db_snapshot/reward_breakdown；`validate_trace` 全 schema 不适用，九维消费（`nine_dim_m2.build_plan`）不依赖缺失字段。M3-5 无 trace（cell JSON 为准）。**trace.jsonl 不入 git**（`.gitignore:53` 仓库既有惯例，B4 rollout 同样不入库），落盘本机；`trace_records_export.json`（R63-2 审计导出）已入 git。
+- **lite 字段不可作统计源（Reviewer 抽查 d）**：run_end `n_scored=45 / n_not_evaluated=1`（task 55 guard 记 0 走裁定、官方 evaluate_simulation 未评 → 计入 not_evaluated）；`tokens_by_role` 全 0——lite writer 未做 per-role token 聚合（message 记录只带 user_sim 侧 cost_usd，agent 成本在 runner 账本），**该字段非统计源，权威成本 = run json cost_usd_total=$8.498823（cells 逐格求和）**。统计一律用 `cells/*.json` 与 run json。
 - **复现材料（Dev `0493edb`）**：`experiments/m3-6/REPRODUCE.md`（版本锚点、产物 sha256 清单、复现命令（key 用 `$KARE_GATEWAY_KEY` 占位）、(task,trial) 配对核验、src/tests 零漂移）+ `experiments/m3-6/cells_sha256.txt`。
 - 本报告所有数字的复算脚本/命令：
   - 主比较 bootstrap：`.venv/bin/python experiments/m3-5/paired_bootstrap.py` → `diff +0.0067, CI [−0.0800,+0.0933], MDE ±0.0887`
