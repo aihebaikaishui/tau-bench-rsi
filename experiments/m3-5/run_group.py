@@ -86,6 +86,62 @@ C1_CORE_COMMIT = "50bf8d1"
 # 再触闸记 0 分）；42:0 死循环记 0 分不作废不重跑。此表当前为空。
 VOID_SKIP = set()
 
+# M3-6 九维（Chief 2026-11-29 08:08 派单）：可选 trace.jsonl 追加输出。
+# 置为文件路径后，run_cell 每格把 trajectory 序列化成 m0-4-schema 的
+# message + reward 记录（与 B4 devreg rollout trace 字段对齐），供
+# experiments/m2-5/nine_dim_m2.py C 臂消费。None = 不写（M3-5 原行为）。
+TRACE_OUT = None
+
+
+def _msg_to_trace_record(m, task_id: str, trial: int, run_id: str) -> dict:
+    """tau2 消息对象 → m0-4-schema message 记录（字段名与 B4 rollout 对齐）。"""
+    role = getattr(m, "role", "")
+    rec = {
+        "record_kind": "message", "task_id": task_id, "trial": trial,
+        "turn_idx": getattr(m, "turn_idx", None),
+        "role": role,
+        "content": getattr(m, "content", None),
+        "tool_calls": None, "tool_call_id": None, "tool_error": None,
+        "execution_status": getattr(m, "execution_status", None),
+        "usage": None, "usage_raw": None,
+        "generation_time_seconds": getattr(m, "generation_time_seconds", None),
+        "timestamp": getattr(m, "timestamp", None),
+        "cost_usd": getattr(m, "cost", None),
+        "upstream_cost_usd": None, "price_table_version": None,
+        "gateway": None, "run_id": run_id,
+    }
+    if role == "assistant":
+        rec["actor"] = "agent"
+        tcs = getattr(m, "tool_calls", None)
+        if tcs:
+            rec["tool_calls"] = [
+                {"id": tc.id, "name": tc.name, "arguments": tc.arguments,
+                 "requestor": "assistant"} for tc in tcs]
+    elif role == "user":
+        rec["actor"] = "user_simulator"
+    elif role == "tool":
+        rec["actor"] = "environment"
+        rec["tool_call_id"] = getattr(m, "id", None)
+        rec["tool_error"] = bool(getattr(m, "error", False))
+    return rec
+
+
+def _append_trace(trajectory, task_id, trial, run_id, result, termination) -> None:
+    """把一格的 message + reward 记录追加到 TRACE_OUT（仅当启用）。"""
+    if not TRACE_OUT:
+        return
+    recs = [_msg_to_trace_record(m, task_id, trial, run_id) for m in trajectory]
+    recs.append({
+        "record_kind": "reward", "task_id": task_id, "trial": trial,
+        "run_id": run_id, "evaluated": bool(result and "reward" in (result or {})),
+        "reward": (result or {}).get("reward"),
+        "reward_basis": (result or {}).get("reward_basis"),
+        "termination_reason": termination,
+    })
+    with open(TRACE_OUT, "a") as f:
+        for r in recs:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
 # Test50 任务 ID 列表（FROZEN，与 A-002/B4 一致）
 
 
@@ -384,6 +440,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     }
 
     if guard.tripped:
+        _append_trace(trajectory, task_id, trial, RUN_ID, None, "guard_" + str(guard.tripped))
         rec.update(guard.infra_error_record(RUN_ID))
         rec["guard_thresholds"] = {
             "llm_calls": CELL_MAX_CALLS, "wall_s": CELL_MAX_WALL,
@@ -444,6 +501,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         "db_sha256": db_sha,
         "termination": termination,
     })
+    _append_trace(trajectory, task_id, trial, RUN_ID, result, termination)
     return rec
 
 
