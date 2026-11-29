@@ -56,7 +56,7 @@
 
 ## 6. 下一步计划
 
-1. **M3-6 九维 judge 46 条｜Evaluator**：rollout 已完成（run_id `20261129T001552Z`，46/46、mean 0.8478 vs B4 0.7826、$8.498823）；judge 单列 ≤$1.5，余量仅 ≈$0.2。
+1. **M3-6 九维 judge 剩余 7+2 条｜Evaluator**：rollout 46/46 完成（mean 0.8478 vs B4 0.7826、$8.498823）；judge 37/46 撞原 cap 停（$1.3605），例外 13 后单列 ≤$1.7、总硬停仍 $10.2 同绑；跑完后 M3 总盘余量约 $0.2–0.3。
 2. **M3-7 报告｜Evaluator**：双口径 + MDE + 复核 65 的 5 条 MINOR 必办（总账口径统一、bootstrap 脚本入 git、median 分母注明等）。
 3. **M3-7 报告与 M3-8 验收｜Evaluator/用户**：C vs B4（主）、C vs A（次）+ **双口径** + MDE + 可移植性边界；报告过 Review 后交用户验收。
 
