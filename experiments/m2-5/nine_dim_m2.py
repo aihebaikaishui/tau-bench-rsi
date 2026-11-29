@@ -24,7 +24,10 @@ PROMPT_VERSION = "m2-nine-dim-v1"
 ARMS = {"B1": ["experiments/m2-5-b1-rollout"], "B2": ["experiments/m2-5-b2-rollout"],
         "B3": ["experiments/m2-5-b3-rollout"], "B4": ["experiments/m2-5-b4-rollout"],
         # A 复用 M1-8 的 46 条 Dev/Reg trace（cal-pilot 5 + rollout-dev2 25 + rollout-reg 16）
-        "A": ["experiments/m1-8-cal-pilot", "experiments/m1-8-rollout-dev2", "experiments/m1-8-rollout-reg"]}
+        "A": ["experiments/m1-8-cal-pilot", "experiments/m1-8-rollout-dev2", "experiments/m1-8-rollout-reg"],
+        # M3-6（Chief 2026-11-29 GO）：C 组 devreg46 46×1 rollout，DSH runtime，trace 为轻量
+        # schema（message+reward；无 run_meta/run_end/db_snapshot，M3-7 注明口径差异）。
+        "C": ["experiments/m3-6"]}
 
 
 def devreg_ids():
