@@ -2,67 +2,28 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-28T12:30:00+08:00",
-    "kind": "M2 完成并由用户有保留接受（2026-11-28）；B4 未跑赢原生 A，B2 点估计最高但未达显著；下一步 M3 立项待批",
-    "git_commit": "48f4dc2",
-    "data_cutoff": "2026-11-28T12:30:00+08:00",
+    "delivered_at": "2026-11-29T17:36:00+08:00",
+    "kind": "M3 完成并由用户接受（2026-11-29）；C(DSH) vs B4 Test50 +0.67pp、CI[−8.0,+9.3] 不显著，per-success $0.2352 vs $0.1566；总账 $49.9333/$50，M0-2 CLOSED",
+    "git_commit": "0cea792",
+    "data_cutoff": "2026-11-29T17:36:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
-      "M1": "ACCEPTED（2026-11-26，用户）",
-      "M2": "ACCEPTED_WITH_RESERVATIONS（2026-11-28，用户）"
+      "M1": "ACCEPTED（2026-11-26）",
+      "M2": "ACCEPTED_WITH_RESERVATIONS（2026-11-28）",
+      "M3": "ACCEPTED（2026-11-29，用户「接受」）"
     },
-    "tasks": {
-      "M0-1": "DONE",
-      "M0-2": "NO-GO",
-      "M0-3a": "DONE",
-      "M0-3b": "DONE",
-      "M0-4": "DONE",
-      "M0-5a": "DONE",
-      "M0-5b": "DONE",
-      "M0-6": "DONE",
-      "M0-7": "DONE",
-      "M0-8": "DONE",
-      "M1-0": "DONE",
-      "M1-1": "DONE",
-      "M1-2": "DONE",
-      "M1-3": "WITHDRAWN",
-      "M1-4": "DONE",
-      "M1-5": "DONE",
-      "M1-6": "DONE",
-      "M1-7": "DONE",
-      "M1-8": "DONE",
-      "M1-9": "DONE",
-      "M1-10": "DONE",
-      "M2-0": "DONE",
-      "M2-1": "DONE",
-      "M2-2": "DONE",
-      "M2-3": "DONE",
-      "M2-4": "DONE",
-      "M2-5": "DONE",
-      "M2-6": "DONE",
-      "M2-7": "DONE",
-      "M2-8": "DONE"
-    },
-    "counts": {
-      "total": 30,
-      "done": 28,
-      "in_progress": 0,
-      "blocked_or_deferred": 1,
-      "withdrawn": 1,
-      "not_started": 0,
-      "draft": 0
-    },
-    "open_items": [
-      "M2 已由用户有保留接受（2026-11-28）：B4 未跑赢 A；保留点 = B2 需更大样本、单模块 LOO 仅探索性、B4 重试 6.25% 与 3072 截断留待 M3",
-      "M2 关键数：Test50 n=150 A 0.8000/B1 0.8067/B2 0.8467/B3 0.8133/B4 0.8133（CI 全跨 0，MDE ±8pp）；Dev/Reg 46 A 0.7174、B1/B2/B4 0.7826、B3 0.7609；九维 A 29/11/6、B4 26/15/5、B4 vs A 8/10/28；成本 $115.2579/$120（余 $4.7421，例外 1–8 见 RISKS R21）",
-      "M2 交付物：reports/m2-6-report.md（§1.1 功效/MDE）、docs/M2_ACCEPTANCE.md；Reviewer 复核 52 b921911 = 0 BLOCKER/0 MAJOR/3 MINOR；51-1~51-4 已关（e6b21d3），52-1~52-3 已关（94ee7d6、1a3d4ef）",
-      "M2-4 B1–B4 各 150/150、0 infra；M2-5 四组各 46 条 Dev/Reg + 184 次九维（A 复用 M1-8，29/11/6）；Test 九维未跑、Holdout 未碰",
-      "M2 异常/例外：B1 实花 $19.0957（超 $0.126）、B2 补格后实花 $19.3031、M2-5 方案 2 总盘 ≤$120 例外、A 重判 $1.5465、LOO 两组 cap 合计 $8.47 无聚合闸门（Dev 8fd0025 已补 --batch-plan，M3 起强制）",
-      "下一步待用户：M3 立项（DSH bridge spike 方案 A，预算另批）；judge 稳定性探针 $1.4 未决",
-      "M0-2 NO-GO 未按「最迟 M2-1 重决」重决：M3 立项时必须给结论（bridge spike 方案 A 即其延续）",
-      "M1 遗留不变：A-002 trace 本地产物（231,970,032 字节，禁删）、旧 A-001 legacy-glm5 禁横比、κ/P/R/F1 未测",
-      "§4.2 仍有 7 条非阻塞 MINOR OPEN（#2/#6/#9/#10/#11/#12）；#8 register_all() 已在 M2-1 修复"
+    "key_issues": [
+      "R23 M3-3 task0 死循环（已修+三重硬闸，留观）",
+      "42:0 与 55:0 单格确定性死循环（记 0，同类真实失败）",
+      "Test50 各增强组相对 A/B4 均不显著（效应量≈0）"
     ],
-    "notes": "任务状态以 docs/TASKS.md 为准；M2 已验收（有保留）、M2-0…M2-8 全 DONE；Q7 未启动、未改 frozen；本轮新增付费由用户按例外 1–8 批准，总盘 ≤$120。"
+    "open_decisions": [
+      "是否 M4 立项（草案未出，无新付费）",
+      "M4 前复核闸门阈值（R23 留观）"
+    ],
+    "next_actions": [
+      "档案固化",
+      "M4 立项决策（用户）"
+    ]
   }
 }
