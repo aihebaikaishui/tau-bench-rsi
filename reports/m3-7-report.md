@@ -34,8 +34,11 @@
 | 任务级胜负 | — | — | 12 胜 / 11 负 / 27 平 |
 | 全过任务（3/3 trial 全 1.0） | **31/50** | **33/50** | −2 |
 | 工具错误率 | 12/1033 = **1.16%** | 13/1088 = 1.19% | −0.03pp |
-| cache_read_ratio（agent 消息） | 0.933（n=144 格） | 0.897 | +3.6pp |
-| 工具调用延迟 p50/p95（session 取证，含 DSH 原生工具） | **0.01s / 0.20s**（n=1172 调用，M3-5 窗口 152 sessions） | 未测（τ² 无对应层） | — |
+| cache_read_ratio（agent 消息，口径见下注） | 0.933（n=144 格） | 0.897 | +3.6pp |
+| 工具调用延迟 p50/p95（retail MCP 工具，session 取证） | **0.014s / 0.200s**（n=1172，M3-5 窗口 152 sessions） | 未测（τ² 无对应层） | — |
+
+- **cache 口径注（M66-4）**：两侧字段约定不同、语义一致——B4（τ² trace）`input_tokens` **含** cached 部分，ratio = cached/input = 0.8969；C（DSH 网关事件）`input` 与 `cached_read` 为**互斥（exclusive）**口径，ratio = cr/(cr+in) = 0.9326。+3.6pp 为同语义比较（Reviewer 复核 66 已独立验证两侧公式）。
+- **MCP 延迟口径注（M66-2）**：n=1172 的过滤规则——session 归档（/tmp/dsh-home-m3/sessions/…），按 `session.createdAt`（ms epoch）取 M3-5 批窗口 2026-11-28T15:38Z–2026-11-29T00:05Z 共 152 个 session；只计 `tool/call.name` 以 `mcp__retail__` 开头的调用（1175 个），配对同 `callId`↔`toolCallId` 的 `tool/result`（3 个无 result 配对被剔），latency = result.time − call.time（秒，ISO8601）。复跑脚本口径如上，p50=0.014s/p95=0.200s/max=0.45s。早前表格写 p50 0.01s 为截断显示，以本注 0.014s 为准；「全窗 2045 对」（含 DSH 原生工具，全时段）是另一口径，不采用。
 
 - **配对 Bootstrap**（脚本 `experiments/m3-5/paired_bootstrap.py`，已入 git）：任务级（n=50）3-trial 均值差，重采样任务 10,000 次、seed **20261124**、percentile 95% CI。
   - 输出：`point diff +0.0067，CI [−0.0800, +0.0933]，significant at 5%: False`。
@@ -78,7 +81,7 @@
 | **合计** | **≈$49.93 / ≤$50** | 余量 ≈$0.07 |
 
 - **M65-1 双口径统一**：旧 $39.51 用「R24=$4.287 + 误启 $0.03」（39.5082 复算吻合）；$39.71 用「作废族 $4.49（21 格 + 22:0 首跑 + 47:0）」。本报告统一为**上表逐项口径**，差异全部显式列出，不在任何一处用黑箱合计。按例外 12 重算余量：$50 − $49.93 ≈ **$0.07**，**M3 已无可用余量**。
-- **M65-2 误启精确核账**：gateway 无 usage 落盘、被杀 runner 无 cost 行 → 无法按 gateway usage 精确核。本报告改为**session 取证估算并修正 VOID_NOTE 的 <$0.03**：误启 session-dc6b372b 实测 78.0s、7 个 agent 请求（K3）、~6 轮 user-sim；按 frozen pricing（K3 in $3/M、out $15/M、cache_read $0.30/M；GLM-5 in $1/M、out $3.2/M）与 93% cache_read 估 **≈$0.18（区间 $0.05–0.54，无 cache 上界 $0.54）**。此为估算非实测，已在账目标注「est」。VOID_NOTE.md 的 <$0.03 为早期误估，一并修正。
+- **M65-2 误启精确核账**：gateway 无 usage 落盘、被杀 runner 无 cost 行 → 无法按 gateway usage 精确核。本报告改为**session 取证估算并修正 VOID_NOTE 的 <$0.03**：误启 session-dc6b372b：agent 请求跨度 69.2s（7 个 K3 请求，session 持续 78.0s）、~6 轮 user-sim；按 frozen pricing（K3 in $3/M、out $15/M、cache_read $0.30/M；GLM-5 in $1/M、out $3.2/M）与 93% cache_read 估 **≈$0.18（区间 $0.05–0.54，无 cache 上界 $0.54）**。此为估算非实测，已在账目标注「est」。VOID_NOTE.md 的 <$0.03 为早期误估，一并修正。
 - **M65-3 median 分母**：C 组单格成本 median **$0.1709（n=150 格，本报告口径）**；早前 $0.1716 是 n=151（含作废 30:0 首跑 $0.3667）口径，两者并存、以 n=150 为准。p90 $0.3141、max $0.4652（n=150，线性插值）。
 - **M65-5 guard 格成本口径**：6 个 guard 格 cell JSON `usage=None`（触闸时 runner 不聚合 usage），成本为**网关事件逐条计数口径**（guard.py usage_event_cost，事件级累加），与正常格的轮末汇总口径不同源但同 pricing；6 格合计 $2.6831 计入 C 组 $28.9268。
 
@@ -95,6 +98,7 @@
 - **复现材料（Dev `0493edb`）**：`experiments/m3-6/REPRODUCE.md`（版本锚点、产物 sha256 清单、复现命令（key 用 `$KARE_GATEWAY_KEY` 占位）、(task,trial) 配对核验、src/tests 零漂移）+ `experiments/m3-6/cells_sha256.txt`。
 - 本报告所有数字的复算脚本/命令：
   - 主比较 bootstrap：`.venv/bin/python experiments/m3-5/paired_bootstrap.py` → `diff +0.0067, CI [−0.0800,+0.0933], MDE ±0.0887`
+  - **M66-1 注**：`experiments/m3-5/paired_vs_b4.json` 的 C 侧 trial 序在 10 个任务上与 cells 的 trial 标签错位（生成脚本 trial 键序 bug，多集不变，报告统计全部为 trial 序不变量：任务级均值/diff/win-lose/bootstrap 均不受影响，Reviewer 独立重建同 seed CI 逐字一致已证）。**2026-11-29 已按 (task_id,trial) 精确键重生成**，重跑 bootstrap 输出逐字不变（+0.0067，CI [−0.0800,+0.0933]）；文件内嵌 note 字段说明此次修正。报告 §2 使用的是任务级 3-trial 均值，非单 trial 值。
   - devreg46 配对：同法 n=46 → `diff +0.0652, CI [−0.0652,+0.1957], MDE ±0.1454`
   - B4 trace 完整性：`compute_trace_sha256(trace.jsonl)` → `8b9e6501…f658` == frozen.json ✓
   - 成本/延迟/分布：cells/*.json 与 session 归档（`/tmp/dsh-home-m3/sessions/…`）零成本复算，见正文各 n。

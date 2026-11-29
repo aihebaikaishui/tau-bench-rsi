@@ -115,4 +115,4 @@ agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1
 
 ## M65-2 修正（2026-11-29，M3-7 报告期）：误启花费估值修正
 
-前文「估算 < $0.03」为早期误估，现按 session 取证修正：误启 cell 30:0（run 173218Z）对应 session-dc6b372b-6159-4398-b8a8-6b2451581e63，实测 78.0s、7 个 agent 请求（K3）、~6 轮 user-sim、8 工具调用。gateway 无 usage 落盘、被杀 runner 无 cost 行，无法实测；按 frozen pricing（K3 in $3/M、out $15/M、cache_read $0.30/M；GLM-5 in $1/M、out $3.2/M）与实测 cache_read_ratio ~93% 估算 **≈$0.18（区间 $0.05–0.54）**。M3 总账按 est ≈$0.18 计（标注「est」）。见 reports/m3-7-report.md §5。
+前文「估算 < $0.03」为早期误估，现按 session 取证修正：误启 cell 30:0（run 173218Z）对应 session-dc6b372b-6159-4398-b8a8-6b2451581e63，session 持续 78.0s（agent 请求跨度 69.2s）、7 个 agent 请求（K3）、~6 轮 user-sim、8 工具调用。gateway 无 usage 落盘、被杀 runner 无 cost 行，无法实测；按 frozen pricing（K3 in $3/M、out $15/M、cache_read $0.30/M；GLM-5 in $1/M、out $3.2/M）与实测 cache_read_ratio ~93% 估算 **≈$0.18（区间 $0.05–0.54）**。M3 总账按 est ≈$0.18 计（标注「est」）。见 reports/m3-7-report.md §5。
