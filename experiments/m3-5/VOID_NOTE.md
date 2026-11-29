@@ -112,3 +112,7 @@ agent bash/JSON 兜底）败格，JSON 已按作废处理删除，成本从批 1
 - 批硬停 $27.8 → $29.0（commit 8258616，仅此一批；分项 cap $30 未动、未挪九维）。
 - 补跑 4 格（run 20261128T230606Z）：104:2 触 cell_cost 闸 $0.4652 记 0；105:2 真实失败 0 分（user_stop，DB/NL 未过）；107:2 reward 1.0 $0.2437；112:2 reward 1.0 $0.4070。4 格新增 $1.4890 ≤ $1.6 硬停 ✓。
 - 终态 150/150 scored，批总 $28.9268，failed=None。
+
+## M65-2 修正（2026-11-29，M3-7 报告期）：误启花费估值修正
+
+前文「估算 < $0.03」为早期误估，现按 session 取证修正：误启 cell 30:0（run 173218Z）对应 session-dc6b372b-6159-4398-b8a8-6b2451581e63，实测 78.0s、7 个 agent 请求（K3）、~6 轮 user-sim、8 工具调用。gateway 无 usage 落盘、被杀 runner 无 cost 行，无法实测；按 frozen pricing（K3 in $3/M、out $15/M、cache_read $0.30/M；GLM-5 in $1/M、out $3.2/M）与实测 cache_read_ratio ~93% 估算 **≈$0.18（区间 $0.05–0.54）**。M3 总账按 est ≈$0.18 计（标注「est」）。见 reports/m3-7-report.md §5。

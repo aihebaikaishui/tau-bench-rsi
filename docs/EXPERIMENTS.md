@@ -1226,3 +1226,14 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **过程偏差（如实记）**：① 首版脚本未套 `apply_judge_override`，上游默认 judge（gpt-5.4-mini）被网关 400 拒（`invalid_request_error`），n_calls=0、无计费，零成本修复；② 第二版 task40 trial0 遇 judge 输出缺 `reasoning` 字段（KeyError），按 guard 重试 1 次成功（重试计入成本），此后 48 条全部通过。
 - **读法**：0 flips 意味着这 48 条断言上 judge 判定可复现（同 prompt 重采样）；不能外推为「judge 永不翻转」——n=81、单次重采样，且都是原生判 met=true 的断言居多。M3-5 C 组 trace 出来后若 judge 出现翻转，按本探针口径单列。
 - 产物：`experiments/m3-7-judge-probe.py`、`experiments/m3-7-judge-probe-plan.json`、`experiments/m3-7-judge-probe-verify.json`（48/48 dry-run 核验）、`experiments/m3-7-judge-probe-result.json`（终值 + 逐 call token/成本）。
+
+## 24. M3-7 报告：C vs B4 主对照（2026-11-29，零新增付费，n=150/46/46）
+
+- **主报告**：`reports/m3-7-report.md`（本节为交叉索引，细节、逐格表与复算命令全部在主报告）。
+- **Test50 主对照**：C 0.8200 vs B4 0.8133（+0.0067，任务级配对 Bootstrap 10k/seed 20261124 CI [−0.0800,+0.0933] 跨 0 不显著；MDE ±8.9pp）；12 胜/11 负/27 平；全过任务 31 vs 33；工具错误率 1.16% vs 1.19%；per-success $0.2352 vs $0.1566（C 高 50.2%，结构性：DSH 逐轮注入完整 task 文本 + guard 记 0 格计入）。
+- **双口径**：主口径 0.8200（123/150）/ 敏感性 0.8542（123/144，剔 6 guard 格：42:0/74:0 llm_calls、63:0/102:2/104:1/104:2 cell_cost）；21 真实失败格 basis 全为 [DB, NL_ASSERTION]。
+- **devreg46**：C 0.8478 vs B4 0.7826（+0.0652，CI [−0.0652,+0.1957] 不显著，MDE ±14.5pp，7 胜/4 负/35 平）；九维 C Good 30/Imp 12/Bad 3/Unc 1 vs B4 26/15/5/0，配对同类 27/异类 19（升 12/降 7，序 Bad<Unc<Imp<Good）；prompt_sha256 46/46；judge $1.5762708。
+- **M3 总账 ≈$49.93/$50（余 ≈$0.07）**：逐项表在主报告 §5；M65 五条全部落：①双口径统一（旧 $39.51/$39.71 归因并修误启估值）；②误启修正 **≈$0.18 est**（session-dc6b372b 78s/7 请求取证定价，gateway 无 usage 落盘无法实测，VOID_NOTE 的 <$0.03 为早期误估已修正）；③median 分母注明（$0.1709 n=150 为准，$0.1716 为 n=151 含作废格口径）；④bootstrap 脚本入 git（`experiments/m3-5/paired_bootstrap.py`，seed 20261124，上界 +0.0933 为任务级口径，旧 +0.0867 为 cell 级 seed 20261129 旧算法，均跨 0）；⑤guard 格 usage=None、成本为网关事件逐条计数口径，6 格合计 $2.6831 计入 C 账。
+- **M0-2**：CLOSED 维持（方案 A 成立）；残余 R23（headless 无 step 上限）靠三重闸兜底，本批 6+1 触闸全部拦截、无失控。
+- **口径注**：M3-6 trace 为 m0-4-lite schema（run_meta/run_end 零成本回填），trace.jsonl 按仓库惯例不入 git；`trace_records_export.json` 入库；复现材料 `experiments/m3-6/REPRODUCE.md`（Dev `0493edb`）。
+- 状态：待 Reviewer 复核 66 → M3-8 验收（用户确认）。
