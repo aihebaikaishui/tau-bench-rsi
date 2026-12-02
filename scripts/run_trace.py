@@ -47,6 +47,7 @@ from retail_lab.trace import (  # noqa: E402
 from retail_lab.upstream import UPSTREAM_DIR, ensure_locked  # noqa: E402
 from retail_lab.agents import ENHANCED_AGENT_NAME, register_all  # noqa: E402
 from retail_lab.agents.features import (  # noqa: E402
+    available_feature_groups,
     load_feature_config,
     validate_feature_config,
 )
@@ -361,6 +362,7 @@ def build_frozen(
     llm_agent: str,
     llm_user: str,
     budget: dict | None = None,
+    batch_budget: dict | None = None,
     fx: dict | None = None,
     cap_cny: float | None = None,
     approved_by: str | None = None,
@@ -421,6 +423,16 @@ def build_frozen(
     # 所以补上解释器与 argv[0]（脚本路径）；argv[0] 缺失会让 command 无法重放。
     actual_argv = list(sys.argv) if run_argv is None else list(run_argv)
     run_command = shlex.join(["python", *actual_argv])
+    budget_block = budget if budget is not None else build_budget(
+        fx=fx or load_fx(),
+        cap_cny=cap_cny,
+        approved_by=approved_by,
+        approved_at=approved_at,
+        scope=budget_scope,
+    )
+    if batch_budget is not None:
+        budget_block = dict(budget_block)
+        budget_block["batch"] = batch_budget
     return {
         "exp_id": exp_id,
         "group": group,
@@ -525,15 +537,7 @@ def build_frozen(
         "num_trials": num_trials,
         "max_steps": max_steps,
         "max_errors": max_errors,
-        "budget": budget
-        if budget is not None
-        else build_budget(
-            fx=fx or load_fx(),
-            cap_cny=cap_cny,
-            approved_by=approved_by,
-            approved_at=approved_at,
-            scope=budget_scope,
-        ),
+        "budget": budget_block,
         "pricing": {
             "version": pricing["version"],
             "file_sha256": pricing["file_sha256"],
@@ -585,6 +589,162 @@ def build_budget(
             "source": fx.get("source"),
         },
     }
+
+
+class BatchBudgetError(ValueError):
+    """聚合预算闸门拒绝本次 run（对应 exit 2，不产生任何 run 产物）。"""
+
+
+def load_batch_plan(path: Path) -> dict:
+    """读批次预算计划（YAML/JSON）。
+
+    格式（`total_cap_usd` 与 `groups` 为必填）::
+
+        batch_id: m2-6-loo
+        total_cap_usd: 7.6
+        groups:
+          B4_minus_dynamic_context: 4.00
+          B4_minus_skills: 4.47
+
+    `ledger_path`（可选）覆盖默认台账路径：同目录下 `<plan 文件名>.ledger.json`。
+    """
+    import yaml
+
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise BatchBudgetError(f"读取 batch plan 失败：{path}：{exc}") from exc
+    if not isinstance(data, dict):
+        raise BatchBudgetError(f"batch plan 必须是映射：{path}")
+    return data
+
+
+def validate_batch_plan(
+    plan: dict, *, group: str, run_cap_usd: float | None
+) -> dict:
+    """启动前校验聚合上限：各组分项 cap 之和不得超总 cap（复核 51-2 的根因）。
+
+    返回写进 frozen.budget.batch 的可复现记录；不合法抛 `BatchBudgetError`。
+    只校验、不跑任何模型调用。
+    """
+    total = plan.get("total_cap_usd")
+    if isinstance(total, bool) or not isinstance(total, (int, float)) or total <= 0:
+        raise BatchBudgetError(f"total_cap_usd 必须是正数，实际 {total!r}")
+    raw_groups = plan.get("groups")
+    if not isinstance(raw_groups, dict) or not raw_groups:
+        raise BatchBudgetError("groups 必须是非空映射：{组名: cap_usd}")
+    caps: dict[str, float] = {}
+    for name, cap in raw_groups.items():
+        if isinstance(cap, bool) or not isinstance(cap, (int, float)) or cap <= 0:
+            raise BatchBudgetError(f"组 {name} 的 cap 必须是正数，实际 {cap!r}")
+        caps[str(name)] = float(cap)
+    if group not in caps:
+        raise BatchBudgetError(f"当前组 {group} 不在 batch plan 中（{', '.join(caps)}）")
+    sum_caps = round(sum(caps.values()), 6)
+    if sum_caps > float(total) + 1e-9:
+        raise BatchBudgetError(
+            f"各组 cap 之和 ${sum_caps:.4f} > 总 cap ${float(total):.4f}，拒绝启动"
+        )
+    if run_cap_usd is not None and run_cap_usd > caps[group] + 1e-9:
+        raise BatchBudgetError(
+            f"本次 run 的 cap ${run_cap_usd:.4f} > plan 给 {group} 的 cap "
+            f"${caps[group]:.4f}，拒绝启动"
+        )
+    return {
+        "batch_id": plan.get("batch_id"),
+        "total_cap_usd": float(total),
+        "per_group_caps": caps,
+        "sum_group_caps_usd": sum_caps,
+        "current_group": group,
+        "current_group_cap_usd": caps[group],
+        "check": {
+            "ok": True,
+            "rule": "sum(per_group_caps) <= total_cap_usd 且 run cap <= 本组 cap",
+            "checked_at": _now(),
+        },
+    }
+
+
+def batch_ledger_path(plan_path: Path, plan: dict) -> Path:
+    custom = plan.get("ledger_path")
+    if custom:
+        candidate = Path(str(custom))
+        return candidate if candidate.is_absolute() else plan_path.parent / candidate
+    return plan_path.with_suffix(".ledger.json")
+
+
+def load_batch_ledger(path: Path) -> dict:
+    """读批次台账；不存在视为空。格式不自洽直接拒绝，不猜。"""
+    if not path.exists():
+        return {"batch_id": None, "runs": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BatchBudgetError(f"读取 batch 台账失败：{path}：{exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("runs"), list):
+        raise BatchBudgetError(f"batch 台账格式不合法：{path}")
+    return data
+
+
+def prior_spent_usd(ledger: dict) -> float:
+    """台账里已完成 run 的累计花费（USD）。缺失/非数值按格式错误处理。"""
+    total = 0.0
+    for entry in ledger.get("runs", []):
+        spent = entry.get("spent_usd") if isinstance(entry, dict) else None
+        if isinstance(spent, bool) or not isinstance(spent, (int, float)):
+            raise BatchBudgetError(f"台账记录缺少可累加的 spent_usd：{entry!r}")
+        total += float(spent)
+    return round(total, 6)
+
+
+def record_batch_run(
+    path: Path,
+    *,
+    batch_id: str | None,
+    group: str,
+    run_id: str,
+    spent_usd: float,
+    trace_sha256: str | None,
+) -> None:
+    """把本次 run 的实际花费记入批次台账（原子替换，硬杀最多丢本次一条）。"""
+    ledger = load_batch_ledger(path)
+    if ledger.get("batch_id") not in (None, batch_id):
+        raise BatchBudgetError(
+            f"台账 batch_id={ledger.get('batch_id')!r} 与 plan={batch_id!r} 不一致"
+        )
+    runs = [r for r in ledger.get("runs", []) if r.get("run_id") != run_id]
+    runs.append(
+        {
+            "run_id": run_id,
+            "group": group,
+            "spent_usd": round(float(spent_usd), 6),
+            "trace_sha256": trace_sha256,
+            "at": _now(),
+        }
+    )
+    payload = {"batch_id": batch_id, "runs": runs}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def budget_stop_reason(
+    *,
+    spent_cny_value: float,
+    cap_cny: float | None,
+    batch_total_cap_usd: float | None,
+    batch_prior_usd: float,
+    fx_cny_per_usd: float,
+) -> str | None:
+    """返回本次 cell 结算后应停的原因：`single`（单组上限）/`batch`（批次累计）/None。"""
+    if cap_cny is not None and spent_cny_value > cap_cny:
+        return "single"
+    if batch_total_cap_usd is not None:
+        spent_batch_usd = batch_prior_usd + spent_cny_value / fx_cny_per_usd
+        if spent_batch_usd > batch_total_cap_usd:
+            return "batch"
+    return None
 
 
 def _upstream_version() -> str:
@@ -842,10 +1002,13 @@ def assertion_records(
     prompt_sha256: str | None,
 ) -> tuple[list[dict], list[dict]]:
     """`reward_info.nl_assertions` → `assertion_eval` + 缺失断言 `error`（§5.5.4 位置映射）。"""
-    # 只有真正进入评估（RewardInfo 存在）才谈 judge 回显条数；MAX_STEPS /
-    # TOO_MANY_ERRORS 等未评估 cell 由 reward/error 记录覆盖，不能误报成
-    # judge_missing_assertion（Reviewer 复核 18 MINOR-5）。
+    # 只有真正进入评估（终止原因 agent_stop/user_stop 且 RewardInfo 存在）
+    # 才谈 judge 回显条数；MAX_STEPS / TOO_MANY_ERRORS 等未评估 cell 即使
+    # 带 RewardInfo（nl_assertions 为空）也由 reward/error 记录覆盖，不能
+    # 误报成 judge_missing_assertion（Reviewer 复核 18 MINOR-5、复核 42 MAJOR）。
     if run.reward_info is None:
+        return [], []
+    if _termination_value(run) not in ("agent_stop", "user_stop"):
         return [], []
     assertions = list(getattr(task.evaluation_criteria, "nl_assertions", None) or [])
     checks = list((getattr(run.reward_info, "nl_assertions", None) or []) if run.reward_info else [])
@@ -1511,6 +1674,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="预算覆盖范围说明；不传则按 group/exp_id 推导，不写死 M0 口径",
     )
+    parser.add_argument(
+        "--batch-plan",
+        type=Path,
+        default=None,
+        help=(
+            "批次预算计划（YAML/JSON）：{batch_id, total_cap_usd, groups:{组名: cap_usd}}。"
+            "启动前校验各组 cap 之和 <= total_cap_usd，超了 exit 2；运行中按台账累计"
+            "花费，超总 cap 优雅停。不传=不做聚合闸门（单组 --budget-cap-cny 仍生效）"
+        ),
+    )
     parser.add_argument("--subset", default=DEFAULT_SUBSET)
     parser.add_argument(
         "--allow-partial",
@@ -1520,7 +1693,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--enhanced-group",
         default="B0",
-        choices=["B0", "B1", "B2", "B3", "B4"],
+        choices=available_feature_groups(),
         help="enhanced Agent 的消融组（仅 --agent enhanced 生效；默认 B0=模块全关）",
     )
     parser.add_argument("--output", type=Path, default=None)
@@ -1583,6 +1756,52 @@ def main(argv: list[str] | None = None) -> int:
             "judge": (judge_state or {}).get("model"),
         },
     )
+    # 复核 51-2：多组同批跑时只有单组 cap，没有跨组聚合闸门。--batch-plan 在创建
+    # 任何 run 产物之前校验「各组 cap 之和 <= 总 cap」，并读台账拿本批已花金额。
+    batch_budget: dict | None = None
+    batch_prior_usd = 0.0
+    batch_ledger: Path | None = None
+    if args.batch_plan is not None:
+        run_group = args.enhanced_group if args.agent == ENHANCED_AGENT_NAME else args.group
+        fx_now = load_fx()
+        run_cap_usd = (
+            round(args.budget_cap_cny / float(fx_now["fx_cny_per_usd"]), 2)
+            if args.budget_cap_cny is not None
+            else None
+        )
+        try:
+            batch_plan = load_batch_plan(args.batch_plan)
+            batch_budget = validate_batch_plan(
+                batch_plan, group=run_group, run_cap_usd=run_cap_usd
+            )
+            batch_ledger = batch_ledger_path(args.batch_plan, batch_plan)
+            ledger = load_batch_ledger(batch_ledger)
+            if ledger.get("batch_id") not in (None, batch_plan.get("batch_id")):
+                raise BatchBudgetError(
+                    f"台账 batch_id={ledger.get('batch_id')!r} 与 plan="
+                    f"{batch_plan.get('batch_id')!r} 不一致"
+                )
+            batch_prior_usd = prior_spent_usd(ledger)
+            total_cap_usd = batch_budget["total_cap_usd"]
+            if batch_prior_usd >= total_cap_usd:
+                raise BatchBudgetError(
+                    f"本批已花 ${batch_prior_usd:.4f} >= 总 cap ${total_cap_usd:.4f}，拒绝启动"
+                )
+            batch_budget["prior_spent_usd"] = batch_prior_usd
+            batch_budget["remaining_total_cap_usd"] = round(total_cap_usd - batch_prior_usd, 6)
+            batch_budget["ledger_path"] = str(batch_ledger)
+        except BatchBudgetError as exc:
+            print(f"[run_trace] 聚合预算闸门拒绝启动：{exc}", file=sys.stderr, flush=True)
+            raise SystemExit(2) from exc
+        print(
+            f"[run_trace] 批次预算：batch={batch_budget.get('batch_id')} "
+            f"总 cap=${batch_budget['total_cap_usd']:.4f} "
+            f"各组 cap 之和=${batch_budget['sum_group_caps_usd']:.4f} "
+            f"已花=${batch_prior_usd:.4f} 本次组={run_group} "
+            f"本组 cap=${batch_budget['current_group_cap_usd']:.4f}",
+            file=sys.stderr,
+            flush=True,
+        )
     out_dir = args.output or (REPO_ROOT / "experiments" / args.exp_id)
     out_dir.mkdir(parents=True, exist_ok=True)
     trace_path = out_dir / "trace.jsonl"
@@ -1613,6 +1832,7 @@ def main(argv: list[str] | None = None) -> int:
         agent_impl=args.agent,
         llm_agent=args.llm_agent,
         llm_user=args.llm_user,
+        batch_budget=batch_budget,
         fx=load_fx(),
         cap_cny=args.budget_cap_cny,
         approved_by=args.budget_approved_by if args.budget_cap_cny is not None else None,
@@ -1668,6 +1888,7 @@ def main(argv: list[str] | None = None) -> int:
     judge_call_seq = 0
     fx_cny_per_usd = float(load_fx()["fx_cny_per_usd"])
     budget_hit = False
+    budget_hit_kind: str | None = None
     spent_at_stop: float | None = None
     aborted_reason: str | None = None
     n_judge_retries = 0
@@ -1675,6 +1896,29 @@ def main(argv: list[str] | None = None) -> int:
     partial_path = trace_path.with_name("trace.partial.jsonl")
     partial_fh = open(partial_path, "w", encoding="utf-8")  # noqa: SIM115
     previous_signals = _install_abort_signals()
+
+    def check_budget(spent_cny_value: float) -> str | None:
+        return budget_stop_reason(
+            spent_cny_value=spent_cny_value,
+            cap_cny=args.budget_cap_cny,
+            batch_total_cap_usd=(batch_budget or {}).get("total_cap_usd"),
+            batch_prior_usd=batch_prior_usd,
+            fx_cny_per_usd=fx_cny_per_usd,
+        )
+
+    def budget_stop_text(reason: str, task_id: str, trial: int) -> str:
+        if reason == "batch":
+            total_usd = float((batch_budget or {})["total_cap_usd"])
+            used = batch_prior_usd + (spent_at_stop or 0.0) / fx_cny_per_usd
+            return (
+                f"[run_trace] 批次累计预算超限：本批已花 ${used:.4f} > 总 cap "
+                f"${total_usd:.4f}（task={task_id} trial={trial}，本次 ¥{spent_at_stop:.2f}），"
+                f"停止后续任务"
+            )
+        return (
+            f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
+            f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务"
+        )
 
     # M1-6 复审 MAJOR-2：把每次模型调用的网关回显头（含 wire sha）挂到 trace 上。
     gateway_capture = _GatewayHeaderCapture()
@@ -1757,11 +2001,12 @@ def main(argv: list[str] | None = None) -> int:
                         flush=True,
                     )
                     spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
-                    if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
+                    reason = check_budget(spent_at_stop)
+                    if reason is not None:
                         budget_hit = True
+                        budget_hit_kind = reason
                         print(
-                            f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
-                            f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
+                            budget_stop_text(reason, task_id, trial),
                             file=sys.stderr,
                             flush=True,
                         )
@@ -1844,11 +2089,12 @@ def main(argv: list[str] | None = None) -> int:
                 # 每完成一条 simulation 结算一次；超限即不再开始下一条，最坏超支
                 # 上界是「单条 simulation 的成本」，而不是整批。
                 spent_at_stop = spent_cny(costs_by_role, fx_cny_per_usd)
-                if args.budget_cap_cny is not None and spent_at_stop > args.budget_cap_cny:
+                reason = check_budget(spent_at_stop)
+                if reason is not None:
                     budget_hit = True
+                    budget_hit_kind = reason
                     print(
-                        f"[run_trace] 预算超限：已花费 ¥{spent_at_stop:.2f} > 上限 "
-                        f"¥{args.budget_cap_cny:.2f}（task={task_id} trial={trial}），停止后续任务",
+                        budget_stop_text(reason, task_id, trial),
                         file=sys.stderr,
                         flush=True,
                     )
@@ -1890,6 +2136,20 @@ def main(argv: list[str] | None = None) -> int:
                 "aborted": run_end["aborted"],
             },
         )
+        if batch_budget is not None and batch_ledger is not None:
+            try:
+                record_batch_run(
+                    batch_ledger,
+                    batch_id=batch_budget.get("batch_id"),
+                    group=batch_budget.get("current_group") or "",
+                    run_id=run_id,
+                    spent_usd=spent_cny(costs_by_role, fx_cny_per_usd) / fx_cny_per_usd,
+                    trace_sha256=records[0]["trace_sha256"],
+                )
+                print(f"[run_trace] 批次台账已更新：{batch_ledger}", flush=True)
+            except (BatchBudgetError, OSError) as exc:
+                # 台账写失败不能掩盖 run 本身的结果；显式告警，后续 run 会少算这笔。
+                print(f"[run_trace] 批次台账写入失败：{exc}", file=sys.stderr, flush=True)
         partial_path.unlink(missing_ok=True)
 
     from retail_lab.trace import TraceValidationError, validate_trace
@@ -1939,8 +2199,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     if budget_hit:
         marker = out_dir / "BUDGET_EXCEEDED.txt"
+        if budget_hit_kind == "batch" and batch_budget is not None:
+            used_usd = batch_prior_usd + (spent_at_stop or 0.0) / fx_cny_per_usd
+            reason = (
+                f"批次累计已花 ${used_usd:.4f}，超过总 cap "
+                f"${batch_budget['total_cap_usd']:.4f}"
+                f"（batch={batch_budget.get('batch_id')}，本次 run ¥{spent_at_stop:.2f}，"
+                f"本次 run 单组上限 "
+                f"{'¥%.2f' % args.budget_cap_cny if args.budget_cap_cny is not None else '未设'}"
+                f"）"
+            )
+        else:
+            reason = f"已花费 ¥{spent_at_stop:.2f}，超过本次上限 ¥{args.budget_cap_cny:.2f}"
         marker.write_text(
-            f"已花费 ¥{spent_at_stop:.2f}，超过本次上限 ¥{args.budget_cap_cny:.2f}\n"
+            f"{reason}\n"
             f"run_id={summary['run_id']}\ntrace_sha256={summary['trace_sha256']}\n"
             f"n_records={summary['n_records']}\n",
             encoding="utf-8",

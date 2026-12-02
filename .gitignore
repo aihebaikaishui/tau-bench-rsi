@@ -51,3 +51,9 @@ experiments/**/raw/
 # trace 是 run 生成的大文件（本标定 5 条合计 7.4MB），入库只放 frozen.json：
 # 配置 + trace_sha256 + 可重跑命令即证据，见 ADR-0009。
 experiments/**/trace.jsonl
+
+# Local raw runs; tracked historical files require separate review.
+experiments/**/*.log
+experiments/**/dsh-stderr/
+experiments/**/state/
+experiments/**/raw/

@@ -25,6 +25,7 @@ from retail_lab.agents.features import (
     FeatureConfig,
     FeatureRuntime,
     _GUARD_BLOCKED_MESSAGE,
+    available_feature_groups,
     load_feature_config,
     validate_feature_config,
 )
@@ -50,7 +51,7 @@ def _prepare(runtime: FeatureRuntime, messages: list, tools=None, task_id="6"):
 def _auth_messages():
     call = ToolCall(id="c1", name="get_user_details", arguments={"user_id": "u1"})
     return [
-        UserMessage.text("my email is a@b.com"),
+        UserMessage.text("my email is user@example.com"),
         AssistantMessage.text(None, tool_calls=[call]),
         ToolMessage(id="c1", role="tool", content='{"user_id": "u1"}'),
     ]
@@ -84,6 +85,118 @@ def test_group_matrix_and_order():
         assert list(config.enabled) == enabled
         assert len(config.config_sha256) == 64
         assert config.to_frozen()["group"] == group
+
+
+LOO_GROUPS = {
+    "B4_minus_dynamic_context": "dynamic_context",
+    "B4_minus_skills": "skills",
+}
+
+
+def test_loo_groups_are_b4_minus_exactly_one_module():
+    """M2-6 拆模块：两个 LOO 组 = B4 精确减一个模块，B0–B4 定义不变。"""
+    b4 = load_feature_config("B4")
+    b4_options = b4.to_frozen()["module_options"]
+    for group, removed in LOO_GROUPS.items():
+        config = load_feature_config(group)
+        assert list(config.enabled) == [m for m in b4.enabled if m != removed]
+        assert set(config.enabled) == set(b4.enabled) - {removed}
+        assert removed not in config.enabled
+        # 组级选项与 B4 完全一致：policy_guard/self_check 不被 LOO 改掉。
+        assert config.to_frozen()["module_options"] == b4_options
+        assert config.to_frozen()["module_options"]["policy_guard"] == {"enforce": True}
+        assert config.to_frozen()["module_options"]["self_check"] == {
+            "enforce": True,
+            "max_feedback": 2,
+        }
+
+
+def test_loo_frozen_records_group_and_roundtrips():
+    """frozen 必须能凭 group + enabled_modules + module_options 复现 LOO 组。"""
+    groups_yaml = (REPO_ROOT / "configs/m2/groups.yaml").read_bytes()
+    loo_yaml = (REPO_ROOT / "configs/m2/groups_loo.yaml").read_bytes()
+    b4 = load_feature_config("B4")
+    for group, removed in LOO_GROUPS.items():
+        config = load_feature_config(group)
+        frozen = config.to_frozen()
+        assert frozen["group"] == group
+        assert frozen["enabled_modules"] == list(config.enabled)
+        # LOO 组声明在独立文件，因此冻结的是该文件路径与 sha；groups.yaml 不动。
+        assert frozen["groups_path"] == "configs/m2/groups_loo.yaml"
+        assert frozen["groups_sha256"] == hashlib.sha256(loo_yaml).hexdigest()
+        assert len(frozen["groups_sha256"]) == 64
+        # config_sha256 覆盖 modules/groups/skills 三个文件哈希，LOO 与 B4 不同；
+        # 复现依据是 group + enabled_modules + module_options + groups_sha256。
+        assert frozen["config_sha256"] != b4.to_frozen()["config_sha256"]
+        expected_sha = hashlib.sha256(
+            json.dumps(
+                {
+                    "modules_sha256": frozen["modules_sha256"],
+                    "groups_sha256": frozen["groups_sha256"],
+                    "skills_sha256": frozen["skills_sha256"],
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        assert frozen["config_sha256"] == expected_sha
+        assert hashlib.sha256(groups_yaml).hexdigest() != frozen["groups_sha256"]
+        restored = FeatureConfig.from_frozen(frozen)
+        assert restored.group == group
+        assert restored.enabled == config.enabled
+        assert restored.to_frozen()["module_options"] == frozen["module_options"]
+        # 移除的模块不再生效：skills 组不再注入 SOP，另组仍注入。
+        _, ctx = _prepare(
+            FeatureRuntime(restored), [UserMessage.text("I want to exchange this item")]
+        )
+        if removed == "skills":
+            assert not any(source.startswith("skill:") for source in ctx.sources)
+        else:
+            assert "skill:exchange-delivered" in ctx.sources
+
+
+def test_available_groups_and_parser_accept_loo():
+    names = available_feature_groups()
+    assert names == (
+        "B0",
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B4_minus_dynamic_context",
+        "B4_minus_skills",
+    )
+    from scripts.run_trace import build_parser
+
+    parser = build_parser()
+    for group in LOO_GROUPS:
+        args = parser.parse_args(
+            [
+                "--exp-id",
+                "x",
+                "--task-ids",
+                "6",
+                "--agent",
+                "enhanced",
+                "--enhanced-group",
+                group,
+            ]
+        )
+        assert args.enhanced_group == group
+    with pytest.raises(SystemExit):
+        parser.parse_args(
+            [
+                "--exp-id",
+                "x",
+                "--task-ids",
+                "6",
+                "--agent",
+                "enhanced",
+                "--enhanced-group",
+                "B5",
+            ]
+        )
 
 
 def test_config_bad_cases_are_dev_or_regression_only():
