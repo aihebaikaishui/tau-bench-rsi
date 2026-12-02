@@ -112,3 +112,5 @@ Model calls go through a local gateway (`127.0.0.1:8787`) that exposes Anthropic
 Raw experiment logs remain local. Curated traces require source, license, privacy, frozen-set and human review; the public materials policy and proposed trace schema are in [PUBLIC_MATERIALS.md](docs/PUBLIC_MATERIALS.md) and [PUBLIC_TRACE_SCHEMA.md](docs/PUBLIC_TRACE_SCHEMA.md). Codex coordinates delivery and records the commit for independent ChatGPT review. Availability and coverage of real public traces are not yet verified.
 
 Research overview and limitations: [research index](docs/RESEARCH_INDEX.md) and [evidence summary](docs/RESEARCH_EVIDENCE.md).
+
+Offline trace quarantine prototype and limitations: [TRACE_QUARANTINE.md](docs/TRACE_QUARANTINE.md).
