@@ -209,6 +209,17 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M3-7 报告必办（复核 65 MINOR 清单） | M3-7 报告 | Evaluator | ← M3-6 | **已随报告全落（复核 66 判 M65-1/2/3/5 真实关闭，详见 M3-7 行）**；原清单：①M3 总账两口径统一（$39.51 用 R24=$4.287 vs $39.71 用 $4.49）并按例外 12 重算余量；②误启 <$0.03 按 gateway usage 精确核账；③median $0.1716 为含 void 的 n=151 口径、150 格实为 $0.1709，注明分母；④配对 bootstrap 脚本入 git + seed/顺序（CI 上界 +0.0867 vs +0.0933 差异归因）；⑤6 个 guard 格 usage=None、成本为 runner 计数口径，注明 | 报告含双口径 + MDE + 五条全落 |
 | M3-7 报告 | `reports/m3-7-report.md` + `docs/EXPERIMENTS.md` §24 | Evaluator | ← M3-6 | **DONE（2026-11-29，报告 `f9f91ba`+`5e20cae`；复核 66 `a6919ec`/`01a941d` 0 BLOCKER/0 MAJOR/4 MINOR 注记级，M66-1~4 待 Evaluator 零成本补丁）**：Test50 双口径 **0.8200**（123/150）/**0.8542**（123/144）；C vs B4 任务级配对 Bootstrap 10k/seed 20261124 **+0.0067、CI [−0.0800,+0.0933]** 跨 0 不显著、MDE ±8.9pp；12 胜/11 负/27 平、全过 31 vs 33、工具错误率 1.16% vs 1.19%、MCP p50 0.01s/p95 0.20s、per-success $0.2352 vs $0.1566；DevReg46 0.8478 vs 0.7826、+0.0652、CI [−0.0652,+0.1957]、MDE ±14.5pp；九维 **30/12/3/1** vs 26/15/5/0、同 27/异 19（升 12/降 7，55=Imp→Unc 横移降档）、prompt_sha256 46/46；成本总账 **≈$49.93/$50（余 ≈$0.07）**——M65-2 误启按 usage 精确核 ≈$0.18（原估 <$0.03），M65 五条全落（脚本 `experiments/m3-5/paired_bootstrap.py` 入 git）；M0-2 CLOSED + R23 残余；Reviewer 抽查四修正（42:0 注入 12/55:0 注入 0、nine_dim_c retries、升 12/降 7、run_end n_not_evaluated=1）已落实 | 0 BLOCKER + 用户验收 |
 | M3-8 验收 | `docs/M3_ACCEPTANCE.md` | 用户 | ← M3-7 | **DONE（2026-11-29，用户在项目群确认「接受」）**：验收页 `docs/M3_ACCEPTANCE.md` 已签认（交付物 `f9f91ba`/`5e20cae`/`ea0db7e`+复核 65/66 0 BLOCKER；成本 $49.9333/$50）。**M3 整体 ACCEPTED（2026-11-29）**：M3-0 立项（PC-025）、M3-1 bridge（复核 54）、M3-2 smoke+M3-3 C0（复核 59）、M3-4 C1+parity（复核 60/61/62）、M3-5（复核 65）、M3-6（复核 66 前置抽查）、M3-7（复核 66）、M3-8 全 DONE | 用户确认 |
+### 4.5 M3.1 任务表（2026-12-03 立项，零付费；章程 `docs/M3.1_CHARTER.md`）
+
+| ID | 任务 | 负责人 | 依赖 | 状态 | 验收标准 | 证据 |
+|---|---|---|---|---|---|---|
+| M3.1-0 | 复核首轮返工成果（G1） | Reviewer/Evaluator（复核）+ PM（落档） | — | **RUNNING** | Reviewer 独立复核返工报告 v1.1/verify 脚本/原型 JSON/八份证据 SHA（BLOCKER-MAJOR-MINOR 清单）；Evaluator 独立跑验证脚本与原型、复核 46 条受控测试设计可落地性；三方结论一致、无未解释矛盾 | 首轮返工件：`docs/M3.1_REWORK_REPORT.md`、`docs/M3.1_VALIDATION.md`、`docs/M3.1_EVIDENCE_MANIFEST.json`、`scripts/verify_m31_rework.py`、`scripts/m31_reuse_prototype.py`、`experiments/m31-rework/reuse_results.json`（**当前未提交，提交策略待定，先登记**）；复核基线 commit `33bf9dc` |
+| M3.1-1 | 同钟测量（G2）：P1 耗时基线 | Dev（实现）/Evaluator（复算） | M3.1-0 | TODO | 假模型/本地同钟基线，冷启动链占比量化；30% 效率目标可达性在此判定；脚本+数字可复算 | 待产出 |
+| M3.1-2 | Codex 门（G3）：公开材料过审 | Chief（组织） | M3.1-1 | TODO | PUBLIC_MATERIALS/TRACE_SCHEMA 过 Codex/ChatGPT 独立审查 | 待产出 |
+| M3.1-3 | 常驻 bridge + expected-state（G4） | Dev | M3.1-2 | TODO | R24 语义回归全绿（状态落盘/fail-closed sha/flock/reset_task_state 不因常驻失效）；C1 50bf8d1 语义不变 | 待产出 |
+| M3.1-4 | 46 条固定输入配对 + 故障注入（G4） | Dev（注入）/Evaluator（设计复核） | M3.1-3 | TODO | Dev30+Reg16 配对；干预场景逐条「可注入/不可注入（缺接口/缺假模型）」 | 待产出 |
+| M3.1-5 | 四维证据报告与 30% 判定（G5） | Evaluator（报告）/Reviewer（复核） | M3.1-4 | TODO | 每条结论带证据路径；30% 只按 P1 实测写，未证明不宣称 | 待产出 |
+| M3.1-6 | 用户验收 | 用户 | M3.1-5 | TODO | 用户确认后 M3.1 收口 | 待产出 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
