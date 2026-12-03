@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, "experiments", "m3-4"))
@@ -80,6 +81,181 @@ GATE_C0 = "--gate-c0" in sys.argv
 if GATE_C0:
     BATCH_CAP_USD = 1.5
     CELL_CAP_USD = 0.35
+
+# M3.1 P1 同钟测量（Chief 2026-12-03 派单）：--m31-same-clock 时
+# ① 只读计时打点（t0–t7，见 docs/M3.1_REWORK_REPORT.md §3.3）；
+# ② 假模型本地起停（OpenAI-completions 兼容，端口 18731），零付费；
+# ③ 假用户模拟器（固定两条消息后 ###STOP###），不调 τ² user LLM；
+# ④ 跳过 judge 覆盖 / 评估 / gateway preflight（均为付费路径）。
+# 默认关；打开时不写 cells/、不改正式实验产物，只写
+# experiments/m31-rework/same-clock-<ts>.json 与 SAME_CLOCK.md。
+M31_SAME_CLOCK = "--m31-same-clock" in sys.argv
+M31_FAKE_PORT = 18731
+M31_CLOCK_HOME = "/tmp/dsh-home-m31-clock"
+M31_CLOCK_WORKSPACE = "/tmp/m31-clock-workspace"
+M31_OUT_DIR = os.path.join(REPO, "experiments", "m31-rework")
+M31_CLOCK_RECORDS = []  # 内存收集：逐格逐 invocation 打点
+
+
+class _FakeUserSim:
+    """P1 假用户：第 1 步固定诉求、第 2 步 ###STOP###（上游 STOP 常量）。"""
+
+    def __init__(self):
+        from tau2.data_model.message import UserMessage  # noqa: PLC0415
+
+        self._um = UserMessage
+        self._n = 0
+
+    def get_init_state(self):
+        return None
+
+    def generate_next_message(self, incoming, state):
+        self._n += 1
+        # 三步剧本：两次正常诉求（产生 fresh + resume 两次 DSH invocation，
+        # resume 用于 t4/t5 回灌区间），第三步停止。
+        content = {1: "Hello, I need help with my order.",
+                   2: "Thanks, one more question about the same order."}.get(
+            self._n, "###STOP###")
+        msg = self._um(role="user", content=content)
+        msg.validate()
+        return msg, state
+
+
+def _m31_fake_model_server():
+    """本地假模型（openai-completions 兼容），零付费；返回 httpd。
+
+    固定回一条无工具调用的 assistant 文本；stream 请求按 SSE 最小分片回应。
+    """
+    import threading  # noqa: PLC0415
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: PLC0415
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):  # 静默
+            pass
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", 0))
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if not self.path.endswith("/chat/completions"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            msg = {"role": "assistant", "content": "Understood, noted."}
+            if body.get("stream"):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                chunk = {"id": "fake", "object": "chat.completion.chunk",
+                         "choices": [{"index": 0, "delta": msg,
+                                      "finish_reason": None}]}
+                done = {"id": "fake", "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": {},
+                                     "finish_reason": "stop"}]}
+                for c in (chunk, done):
+                    self.wfile.write(b"data: " + json.dumps(c).encode() + b"\n\n")
+                self.wfile.write(b"data: [DONE]\n\n")
+                return
+            out = {"id": "fake", "object": "chat.completion", "created": 0,
+                   "model": body.get("model", "fake-k3"),
+                   "choices": [{"index": 0, "message": msg, "finish_reason": "stop"}],
+                   "usage": {"prompt_tokens": 1, "completion_tokens": 1,
+                             "total_tokens": 2}}
+            payload = json.dumps(out).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", M31_FAKE_PORT), H)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def _m31_ensure_profile():
+    """重建 P1 专用 DSH profile（原 /tmp/dsh-home-m3 已不存在，sha 22b64db
+    不可恢复）：dsh-base+dsh-headless bundles + 假模型 provider + retail bridge。
+    与 C 组同 wire 协议（openai-completions /v1）、同 maxTokens/contextWindow；
+    插件栈不含 @kare/*（原 profile 是否含 kare 插件已不可考）——同钟绝对值
+    只作 P1 口径，须在 SAME_CLOCK.md 里注明。"""
+    prof = os.path.join(M31_CLOCK_HOME, "profiles", "headless")
+    os.makedirs(prof, exist_ok=True)
+    pkg = os.path.join(prof, "package.json")
+    if not os.path.exists(pkg):
+        with open(pkg, "w") as f:
+            f.write(json.dumps({"name": "dsh-profile-headless", "private": True,
+                                "dependencies": {},
+                                "dsh": {"profile": {"bundles": [
+                                    "@deepseek-ai/dsh-base",
+                                    "@deepseek-ai/dsh-headless"]}}}, indent=1))
+    patch = os.path.join(prof, "cordis.patch.yml")
+    # dsh-mcp-client 直指 kare_harness 本地 node_modules（0.2.2-rc.5，
+    # 与 C 组 frozen 记录同版本；registry 的 0.0.1-rc.1 与 dsh 0.2.2-rc.5
+    # 不兼容，plugin add 被 dsh 版本门禁拒绝）。
+    mcp_pkg = os.path.join(drv.KARE_HARNESS, "node_modules", "@deepseek-ai",
+                           "dsh-mcp-client", "lib", "index.js")
+    with open(patch, "w") as f:
+        f.write(f"""# M3.1 P1 同钟测量 profile（零付费假模型；由 run_group.py --m31-same-clock 生成）
+- id: agent-default-model
+  config:
+    provider: fake-m31
+    model: fake-k3
+
+- id: llm-pi-ai
+  config:
+    providers:
+      fake-m31:
+        displayName: M31 Fake (openai-completions)
+        api: openai-completions
+        baseURL: http://127.0.0.1:{M31_FAKE_PORT}/v1
+        apiKeyEnv: M31_FAKE_KEY
+        models:
+          - id: fake-k3
+            name: Fake K3 (P1)
+            contextWindow: 1000000
+            maxTokens: 4096
+            reasoningEfforts: false
+
+- insert:
+    - id: mcp-retail
+      name: {mcp_pkg}
+      config:
+        serverName: retail
+        transport: stdio
+        command: {REPO}/.venv/bin/python
+        args: ['-m', 'retail_lab.mcp_bridge']
+        cwd: {REPO}
+        env:
+          PYTHONPATH: '{REPO}/src'
+          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+          RETAIL_MCP_TASK: !!js process.env.RETAIL_MCP_TASK
+          RETAIL_MCP_STATE_DIR: !!js process.env.RETAIL_MCP_STATE_DIR
+          RETAIL_MCP_CLOCK_MARKERS: !!js process.env.RETAIL_MCP_CLOCK_MARKERS
+""")
+    os.makedirs(M31_CLOCK_WORKSPACE, exist_ok=True)
+
+
+def _m31_stamp_events(proc, guard):
+    """同钟版事件读取：逐行记到达时刻 time_ns（t1/t5 观测点）。"""
+    events, arrivals = [], []
+    for line in proc.stdout:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        arrivals.append(time.time_ns())
+        events.append(ev)
+        guard.feed_event(ev)
+        if guard.tripped:
+            proc.kill()
+            print(f"[guard] killed DSH proc (tripped={guard.tripped_reason})",
+                  flush=True)
+            break
+    return events, arrivals
+
 C1_CORE_COMMIT = "50bf8d1"
 # 作废格跳过表：R24 21 格与 gate 败格永不重跑（不进 150 分母）。
 # Chief 裁定（2026-11-29 01:53）：30:0 撤销作废、放行补跑一次（$0.45/40/600 下，
@@ -204,12 +380,14 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
          f"{guard.max_wall_s}s / ${guard.max_cost_usd})")
 
     apply_judge_override(args={"reasoning_effort": "low", "max_tokens": 1024,
-                               "api_base": drv.GATEWAY})
+                               "api_base": drv.GATEWAY}) if not M31_SAME_CLOCK else None
 
     # 方案 A 接线（Chief 22:27 指令）：状态目录按 run_id 隔离；新 (task,trial)
     # 开跑前 reset_task_state，防止回灌旧 run / 旧 trial 的状态。
     from retail_lab.mcp_bridge.server import RetailBridge
-    state_dir = os.path.join(OUT_DIR, "state", RUN_ID)
+    state_dir = os.path.join(
+        M31_OUT_DIR if M31_SAME_CLOCK else OUT_DIR, "state",
+        "m31-clock" if M31_SAME_CLOCK else RUN_ID)
     os.makedirs(state_dir, exist_ok=True)
     os.environ["RETAIL_MCP_STATE_DIR"] = state_dir
     # R63-3：进程内显式设路由，不依赖外层 shell export。
@@ -218,6 +396,13 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     # 价格表最多 +12s 且随网络波动，DSH startupTimeoutMs=30000 内偶发超时 →
     # retail 工具整组不挂载。改用本地备份价表，启动稳定 ~2s。
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+    # P1 同钟：bridge 生命周期打点文件（每格一份，per-invocation 读取增量）。
+    marker_path = os.path.join(M31_OUT_DIR, "clock-markers",
+                               f"{RUN_ID}-{task_id}-{trial}.jsonl")
+    if M31_SAME_CLOCK:
+        os.makedirs(os.path.dirname(marker_path), exist_ok=True)
+        open(marker_path, "w").close()
+        os.environ["RETAIL_MCP_CLOCK_MARKERS"] = marker_path
     # 零成本硬门禁：付费调用前直接以 stdio 起 bridge，确认 16 工具可同步。
     import subprocess as _sp, json as _json  # noqa: PLC0415
     _probe_env = dict(os.environ)
@@ -252,12 +437,15 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     finally:
         _probe.kill()
         _probe.wait()
+    if M31_SAME_CLOCK:
+        # preflight probe 也起 bridge：清掉它的标记，只计后续 DSH invocation
+        open(marker_path, "w").close()
     _rb = RetailBridge()
     _rb.reset_task_state(task_id, trial)
     del _rb
     _log(f"cell {task_id}:{trial} state_dir={state_dir} task_route={task_id}:{trial} reset ok")
 
-    user_sim = drv.make_user_simulator(task)
+    user_sim = _FakeUserSim() if M31_SAME_CLOCK else drv.make_user_simulator(task)
     agent_prompt = drv.build_agent_prompt()
     local_env = get_environment()
     domain_policy = drv.agent_prompt_domain_policy()
@@ -314,13 +502,22 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         cmd.append(task_text)
         env = dict(os.environ)
         env["DSH_HOME"] = drv.DSH_HOME
-        errf_path = os.path.join(OUT_DIR, "dsh-stderr", f"{RUN_ID}-{task_id}-{trial}-{len(dsh_events_log)}.log")
+        errf_path = os.path.join(
+            M31_OUT_DIR if M31_SAME_CLOCK else OUT_DIR, "dsh-stderr",
+            f"{RUN_ID}-{task_id}-{trial}-{len(dsh_events_log)}.log")
         os.makedirs(os.path.dirname(errf_path), exist_ok=True)
         errf = open(errf_path, "w+")
+        _inv_offset = os.path.getsize(marker_path) if M31_SAME_CLOCK else 0
+        _t_popen_ns = time.time_ns() if M31_SAME_CLOCK else None
+        _was_resume = bool(session_id) if M31_SAME_CLOCK else None
         proc = subprocess.Popen(cmd, cwd=drv.C0_WORKSPACE, env=env,
                                 stdout=subprocess.PIPE, stderr=errf,
                                 text=True, bufsize=1)
-        events = feed_events_from_dsh(guard, proc)
+        if M31_SAME_CLOCK:
+            events, arrivals = _m31_stamp_events(proc, guard)
+        else:
+            arrivals = None
+            events = feed_events_from_dsh(guard, proc)
         try:
             proc.wait(timeout=max(1, guard.max_wall_s - guard.wall_s + 5))
         except subprocess.TimeoutExpired:
@@ -345,6 +542,35 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
             if ev.get("type") == "session":
                 session_id = ev.get("sessionId")
         dsh_events_log.extend(events)
+        if M31_SAME_CLOCK:
+            # 一次 DSH invocation 的同钟打点（§3.3）：t0/t4=Popen、t1=首条
+            # stdout 事件到达、t7=进程退出；t2/t3=bridge 标记文件增量；
+            # t5=session seeded 事件——事件流里没有该观测点就记 null。
+            _seeded = next((a for e, a in zip(events, arrivals)
+                            if e.get("type") in ("session_seeded", "seeded")), None)
+            _mk = []
+            try:
+                with open(marker_path) as f:
+                    f.seek(_inv_offset)
+                    _mk = [json.loads(l) for l in f if l.strip()]
+            except OSError:
+                pass
+            _starts = [m["time_ns"] for m in _mk if m["marker"] == "bridge_start"]
+            _lists = [m["time_ns"] for m in _mk if m["marker"] == "tools/list_ok"]
+            _inits = [m["time_ns"] for m in _mk if m["marker"] == "initialize_ok"]
+            M31_CLOCK_RECORDS.append({
+                "task_id": task_id, "trial": trial, "step": step_count,
+                "resume": _was_resume,
+                "t0_or_t4_popen_ns": _t_popen_ns,
+                "t1_first_event_ns": arrivals[0] if arrivals else None,
+                "t1_first_event_type": events[0].get("type") if events else None,
+                "t2_bridge_start_ns": min(_starts) if _starts else None,
+                "t3_tools_list_ns": max(_lists or _inits) if (_lists or _inits) else None,
+                "t5_session_seeded_ns": _seeded,
+                "t5_measured": _seeded is not None,
+                "t7_exit_ns": time.time_ns(),
+                "exit_code": proc.returncode,
+            })
         if guard.tripped:
             break
 
@@ -461,6 +687,22 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     total_cw = sum(e["usage"].get("cacheWriteTokens", 0) for e in dsh_events_log
                    if e.get("type") == "status" and "usage" in e)
 
+    if M31_SAME_CLOCK:
+        # P1 只测计时链路：reward/judge/DB 复算均属付费或语义验收范围，跳过。
+        rec.update({
+            "result": None,
+            "db_sha256": None,
+            "n_tool_calls": 0,
+            "n_tool_errors": 0,
+            "usage": {"agent": {"input": 0, "output": 0, "cache_read": 0,
+                                "cache_write": 0}},
+            "cache_read_ratio": None,
+            "termination": termination,
+            "note": "m31-same-clock: fake model/user, eval skipped (P1 timing only)",
+        })
+        _log(f"cell {task_id}:{trial} same-clock done: {len(M31_CLOCK_RECORDS)} invocations")
+        return rec
+
     term_enum = TerminationReason(termination) if termination else TerminationReason.MAX_STEPS
     end_time = _dt.datetime.now(_dt.timezone.utc).isoformat()
     sim = SimulationRun(
@@ -505,7 +747,112 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     return rec
 
 
+def _m31_stats(values):
+    import statistics  # noqa: PLC0415
+
+    if not values:
+        return {"n": 0}
+    vs = sorted(values)
+    def pct(p):
+        k = (len(vs) - 1) * p / 100.0
+        f = int(k)
+        return vs[f] if f + 1 >= len(vs) else vs[f] + (vs[f + 1] - vs[f]) * (k - f)
+    return {"n": len(vs), "mean_s": round(statistics.mean(vs), 6),
+            "p50_s": round(pct(50), 6), "p90_s": round(pct(90), 6),
+            "min_s": round(vs[0], 6), "max_s": round(vs[-1], 6)}
+
+
+def _m31_main():
+    """P1 同钟入口：3–5 条 Dev/Reg 样本、假模型、零付费；只写 m31-rework 产物。"""
+    from retail_lab.agents.features import load_feature_config  # noqa: PLC0415
+
+    _m31_ensure_profile()
+    drv.DSH_HOME = M31_CLOCK_HOME
+    drv.C0_WORKSPACE = M31_CLOCK_WORKSPACE
+    os.makedirs(M31_CLOCK_WORKSPACE, exist_ok=True)
+    with open(os.path.join(M31_CLOCK_WORKSPACE, "AGENTS.md"), "w") as f:
+        f.write("# Retail Customer Service Agent\n\n" + drv.build_agent_prompt()
+                + "\n")
+    os.environ.setdefault("M31_FAKE_KEY", "fake-key-not-a-secret")
+    os.environ.pop("KARE_GATEWAY_KEY", None)  # 硬保证：同钟模式绝无真实网关凭证
+    _m31_fake_model_server()
+
+    tasks = ["3", "5", "24", "31", "44"]  # devreg46 内样本（Dev/Reg，非 Test）
+    batch = BatchBudget(max_cost_usd=0.0, next_cell_estimate_usd=0.0)
+    _log(f"m31-same-clock start; tasks={tasks}; fake model 127.0.0.1:{M31_FAKE_PORT}; "
+         f"DSH_HOME={M31_CLOCK_HOME}")
+    per_cell = []
+    for tid in tasks:
+        rec = run_cell(tid, 0, batch)
+        per_cell.append({"task_id": tid, "termination": rec.get("termination"),
+                          "llm_calls": rec.get("llm_calls"),
+                          "wall_s": rec.get("wall_s")})
+
+    invs = M31_CLOCK_RECORDS
+    fresh = [i for i in invs if not i["resume"]]
+    resume = [i for i in invs if i["resume"]]
+    def dur(i, a, b):
+        return (i[b] - i[a]) / 1e9 if (i.get(a) and i.get(b)) else None
+    node_fresh = [d for d in (dur(i, "t0_or_t4_popen_ns", "t1_first_event_ns")
+                              for i in fresh) if d is not None]
+    node_resume = [d for d in (dur(i, "t0_or_t4_popen_ns", "t1_first_event_ns")
+                               for i in resume) if d is not None]
+    bridge_fresh = [d for d in (dur(i, "t2_bridge_start_ns", "t3_tools_list_ns")
+                               for i in fresh) if d is not None]
+    bridge_resume = [d for d in (dur(i, "t2_bridge_start_ns", "t3_tools_list_ns")
+                                 for i in resume) if d is not None]
+    end_to_end = [d for d in (dur(i, "t0_or_t4_popen_ns", "t7_exit_ns")
+                              for i in invs) if d is not None]
+    # §3.3 区间重叠判定：同一 invocation 的 [t0,t1] × [t2,t3]，
+    # max(start) < min(end) 才算重叠，交集长度逐条给出。
+    overlaps = []
+    for i in invs:
+        a0, a1 = i["t0_or_t4_popen_ns"], i["t1_first_event_ns"]
+        b0, b1 = i["t2_bridge_start_ns"], i["t3_tools_list_ns"]
+        if None not in (a0, a1, b0, b1):
+            lo, hi = max(a0, b0), min(a1, b1)
+            overlaps.append(max(0.0, (hi - lo) / 1e9) if hi > lo else 0.0)
+    seeded = [i for i in invs if i["t5_measured"]]
+    out = {
+        "run_id": RUN_ID, "mode": "m31-same-clock",
+        "clock": "time.time_ns() wall clock, driver + bridge markers 同钟",
+        "tasks": tasks, "n_invocations": len(invs),
+        "n_fresh": len(fresh), "n_resume": len(resume),
+        "t5_session_seeded": {"n_measured": len(seeded),
+                              "n_total": len(invs),
+                              "measured": bool(seeded),
+                              "note": "事件流无 session_seeded 观测点即 null"
+                                      if not seeded else "见逐条记录"},
+        "intervals_seconds": {
+            "node_t0_t1_fresh": _m31_stats(node_fresh),
+            "node_t0_t1_resume": _m31_stats(node_resume),
+            "bridge_t2_t3_fresh": _m31_stats(bridge_fresh),
+            "bridge_t2_t3_resume": _m31_stats(bridge_resume),
+            "invocation_end_to_end_t0_t7": _m31_stats(end_to_end),
+            "overlap_node_x_bridge_t0t1_cap_t2t3": _m31_stats(overlaps),
+            "overlap_rule": "per-invocation max(start)<min(end)，交集>0 才计入",
+        },
+        "per_cell": per_cell,
+        "invocations": invs,
+        "caveats": [
+            "原 C 组 profile（sha 22b64db）已不存在且不可恢复；本 profile 为"
+            " dsh-base+dsh-headless（无 @kare/* 插件栈），Node 段绝对值与 C 组"
+            "历史 profile 非同配置，只作 P1 口径，不得与 30.5s 直接相减。",
+            "t1=DSH 首条 stdout JSON 事件到达（driver 观测），非 DSH 内部 ready "
+            "日志，边界偏宽；t5 无观测点时记 null+measured=false。",
+            "假模型固定回文本（无工具调用），invocation 内无 turn 级细分。",
+        ],
+    }
+    out_path = os.path.join(M31_OUT_DIR, f"same-clock-{RUN_ID}.json")
+    with open(out_path, "w") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    _log(f"m31-same-clock done → {out_path}")
+    return out_path
+
+
 def main():
+    if M31_SAME_CLOCK:
+        sys.exit(0 if _m31_main() else 1)
     only_task = None
     only_trial = None
     for i, a in enumerate(sys.argv):

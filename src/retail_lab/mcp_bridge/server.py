@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Optional
@@ -304,6 +305,25 @@ def _now() -> str:
     from datetime import datetime, timezone  # noqa: PLC0415
 
     return datetime.now(timezone.utc).isoformat()
+
+
+def clock_marker(name: str) -> None:
+    """M3.1 P1 同钟打点（只读观测，默认关）。
+
+    env RETAIL_MCP_CLOCK_MARKERS 指向标记文件时，追加一行 JSONL：
+    {"marker": name, "time_ns": time.time_ns(), "pid": os.getpid()}。
+    time_ns 用系统墙钟（与 driver 同钟），供 t2_bridge_start / t3_bridge_ready
+    类区间对齐。env 未设置时零行为；写入失败不抛错（观测不得影响业务）。
+    """
+    path = os.environ.get("RETAIL_MCP_CLOCK_MARKERS", "").strip()
+    if not path:
+        return
+    try:
+        with open(path, "a") as f:
+            f.write(json.dumps({"marker": name, "time_ns": time.time_ns(),
+                                "pid": os.getpid()}) + "\n")
+    except OSError:
+        pass
 
 
 def _db_canon(obj: Any) -> Any:

@@ -1,0 +1,261 @@
+{
+ "run_id": "20261203T111849Z-m3-5-c-group",
+ "mode": "m31-same-clock",
+ "clock": "time.time_ns() wall clock, driver + bridge markers 同钟",
+ "tasks": [
+  "3",
+  "5",
+  "24",
+  "31",
+  "44"
+ ],
+ "n_invocations": 10,
+ "n_fresh": 5,
+ "n_resume": 5,
+ "t5_session_seeded": {
+  "n_measured": 0,
+  "n_total": 10,
+  "measured": false,
+  "note": "事件流无 session_seeded 观测点即 null"
+ },
+ "intervals_seconds": {
+  "node_t0_t1_fresh": {
+   "n": 5,
+   "mean_s": 3.546092,
+   "p50_s": 3.42368,
+   "p90_s": 3.919963,
+   "min_s": 3.296645,
+   "max_s": 4.179885
+  },
+  "node_t0_t1_resume": {
+   "n": 5,
+   "mean_s": 3.458414,
+   "p50_s": 3.452485,
+   "p90_s": 3.611242,
+   "min_s": 3.311757,
+   "max_s": 3.703583
+  },
+  "bridge_t2_t3_fresh": {
+   "n": 5,
+   "mean_s": 1.278101,
+   "p50_s": 1.281608,
+   "p90_s": 1.311324,
+   "min_s": 1.244916,
+   "max_s": 1.320143
+  },
+  "bridge_t2_t3_resume": {
+   "n": 5,
+   "mean_s": 1.33484,
+   "p50_s": 1.314297,
+   "p90_s": 1.442211,
+   "min_s": 1.247888,
+   "max_s": 1.525947
+  },
+  "invocation_end_to_end_t0_t7": {
+   "n": 10,
+   "mean_s": 3.930165,
+   "p50_s": 3.877077,
+   "p90_s": 4.258242,
+   "min_s": 3.679426,
+   "max_s": 4.680208
+  },
+  "overlap_node_x_bridge_t0t1_cap_t2t3": {
+   "n": 10,
+   "mean_s": 1.30647,
+   "p50_s": 1.289852,
+   "p90_s": 1.340723,
+   "min_s": 1.244916,
+   "max_s": 1.525947
+  },
+  "overlap_rule": "per-invocation max(start)<min(end)，交集>0 才计入"
+ },
+ "per_cell": [
+  {
+   "task_id": "3",
+   "termination": "user_stop",
+   "llm_calls": 2,
+   "wall_s": 10.0
+  },
+  {
+   "task_id": "5",
+   "termination": "user_stop",
+   "llm_calls": 2,
+   "wall_s": 9.1
+  },
+  {
+   "task_id": "24",
+   "termination": "user_stop",
+   "llm_calls": 2,
+   "wall_s": 9.6
+  },
+  {
+   "task_id": "31",
+   "termination": "user_stop",
+   "llm_calls": 2,
+   "wall_s": 8.8
+  },
+  {
+   "task_id": "44",
+   "termination": "user_stop",
+   "llm_calls": 2,
+   "wall_s": 8.7
+  }
+ ],
+ "invocations": [
+  {
+   "task_id": "3",
+   "trial": 0,
+   "step": 1,
+   "resume": false,
+   "t0_or_t4_popen_ns": 1796296735384378000,
+   "t1_first_event_ns": 1796296739564263000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296738274077000,
+   "t3_tools_list_ns": 1796296739555685000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296740064586000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "3",
+   "trial": 0,
+   "step": 2,
+   "resume": true,
+   "t0_or_t4_popen_ns": 1796296740065342000,
+   "t1_first_event_ns": 1796296743538073000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296742191834000,
+   "t3_tools_list_ns": 1796296743506131000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296743963088000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "5",
+   "trial": 0,
+   "step": 1,
+   "resume": false,
+   "t0_or_t4_popen_ns": 1796296745349643000,
+   "t1_first_event_ns": 1796296748773323000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296747465651000,
+   "t3_tools_list_ns": 1796296748763747000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296749224909000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "5",
+   "trial": 0,
+   "step": 2,
+   "resume": true,
+   "t0_or_t4_popen_ns": 1796296749225498000,
+   "t1_first_event_ns": 1796296752677983000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296751330050000,
+   "t3_tools_list_ns": 1796296752646657000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296753104385000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "24",
+   "trial": 0,
+   "step": 1,
+   "resume": false,
+   "t0_or_t4_popen_ns": 1796296754586745000,
+   "t1_first_event_ns": 1796296758116826000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296756787292000,
+   "t3_tools_list_ns": 1796296758107435000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296758569467000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "24",
+   "trial": 0,
+   "step": 2,
+   "resume": true,
+   "t0_or_t4_popen_ns": 1796296758570088000,
+   "t1_first_event_ns": 1796296762273671000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296760697213000,
+   "t3_tools_list_ns": 1796296762223160000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296762781445000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "31",
+   "trial": 0,
+   "step": 1,
+   "resume": false,
+   "t0_or_t4_popen_ns": 1796296764140878000,
+   "t1_first_event_ns": 1796296767441046000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296766186155000,
+   "t3_tools_list_ns": 1796296767431895000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296767829753000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "31",
+   "trial": 0,
+   "step": 2,
+   "resume": true,
+   "t0_or_t4_popen_ns": 1796296767830346000,
+   "t1_first_event_ns": 1796296771181862000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296769880521000,
+   "t3_tools_list_ns": 1796296771149981000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296771551752000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "44",
+   "trial": 0,
+   "step": 1,
+   "resume": false,
+   "t0_or_t4_popen_ns": 1796296772877774000,
+   "t1_first_event_ns": 1796296776174419000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296774920200000,
+   "t3_tools_list_ns": 1796296776165116000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296776557200000,
+   "exit_code": 0
+  },
+  {
+   "task_id": "44",
+   "trial": 0,
+   "step": 2,
+   "resume": true,
+   "t0_or_t4_popen_ns": 1796296776557794000,
+   "t1_first_event_ns": 1796296779869551000,
+   "t1_first_event_type": "session",
+   "t2_bridge_start_ns": 1796296778591133000,
+   "t3_tools_list_ns": 1796296779839021000,
+   "t5_session_seeded_ns": null,
+   "t5_measured": false,
+   "t7_exit_ns": 1796296780243553000,
+   "exit_code": 0
+  }
+ ],
+ "caveats": [
+  "原 C 组 profile（sha 22b64db）已不存在且不可恢复；本 profile 为 dsh-base+dsh-headless（无 @kare/* 插件栈），Node 段绝对值与 C 组历史 profile 非同配置，只作 P1 口径，不得与 30.5s 直接相减。",
+  "t1=DSH 首条 stdout JSON 事件到达（driver 观测），非 DSH 内部 ready 日志，边界偏宽；t5 无观测点时记 null+measured=false。",
+  "假模型固定回文本（无工具调用），invocation 内无 turn 级细分。"
+ ]
+}

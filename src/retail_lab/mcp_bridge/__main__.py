@@ -18,6 +18,7 @@ import sys
 from .server import (
     BridgeProtocolError,
     RetailBridge,
+    clock_marker,
     handle_request,
     to_call_tool_result,
 )
@@ -56,6 +57,9 @@ def serve(stdin=None, stdout=None, bridge: RetailBridge | None = None) -> None:
     bridge = bridge or make_bridge()
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
+    # M3.1 P1 同钟测量（只读观测）：RETAIL_MCP_CLOCK_MARKERS 指向标记文件时，
+    # 进程生命周期关键点追加一行 JSONL {marker, time_ns, pid}；未设置时零行为。
+    clock_marker("bridge_start")
     for line in stdin:
         line = line.strip()
         if not line:
@@ -71,6 +75,8 @@ def serve(stdin=None, stdout=None, bridge: RetailBridge | None = None) -> None:
         req_id = req.get("id")
         try:
             result = handle_request(bridge, method, req.get("params") or {})
+            if method in ("initialize", "tools/list"):
+                clock_marker(f"{method}_ok")
             # 对外 MCP 响应按规范：tools/call 必须是 CallToolResult
             # （content: ContentBlock[] + isError），内部形状在 stdio 边界
             # 包装（阻塞 #2 修复）。其余方法（tools/list 等）原样。
