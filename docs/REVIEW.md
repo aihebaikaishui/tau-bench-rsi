@@ -3051,3 +3051,36 @@ MINOR（5 条，均不阻塞）：
 - **G4-R5**：`clock-markers/` 残留 3 份调试期 sidecar jsonl（023554/023722/023955）与正式 run（024024）并存；`pair46/candidate/` 混入 sidecar.log。正式数据取 024024 无误，公开/归档时建议注明或清理，防误读。
 
 **放行意见：G4 通过。** R24 语义未被常驻破坏、expected-state fail-closed 有子进程级证据、8 类注入全绿、46/46 配对全等有全量复算支撑；5 条 MINOR 随 G5 文档与归档一并处理。G5 统计判定按 §5.2 预注册口径另行跑，本复核不构成 30% 达成的宣称依据。
+
+## 复核 71：M3.1 G5 — 证据报告与 30% 判定终判（2026-12-04，报告 `reports/m3.1-report.md`@`a77cdfa`；全部本人实跑复算）
+
+**结论：通过（G5 报告可交用户验收）— 0 BLOCKER / 0 MAJOR / 3 MINOR。**
+
+**① 30% 判定独立复算（numpy 交叉实现，非采信）**：
+
+| 量 | Evaluator 报告值 | 本人独立复算 | 判定 |
+|---|---|---|---|
+| 点估计 mean(r_i) | 0.7688623 | 0.7688623284（从两臂格 JSON `wall_s` 原始重算） | **逐位一致**；46 格 per-cell r_i 最大差 0.00e+00 |
+| r_i 范围 | 0.660–0.823 全正 | [0.6598, 0.8226] 全正 | ✓ |
+| aux 总量比 | 0.7698 | 0.769809 | ✓ |
+| CI95（自实现 PCG64, seed 20261124） | [0.7616, 0.7752] | numpy 独立 bootstrap（10k/percentile）同 seed → **[0.761790, 0.775127]** | 两种采样器相差 <2.4e-4，互证 |
+| seed 敏感性（±1） | — | seed 20261123 → [0.761533, 0.774945]；seed 20261125 → [0.761602, 0.775051] | **判定全 PASS 不翻转** |
+| residual gap | baseline 1.442s/格（15.1%）→ candidate 0.069s/格（3.1%） | 1.442s（15.1%，min/p50/max 1.267/1.414/2.527）→ 0.069s（3.1%，0.027/0.070/0.125），46 格全正 | **逐位吻合**；「逐条解释」分支（driver 步间 reset/回收/记账）成立，无负值无不可解释格 |
+| mean wall | 9.548→2.198s（−77.0%） | 9.548→2.198 | ✓ |
+| reward 披露 | 4 格 1.0 + 42 格 0.0 | task 12/24/57/67 两臂 reward==1.0 一致，余 42 格 0.0 | ✓ 披露诚实 |
+
+判定门槛 `point>=0.30 and CI_lower>0` 双满足，PASS 成立；预注册（`stats_plan.py`@`fd07dfe`，判定前入库）与 gate 字面一致。
+
+**② 边界声明核查 ✓**：报告 §2 三条边界在位——「假模型受控 harness 传输层常驻化的单格墙钟降幅、不外推真实模型」；「30.5/121=25.2% 属真实模型账本，两条账不可混」；「改 step/prompt 属 C1（50bf8d1）语义变更须单独立项（C' 组，不并入 C vs B4）」。红线 1（不写 C 优于 B4）：全文 grep 无此类表述 ✓；红线 2（30.5s 不写常驻确定收益）：两处 30.5 引用均为「不是 30.5s / 属真实账本不可混」的正确写法 ✓；T_replay/session_seeded 按未测列出（两臂 t5 全 null 不算 0）✓。
+
+**③ 可观测性两件 ✓**：7→8 映射表逐行核（`docs/PUBLIC_TRACE_SCHEMA.md` §9）——model_call 1→2 展开、context 并入 input、tool_event 按 call/result 拆、environment→state_change（缺 initial 必须记 missing）、verification/correction→decision、evaluation refs 不可达导出即失败、**error 由导出器从 run 级错误事实显式生成（有错误无 error 事件=禁止发布）**；三条规则写死（发布前置、两级脚本双通过、GAP 随每次发布显式列出）。本人实跑 `scripts/check_trace_completeness.py` 于同一 `m2-5-b4-rollout` 样例（--from-v1）：**10 PASS / 3 GAP / 0 INCONSISTENT（rc=0）**，3 GAP 逐条对应报告 §2.3 挂账（initial 快照、零断言 N/A、correction missing）✓；负向单测+全套自跑 **85 passed**（4 负向 + 81 套件）。
+
+**④ 四维证据完整性 ✓**：效率（判定+CI+分桶，见①）、可靠性（81 passed + 复核 70 0 BLOCKER + `f8a26b9` 真实关闭复核 70 R3：reset 带 run_id@server.py:550-555、paired_keys 入 manifest+verify RESULT PASS、reward 措辞修正）、可观测性（映射+判据，见③）、干预（五类契约 §2.4 标草案 + guard/batch/expected-state//admin-reset/feature-flag 均有测试）；无缺项、无越界声称。
+
+MINOR（3 条，均为报告层注记，不阻塞验收）：
+
+- **M71-1**：报告 §2 表内 e2e p50 写「4.009→1.048」，与 G4 交付及本人复算的「4.007→1.047」有 ~2ms 出入（不同计算批次/预计算字段口径）；无实质影响，建议统一为同一口径数字。
+- **M71-2**：报告 §4「pytest 66 passed」为 Dev 当时子集口径；全量相关套件实跑为 85 passed（4 负向 + 81），建议注明子集范围防误读。
+- **M71-3**：报告 §3 以行号引用复核 70（`docs/REVIEW.md:3031`），REVIEW.md 增长后行号漂移，建议按节名引用。
+
+**终判：G5 通过（0 BLOCKER / 0 MAJOR / 3 MINOR），M3.1 证据报告可交用户验收。** 判定 PASS 由本人 numpy 独立复算逐位支撑、seed ±1 不翻转；本终判仅覆盖假模型受控口径的传输层常驻化结论，不构成真实模型 30% 的外推依据（与报告边界声明一致）。
