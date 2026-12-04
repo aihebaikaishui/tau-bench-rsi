@@ -1,0 +1,13 @@
+2026-12-04 18:48:34.846 +08:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+PASS  B1 恰达上限拒发（== 拒）: 0.76+0.01 >= 0.77 → BudgetExceeded
+PASS  B2 差一分放行（< 放行）: 0.76+0.0099 < 0.77 → 放行
+PASS  F0 主循环超限拒发且 generate 零调用: generate_calls=0（预期 0）
+PASS  F1 途中超限拒发且恰在生成步前（第一步放行、第二步拒）: generate_calls=1（第二步 generate 前被拒、零多调）
+PASS  J1 judge 调用前过闸（拒发→上游零调用，顺序=check 在 original 前）: upstream_calls=0
+PASS  J2 judge 放行路径上游可达: upstream_calls=1
+PASS  P1 新账起 0: spent=0.0
+PASS  P2 断点续账（重加载累计，防重计费）: spent=0.123 n_calls=7
+PASS  P3 remaining 封顶不为负: remaining=max(0, cap-spent) 语义
+PASS  N1 无预留/串行前提 docstring 在位、无 check_and_reserve 残留: M80-M2 名实对齐
+
+== 10 checks, 0 FAIL ==

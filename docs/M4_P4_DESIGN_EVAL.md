@@ -81,6 +81,14 @@
 5. 分账字段样例核验：LLM 耗时与 Harness 开销字段落 trace（§3-② 口径可从探针产物直接计算）。
 6. 以上全过 → 付费放行；任一不过 → 不跑任何付费格。
 
+**验证记录（2026-12-04，Evaluator 按 2ef4172 独立复验，零付费）**：
+- ① **过**——独立脚本 `experiments/m4-p4-eval/verify_gates_eval.py` 10/10：主循环超限拒发且 generate 零调用、fork 续跑途中超限恰在生成步前拒（第一步放行第二步拒、零多调）、judge 层调用前过闸（拒发→上游零调用，check 在 original 前）、`>=` 边界恰达拒/差一分放行两方向、preflight 新账起 0/断点续账（防重计费）/remaining 封顶、无预留串行 docstring 在位、无 `check_and_reserve` 残留；Dev `test_m4_p4_gates.py` 14 passed 复跑一致。措辞适配注记：`run_sim` 只做调用前 check，入账 `record` 是 driver 职责（调用前检查≠自动入账，正确语义）；探针 driver 须在每次调用完成后 `record` 实付。
+- ② M4 全套 53 passed（p0/p1/p2/p3/gates）复跑绿；Reviewer 复核 80 返工核验结论以其回报为准。
+- ③ **过**——`src/retail_lab/pairing.py`：`input_sha256==_history_sha` 同源实测一致、freeze/compare 往返（匹配 0 mismatch、篡改 1 mismatch）、schema `m4-paired-keys-b4-v1`。口径适配注记：M3.1 stats_plan validate 针对 m31 46 格目录；P4 用 pairing.compare_paired_keys 同构判据（candidate 起跑前逐键比对）。
+- ④ preflight 接口在位（m3-3 guard.preflight：401/200 + frozen/pricing sha），D2 开跑前实做（付费前一步）。
+- ⑤ **过**——`orch_adapter` 分账字段落 run 结果：`wall_s/llm_s/harness_s/harness_ratio`，§3-② 口径可直接计算（注记：llm_s=消息 generation_time_seconds 之和，与 model_call latency_ms 同源；harness_s=max(0, wall−llm)）。
+- ⑥ Evaluator 侧五项全过；②的 Reviewer 半项以其结论为准——其 0 BLOCKER 即**付费放行门全过，D2 可启动**。
+
 ## 6. 复用清单
 
 paired_keys §5.2 配方与冻结协议（B4 侧配方需补，见 §2）；stats_plan（validate 模式直接复用，judge 前置校验同构）；checkpoint/fork（P2/P3 实现+只读通道）；check_trace_completeness / check_public_trace / 7→8 映射；m3-3 guard 三阈值与 preflight；成本分账口径（agent/user 分记，recompute_costs 复核）；§5.2 残差框架（探针只报逐格分账，不做残差闭环——n 太小，如实声明）。
