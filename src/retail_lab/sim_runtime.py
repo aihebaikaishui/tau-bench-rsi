@@ -65,7 +65,8 @@ class CheckpointStore:
 
     # -- 保存/恢复 -------------------------------------------------------
     def save(self, step: int, agent_state: Any, user_state: Any,
-             env: Any, cursor: str, incoming: Any = None) -> dict:
+             env: Any, cursor: str, incoming: Any = None,
+             config_sha: str | None = None) -> dict:
         """step 后落 ck：消息史/用户态/DB dump/游标（四要素载体全量）。"""
         db_dump = env.tools.db.model_dump()
         db_sha = db_canonical_sha256(db_dump)
@@ -81,6 +82,7 @@ class CheckpointStore:
             "incoming": (incoming.model_dump()
                          if getattr(incoming, "model_dump", None) is not None
                          and incoming is not None else None),
+            "config_sha256": config_sha,  # 门禁④：配置一致性校验锚
             "db": db_dump, "db_sha256": db_sha,
             "history_sha256": _history_sha(
                 [{"role": m.get("role"), "content": m.get("content")}
@@ -110,8 +112,18 @@ class CheckpointStore:
             raise CheckpointError(
                 f"ck-{step} 损坏 fail-closed: {type(e).__name__}: {e}") from e
 
+    def verify_fileset(self) -> None:
+        """门禁④：marker 与 ck 文件集一致性。"""
+        phase = self.phase()
+        cks = list(self.dir.glob("ck-*.json"))
+        if phase == "ckpt_complete" and not cks:
+            raise CheckpointError(
+                "marker=ckpt_complete 但无任何 ck 文件（文件集不一致）")
+
     def restore(self, step: Optional[int] = None,
-                readonly: bool = False) -> dict:
+                readonly: bool = False,
+                expect_config_sha: Optional[str] = None,
+                allow_config_override: bool = False) -> dict:
         """恢复四要素（fail-closed）。
 
         resume 通道（readonly=False）：marker=ckpt_complete 拒续跑（防
@@ -123,6 +135,7 @@ class CheckpointStore:
             raise CheckpointError(
                 "marker=ckpt_complete：拒绝续跑（防重复计费），须重新开始；"
                 "只读分析分叉请走 restore(readonly=True)")
+        self.verify_fileset()  # 门禁④：先文件集一致性（complete+零 ck 即拒）
         ck = self.load_at(step) if step is not None else self.latest()
         if ck is None:
             raise CheckpointError("无可用 checkpoint")
@@ -132,6 +145,18 @@ class CheckpointStore:
             raise CheckpointError(
                 f"ck-{ck['step']} db_sha256 不符：记录 {ck['db_sha256'][:12]}… "
                 f"!= 实际 {actual[:12]}…，拒绝载入")
+        # 门禁④：配置一致性（model/feature 配置 sha；模型替换实验走显式
+        # override 并在返回值记标记——隐性漂移一律 fail-closed）
+        config_override = False
+        if (expect_config_sha is not None
+                and ck.get("config_sha256")
+                and expect_config_sha != ck["config_sha256"]):
+            if not allow_config_override:
+                raise CheckpointError(
+                    f"config_sha256 不符：ck {ck['config_sha256'][:12]}… != "
+                    f"期望 {expect_config_sha[:12]}…；模型替换实验请显式 "
+                    "allow_config_override=True")
+            config_override = True
         incoming = None
         if ck.get("incoming"):
             d = ck["incoming"]
@@ -140,6 +165,8 @@ class CheckpointStore:
                 incoming = MultiToolMessage.model_validate(d)
             elif isinstance(d, dict) and d.get("role"):
                 incoming = _role_class(d["role"]).model_validate(d)
+        # 门禁④：恢复后 invariants
+        _assert_invariants(ck, ck.get("incoming"))
         return {
             "agent_state": _rebuild_agent_state(ck),
             "user_state": ck["user_state"],
@@ -147,8 +174,26 @@ class CheckpointStore:
             "step": int(ck["step"]),
             "cursor": ck["cursor"],
             "incoming": incoming,
+            "config_override": config_override,
             "ck": ck,
         }
+
+
+def _assert_invariants(ck: dict, incoming: Any) -> None:
+    """门禁④：恢复后 invariants（fail-closed）。"""
+    valid = {"system", "user", "assistant", "tool"}
+    roles = [m.get("role") for m in ck["messages"]]
+    bad = [r for r in roles if r not in valid]
+    if bad:
+        raise CheckpointError(f"消息角色非法（invariant）：{bad[:3]}")
+    # incoming 为 tool 结果 ⇒ 消息史末条 assistant 必带 tool_calls
+    if isinstance(incoming, dict) and incoming.get("role") == "tool":
+        last_assistant = next((m for m in reversed(ck["messages"])
+                               if m.get("role") == "assistant"), None)
+        if not (last_assistant and last_assistant.get("tool_calls")):
+            raise CheckpointError(
+                "invariant 不符：incoming 是 tool 结果但消息史无对应 "
+                "assistant tool_calls")
 
 
 def _role_class(role: str):
@@ -209,6 +254,9 @@ class FakeUserSim:
 
     def get_init_state(self):
         return {"n": 0}
+
+    def set_seed(self, seed: int) -> None:
+        pass  # 剧本确定性，无需种子（上游接口要求存在）
 
     def generate_next_message(self, incoming, state):
         from tau2.data_model.message import UserMessage  # noqa: PLC0415

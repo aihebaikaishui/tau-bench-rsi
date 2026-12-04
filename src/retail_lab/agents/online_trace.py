@@ -90,7 +90,10 @@ class OnlineTraceV2:
 
     # -- 挂点 2：model_call（每次 generate） -------------------------------
     def emit_model_call(self, assistant: Any, model: str,
-                        history: list, step: int | None = None) -> dict:
+                        history: list, step: int | None = None,
+                        policy_guard_ref: str | None = None,
+                        all_call_ids: list | None = None,
+                        kept_call_ids: list | None = None) -> dict:
         # M77-1：step 单源——由 agents 侧 _iv_step 传入（短路错位修复）
         if step is not None:
             self.step = int(step)
@@ -129,19 +132,36 @@ class OnlineTraceV2:
         )
         if missing:
             rec["missing_reasons"] = missing
+        # 门禁②：三分关联键——模型原始输出（response_sha256）/ Policy
+        # Guard 决策（policy_guard_ref + kept 差集）/ 实际执行（tool_event
+        # 的 executed 标志按 kept 差集判）
+        rec["policy_guard_ref"] = policy_guard_ref
+        rec["all_call_ids"] = list(all_call_ids or [])
+        rec["kept_call_ids"] = list(kept_call_ids or [])
         self._emit(rec)
         return rec
 
     # -- 挂点 3：tool_event（call 侧于 assistant 生成时） -------------------
-    def emit_tool_calls(self, assistant: Any) -> list[dict]:
+    def emit_tool_calls(self, assistant: Any, step: int | None = None,
+                        kept_ids: set | None = None,
+                        all_calls: list | None = None) -> list[dict]:
+        """门禁②：executed 按 Policy Guard kept 差集判。遍历**裁剪前**
+        all_calls 快照（post 会原地删被拦调用，assistant.tool_calls 只剩
+        kept）——被拦调用也发 tool_event，executed=false。"""
         out = []
-        for c in getattr(assistant, "tool_calls", None) or []:
+        for c in (all_calls if all_calls is not None
+                  else getattr(assistant, "tool_calls", None) or []):
+            executed = True if not kept_ids else str(c.id) in kept_ids
             rec = self.recorder.tool_event(
                 task_id=self.task_id, trial=self.trial,
                 call_id=str(c.id), tool_name=str(c.name),
                 candidates=[], selected=str(c.name), arguments=c.arguments,
                 evidence_refs=[self.ctx] if self.ctx else [],
             )
+            rec["executed"] = executed
+            if not executed:
+                rec["not_executed_reason"] = (
+                    "policy_guard 拦截（kept_call_ids 差集）")
             self._emit(rec)
             out.append(rec)
         return out
@@ -200,6 +220,8 @@ class OnlineTraceV2:
         )
         rec["intervention_kind"] = info.get("kind")
         rec["intervention_step"] = info.get("step", self.step)
+        if info.get("model_call_ref"):  # 门禁②：correction↔model_call 关联
+            rec["model_call_ref"] = info["model_call_ref"]
         if info.get("before_sha256") is None:
             rec["missing_reasons"] = {
                 "before_sha256": "短路无原响应可哈希（未调模型）"}

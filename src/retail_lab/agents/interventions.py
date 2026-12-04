@@ -43,17 +43,30 @@ class InterventionRegistry:
 
     def __init__(self, spec: dict):
         self.task_id = str(spec.get("task_id"))
+        # 门禁③：trial 入定位键（-1 通配，默认显式）
+        self.trial = int(spec.get("trial", -1))
         self.interventions: dict[int, list[dict]] = {}
         for iv in spec.get("interventions") or []:
             kind = iv.get("kind")
             if kind not in KNOWN_KINDS:
                 raise ValueError(f"未知干预类型: {kind!r}（允许 {KNOWN_KINDS}）")
             self.interventions.setdefault(int(iv["step"]), []).append(dict(iv))
+        self._consumed: set[tuple[str, int, int]] = set()  # once 消费标记
 
-    def for_step(self, task_id, step: int) -> list[dict]:
+    def for_step(self, task_id, step: int, trial: int = -1) -> list[dict]:
+        """定位键四元组之一：(task_id, trial, step)。trial 不符（-1 除外）
+        或 once 已消费的条目不返回。"""
         if str(task_id) != self.task_id:
             return []
-        return [dict(iv) for iv in self.interventions.get(int(step), [])]
+        if int(trial) != self.trial and self.trial != -1:
+            return []
+        out = []
+        for iv in self.interventions.get(int(step), []):
+            if iv.get("once") and (str(self.task_id), self.trial,
+                                   int(step)) in self._consumed:
+                continue
+            out.append(dict(iv))
+        return out
 
     def first(self, task_id, step: int, kind: str) -> Optional[dict]:
         for iv in self.for_step(task_id, step):
@@ -129,6 +142,9 @@ def wrap_get_response(env: Any, registry: InterventionRegistry,
             if on_record is not None:
                 on_record({
                     "kind": TOOL_RESULT_KIND, "call_id": _call_id(tool_call),
+                    # 门禁③：定位四元组
+                    "task_id": registry.task_id, "trial": registry.trial,
+                    "step": int(iv.get("step", -1)),
                     "before_sha256": before, "after_sha256": after,
                     "reason": "intervention:tool_result_replace",
                     "made_by": "intervention_registry",
@@ -145,14 +161,23 @@ def _call_id(tool_call) -> str:
 
 def _match_tool_result(registry: InterventionRegistry, task_id,
                        tool_call) -> Optional[dict]:
+    """门禁③收紧：通配 "*" 须显式 opt-in 且带 once:true 一次性消费
+    （首次匹配即失效并记 _consumed），防误伤非目标调用；默认精配。"""
     cid = _call_id(tool_call)
-    # 工具结果干预按 call_id 匹配（跨 step 有效）；"*" 为通配（首个
-    # tool_result_replace 生效）——fork 根因验证中 call_id 常不可预知
     for step, ivs in sorted(registry.interventions.items()):
         for iv in ivs:
             if iv["kind"] != TOOL_RESULT_KIND:
                 continue
             key = str(iv.get("call_id"))
+            if key == "*" and not iv.get("once"):
+                raise ValueError(
+                    'call_id:"*" 通配须显式声明 once:true（一次性消费，'
+                    "防影响非目标调用）")
             if key == "*" or key == cid:
+                if iv.get("once"):
+                    mark = (str(registry.task_id), registry.trial, int(step))
+                    if mark in registry._consumed:
+                        continue  # 已消费：不再是候选
+                    registry._consumed.add(mark)
                 return iv
     return None

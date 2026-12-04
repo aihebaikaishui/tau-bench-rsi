@@ -136,6 +136,7 @@ def test_rootcause_3_tool_result_replace(monkeypatch, tmp_path):
     baseline, store = _baseline(monkeypatch, tmp_path, name="ck-tool")
     reg = InterventionRegistry({"task_id": "3", "interventions": [
         {"step": 3, "kind": "tool_result_replace", "call_id": "*",
+         "once": True,  # 门禁③：通配须显式一次性消费
          "content": "FAKE-RESULT: refund already issued"}]})
     cand = fork_run(store.dir.parent, "3", 0, at_step=2,
                     agent_factory=_agent_factory(),

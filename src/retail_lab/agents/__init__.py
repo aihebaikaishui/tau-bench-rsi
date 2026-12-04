@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Optional
 
 from tau2.agent.llm_agent import LLMAgent
@@ -142,14 +143,6 @@ class EnhancedLLMAgent(LLMAgent):
             assistant_message = _AM(role="assistant",
                                     content=str(short["content"]), cost=0.0)
             assistant_message.validate()
-            if emitter is not None:
-                emitter.emit_correction({
-                    "kind": "short_circuit", "step": step,
-                    "before_sha256": None,  # 未调模型，无原响应可哈希
-                    "after_sha256": _after_sha(str(short["content"])),
-                    "reason": "intervention:short_circuit",
-                    "made_by": "intervention_registry",
-                })
         elif rep is not None:
             # 模型替换（第四类根因验证）：换生成器；剧本替换零付费
             if "response" in rep:
@@ -162,24 +155,6 @@ class EnhancedLLMAgent(LLMAgent):
                     model=str(rep.get("model", self.llm)),
                     tools=tools, messages=messages,
                     call_name="agent_response", **self.llm_args)
-            # M78-M2：model_call 记实际所用模型标识——配置替换记替换
-            # model；剧本替换记剧本源标识（确定性，不记原 self.llm）
-            used_model = (str(rep["model"]) if rep.get("model")
-                          else f"scripted://{_after_sha(str(rep.get('response', '')))[:16]}")
-            if emitter is not None:
-                emitter.emit_model_call(assistant_message, used_model,
-                                        messages, step=step)
-                emitter.emit_tool_calls(assistant_message)
-                emitter.emit_db_anchor(self.tools, step=step)
-                emitter.emit_correction({
-                    "kind": "model_replace", "step": step,
-                    "before_sha256": None,  # 原模型输出未产生（已替换）
-                    "after_sha256": _after_sha(str(rep.get(
-                        "response", getattr(assistant_message, "content", "")
-                        or ""))),
-                    "reason": "intervention:model_replace",
-                    "made_by": "model_replacement",
-                })
         else:
             assistant_message = generate(
                 model=self.llm,
@@ -188,12 +163,10 @@ class EnhancedLLMAgent(LLMAgent):
                 call_name="agent_response",
                 **self.llm_args,
             )
-            if emitter is not None:
-                # M77-1：step 单源（agents _iv_step），短路后不错位
-                emitter.emit_model_call(assistant_message, self.llm, messages,
-                                        step=step)
-                emitter.emit_tool_calls(assistant_message)
-                emitter.emit_db_anchor(self.tools, step=step)
+        # 门禁②：先取模型原始输出全量（guard post 会原地裁剪 tool_calls）
+        _all_calls = list(getattr(assistant_message, "tool_calls", None) or [])
+        all_ids_snapshot = [str(c.id) for c in _all_calls]
+        # 再算 Policy Guard 决策（post），保证 model_call 能带三分关联键
         event = self.feature_runtime.post(ctx, assistant_message)
         raw_data = dict(getattr(assistant_message, "raw_data", None) or {})
         raw_data["retail_lab_features"] = event
@@ -203,6 +176,47 @@ class EnhancedLLMAgent(LLMAgent):
                 "kinds": [iv["kind"] for iv in step_ivs],
             }
         assistant_message.raw_data = raw_data
+        # -- 在线 v2 产出（三分关联键，门禁②） -------------------------
+        if emitter is not None:
+            pg = (event or {}).get("policy_guard") or {}
+            # guard 事件无 kept_call_ids（features.py:714-721 原地裁剪）——
+            # kept = post 之后残留的调用；all = post 之前快照
+            kept = {str(c.id) for c in
+                    (getattr(assistant_message, "tool_calls", None) or [])}
+            all_ids = all_ids_snapshot
+            pg_ref = f"features:{_after_sha(json.dumps(event, sort_keys=True, ensure_ascii=False, default=str))[:16]}" if event else None
+            mc_rec = emitter.emit_model_call(
+                assistant_message,
+                (str(rep["model"]) if rep is not None and rep.get("model")
+                 else (f"scripted://{_after_sha(str(rep.get('response', '')))[:16]}"
+                       if rep is not None else self.llm)),
+                messages, step=step,
+                policy_guard_ref=pg_ref, all_call_ids=all_ids,
+                kept_call_ids=sorted(kept))
+            emitter.emit_tool_calls(assistant_message, step=step,
+                                    kept_ids=kept or None,
+                                    all_calls=_all_calls)
+            emitter.emit_db_anchor(self.tools, step=step)
+            if short is not None:
+                emitter.emit_correction({
+                    "kind": "short_circuit", "step": step,
+                    "before_sha256": None,  # 未调模型，无原响应可哈希
+                    "after_sha256": _after_sha(str(short["content"])),
+                    "reason": "intervention:short_circuit",
+                    "made_by": "intervention_registry",
+                })
+            if rep is not None:
+                emitter.emit_correction({
+                    "kind": "model_replace", "step": step,
+                    "before_sha256": None,  # 原模型输出未产生（已替换）
+                    "after_sha256": _after_sha(str(rep.get(
+                        "response", getattr(assistant_message, "content", "")
+                        or ""))),
+                    "reason": "intervention:model_replace",
+                    "made_by": "model_replacement",
+                    "model_call_ref": mc_rec.get("record_sha256")
+                    if mc_rec else None,
+                })
         return assistant_message
 
 
