@@ -9,9 +9,9 @@
 
 | 维度 | 原生 Orchestrator | run_sim 现状 | 风险 |
 |---|---|---|---|
-| 消息机 | 角色-角色状态机（from/to_role，`step()` :168；agent/user 侧文本-工具调用合法性校验 :750-755） | 简化 user→agent 循环 | agent 纯文本轮、非法消息等边界行为不同 |
+| 消息机 | 角色-角色状态机（from/to_role，`step()` :168；agent/user 侧文本-工具调用合法性校验 :748-755） | 简化 user→agent 循环 | agent 纯文本轮、非法消息等边界行为不同 |
 | 工具执行 | `_execute_tool_calls` :327-343，**error 计数 → max_errors=10 → TOO_MANY_ERRORS** | 不计数 error，不因错误终止 | 连续工具失败时终局不同 |
-| termination | AGENT_STOP(:576 等)/USER_STOP/MAX_STEPS/TOO_MANY_ERRORS/USER_ERROR/AGENT_ERROR/timeout（`_check_termination` :757-772） | 仅 user_stop/max_steps | evaluator 只认官方 termination_reason 集合 |
+| termination | AGENT_STOP(:576 等)/USER_STOP/MAX_STEPS/TOO_MANY_ERRORS/USER_ERROR/AGENT_ERROR/timeout（`_check_termination` :755-772） | 仅 user_stop/max_steps | evaluator 只认官方 termination_reason 集合 |
 | 环境初始化 | `initialize()` :156 → task.initial_state 的 initialization_data/actions + message_history | fresh `get_environment()` | 带 initial_state 的 task 行为不同 |
 | 产物 | `_finalize` 构造官方 `SimulationRun`（stop 信号、成本、evaluator 消费对象） | 返回 dict | 官方 evaluate_simulation 无法直接消费 |
 
