@@ -229,7 +229,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | B2=P1 | 三层干预 + 增强假模型测试矩阵 | Dev | B1 | **DONE**：`f925b43`+`d61a179`；上下文注入/工具结果受控替换/生成侧短路 + correction 记录；测试含工具读写/失败/多轮/状态恢复/干预前后对照；复核 77；m4-p1 16/16 |
 | B3=P2+P3 | checkpoint 真实状态恢复 + 模型替换 + fork/配对 | Dev | B2 | **DONE**：`39540ed`/`65b184f`/返工 `ce2f10b`；恢复四要素等价、fail-closed、resume 防重复计费、fork_readonly 只读通道、四类根因验证各跑通一次；复核 77/78（返工核验 0 BLOCKER）；m4-p2p3-eval 25/25（`dc6428d`）；全量 347 passed |
 | B4 | 阶段验收 + GitHub 同步 | PM/Chief/用户 | B0–B3 | **DONE（有保留接受，2026-12-04 项目群）**：验收页已签认；**四条保留点转 P4 前置门禁**（sim_runtime 语义一致性/逐步 Context 记录/干预精确定位隔离/Checkpoint 完整性校验，ChatGPT 基于 `e301993` 独立审查，不重启 P0–P3 返工） | 验收页 `docs/M4_ARCH_ACCEPTANCE.md` §6/§6a |
-| P4 | 立项设计+执行（小规模真实模型工程验收，预算 $2.4–3.6/硬上限 $5.0 用户已批） | Dev/Evaluator/PM/Reviewer/用户 | B4 收口 | **RUNNING·D3 收口**：立项方案 v2 用户批（附 3 项补充）；**D1 四门禁+付费工程项 DONE**（`c85ef38`/`2ef4172`/`5af04e8`，复核 80 0 BLOCKER）；**D2 探针 DONE**（`a69b1d1`：10/10 格、五项全过、实花 **$2.3711/283 次**、复核 81 0 BLOCKER/3 MINOR）；D3 正式报告+GitHub 同步+阶段验收进行中 | 验收页 `docs/M4_P4_ACCEPTANCE.md`（DRAFT 待用户） |
+| P4 | 立项设计+执行（小规模真实模型工程验收，$2.4–3.6/$5.0 已批） | Dev/Evaluator/PM/Reviewer/用户 | B4 收口 | **DONE（有保留接受 2026-12-04，架构准备阶段结档）**：D1 门禁+付费工程（复核 80）、D2 探针 10/10 格五项全过 $2.3711（复核 81）、D3 报告+复核 82 0 BLOCKER；**五条 ChatGPT 保留点转 M4 实验前置门禁（挂账不返工）** | 验收页 `docs/M4_P4_ACCEPTANCE.md` §7/§8 |
+| M4 | 待立项：评测与归因研究 | 用户（方案与 ChatGPT 讨论）+团队（实施） | P4 结档 | **PENDING**：用户与 ChatGPT 讨论方案后另行启动；**五条前置门禁挂账**（`docs/M4_P4_ACCEPTANCE.md` §8）；暂不启动正式研究及新增付费实验 | 待产出：M4 研究方案 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
