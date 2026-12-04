@@ -263,10 +263,14 @@ run_sim(agent, FakeUserSim({USER!r}), get_environment(), max_steps=8, ck=store, 
             and c.get("reason") == "intervention:model_replace"
             and c.get("after_sha256") for c in corr),
         f"n_corr={len(corr)}")
-    say("D3 model_call 记实际所用模型标识（replaced-model/fake）",
-        any(m.get("model") == "replaced-model" and m.get("provider") == "fake"
-            for m in mcs),
-        f"models={[(m.get('model'), m.get('provider')) for m in mcs]}")
+    corr_after = next((c.get("after_sha256") for c in corr
+                       if c.get("intervention_kind") == "model_replace"), "")
+    say("D3 model_call 记剧本源标识 scripted://<sha16>（M78-M2 新口径，"
+        "sha16 与 correction after_sha 一致）",
+        any(m.get("model", "").lstrip("/") == corr_after[:16]
+            and m.get("provider") == "scripted:" for m in mcs),
+        f"models={[(m.get('model'), m.get('provider')) for m in mcs]} "
+        f"corr_after_sha16={corr_after[:16]}")
     write_iv_cfg(tmp, [{"step": 2, "kind": "model_replace",
                         "model": "fake/eval-swapped"}])
     GEN["calls"] = []
@@ -280,9 +284,10 @@ run_sim(agent, FakeUserSim({USER!r}), get_environment(), max_steps=8, ck=store, 
         f"models={[c['model'] for c in GEN['calls']]} steps={d4['step']}")
     os.environ.pop("RETAIL_TRACE_V2_OUT", None)
 
-    # ---- E: fork 四类 + 隔离 + paired_keys ----
+    # ---- E: fork 四类 + 隔离 + paired_keys（主线已 ckpt_complete，直接 fork） ----
     store = CheckpointStore(tmp / "ck-main", "17", 1)
-    store.set_phase("ckpt_pending")  # 主线已 complete；fork 恢复需 pending
+    say("E0 主线 marker=ckpt_complete（fork-from-complete 前提）",
+        store.phase() == "ckpt_complete", f"phase={store.phase()}")
     ck_files_before = sorted(p.name for p in store.dir.glob("ck-*.json"))
     marker_before = store.phase()
     ck2 = store.load_at(2)
@@ -293,9 +298,14 @@ run_sim(agent, FakeUserSim({USER!r}), get_environment(), max_steps=8, ck=store, 
     base_fork = fork_run(tmp / "ck-main", "17", 1, at_step=2,
                          agent_factory=agent_factory, user_sim=USim(USER),
                          max_steps=8)
-    say("E1 隔离：fork 不追加/改写主线 ck、marker 不变",
+    say("E1 隔离：fork 不追加/改写主线 ck、marker 仍 complete",
         sorted(p.name for p in store.dir.glob("ck-*.json")) == ck_files_before
-        and store.phase() == marker_before, "ck/marker 前后一致")
+        and store.phase() == marker_before == "ckpt_complete",
+        f"phase={store.phase()}（fork 后零写回）")
+    say("E1b fork-from-complete 产物含 fork_readonly/fork_run_id",
+        base_fork.get("fork_readonly") is True
+        and base_fork.get("fork_run_id") == "fork-17-1-at2",
+        f"fork_run_id={base_fork.get('fork_run_id')}")
     say("E2 paired_keys：input_sha256==锚点 history_sha256",
         base_fork["fork_input_sha256"] == ck2["history_sha256"],
         f"{base_fork['fork_input_sha256'][:12]}…")
@@ -330,15 +340,15 @@ run_sim(agent, FakeUserSim({USER!r}), get_environment(), max_steps=8, ck=store, 
                     max_steps=8, registry=reg_t)
     replaced_seen = any("EVAL-FAKE-READ-RESULT" in (c or "")
                         for _, c in hist(trep["state"]))
-    if replaced_seen:
-        say("E6 根因③ 工具结果替换在 fork 生效", True, "替换内容进入轨迹")
-    else:
-        note("E6 根因③ 实测：fork 路径工具结果替换【未生效】——run_sim 不装 "
-             "wrap_get_response，agent 侧 registry 只接 context/short_circuit/"
-             "model_replace；db_sha 不变断言是平凡通过（P1 层 env wrap 机制正常、"
-             "fork 层未接线）。记 FINDING-1（B3 验收缺口，非 P1 缺陷）。")
-        say("E6 根因③ 工具结果替换在 fork 生效", False,
-            "FINDING-1：fork 未装 wrap_get_response，替换为 no-op")
+    mainline_has = any("EVAL-FAKE-READ-RESULT" in (c or "")
+                       for _, c in hist(main_res["state"]))
+    say("E6 根因③ 工具结果替换在 fork 生效（非平凡）",
+        replaced_seen and not mainline_has
+        and len(trep.get("fork_tool_replace_records") or []) == 1
+        and trep["db_sha256"] == main_res["db_sha256"],
+        f"替换进轨迹={replaced_seen}、主线无={not mainline_has}、"
+        f"替换记录 n={len(trep.get('fork_tool_replace_records') or [])}、"
+        f"db_sha 与主线相等={trep['db_sha256'] == main_res['db_sha256']}")
 
     reg_m = InterventionRegistry({"task_id": "17", "interventions": [
         {"step": 3, "kind": "model_replace",
