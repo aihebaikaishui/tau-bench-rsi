@@ -162,10 +162,12 @@ class EnhancedLLMAgent(LLMAgent):
                     model=str(rep.get("model", self.llm)),
                     tools=tools, messages=messages,
                     call_name="agent_response", **self.llm_args)
+            # M78-M2：model_call 记实际所用模型标识——配置替换记替换
+            # model；剧本替换记剧本源标识（确定性，不记原 self.llm）
+            used_model = (str(rep["model"]) if rep.get("model")
+                          else f"scripted://{_after_sha(str(rep.get('response', '')))[:16]}")
             if emitter is not None:
-                emitter.emit_model_call(assistant_message,
-                                        str(rep.get("model",
-                                                    "fake/replaced-model")),
+                emitter.emit_model_call(assistant_message, used_model,
                                         messages, step=step)
                 emitter.emit_tool_calls(assistant_message)
                 emitter.emit_db_anchor(self.tools, step=step)

@@ -40,11 +40,13 @@ from tests.test_m4_p2_checkpoint import (  # noqa: E402
 
 def _baseline(monkeypatch, tmp_path, name="ck-base"):
     """主线：跑到 ck（每步落盘），产出主线终局 + ck store。"""
+    # M78-A1 修复后：主线跑完置 ckpt_complete，fork 走只读通道直接分叉
+    # （不再拨回 pending——那是破坏防重复计费的绕过手法，已删）
     agent = _make_agent(monkeypatch, SCRIPT_TOOL_TURN)
     store = CheckpointStore(tmp_path / name, "3", 0)
     out = run_sim(agent, FakeUserSim(USER_SCRIPT), _env(), max_steps=6,
                   ck=store)
-    store.set_phase("ckpt_pending")  # fork 语境：主线未终局（可分叉）
+    assert store.phase() == "ckpt_complete"  # 正常完成主线
     return out, store
 
 
@@ -71,9 +73,11 @@ def test_fork_isolation_and_paired_key(monkeypatch, tmp_path):
                     agent_factory=_agent_factory(),
                     user_sim=FakeUserSim(USER_SCRIPT), max_steps=6)
 
-    # 隔离断言：主线 ck 目录未被 fork 追加/改写
+    # 隔离断言：主线 ck 目录未被 fork 追加/改写，marker 仍 complete
     assert sorted(p.name for p in store.dir.glob("ck-*.json")) == ck_files_before
-    assert store.phase() == marker_before
+    assert store.phase() == marker_before == "ckpt_complete"
+    # 只读通道标记（M78-A1）
+    assert cand["fork_readonly"] is True and cand["fork_run_id"]
     # 配对键（§5.2）：分叉点 input_sha256 = 锚点消息前缀 sha
     ck2 = store.load_at(2)
     assert cand["fork_input_sha256"] == ck2["history_sha256"]
@@ -127,13 +131,26 @@ def test_rootcause_2_prefix_replay_rebuild(monkeypatch, tmp_path):
 
 
 def test_rootcause_3_tool_result_replace(monkeypatch, tmp_path):
-    """类 3 工具结果替换：分叉后某次工具结果被替换（fake 模型剧本换轮次）。"""
-    baseline, cand = _fork_with(monkeypatch, tmp_path, [
-        {"step": 3, "kind": "tool_result_replace", "call_id": "call-5",
-         "content": "FAKE-RESULT: refund already issued"}],
-        "ck-tool")
-    assert cand["fork_input_sha256"]  # 配对键在
-    assert cand["db_sha256"] == baseline["db_sha256"]  # 替换不改 DB
+    """类 3 工具结果替换（FINDING-1 修复后）：替换内容进入 fork 轨迹。"""
+    # 剧本让 step3（fork 后首轮）真实调读工具，call_id 由消息数决定
+    baseline, store = _baseline(monkeypatch, tmp_path, name="ck-tool")
+    reg = InterventionRegistry({"task_id": "3", "interventions": [
+        {"step": 3, "kind": "tool_result_replace", "call_id": "*",
+         "content": "FAKE-RESULT: refund already issued"}]})
+    cand = fork_run(store.dir.parent, "3", 0, at_step=2,
+                    agent_factory=_agent_factory(),
+                    user_sim=FakeUserSim(USER_SCRIPT), max_steps=6,
+                    registry=reg)
+    # 替换内容出现在 fork 轨迹（不再是平凡通过）
+    cand_msgs = [m.content for m in cand["state"].messages]
+    assert any("FAKE-RESULT: refund already issued" in (c or "")
+               for c in cand_msgs)
+    # 替换记录在案；DB 不动
+    assert cand["fork_tool_replace_records"], "替换必须实际发生"
+    assert cand["db_sha256"] == baseline["db_sha256"]
+    # 主线轨迹无替换内容（隔离）
+    base_msgs = [m.content for m in baseline["state"].messages]
+    assert not any("FAKE-RESULT" in (c or "") for c in base_msgs)
 
 
 def test_rootcause_4_model_replace(monkeypatch, tmp_path):

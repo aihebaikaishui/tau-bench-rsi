@@ -146,9 +146,13 @@ def _call_id(tool_call) -> str:
 def _match_tool_result(registry: InterventionRegistry, task_id,
                        tool_call) -> Optional[dict]:
     cid = _call_id(tool_call)
-    # 工具结果干预按 call_id 匹配（跨 step 有效）
+    # 工具结果干预按 call_id 匹配（跨 step 有效）；"*" 为通配（首个
+    # tool_result_replace 生效）——fork 根因验证中 call_id 常不可预知
     for step, ivs in sorted(registry.interventions.items()):
         for iv in ivs:
-            if iv["kind"] == TOOL_RESULT_KIND and str(iv.get("call_id")) == cid:
+            if iv["kind"] != TOOL_RESULT_KIND:
+                continue
+            key = str(iv.get("call_id"))
+            if key == "*" or key == cid:
                 return iv
     return None

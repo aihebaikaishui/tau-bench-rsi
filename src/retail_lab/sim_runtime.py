@@ -2,8 +2,9 @@
 
 设计（M4_ARCH_PLAN §1.2，复核 75 判「DB dump 载体正确且必要」）：
 - 恢复四要素的载体：Agent 消息史（pydantic model_dump 逐条，重建
-  LLMAgentState）、UserSim 状态（pydantic model_dump，非 pydantic 时
-  fail-closed 拒存）、Env/DB（**完整 DB dump 为恢复载体**，db_sha256
+  LLMAgentState）、UserSim 状态（pydantic model_dump；非 pydantic 对象
+  按可 JSON 序列化值**原样存**，跨进程一致性由调用方保证）、Env/DB
+  （**完整 DB dump 为恢复载体**，db_sha256
   只做先校验后载入，不符 fail-closed 拒载）、执行位置（step 索引 +
   turn 游标）。
 - marker：`ckpt_pending`（可续跑）/ `ckpt_complete`（拒续跑，防重复计费）
@@ -109,12 +110,19 @@ class CheckpointStore:
             raise CheckpointError(
                 f"ck-{step} 损坏 fail-closed: {type(e).__name__}: {e}") from e
 
-    def restore(self, step: Optional[int] = None) -> dict:
-        """恢复四要素（fail-closed）。marker=complete 拒续跑。"""
+    def restore(self, step: Optional[int] = None,
+                readonly: bool = False) -> dict:
+        """恢复四要素（fail-closed）。
+
+        resume 通道（readonly=False）：marker=ckpt_complete 拒续跑（防
+        重复计费）。fork 只读通道（readonly=True，M78-A1 修复）：允许从
+        complete 的 ck 载入做分析分叉，但调用方不得写回主线 ck/marker。
+        """
         phase = self.phase()
-        if phase == "ckpt_complete":
+        if phase == "ckpt_complete" and not readonly:
             raise CheckpointError(
-                "marker=ckpt_complete：拒绝续跑（防重复计费），须重新开始")
+                "marker=ckpt_complete：拒绝续跑（防重复计费），须重新开始；"
+                "只读分析分叉请走 restore(readonly=True)")
         ck = self.load_at(step) if step is not None else self.latest()
         if ck is None:
             raise CheckpointError("无可用 checkpoint")
@@ -290,18 +298,33 @@ def fork_run(ckpt_dir: Path, task_id: str, trial: int, at_step: int,
     主线 ck 目录与对象全程只读（隔离断言见测试）；干预经 agent 侧
     registry（P1 机制）在恢复后的续跑中生效。
     """
+    # M78-A1：fork 走只读恢复通道——允许从 ckpt_complete 的主线分叉
+    # （M4 失败 case=终局轨迹分叉的日常路径）；主线 ck/marker 全程零写。
     store = CheckpointStore(Path(ckpt_dir), task_id, trial)
-    restored = store.restore(at_step)
+    restored = store.restore(at_step, readonly=True)
     agent = agent_factory()
+    env = restored["env"]
+    tool_records: list[dict] = []
     if registry is not None:
         agent._iv_registry = registry
         agent._iv_registry_checked = True
         # step 对齐：恢复点之后的第一个生成步 = at_step + 1
         agent._iv_step = at_step
-    # 从恢复状态续跑（不写主线 ck——分叉与主线隔离）
-    result = run_sim(agent, user_sim, restored["env"], max_steps,
-                     restored={**restored, "tool_log": []})
+        # FINDING-1 修复：registry 含 tool_result_replace 时装 P1 的
+        # env 包装（受控替换进 fork 轨迹；DB 仍不动）
+        if any(iv["kind"] == "tool_result_replace"
+               for ivs in registry.interventions.values() for iv in ivs):
+            from retail_lab.agents.interventions import wrap_get_response  # noqa: PLC0415
+
+            env = wrap_get_response(env, registry, task_id,
+                                    on_record=tool_records.append)
+    # 从恢复状态续跑（不传 ck——分叉与主线隔离，零写回）
+    result = run_sim(agent, user_sim, env, max_steps,
+                     restored={**restored, "env": env, "tool_log": []})
     result["fork_at_step"] = at_step
     result["fork_history_sha256"] = restored["ck"]["history_sha256"]
     result["fork_input_sha256"] = restored["ck"]["history_sha256"]  # §5.2 配方
+    result["fork_readonly"] = True          # M78-A1：只读通道标记
+    result["fork_run_id"] = f"fork-{task_id}-{trial}-at{at_step}"
+    result["fork_tool_replace_records"] = tool_records
     return result
