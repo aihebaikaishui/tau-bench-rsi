@@ -261,6 +261,21 @@ def _record_call(kwargs: dict, reply) -> None:
     )
 
 
+_budget_ledger = None
+_budget_estimate_usd = 0.0
+
+
+def set_budget_ledger(ledger, estimate_usd: float) -> None:
+    """M80-A1：judge 调用同过预算闸（与主循环/fork 共用同一台账）。
+
+    未设置时零行为（零付费测试路径不受影响）；设置了则每次 judge generate
+    **调用前**检查，拒发即抛，judge 零调用。
+    """
+    global _budget_ledger, _budget_estimate_usd
+    _budget_ledger = ledger
+    _budget_estimate_usd = float(estimate_usd)
+
+
 def install_generate_hook() -> None:
     """把 `evaluator_nl_assertions.generate` 换成记账 + 剥围栏的包装（幂等）。"""
     global _original_generate
@@ -272,6 +287,9 @@ def install_generate_hook() -> None:
     _original_generate = evaluator.generate
 
     def hooked_generate(**kwargs):
+        if _budget_ledger is not None:
+            # M80-A1：judge 调用前过闸（拒发即抛，零 judge 调用）
+            _budget_ledger.check_budget(_budget_estimate_usd)
         reply = _original_generate(**kwargs)
         _record_call(kwargs, reply)
         stripped = strip_json_fence(reply.content)

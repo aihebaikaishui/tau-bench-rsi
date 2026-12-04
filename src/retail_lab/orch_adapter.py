@@ -35,7 +35,7 @@ class P4Orchestrator(Orchestrator):
     def step(self) -> None:
         # 调用前预算检查：下一动作若是 agent 生成（模型调用），先查账
         if self.budget is not None and self.to_role == Role.AGENT:
-            self.budget.check_and_reserve(self.call_estimate_usd)
+            self.budget.check_budget(self.call_estimate_usd)
         super().step()
         # checkpoint 挂在 step 边界（P2 声明的差拍在此对齐为准）
         if self.ck_store is not None and self.step_count >= 1:

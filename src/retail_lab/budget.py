@@ -3,10 +3,12 @@
 用户要求（2026-12-04）：预算门禁落实到**模型调用前**检查，避免事后结算
 造成超支。语义：
 - preflight 初始化预算账（从台账文件加载累计，或新账从 0 起）；
-- 每次模型调用前 check_and_reserve(est)：spent + est > hard_cap →
-  BudgetExceeded 拒发（不发起调用）；
+- 每次模型调用前 check_budget(est)：spent + est **≥** hard_cap →
+  BudgetExceeded 拒发（不发起调用；用户原文「累计成本 ≥ 上限即拒发」）；
 - 调用完成后 record(cost) 入账；
-- 边界：spent + est == hard_cap 恰达上限仍放行（允许最后一发用满）。
+- 边界：恰达上限（==）即拒发、spent+est < cap 放行（两个方向都有测试）；
+- **无真预留**：check 只读不锁额——单进程串行使用前提下无风险
+  （复核 80 M80-M2 名实修正），并发使用前必须先加预留语义。
 纯本地账本，零依赖；key/网关不在本模块（preflight 探测沿 M3 惯例）。
 """
 from __future__ import annotations
@@ -36,12 +38,14 @@ class BudgetLedger:
             self.n_calls = int(d.get("n_calls", 0))
         self._preflight_ok = bool(preflight)
 
-    def check_and_reserve(self, estimate_usd: float) -> None:
-        """调用前检查：spent + estimate 超 hard_cap 即拒发。"""
-        if self.spent + float(estimate_usd) > self.hard_cap_usd:
+    def check_budget(self, estimate_usd: float) -> None:
+        """调用前检查（无预留，串行前提见类 docstring）：spent + est ≥
+        hard_cap 即拒发（M80-M1 定死：与用户「≥ 上限即拒发」原文一致）。
+        """
+        if self.spent + float(estimate_usd) >= self.hard_cap_usd:
             raise BudgetExceeded(
                 f"预算门禁拒发：已花 ${self.spent:.4f} + 预估 "
-                f"${estimate_usd:.4f} > 硬上限 ${self.hard_cap_usd:.2f}；"
+                f"${estimate_usd:.4f} ≥ 硬上限 ${self.hard_cap_usd:.2f}；"
                 f"不发起本次模型调用（调用前检查，非事后结算）")
 
     def record(self, cost_usd: float, n_calls: int = 1) -> None:

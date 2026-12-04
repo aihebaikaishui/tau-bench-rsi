@@ -272,12 +272,16 @@ class FakeUserSim:
 def run_sim(agent, user_sim, env, max_steps: int,
             ck: Optional[CheckpointStore] = None,
             restored: Optional[dict] = None,
-            exit_after: Optional[int] = None) -> dict:
+            exit_after: Optional[int] = None,
+            budget: Optional[Any] = None,
+            call_estimate_usd: float = 0.0) -> dict:
     """最小 sim runner（不触碰上游 orchestrator；仅用于 P2/P3 测试与驱动）。
 
     restored 传入时从 checkpoint 续跑（恢复=ck 起步），否则 fresh 开始。
     exit_after=k：写完 step k 的 ck 后 os._exit(3)（崩溃注入——确定性替代
     kill-9，无计时抖动，跳过一切清理）。
+    budget（M80-A1）：每次 agent 生成步**之前**过预算闸（与主循环共用
+    同一 BudgetLedger，跨路径累计）；拒发即抛 BudgetExceeded，零调用。
     """
     import os as _os  # noqa: PLC0415
 
@@ -308,6 +312,9 @@ def run_sim(agent, user_sim, env, max_steps: int,
                 termination = "user_stop"
                 break
             incoming = user_msg
+        if budget is not None:
+            from retail_lab.budget import BudgetLedger  # noqa: PLC0415
+            budget.check_budget(call_estimate_usd)  # 生成步前过闸（M80-A1）
         assistant, agent_state = agent.generate_next_message(incoming,
                                                              agent_state)
         step += 1
@@ -340,7 +347,8 @@ def run_sim(agent, user_sim, env, max_steps: int,
 
 def fork_run(ckpt_dir: Path, task_id: str, trial: int, at_step: int,
              agent_factory, user_sim, max_steps: int,
-             registry=None) -> dict:
+             registry=None, budget: Optional[Any] = None,
+             call_estimate_usd: float = 0.0) -> dict:
     """P3 fork：从 ck at_step 恢复（四要素）→ 应用干预 → 续跑分叉。
 
     主线 ck 目录与对象全程只读（隔离断言见测试）；干预经 agent 侧
@@ -366,9 +374,11 @@ def fork_run(ckpt_dir: Path, task_id: str, trial: int, at_step: int,
 
             env = wrap_get_response(env, registry, task_id,
                                     on_record=tool_records.append)
-    # 从恢复状态续跑（不传 ck——分叉与主线隔离，零写回）
+    # 从恢复状态续跑（不传 ck——分叉与主线隔离，零写回）；budget 与
+    # 主线共用同一台账（M80-A1：fork 调用同过闸，跨路径累计）
     result = run_sim(agent, user_sim, env, max_steps,
-                     restored={**restored, "env": env, "tool_log": []})
+                     restored={**restored, "env": env, "tool_log": []},
+                     budget=budget, call_estimate_usd=call_estimate_usd)
     result["fork_at_step"] = at_step
     result["fork_history_sha256"] = restored["ck"]["history_sha256"]
     result["fork_input_sha256"] = restored["ck"]["history_sha256"]  # §5.2 配方

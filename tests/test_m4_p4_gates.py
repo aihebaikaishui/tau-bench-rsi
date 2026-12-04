@@ -33,6 +33,7 @@ from retail_lab.sim_runtime import (  # noqa: E402
     CheckpointError,
     CheckpointStore,
     FakeUserSim,
+    fork_run,
     run_sim,
 )
 
@@ -147,19 +148,21 @@ def test_gate1_budget_gate_before_call(monkeypatch, tmp_path):
     """工程项 5：调用前预算检查——超限拒发（不发起调用），恰达上限放行。"""
     ledger = BudgetLedger(hard_cap_usd=1.0, ledger_path=tmp_path / "led.json",
                           preflight=True)
-    ledger.check_and_reserve(0.6)  # 0+0.6 ≤ 1.0 放行
+    ledger.check_budget(0.6)  # 0+0.6 < 1.0 放行
     ledger.record(0.6)
     with pytest.raises(BudgetExceeded):
-        ledger.check_and_reserve(0.5)  # 0.6+0.5 > 1.0 拒发
-    ledger.check_and_reserve(0.4)  # 恰达上限（==）放行（边界）
-    ledger.record(0.4)
+        ledger.check_budget(0.5)  # 0.6+0.5 > 1.0 拒发
+    ledger.check_budget(0.3999)  # 0.6+0.3999 < 1.0 放行（差一分放行）
+    ledger.record(0.3999)
     with pytest.raises(BudgetExceeded):
-        ledger.check_and_reserve(0.0001)  # 超过即拒
+        ledger.check_budget(0.0001)  # 恰达上限（0.9999+0.0001==1.0）即拒
+    with pytest.raises(BudgetExceeded):
+        ledger.check_budget(0.0002)  # 超过更拒
     # preflight 续账：新 ledger 从台账加载累计（防重计费）
     ledger2 = BudgetLedger(hard_cap_usd=1.0, ledger_path=tmp_path / "led.json")
-    assert abs(ledger2.spent - 1.0) < 1e-9
+    assert abs(ledger2.spent - 0.9999) < 1e-9
     with pytest.raises(BudgetExceeded):
-        ledger2.check_and_reserve(0.01)
+        ledger2.check_budget(0.01)
 
 
 def test_gate1_budget_gate_in_orchestrator(monkeypatch, tmp_path):
@@ -173,6 +176,63 @@ def test_gate1_budget_gate_in_orchestrator(monkeypatch, tmp_path):
         max_steps=6, max_errors=10, budget=ledger2, call_estimate_usd=0.03)
     with pytest.raises(BudgetExceeded):
         orch2.run()
+
+
+def test_gate1_fork_calls_pass_budget_gate(monkeypatch, tmp_path):
+    """M80-A1：fork 续跑的生成步同过闸——超限即拒，且 generate 零调用。"""
+    called = {"n": 0}
+
+    def fake(**kw):
+        called["n"] += 1
+        from tau2.data_model.message import AssistantMessage  # noqa: PLC0415
+        return AssistantMessage(role="assistant", content="x")
+
+    monkeypatch.setattr("retail_lab.agents.generate", fake)
+    from retail_lab.budget import BudgetLedger  # noqa: PLC0415
+    ledger = BudgetLedger(hard_cap_usd=0.011)
+    # 建主线 ck（不触发模型：先放行一小笔把 ck 写出来）
+    agent = _fake_agent(monkeypatch)
+    store = CheckpointStore(tmp_path / "ck-fk", "3", 0)
+    run_sim(agent, FakeUserSim(["hi", "###STOP###"]), _env(), max_steps=1,
+            ck=store, budget=None)
+    # fork：cap 小于单次预估 → 恢复后第一个生成步前即拒，零调用
+    from retail_lab.budget import BudgetExceeded as _BE  # noqa: PLC0415
+    n0 = called["n"]
+    with pytest.raises(_BE):
+        fork_run(store.dir.parent, "3", 0, at_step=1,
+                  agent_factory=lambda: _fake_agent(monkeypatch),
+                  user_sim=FakeUserSim(["hi", "###STOP###"]), max_steps=3,
+                  budget=ledger, call_estimate_usd=0.02)
+    assert called["n"] == n0  # fork 拒发零调用（called["n"]==0 手法沿主循环）
+
+
+def test_gate1_judge_calls_pass_budget_gate(monkeypatch):
+    """M80-A1：judge 调用同过闸——设置了 ledger 且超限时，judge 零调用。"""
+    from retail_lab import judge  # noqa: PLC0415
+    from retail_lab.budget import BudgetLedger  # noqa: PLC0415
+
+    original = {"called": 0}
+
+    def fake_upstream_generate(**kwargs):
+        original["called"] += 1
+        from tau2.data_model.message import AssistantMessage  # noqa: PLC0415
+        return AssistantMessage(role="assistant", content='{"met": true}')
+
+    ledger = BudgetLedger(hard_cap_usd=0.01)
+    ledger.record(0.01)  # 已达上限 → 下一次 judge 调用必拒
+    judge.set_budget_ledger(ledger, estimate_usd=0.001)
+    import tau2.evaluator.evaluator_nl_assertions as ev  # noqa: PLC0415
+
+    monkeypatch.setattr(ev, "generate", fake_upstream_generate)
+    monkeypatch.setattr(judge, "_original_generate", fake_upstream_generate)
+    # 未安装 hook 时先装（幂等）
+    judge.install_generate_hook()
+    try:
+        with pytest.raises(BudgetExceeded):
+            ev.generate(model="x", messages=[])
+        assert original["called"] == 0  # judge 拒发零调用
+    finally:
+        judge.set_budget_ledger(None, 0.0)  # 复位，不影响其他测试
 
 
 def test_gate1_budget_rejects_before_any_llm(monkeypatch, tmp_path):
