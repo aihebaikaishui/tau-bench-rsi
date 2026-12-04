@@ -128,6 +128,25 @@ def main():
     p = json.loads(proto.read_text(encoding='utf-8'))
     for key in REQUIRED_PROTOTYPE:
         check(key in p, f'prototype field: {key}')
+
+    # G4 配对冻结清单（v1.4 §5.2 / manifest delivery.paired_keys）：
+    # 工作树文件存在 + 与 manifest 声明 sha 一致 + 46 键数与结构校验。
+    pk_path = REPO / 'experiments/m31-rework/paired_keys.json'
+    check(pk_path.is_file(), 'paired_keys.json working-tree file exists')
+    pk = json.loads(pk_path.read_text(encoding='utf-8'))
+    pk_entry = next((e for e in m.get('delivery', [])
+                     if e.get('id') == 'paired_keys'), None)
+    check(pk_entry is not None, 'manifest delivery contains paired_keys entry')
+    if pk_entry:
+        check(pk_entry.get('sha256') == sha256_file(pk_path),
+              'paired_keys.json sha256 matches manifest')
+    check(pk.get('n') == 46 and len(pk.get('keys', [])) == 46,
+          'paired_keys has 46 keys')
+    check(all({'task_id', 'trial', 'input_sha256', 'model_config_sha'} <=
+              set(k) for k in pk.get('keys', [])),
+          'paired_keys key tuples complete')
+    check(len({k['task_id'] for k in pk.get('keys', [])}) == 46,
+          'paired_keys task_ids unique (46)')
     check(p['session_replay'].get('measured') is False, 'prototype: session_replay measured=false')
     check('Cross-sample' in p.get('warning', '') or 'cross-sample' in p.get('warning', ''), 'prototype: overlap inference warning')
     check(p.get('zero_cost') is True and p.get('model_calls') == 0, 'prototype: zero_cost/model_calls=0')

@@ -547,11 +547,12 @@ class RetailBridge:
         finally:
             lock.close()
 
-    def reset_task_state(self, task_id: str, trial: int) -> None:
+    def reset_task_state(self, task_id: str, trial: int, run_id: str = "") -> None:
         """新 (task,trial) 开始：清进程缓存 + 删状态文件（Chief 要求 5）。
 
         G4 规则 6：expected-state 模式下同时删 marker 并重建 fresh 标记
         （跨 trial 不共享）；默认模式下不写 marker，行为与正式 150 格一致。
+        run_id 可选，写入重建的 fresh marker 供审计（G4 复核 70 R3）。
         """
         key = (task_id, int(trial))
         self.envs.pop(key, None)
@@ -562,7 +563,8 @@ class RetailBridge:
                 mp = _marker_file_path(self.state_dir, task_id, int(trial))
                 if mp.exists():
                     mp.unlink()
-                _write_marker(self.state_dir, task_id, int(trial), "fresh")
+                _write_marker(self.state_dir, task_id, int(trial), "fresh",
+                              run_id=run_id)
 
     def _init_task_state(self, env: Any, task_id: str) -> None:
         """复刻上游 orchestrator.initialize 的环境初始化。

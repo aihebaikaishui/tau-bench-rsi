@@ -13,6 +13,8 @@
 | driver 配对跑 | `experiments/m3-5/run_group.py --m31-pair46 --m31-arm baseline\|candidate`（feature-flag 默认关；同钟打点沿用） |
 | 单测/故障注入 | `tests/test_m31_expected_state.py`（expected-state 5 指定测试 + 2 补充 + 故障注入 8 类） |
 | 配对产物 | `experiments/m31-rework/paired_keys.json`（46 键 + 配方）、`pair46/{baseline,candidate}/<run>-<tid>-0.json`（46×2 格）、`pair46-{baseline,candidate}-<RUN_ID>.json`（汇总+92 invocation 逐条时间戳） |
+| 口径差注（复核 70 R1） | `input_sha256` 实现为 **sha256(canonical_json({n_steps, texts}))**（`run_group.py::_m31_canonical_sha`，键排序紧凑分隔）——§5.2 字面写的是对文本逐字 UTF-8 做 sha256；包装差使两者数值不同但确定性等价，配方已随 `paired_keys.json` 的 `input_sha256_recipe` 字段冻结，两臂同一实现故配对有效性不受影响 |
+| 归档差注（复核 70 R5） | sidecar marker jsonl（`clock-markers/<RUN_ID>-sidecar.jsonl`）是调试/观测产物，与正式 run 的 per-cell marker 并存于同一目录；公开归档时须按用途区分，不得混入正式实验证据集 |
 
 ## 2. expected-state 六条规则 → 测试映射（全绿）
 
@@ -48,7 +50,7 @@ R24 语义保持：per-(task,trial) 落盘、fail-closed sha、flock、reset_tas
 
 - **baseline**（`20261204T022805Z`，flag 关，stdio per-invocation）：46/46 reward ok；落 `paired_keys.json`（n=46，model_config_sha `9ce07f55…`，input_sha256 配方随文件冻结）。
 - **candidate**（`20261204T024024Z`，常驻 sidecar streamable-http）：起跑前静态键核验（n/model_config_sha）通过；逐格比对 input_sha256 与逐 step task_text_sha256（任一不匹配即中止）——**0 mismatch**。
-- **reward 46/46 全等（全部 0.0，ENV 免 judge 评估）；db_sha256 46/46 全等**。`reward_equal_46: true`。
+- **reward 46/46 全等（跨臂逐格）；db_sha256 46/46 全等**。`reward_equal_46: true`。分布（两臂一致，Evaluator MINOR 修正）：**4 格 reward=1.0（task 12/24/57/67）+ 42 格 0.0**——无工具调用下这 4 题的 env 断言由初始 DB 满足；等式跨臂逐格成立、跨任务非常量。
 - 诚实披露：假模型固定回文本、无工具调用，故 46 格 task_text 完全一致（build_task_text 输出不含 task_id，input_sha256 全同是**真实结果**非 bug；配对键含 task_id 字段仍逐格对位）。该结论只证明传输层等价，不证明真实语义（真实语义验收须单独付费阶段，本轮未跑未声称）。
 
 ## 5. 常驻下 per-invocation 冷启动变化（与 P1/baseline 同钟对照）

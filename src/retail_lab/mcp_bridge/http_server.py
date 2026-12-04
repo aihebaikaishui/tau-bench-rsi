@@ -51,7 +51,8 @@ def make_handler(bridge: RetailBridge):
             if self.path == "/admin/reset":
                 try:
                     q = json.loads(body.decode("utf-8"))
-                    bridge.reset_task_state(str(q["task_id"]), int(q["trial"]))
+                    bridge.reset_task_state(str(q["task_id"]), int(q["trial"]),
+                                            run_id=str(q.get("run_id", "")))
                     data = json.dumps({"ok": True}).encode()
                     self.send_response(200)
                 except Exception as e:  # noqa: BLE001

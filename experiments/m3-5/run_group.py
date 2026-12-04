@@ -560,7 +560,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         _rb.state_dir = Path(state_dir)  # reset 须删落盘状态（R24 硬前提）
         if M31_PAIR46:
             _rb.expected_state = True
-        _rb.reset_task_state(task_id, trial)
+        _rb.reset_task_state(task_id, trial, run_id=RUN_ID)
         del _rb
     _log(f"cell {task_id}:{trial} state_dir={state_dir} task_route={task_id}:{trial} reset ok")
 

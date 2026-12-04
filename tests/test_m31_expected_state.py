@@ -87,10 +87,11 @@ def test_reset_clears_marker(tmp_path):
     write_fresh_marker(tmp_path, "3", 0, run_id="run-t4")
     b = _bridge(tmp_path)
     _write_once(b)
-    b.reset_task_state("3", 0)
+    b.reset_task_state("3", 0, run_id="run-t4b")
     assert not _state_file_path(tmp_path, "3", 0).exists()
     m = json.loads(_marker_file_path(tmp_path, "3", 0).read_text())
     assert m["phase"] == "fresh"  # 重建 fresh
+    assert m["run_id"] == "run-t4b"  # 复核 70 R3：重建 marker 带审计 run_id
     # 双入口保护：已有 marker 时 write_fresh_marker 拒绝
     with pytest.raises(BridgeStateError):
         write_fresh_marker(tmp_path, "3", 0)
