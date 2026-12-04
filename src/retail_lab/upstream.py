@@ -7,6 +7,7 @@ commit，所以 commit 记在 `pyproject.toml` 的 `[tool.retail-lab.upstream]`�
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tomllib
 from pathlib import Path
@@ -30,12 +31,17 @@ def locked_commit() -> str:
 
 
 def _git(*args: str, cwd: Path) -> str:
+    # M76-1：剥宿主残缺 GIT_CONFIG_*（本机 git 环境注入缺陷会让子进程 git
+    # 假失败）；纯环境清理，不改任何 git 语义。
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("GIT_CONFIG_")}
     return subprocess.run(
         ["git", *args],
         cwd=cwd,
         check=True,
         capture_output=True,
         text=True,
+        env=env,
     ).stdout.strip()
 
 

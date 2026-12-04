@@ -74,15 +74,25 @@ class EnhancedLLMAgent(LLMAgent):
             if isinstance(message, MultiToolMessage)
             else [message]
         )
-        # M4 P0 trace_v2 在线产出（flag 默认关：RETAIL_TRACE_V2_OUT 未设时
-        # emitter=None，以下四个挂点零行为、零磁盘工件）。
+        # M4 P0/P1：在线 trace（RETAIL_TRACE_V2_OUT）与三层干预
+        # （RETAIL_INTERVENTION_CONFIG），均 env 门、默认关零行为。
         from retail_lab.agents.online_trace import get_emitter  # noqa: PLC0415
+        from retail_lab.agents.interventions import (  # noqa: PLC0415
+            apply_context_interventions, load_registry)
 
         emitter = getattr(self, "_v2_emitter", None)
         if emitter is None and not hasattr(self, "_v2_emitter_checked"):
             emitter = get_emitter(self.task_id)
             self._v2_emitter = emitter
             self._v2_emitter_checked = True
+        registry = getattr(self, "_iv_registry", None)
+        if registry is None and not hasattr(self, "_iv_registry_checked"):
+            registry = load_registry()
+            self._iv_registry = registry
+            self._iv_registry_checked = True
+        self._iv_step = getattr(self, "_iv_step", 0) + 1
+        step = self._iv_step
+        step_ivs = registry.for_step(self.task_id, step) if registry else []
         if emitter is not None and not getattr(emitter, "_ctx_done", False):
             emitter.emit_context(state.system_messages, incoming)
             emitter._ctx_done = True
@@ -94,6 +104,13 @@ class EnhancedLLMAgent(LLMAgent):
             self.domain_policy,
             self.task_id,
         )
+        # P1 上下文干预（inject）：在 addendum 持久化之前作用（注入经
+        # addendum 通道进入消息史——I1 同构）；replace/delete 只改模型视图。
+        inject_ivs = [iv for iv in step_ivs if iv["kind"] == "context_inject"]
+        view_ivs = [iv for iv in step_ivs
+                    if iv["kind"] in ("context_replace", "context_delete")]
+        if inject_ivs:
+            addendum, _ = apply_context_interventions(inject_ivs, addendum, [])
         # 关键：addendum 持久化在 agent state 里，且放在本轮 incoming 之前。
         # 消息列表只追加：state.messages 逐轮变成
         # [D1, user1, assistant1, D2, tool, ...]，下一轮 prompt 以上一轮完整
@@ -107,24 +124,57 @@ class EnhancedLLMAgent(LLMAgent):
             state.messages.append(message)
 
         messages = state.system_messages + state.messages
+        # P1 上下文干预（replace/delete）：只改发给模型的视图（新副本/仅删
+        # 视图项），state 不动
+        if view_ivs:
+            _, messages = apply_context_interventions(view_ivs, addendum, messages)
         tools = self.feature_runtime.select_tools(self.tools, ctx)
 
-        assistant_message = generate(
-            model=self.llm,
-            tools=tools,
-            messages=messages,
-            call_name="agent_response",
-            **self.llm_args,
-        )
-        if emitter is not None:
-            emitter.emit_model_call(assistant_message, self.llm, messages)
-            emitter.emit_tool_calls(assistant_message)
-            emitter.emit_db_anchor(self.tools)
+        # P1 执行流程干预（生成侧短路一期）：指定 step 不调模型，返回预置
+        # 消息；prepare/post 照常（features 事件结构保持 B4 同形）。
+        short = next((iv for iv in step_ivs if iv["kind"] == "short_circuit"), None)
+        if short is not None:
+            from tau2.data_model.message import AssistantMessage as _AM  # noqa: PLC0415
+
+            assistant_message = _AM(role="assistant",
+                                    content=str(short["content"]), cost=0.0)
+            assistant_message.validate()
+            if emitter is not None:
+                emitter.emit_correction({
+                    "kind": "short_circuit", "step": step,
+                    "before_sha256": None,  # 未调模型，无原响应可哈希
+                    "after_sha256": _after_sha(str(short["content"])),
+                    "reason": "intervention:short_circuit",
+                    "made_by": "intervention_registry",
+                })
+        else:
+            assistant_message = generate(
+                model=self.llm,
+                tools=tools,
+                messages=messages,
+                call_name="agent_response",
+                **self.llm_args,
+            )
+            if emitter is not None:
+                emitter.emit_model_call(assistant_message, self.llm, messages)
+                emitter.emit_tool_calls(assistant_message)
+                emitter.emit_db_anchor(self.tools)
         event = self.feature_runtime.post(ctx, assistant_message)
         raw_data = dict(getattr(assistant_message, "raw_data", None) or {})
         raw_data["retail_lab_features"] = event
+        if step_ivs:  # 仅干预发生时才写标记：flag 关/无干预时 raw_data 与 B4 逐字节同构
+            raw_data["retail_lab_intervention"] = {
+                "step": step,
+                "kinds": [iv["kind"] for iv in step_ivs],
+            }
         assistant_message.raw_data = raw_data
         return assistant_message
+
+
+def _after_sha(text: str) -> str:
+    import hashlib  # noqa: PLC0415
+
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def create_enhanced_agent(tools, domain_policy, **kwargs):

@@ -58,8 +58,11 @@ def _load_run_tau2():
 
 
 def _git(repo: Path, *args: str) -> str:
+    # M76-1：宿主残缺 GIT_CONFIG_* 会让子进程 git 假失败，剥掉
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
     return subprocess.run(
-        ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True,
+        env=env,
     ).stdout.strip()
 
 
@@ -325,7 +328,7 @@ CHILD_CODE = (
 def _child_env(**extra):
     import os
 
-    env = dict(os.environ)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
     env.pop("KARE_JUDGE_CONFIG", None)
     env["PYTHONPATH"] = os.pathsep.join(
         [str(JUDGE_BOOT_DIR), str(SRC_DIR), env.get("PYTHONPATH", "")]

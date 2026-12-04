@@ -26,6 +26,9 @@ from retail_lab.trace_v2 import (
     sha256_text,
 )
 
+#: sha256("")——干预前无原响应时的显式占位（记 missing_reasons，不伪造）
+_EMPTY_SHA = sha256_text("")
+
 
 def _env_meta() -> dict:
     """在线产出的 run 级元数据（env 门传入；缺省占位，不伪造）。"""
@@ -115,6 +118,8 @@ class OnlineTraceV2:
                     for c in (getattr(assistant, "tool_calls", None) or [])
                 ],
             }),
+            response_content_sha256=sha256_text(
+                getattr(assistant, "content", None) or ""),
             usage=usage,
             cost_usd=getattr(assistant, "cost", None),
             latency_ms=int(latency_s * 1000) if latency_s is not None else None,
@@ -145,12 +150,15 @@ class OnlineTraceV2:
         for m in tool_messages:
             if getattr(m, "role", None) != "tool":
                 continue
+            is_err = bool(getattr(m, "error", False))
             rec = self.recorder.tool_event(
                 task_id=self.task_id, trial=self.trial,
                 call_id=str(getattr(m, "id", "")),
                 tool_name="unknown",  # 在线路径无法回看 call 名，见对账差异表
-                result={"content": getattr(m, "content", None),
-                        "error": bool(getattr(m, "error", False))},
+                # M4 P0 收尾：result 只含 content（与离线导出同形，result_sha256
+                # 可比）；error 走 v2 schema 的顶层 error 字段，不混进 result。
+                result={"content": getattr(m, "content", None)},
+                error={"is_error": is_err} if is_err else None,
             )
             self._emit(rec)
             out.append(rec)
@@ -158,7 +166,7 @@ class OnlineTraceV2:
 
     # -- 挂点 4：逐 step db_sha256 轻锚（不落 db 正文） ----------------------
     def emit_db_anchor(self, tools: Any) -> Optional[dict]:
-        from retail_lab.mcp_bridge.server import db_canonical_sha256  # noqa: PLC0415
+        from retail_lab.db_canon import db_canonical_sha256  # noqa: PLC0415
 
         db = getattr(getattr(tools, "db", None), "model_dump", None)
         if db is None:
@@ -169,6 +177,27 @@ class OnlineTraceV2:
             phase=f"step-{self.step}",
             db_sha256=db_canonical_sha256(db()),
         )
+        self._emit(rec)
+        return rec
+
+
+    # -- P1：干预记录（trace_v2 correction 类） ------------------------------
+    def emit_correction(self, info: dict) -> dict:
+        before = info.get("before_sha256") or _EMPTY_SHA
+        rec = self.recorder.correction(
+            task_id=self.task_id, trial=self.trial,
+            correction_id=f"{self.task_id}-{self.trial}-iv-step-{info.get('step', self.step)}",
+            before_sha256=str(before),
+            after_sha256=str(info.get("after_sha256") or _EMPTY_SHA),
+            evidence_refs=[self.ctx] if self.ctx else [],
+            reason=str(info.get("reason") or "intervention"),
+            made_by=str(info.get("made_by") or "intervention_registry"),
+        )
+        rec["intervention_kind"] = info.get("kind")
+        rec["intervention_step"] = info.get("step", self.step)
+        if info.get("before_sha256") is None:
+            rec["missing_reasons"] = {
+                "before_sha256": "短路无原响应可哈希（未调模型）"}
         self._emit(rec)
         return rec
 

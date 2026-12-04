@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +66,8 @@ def test_env_example_has_keys_only():
 
 def test_enhanced_agent_registered_before_parser():
     """跑一次 `run --help`：能看到 `enhanced` 就说明注册早于 parser 构造。"""
+    # M76-1：剥宿主残缺 GIT_CONFIG_*（子进程 git 假失败免疫）
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
     proc = subprocess.run(
         [
             sys.executable,
@@ -75,6 +78,7 @@ def test_enhanced_agent_registered_before_parser():
         capture_output=True,
         text=True,
         timeout=300,
+        env=env,
     )
     output = proc.stdout + proc.stderr
     assert proc.returncode == 0, output

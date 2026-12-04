@@ -421,11 +421,20 @@ def _history_sha(messages: list[dict], upto: int) -> str:
 
 
 def _message_sha(message: dict) -> str:
+    # M4 P0 收尾：tool_calls 空值归一（[]≡None）+ 字段投影（id/name/
+    # arguments），否则在线/离线 response_sha256 不可比（Evaluator 漏项 2）。
+    tool_calls = message.get("tool_calls") or None
+    if tool_calls:
+        tool_calls = [
+            {"id": c.get("id"), "name": c.get("name"),
+             "arguments": c.get("arguments")}
+            for c in tool_calls
+        ]
     return sha256_canonical(
         {
             "role": message.get("role"),
             "content": message.get("content"),
-            "tool_calls": message.get("tool_calls"),
+            "tool_calls": tool_calls,
         }
     )
 
@@ -512,7 +521,12 @@ def export_from_v1(records: list[dict], frozen: dict | None = None) -> list[dict
                     response_content_sha256=sha256_text(message.get("content") or ""),
                     usage=message.get("usage"),
                     cost_usd=message.get("cost_usd"),
-                    latency_ms=None,
+                    latency_ms=(
+                        int(message["generation_time_seconds"] * 1000)
+                        if isinstance(message.get("generation_time_seconds"),
+                                     (int, float))
+                        else None
+                    ),  # M4 P0 收尾：v1 message 实有该观测点，换算补值不再记 null
                     gateway=message.get("gateway"),
                     context=ctx,
                 )

@@ -139,7 +139,7 @@ def test_db_anchor_recomputes_from_live_env(tmp_path, monkeypatch):
     e.emit_context([], [])
     tools = SimpleNamespace(db=SimpleNamespace(model_dump=lambda: _fake_db()))
     e.emit_db_anchor(tools)
-    from retail_lab.mcp_bridge.server import db_canonical_sha256  # noqa: PLC0415
+    from retail_lab.db_canon import db_canonical_sha256  # noqa: PLC0415
 
     rec = json.loads(out.read_text().splitlines()[-1])
     assert rec["db_sha256"] == db_canonical_sha256(_fake_db())  # live 复算一致
@@ -214,7 +214,7 @@ def test_online_offline_common_field_consistency(monkeypatch, tmp_path):
                          "requestor": "assistant"}],
          "tool_call_id": None, "usage": {"prompt_tokens": 3,
                                          "completion_tokens": 2},
-         "cost_usd": 0.0},
+         "generation_time_seconds": 0.25, "cost_usd": 0.0},
           {"record_kind": "run_end", "finished_at": "t", "n_simulations": 1,
            "n_scored": 1, "n_not_evaluated": 0, "n_infra_error": 0,
            "n_errors": 0, "tokens_by_role": {}, "cost_by_role_usd": {},
@@ -236,9 +236,18 @@ def test_online_offline_common_field_consistency(monkeypatch, tmp_path):
     diff = {"run_end": "在线产出不含 run_end（run 级由 v1 路径负责）",
             "call_id": "在线用 step 序号命名，离线用 turn 序号命名",
             "tool_name(result 侧)": "在线无 call 回看记 unknown，离线从 v1 链回填",
+            "messages_sha256": "构造源不同（在线=agent 实际 prompt，离线=v1 记录切片），不可比（Evaluator 漏项 4）",
             "step db 锚 / system_prompt_sha256": "在线独有新证据（离线导出为 null/无）"}
     assert set(diff) == {"run_end", "call_id", "tool_name(result 侧)",
-                        "step db 锚 / system_prompt_sha256"}
+                        "messages_sha256", "step db 锚 / system_prompt_sha256"}
+    # Evaluator 漏项 1/2/5 已随 P0 收尾修复：latency_ms 离线换算补值、
+    # tool_calls 空值归一（[]≡None，response_sha256 可比）、result 侧
+    # error 走顶层字段（result_sha256 可比）、response_content_sha256 在线补传。
+    off_lat = [r for r in offline if r["record_kind"] == "model_call"][0]["latency_ms"]
+    assert off_lat == 250  # v1 generation_time_seconds=0.25 → 250ms（不再 null）
+    on_rc = on_mc["response_content_sha256"]
+    assert on_rc == off_mc["response_content_sha256"]
+    assert on_mc["response_sha256"] == off_mc["response_sha256"]
 
 
 # ---- 判据三缺陷修复的篡改负向 ---------------------------------------------

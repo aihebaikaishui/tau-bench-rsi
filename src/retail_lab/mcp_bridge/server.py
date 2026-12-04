@@ -390,28 +390,17 @@ def clock_marker(name: str) -> None:
 
 
 def _db_canon(obj: Any) -> Any:
-    """db-canon-v1：键排序、浮点 round 6、对象列表按 canonical 字符串排序。
+    """db-canon-v1：唯一实现在 retail_lab.db_canon（M76-2 防双实现漂移）。"""
+    from retail_lab.db_canon import db_canon  # noqa: PLC0415
 
-    与 scripts/run_trace.py 的 `_db_canon` 保持一致；最终哈希复用
-    `retail_lab.trace.sha256_canonical`（`canonical_json` 用
-    `separators=(",", ":")`），保证与 run_trace 的 db_snapshot.db_sha256
-    同一口径（复核 54-1）。
-    """
-    if isinstance(obj, dict):
-        return {str(k): _db_canon(obj[k]) for k in sorted(obj, key=str)}
-    if isinstance(obj, list):
-        items = [_db_canon(x) for x in obj]
-        if all(isinstance(x, dict) for x in items):
-            return sorted(items, key=canonical_json)
-        return items
-    if isinstance(obj, float):
-        return round(obj, 6)
-    return obj
+    return db_canon(obj)
 
 
 def db_canonical_sha256(db_dump: Any) -> str:
     """与 scripts/run_trace.py 的 db-canon-v1 同口径（复核 54-1 修正）。"""
-    return sha256_canonical(_db_canon(db_dump))
+    from retail_lab.db_canon import db_canonical_sha256 as _f  # noqa: PLC0415
+
+    return _f(db_dump)
 
 
 @dataclass

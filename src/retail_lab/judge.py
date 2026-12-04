@@ -94,12 +94,16 @@ def _judge_modules():
 
 def _git_head() -> str:
     try:
+        # M76-1：剥宿主残缺 GIT_CONFIG_*（环境清理，不改 git 语义）
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("GIT_CONFIG_")}
         return subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=REPO_ROOT,
             check=True,
             capture_output=True,
             text=True,
+            env=env,
         ).stdout.strip()
     except Exception:  # noqa: BLE001 - 记账字段，取不到就如实写 unknown
         return "unknown"
