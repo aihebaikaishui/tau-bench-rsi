@@ -37,13 +37,13 @@
 
 | 阶段 | 内容 | 依赖 | 验收标准 | 预计 | 主要风险 |
 |---|---|---|---|---|---|
-| P0 | trace_v2 在线产出 + step 锚 + **完整性缺陷修复**（三挂点 + db_sha 轻锚 + system_prompt_sha256；verification 一一对应、orphan_result、证据引用后向可达三项判据） | 无 | completeness 判据实跑 GAP 显式清零/列明（含三项新判据）；在线与离线导出 sha 对账 + **在线/离线共有字段一致性验证**；**新证据（逐 step db_sha 锚、prompt sha）独立验收** | 2 人日 | db_sha 逐 step 开销（P0 实测，>5%/step 降频采样并记口径） |
-| P1 | 干预 registry 三层 | P0 | 三层各 ≥2 正向+≥2 负向；flag 关逐字节等价断言；「替换不改 DB」断言；**增强假模型测试矩阵**：实际工具读写、工具失败注入、多轮交互、状态恢复、干预前后行为对照（46 格固定响应等价仅作传输层回归，不再是唯一验收） | 3 人日 | 干预对 provider prefix-cache 的副作用（如实记录不掩盖） |
-| P2 | checkpoint + 断点续跑 + **模型替换能力（假模型可插拔）** | P0 | kill 注入续跑 reward 全等（假模型）；fail-closed 三态测试；**真实状态恢复四要素实测**：Agent 消息史、UserSim 状态（对话位置/停机判定）、Env/DB（快照或重放）、执行位置（step 索引+turn 游标）；**replay 与 checkpoint 依赖顺序理顺**（replay 依赖 checkpoint 提供的状态锚，先恢复后重放）；**模型替换覆盖四类根因验证**（Oracle Context/前缀重放/工具结果替换/模型替换，真实模型替换留 P4）；marker 命名 `ckpt_pending`/`ckpt_complete` 与 expected-state 区分（M73-2） | 2 人日 | checkpoint 写入放大 IO（只存 sha） |
-| P3 | fork_runner + replay_runner（**归属 P3，M73-1**）+ 46 条配对对照 | P1+P2 | 假模型配对 reward 全等复现 G4 结论；paired_keys B4 版冻结清单 | 3 人日 | 采样非确定性分叉不逐 token 可比（配对协议覆盖，标边界） |
+| P0 | trace_v2 在线产出 + step 锚 + **完整性缺陷修复**（三挂点 + db_sha 轻锚 + system_prompt_sha256；verification 一一对应、orphan_result、证据引用后向可达三项判据） | 无 | completeness 判据实跑 GAP 显式清零/列明（含三项新判据）；在线与离线导出 sha 对账 + **在线/离线共有字段一致性验证**；**新证据（逐 step db_sha 锚、prompt sha）独立验收** | **2.5 人日** | db_sha 逐 step 开销（P0 实测，>5%/step 降频采样并记口径） |
+| P1 | 干预 registry 三层 | P0 | 三层各 ≥2 正向+≥2 负向；flag 关逐字节等价断言；「替换不改 DB」断言；**增强假模型测试矩阵**：实际工具读写、工具失败注入、多轮交互、状态恢复、干预前后行为对照（46 格固定响应等价仅作传输层回归，不再是唯一验收） | **3.5 人日** | 干预对 provider prefix-cache 的副作用（如实记录不掩盖） |
+| P2 | checkpoint + 断点续跑 + **模型替换能力（假模型可插拔）** | P0 | kill 注入续跑 reward 全等（假模型）；fail-closed 三态测试；**真实状态恢复四要素实测**：Agent 消息史、UserSim 状态（对话位置/停机判定）、Env/DB（快照或重放）、执行位置（step 索引+turn 游标）；**replay 与 checkpoint 依赖顺序理顺**（replay 依赖 checkpoint 提供的状态锚，先恢复后重放）；**模型替换覆盖四类根因验证**（Oracle Context/前缀重放/工具结果替换/模型替换，真实模型替换留 P4）；marker 命名 `ckpt_pending`/`ckpt_complete` 与 expected-state 区分（M73-2） | **2.5 人日** | checkpoint 写入放大 IO（完整 DB dump 载体，隔步快照+replay 补齐缓解） |
+| P3 | fork_runner + replay_runner（**归属 P3，M73-1**）+ 46 条配对对照 + **四类根因验证机制各跑通一次** | P1+P2 | 假模型配对 reward 全等复现 G4 结论；paired_keys B4 版冻结清单 | **3 人日** | 采样非确定性分叉不逐 token 可比（配对协议覆盖，标边界） |
 | P4 | 真实模型语义验收 | P0–P3 全过 + 用户批 | 干预前后语义对照（**付费另行立项**，不预设额度） | 另计 | 付费；gateway seed 透传未测 |
 
-**成本**：P0–P3 全零付费（本地开发+假模型）约 **10 人日**；P4 付费另立项。
+**成本**：P0–P3 全零付费（本地开发+假模型）约 **11.5 人日**（分项 2.5/3.5/2.5/3；B0 五点补充较原估 10 人日增加 1.5 人日——P0 判据三修复 +0.5、P1 模型替换与测试矩阵扩展 +0.5、P2 DB dump 载体与 replay 对账 +0.5）；P4 付费另立项。
 
 **待验三项（P3 内核验，A2 移交）**：① `duration_seconds` 字段定义（含/不含 judge、单 trial 口径）——**列入 P3 待验第 1 项（M73-3）**；② gateway seed 透传；③ 逐 step 锚点性能开销（P0 内先测）。
 
