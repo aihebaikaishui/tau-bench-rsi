@@ -1,0 +1,31 @@
+{
+ "phase": "causes",
+ "task": "27",
+ "at_step": 15,
+ "fork_costs_usd": {
+  "prefix_replay": 0.044793
+ },
+ "budget_spent_after": 2.371051,
+ "results": {
+  "C0 主线 ck marker=ckpt_complete": false,
+  "R1 replay 从 initial 重放 == 终局 ck sha": true,
+  "K2 无干预 fork：前缀与锚点逐条一致": true,
+  "K2b 主线隔离：ck 文件集与 marker 不变": true,
+  "K1 Oracle 注入进轨迹且前缀一致": true,
+  "K3 工具替换进 fork 轨迹（首次匹配，once 消费）": true,
+  "K3b 主线 trace 无替换内容": true,
+  "K4 模型替换输出进 fork 轨迹": true,
+  "K4b 主线轨迹无替换输出": true
+ },
+ "output": [
+  "FAIL  C0 主线 ck marker=ckpt_complete: phase=ckpt_pending",
+  "PASS  R1 replay 从 initial 重放 == 终局 ck sha: a2ddef7b42fc…（n_tools=8）",
+  "PASS  K2 无干预 fork：前缀与锚点逐条一致: n=22",
+  "PASS  K2b 主线隔离：ck 文件集与 marker 不变: fork_readonly 零写回",
+  "PASS  K1 Oracle 注入进轨迹且前缀一致: 注入在、前缀一致",
+  "PASS  K3 工具替换进 fork 轨迹（首次匹配，once 消费）: 替换内容在 fork 轨迹",
+  "PASS  K3b 主线 trace 无替换内容: 主线在线 trace 未受影响",
+  "PASS  K4 模型替换输出进 fork 轨迹: 预置输出在",
+  "PASS  K4b 主线轨迹无替换输出: 主线无"
+ ]
+}
