@@ -1,0 +1,20 @@
+2026-12-04 15:43:16.670 +08:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+PASS  A1 model_call usage 一致: n=2 pairs=[True, True]
+PASS  A2 model_call cost 一致: [True, True]
+PASS  A3 model/provider 一致: online=[('evalmodel', 'fake'), ('evalmodel', 'fake')]
+PASS  A4 tool call 侧 arguments/tool_name 逐项一致: online=['find_user_id_by_email', 'get_order_details'] offline=['find_user_id_by_email', 'get_order_details']
+PASS  A5 tool result 侧 call_id/content 一致: ids=['tc-a', 'tc-b'] vs ['tc-a', 'tc-b']
+B 全字段 diff（model_call，排除 sha/call_id/context_ref/refs）：{"mc[0]": {"latency_ms": [420, null], "messages_sha256": ["3c9a8fe81544c3bbb26c0f017e2c4ac33881914c5c480a7e810738f203dfd346", "fc061b0a8462838ec4cfe21958aee1cb7aebfa9a45d4f1b1d59748f11010f072"], "response_content_sha256": [null, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"], "run_id": ["p0-eval-77", "eval-p0-77-tracev2"]}, "mc[1]": {"latency_ms": [310, null], "messages_sha256": ["b5b85e91a40b5eb78b1ff172985ebc2ebca3dae3cec53ca331d21093497df3e5", "5df8dd52b4fb8a0f240051b319f270d05efd6cca93789c21bbfb92dbb730e0cd"], "response_content_sha256": [null, "8e6189f80e79081173001087cb1e31e9b70c2a318afa7f86e22b4563d9de84c2"], "response_sha256": ["ddc31a1da76ef794442b95680400b707505413416f346afdde53a5f5b3c6a0b5", "3db039a13aa05eee93f22bf94da724d2843a7d8a4f9ae82dc1739a7215bb81a7"], "run_id": ["p0-eval-77", "eval-p0-77-tracev2"]}}
+B 全字段 diff（tool_event result 侧）：{"te_r[0]": {"result": [{"content": "{\"user_id\": \"u9\"}", "error": false}, {"content": "{\"user_id\": \"u9\"}"}], "result_sha256": ["333f3732f11b093c2b054958308af94e6ba4882665e74a8ed3e1a47bbe76145d", "a43ff2e7569938b4d3763add37103c7a5557d441182c94b3a925142c83a7a2d7"], "run_id": ["p0-eval-77", "eval-p0-77-tracev2"], "tool_name": ["unknown", "find_user_id_by_email"]}, "te_r[1]": {"result": [{"content": "{\"status\": \"delivered\"}", "error": false}, {"content": "{\"status\": \"delivered\"}"}], "result_sha256": ["5610f0b66e5f1c0c0f61d78a9659318b7408cbe750f887414ea85421476594f2", "23604ab650832f8b75d6dba3ee8dc4fc909ca231ca6c6a20f3e7610d19ee44c4"], "run_id": ["p0-eval-77", "eval-p0-77-tracev2"], "tool_name": ["unknown", "get_order_details"]}}
+PASS  C1 orphan result 判 INCONSISTENT: n_bad=1
+PASS  C2 前向引用判 INCONSISTENT: n_bad=1
+PASS  C3 dup verification_id 判 INCONSISTENT: n_bad=1
+PASS  C4 v1↔v2 locator 不齐判 INCONSISTENT: n_bad=1
+PASS  D 真实 trace 回归 10 PASS/3 GAP/0 INCONSISTENT: 实得 10/3/0 rc=0
+PASS  E1 在线锚 sha==live 复算: n=2 want=6351fbdada2b…
+PASS  E2 DB 篡改可检出（sha 漂移）: b68a54575db8… != 6351fbdada2b…
+PASS  F prompt sha 双 system 拼接复算一致: b40ce9e39740…
+PASS  G1 flag 关零磁盘工件: files=[]
+PASS  G2 features 事件逐字节等价（只开 trace 不开干预）: B0 事件等价
+
+== 15 checks, 0 FAIL ==
