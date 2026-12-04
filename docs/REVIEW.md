@@ -3268,3 +3268,78 @@ MINOR（1 条，阶段一实现前修正）：
 - **M79-1**：§2 :21「paired_keys B4 侧 `input_sha256` 配方落地（build_task_text 适配 run_trace）」沿用了 Evaluator A1 时期的旧表述；**A2 定稿口径是消息前缀 sha（`_history_sha` 语义，非 build_task_text）**（M4_ARCH_PLAN §1.4，P3 已按此实现 `fork_input_sha256`）。阶段一实现时以 ARCH_PLAN §1.4 为准，建议 PM 顺手改一词防止 Dev 走错配方。
 
 **放行意见：C2 通过。** 四条保留点、成本推导（独立复算逐位吻合）、停止条件、边界与依赖全部核验成立；M79-1 为措辞级修正，不影响预算批准。可交 Chief 提请用户批准 P4 预算（$2.4–3.6，硬上限 $5.0）。
+
+## 复核 80：P4 执行 D1 — 四项前置门禁 + 付费工程项复核（2026-12-04，Dev `c85ef38`；全部本人实跑）
+
+**结论：有条件通过 — 0 BLOCKER / 1 MAJOR / 2 MINOR。四项门禁全部真实落地；但 M80-A1（fork/judge 未过预算闸）为阶段二付费开跑的硬前置，修复复核关闭后才放行。**
+
+**① 四项门禁 vs Dev 评估（8442cc0）逐条一致 ✓**：
+- **门禁①**：`P4Orchestrator(Orchestrator)` 只包 `step()` 外壳（orch_adapter.py:35-47，super().step() 原生逻辑），`c85ef38` 的 9 个文件**全部在 src/tests、不改上游** ✓；双循环语义 diff 白名单三条显式声明并断言（greeting 由 initialize 生成、###STOP### 入轨迹 vs 收到即 break、step 计数口径差异——max_steps 放宽到 12 保可比，test:102-124）；官方 Evaluator 直消费 `_finalize` 产物（run_p4 返回 simulation）✓；step 边界差拍以 ck cursor `orch-step-N` 对齐 ✓。
+- **门禁②**：**裁剪前快照修正真实**（agents/__init__.py:166-170——先全量快照→再 post→kept=残留差集，取证顺序正确）；三分关联键 policy_guard_ref/all_call_ids/kept_call_ids + tool_event `executed:true|false`（被拦显式 not_executed_reason）+ correction model_call_ref；v1 契约未动 ✓。
+- **门禁③**：未声明 `once:true` 的 `call_id:"*"` **显式抛错拒绝**（interventions.py:172-174）；once 首配即消费；trial 入 registry 键（-1 通配）；定位四元组入干预记录（:146）✓。
+- **门禁④**：config_sha256 进 ck（:85）+ restore expect 校验 fail-closed + `allow_config_override` 显式通道（:151-152）；恢复后 invariants 拒非法；`verify_fileset`（complete+零 ck 即拒）✓。
+
+**② 预算门禁——主循环真实拒发 ✓，fork/judge 缺口 ✗（MAJOR）**：
+- 主循环 ✓：`check_and_reserve` 在生成步前（to_role==AGENT）；**拒发时 generate 调用数==0 硬断言**（test:195 `called["n"]==0`，monkeypatch 直数）；边界链完整（0.6+0.4==1.0 放行、+0.0001 拒，test:148-157）；preflight 台账续账防重计费（新 ledger 加载 spent 拒发，test:158-162）。
+- **M80-A1（MAJOR）**：全局 grep 实证 BudgetLedger **仅挂 P4Orchestrator 主循环**——`fork_run`/`run_sim` 路径与 judge/evaluator 路径**均无挂闸**；而 Evaluator §5b-1（a1e5a87）显式要求「**fork/judge 调用同样过闸**」，用户硬规则为「每次模型调用前检查累计成本」。阶段二 fork 续跑 ≈80 次/$0.65 与 judge ≈$0.01 不受闸保护。修复方向：fork/续跑的 agent 生成步前与 judge 调用层同挂 check_and_reserve（或驱动层显式调用），并补「fork 超限拒发零调用」测试。
+- **M80-M1（MINOR）**：== 边界口径冲突——Evaluator §5b-1 写「恰达上限**拒发**、$4.999 放行」，实现为 `>` 严格大于（== **放行**，注释「允许最后一发用满」）。两种口径都不防 estimate 低估（==拒的安全增益微小），但**判据与实现必须一致**，阶段二 preflight 前二选一定死并同步改另一方。
+- **M80-M2（MINOR）**：`check_and_reserve` 只检查不锁额（无真预留，名实不符）——单进程串行下无实际风险，注记即可。
+
+**③ 分账字段可归因 ✓**：wall/llm/harness（`clamp max(0, wall−llm)`）/harness_ratio + note 字段在位；假模型 fabricated 时延 clamp 到 0 的伪影已注明；`harness_s` 即 Evaluator §3-② Δh_i 配对差的原料，口径对得上 ✓。
+
+**④ paired_keys 配方 ✓（M79-1 正确落地）**：`pairing.py` input_sha256=`_history_sha` 消息前缀（**§1.4 定稿、recipe 字符串显式「非 build_task_text」**）、model_config_sha canonical 不含密钥、schema m4-paired-keys-b4-v1、`compare_paired_keys` 逐格比对+count 校验（起跑前中止判据）✓。
+
+**⑤ 实跑复现 ✓**：`tests/test_m4_p4_gates.py` **12 passed**（含白名单断言、拒发零调用、边界链、续账、once 消费、trial 隔离、config fail-closed、invariants、fileset、paired_keys 配方）；M4 全套 **51 passed**；全量 **359 passed / 0 failed**（62.23s，干净 git 环境）。
+
+**放行意见：D1 有条件通过——四项门禁真实落地，但 M80-A1 未关闭前不放行阶段二付费探针。** 用户已批预算是「前置门禁通过后自主执行」，而预算闸的调用前全覆盖（fork/judge 同过闸）正是门禁的组成部分；M80-M1 口径对齐随修复一并处理。修复提交后我复核关闭即放行。
+
+### 复核 80 追加核验 · D1 返工（2026-12-04，Dev `2ef4172`；全部本人实跑）
+
+**三条逐条判定：全部关闭 — D1 过门，放行阶段二付费探针。**
+
+- **M80-A1 关闭 ✓**：三条路径共用同一 `BudgetLedger` 台账、跨路径累计——①`run_sim` 增 budget/call_estimate_usd 参数，`check_budget` 在 `agent.generate_next_message` **之前**（sim_runtime.py:315-317 先于 :318）；②`fork_run` 透传 budget（:350-351/:377-379 注释「与主线共用同一台账」）；③`judge.py::set_budget_ledger`（:268-276，**未设置零行为**，零付费测试路径不受影响），`hooked_generate` 在 `_original_generate` **调用前**过闸（:290-292）。两条新硬断言实跑通过：`test_gate1_fork_calls_pass_budget_gate`（fork 带超限 ledger → `BudgetExceeded` 且 **`called["n"] == n0` 拒发零调用**，:206）、`test_gate1_judge_calls_pass_budget_gate`（record 已达上限 + set_budget_ledger → judge 零调用，:209+，原上游 generate 被 mock 计数）。
+- **M80-M1 关闭 ✓**：`check_budget` 定死 **`spent + est >= hard_cap` 即拒**（budget.py:45，与用户「累计成本 ≥ 上限即拒发」原文一致）；边界两方向测试在位——恰达上限（0.9999+0.0001==1.0）**即拒**（test:158）、0.6<1.0 放行（:151）、preflight 续账 spent==0.9999（:163）；旧断言随 `>=` 语义更新。
+- **M80-M2 关闭 ✓**：`check_and_reserve` → `check_budget` 改名，grep 全仓**无残留引用**；docstring 写死「无真预留：check 只读不锁额——单进程串行使用前提下无风险，并发使用前必须先加预留语义」（:42-43）。
+
+实跑复现：`test_m4_p4_gates.py` **14 passed**（12 旧更新 + 2 新硬断言）；全量 **361 passed / 0 failed**（64.23s，干净 git 环境）。
+
+**终判：D1 过门（0 BLOCKER / 0 MAJOR / 0 遗留），放行阶段二付费探针（$2.4–3.6，硬上限 $5.0，preflight 后按方案自主执行）。**
+
+## 复核 81：P4 执行 D2 — 付费探针过程抽查（2026-12-04，Evaluator `a69b1d1`；台账/分账/Δh/归因全部本人独立复算）
+
+**结论：通过（D2 过门转 D3）— 0 BLOCKER / 0 MAJOR / 3 MINOR。**
+
+**① 预算账 ✓（总额三方一致）**：台账 `budget_ledger.json` spent=$2.3710505 / n_calls=283；复算链：cells 终态 10 格求和 **$1.7840** + 作废 **$0.2878**（VOID_NOTE 两笔逐笔：101-b4 序列化 bug $0.2093 + 101-b4plus 网关 BadGateway $0.0785，均 ABORT_INFRA 停批、作废格产物未落盘不进 cells、不重不漏）+ causes fork 残差 **$0.2993** = **$2.3711** ✓；实花低于预估区间下沿 $2.4、硬上限 $5.0 未触、无 HARD_STOP；调用前闸全程生效（run_sim 生成步前 + judge set_budget_ledger + 台账断点续账，causes 侧 run_causes 按「调用前闸在 run_sim、record 事后实付」执行 ✓）。
+
+**② 停止条件执行 ✓**：b4-27 触 45 调用闸（55 次；cost $0.3362<$0.35、wall 143.97s<900s——仅触调用闸）→ VOID_NOTE 完整落档 Chief 裁定链路（判采样方差、按自然结果计 0.0 不作废不重跑、调用闸 45→60 仅限 P4、成本/墙钟两闸维持硬性、累计 2 格即停规则已计 1 次不改计数）✓；其余 9 格零触闸（max cost $0.3362、max wall 144s，均未近闸）✓。
+
+**③ 产物完整性 ✓**：cells 10 份字段齐（reward/termination/accounting 分账/cost_usd/judge_cost_usd 分列/trajectory/reward_info）；**ck 5 套 marker 经 find 实测全部 `ckpt_complete`**（REPORT「事后补 complete」声明属实；CAUSES_SUMMARY 的 C0 判 FAIL 时 pending 态如实留档）；traces 5 份（101 作废标注）；101-b4 顶层 reward「就地修补」有 VOID_NOTE 注明与 reward_info 原始支撑。
+
+**④ reward 归因抽验 ✓（A 档成立）**：**57 本人实测**——历史 m2-5 轨迹 user 明言「go ahead and cancel the whole order」且 cancel 执行（历史 0.0）；探针 b4-57 trajectory 18 条**无 cancel_pending_order**（字符串实证）、user sim 采样分叉；**双臂 1.0/1.0 一致**（cells 实证）排除 B4+ 因果；边界声明「历史仅 1 条轨迹、A 档依据=轨迹内证据+双臂一致非历史分布」诚实 ✓。7 同型（换两件 vs 只换 desk lamp）。27 双臂 0.0 与历史一致 ✓。
+
+**⑤ 五项判定抽验 ✓**：**② Δh 五元组逐位复算吻合**——从 cell accounting 复算任务内配对 Δh=b4plus−b4：[+8.64, −28.19, −2.31, +1.06, −4.09]s 与报告逐位一致；点估计 −24.89/116.71=**−21.33%** ✓（门槛 <+10% 增幅，负值降幅通过、远离 8–12% 边界带）；成本 mean Δ=−$0.039 复算一致；②的诚实注记（n=5 无 CI、Δh 方差由 27 轨迹长度主导）在位。③ b4plus-101 污染：判据正确抓出 call_id 撞键（两次 run append 同文件）→ 单列作废归探针工件、emitter 按 run 分文件列改进项——处理诚实 ✓。④ R1 replay 8 工具重放 == 终局 ck sha（a2ddef7b…）+ K2b 主线隔离（4 次 fork ck/marker 零写）✓；C0 FAIL（driver 未收 complete）如实记录 + 事后补 ✓。⑤ 四类在真实失败 27 各一次（K1/K2/K3/K4+b 全 true，CAUSES_SUMMARY 实证）✓。
+
+MINOR（3 条，不阻塞验收，随 D3 报告处理）：
+- **M81-1**：causes fork 成本逐笔明细只落 1/4——`fork_costs_usd` 仅 prefix_replay $0.0448，K1/K3/K4 ≈$0.2545 经 `ledger.record` 进台账总额但无逐笔产物；总额对账自洽（残差=causes 总额），建议 D3 补明细或注明构成以满足逐笔可复核。
+- **M81-2**：调用数双口径无对齐说明——台账 n_calls=283（受闸 record 口径）vs cells n_model_calls 合计 300+judge 2（消息级、含 user sim ≈17 次）；REPORT 用 283 正确，两口径并存应注记。
+- **M81-3**：101-b4 顶层 reward 就地修补已在 VOID_NOTE 注明，建议 D3 验收页显式披露该修补（含修补前后值与依据）。
+
+**放行意见：D2 过门转 D3。** 实花 $2.3711（预算内）、停止条件执行与 Chief 裁定链路完整落档、五项判定证据经独立复算成立、57/7 归因 A 档有轨迹实证与双臂一致性支撑；3 条 MINOR 为账目明细与口径注记，随 D3 处理。
+
+## 复核 82：P4 执行 D3 — 正式报告与验收页终判（2026-12-04，Evaluator `bd6cb85`（reports/m4-p4-report.md）+ PM `18ce5cf`（docs/M4_P4_ACCEPTANCE.md）；零付费只读）
+
+**结论：通过（D3 过门）— 0 BLOCKER / 0 MAJOR / 2 MINOR。可交 Chief 同步 GitHub 并提交用户独立验收。**
+
+**① 数字终核 ✓（三方一致）**：报告 §1 账目表 **cells $1.7840 + 作废 $0.2878 + causes 四笔 $0.2991（prefix-replay $0.0448 / oracle $0.0702 / tool-replace $0.0713 / model-replace $0.1128）+ preflight ≈$0.0001 = $2.3711 / 283 入账笔** ✓ 与台账 $2.3710505 吻合；Δh −21.33% 与复核 81 复算一致；**M81-1 四笔逐项补齐**（合计与台账残差自洽）✓；**M81-2 双口径注记**在两份文档均在位（283 入账笔 vs 300 轨迹消息级、guard 用偏严口径、两口径均保留原值不改数）✓；**M81-3 101-b4 reward 就地修补显式披露**在报告 §5（fix_note、reward_info 支撑、未重跑）与验收页 §3 ✓。
+
+**② 五项判定与边界 ✓**：报告 §3 与探针产物一致（复核 81 已逐项独立复算）；「−21% 仅作工程观察、不作 B4+ 更快宣称」（报告 §5 + 验收页 §6.4）✓；「M4 正式研究不因本报告启动、待用户与 ChatGPT 讨论后另行立项」话术在位（报告 §5 末 + 验收页定位行）✓；Test50/Holdout 未碰 ✓；n=5 无显著性声明 ✓。
+
+**③ 触闸裁定链 ✓**：报告 §2 与 VOID_NOTE/验收页 §4 三方一致——b4-27 触 45 调用闸（55 次）→ 暂停报 Chief → 采样方差裁定（计 0.0 不作废）→ 闸 45→60 仅限 P4、成本/墙钟维持硬性、累计 2 格即停规则不变（计 1 次）✓。
+
+**④ 四条 ChatGPT 前置门禁关闭证据 ✓**：验收页 §1 D1 行四项全列（语义一致性+路线 B P4Orchestrator、Context 三分关联键、干预隔离 once:true+四元组、Checkpoint config_sha/invariants/fileset）+ 付费工程项三项，复核 80（含返工 2ef4172）0 BLOCKER 链条在位；无夸大 ✓。
+
+MINOR（2 条，用户验收前顺手统一，不阻塞）：
+- **M82-1**：causes 金额两份文档 1e-4 口径差——报告写 $0.2992（四笔 0.2991+preflight 0.0001）、验收页 §4 写 $0.2993（台账残差 0.2992505）；建议统一为同一数字并注明构成（差异仅为 preflight 腿的估计精度，不影响总额）。
+- **M82-2**：M81-1 四笔明细的载体为「run_causes 执行期 stdout 已存群档」——repo 内无逐笔文件；建议将四笔补进 CAUSES_SUMMARY 的 fork_costs_usd（或 stdout 落盘），满足「证据落 repo、不靠群档」纪律。
+
+**终判：D3 过门（0 BLOCKER）。** P4 五项验证全过、实花 $2.3711（预算内、无 HARD_STOP）、归因有实证、账目三方一致、复核 79–82 全链 0 BLOCKER；架构准备阶段的验收材料齐备，可交 Chief 同步 GitHub 并提交用户独立验收；M4 正式研究按规则待用户与 ChatGPT 讨论后另行启动。
