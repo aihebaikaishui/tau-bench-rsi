@@ -490,8 +490,12 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
                          "params": {"protocolVersion": "2024-11-05",
                                     "capabilities": {},
                                     "clientInfo": {"name": "gate", "version": "0"}}})
-            _n = len(_post(_url, {"jsonrpc": "2.0", "id": 2,
-                                  "method": "tools/list"}).get("tools", []))
+            _tl = _post(_url, {"jsonrpc": "2.0", "id": 2,
+                               "method": "tools/list"})
+            _n = len(_tl.get("result", {}).get("tools", []))
+            if _n != 16:
+                _log(f"cell {task_id}:{trial} sidecar tools/list raw: "
+                     f"{json.dumps(_tl)[:300]}")
         except Exception as e:  # noqa: BLE001
             _n = -1
             _log(f"cell {task_id}:{trial} sidecar probe error: {e}")
@@ -1104,25 +1108,20 @@ def _m31_pair_main():
              "retail_lab.mcp_bridge", "--serve-http", str(M31_RESIDENT_PORT)],
             cwd=REPO, env=dict(os.environ), stdout=side_log, stderr=side_log)
         import urllib.request  # noqa: PLC0415
+        import urllib.error  # noqa: PLC0415
 
         _ready = False
-        for _ in range(120):  # 等端口就绪，最多 60s
+        for _ in range(120):  # 等端口就绪，最多 60s；GET /mcp 回 405 即活
             try:
                 urllib.request.urlopen(
                     f"http://127.0.0.1:{M31_RESIDENT_PORT}/mcp", timeout=1)
                 _ready = True
                 break
+            except urllib.error.HTTPError:
+                _ready = True  # 有 HTTP 应答（405 等）= server 已监听
+                break
             except Exception:  # noqa: BLE001
                 time.sleep(0.5)
-        # GET /mcp 不带路由段也不该崩；能回任何 HTTP 状态即端口已活。
-        # 若 120 次都 404/连接失败 → 直接探测一次 tools/list 判定。
-        if not _ready:
-            try:
-                urllib.request.urlopen(
-                    f"http://127.0.0.1:{M31_RESIDENT_PORT}/mcp/3/0", timeout=2)
-                _ready = True
-            except Exception:  # noqa: BLE001
-                _ready = False
         assert _ready, f"sidecar 60s 内未就绪（port {M31_RESIDENT_PORT}）"
         _log(f"pair46-candidate sidecar ready on 127.0.0.1:{M31_RESIDENT_PORT}")
 
