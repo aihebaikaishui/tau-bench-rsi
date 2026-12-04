@@ -228,7 +228,8 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | B1=P0 | trace_v2 在线产出 + 完整性三缺陷修复 | Dev | B0 | **DONE**：`7fb1975`；三挂点+step db_sha 锚、verification 1:1/orphan_result/后向可达各配篡改负向、在线/离线共有字段一致、flag 关逐字节等价；复核 76；Evaluator m4-p0 15/15 |
 | B2=P1 | 三层干预 + 增强假模型测试矩阵 | Dev | B1 | **DONE**：`f925b43`+`d61a179`；上下文注入/工具结果受控替换/生成侧短路 + correction 记录；测试含工具读写/失败/多轮/状态恢复/干预前后对照；复核 77；m4-p1 16/16 |
 | B3=P2+P3 | checkpoint 真实状态恢复 + 模型替换 + fork/配对 | Dev | B2 | **DONE**：`39540ed`/`65b184f`/返工 `ce2f10b`；恢复四要素等价、fail-closed、resume 防重复计费、fork_readonly 只读通道、四类根因验证各跑通一次；复核 77/78（返工核验 0 BLOCKER）；m4-p2p3-eval 25/25（`dc6428d`）；全量 347 passed |
-| B4 | 阶段验收 + GitHub 同步 | PM（文档）/Chief（同步）/用户（签认） | B0–B3 | **RUNNING**：验收页 `docs/M4_ARCH_ACCEPTANCE.md` 已出待用户签认 |
+| B4 | 阶段验收 + GitHub 同步 | PM/Chief/用户 | B0–B3 | **DONE（有保留接受，2026-12-04 项目群）**：验收页已签认；**四条保留点转 P4 前置门禁**（sim_runtime 语义一致性/逐步 Context 记录/干预精确定位隔离/Checkpoint 完整性校验，ChatGPT 基于 `e301993` 独立审查，不重启 P0–P3 返工） | 验收页 `docs/M4_ARCH_ACCEPTANCE.md` §6/§6a |
+| P4 | 立项设计（小规模真实模型工程验收，付费另批） | Dev（前置评估）/Evaluator（探针设计与成本）/PM（方案）/Reviewer（复核）/用户（批准） | B4 收口 | **RUNNING（2026-12-04 启动）**：C1 阶段——验收页保留点已落档、Dev 四项前置评估（零付费）、Evaluator 5 任务探针设计与成本预估（历史口径推导）；**批准前不跑任何付费调用** | 待产出：P4 立项方案（调用次数/预算/验收标准/停止条件） |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
