@@ -3027,3 +3027,27 @@ MINOR（4 条，文字级，随 G2 文档消化）：
 marker 误删判定：3/5/31 的 jsonl 缺失，但 JSON invocations 内联 t2/t3 10/10 齐全；24/44 两份 jsonl 与内联值交叉验证一致（含 min/max 取法），**证据不缺失成立** ✓。工程面：flag 默认关（run_group.py:92）、bridge 侧 env 未设零行为、marker 写失败不抛错、`_inv_offset` 增量读取防跨 invocation 混淆 ✓，正式 150 格路径打点代码全在 flag 分支内不受影响。
 
 **放行意见：P1 通过，G2 按此口径推进。** 不需补样本；t5 继续标未测；R1/R4 由 Dev 小修 SAME_CLOCK.md 文字，R2 查双 spawn 成因（不阻塞）。
+
+## 复核 70：M3.1 G4 — 常驻 bridge 原型 + expected-state + 46 条配对（2026-12-04，commits `a417992`+`514c822`；全部本人实跑复算）
+
+**结论：通过（G4 五项验收点全部成立）— 0 BLOCKER / 0 MAJOR / 5 MINOR。**
+
+逐项复核：
+
+1. **R24 语义保持 ✓**（server.py `a417992` diff 逐行审）：per-(task,trial) 落盘（`_persist_state`）、fail-closed sha（`_load_persisted_state`）、flock（`_state_lock`）、`reset_task_state` 原逻辑全部保留；expected-state 状态机（`BridgeStateMissing`/`_read_marker`/`_write_marker`/`write_fresh_marker`）为**纯增量**——`expected_state: bool = False` 默认关，`env_for` 的 else 分支与原代码逐字一致，marker 读写全部 gated；`test_expected_state_off_keeps_legacy_behavior`（:122-129）断言默认关时**无 marker 工件**。dsh_core.py 最后修改仍为 `50bf8d1`（C1 core 零改动）✓。
+2. **feature-flag 默认关 ✓**：`M31_PAIR46 = "--m31-pair46" in sys.argv`（run_group.py:106）显式开关；两臂只切传输层（baseline stdio profile vs candidate streamable-http `url: process.env.M31_MCP_URL`，:245/:454-455）；两臂均经 `RETAIL_MCP_EXPECTED_STATE=1`（:1063）开状态机（__main__.py:54-55 stdio/sidecar 同一 env 门）。
+3. **双 spawn sibling 消失 ✓**：candidate 臂 marker 单文件 `20261204T024024Z-…-sidecar.jsonl`：`bridge_start`×1、单 pid、`http_request`×460 = 138 `initialize_ok` + 138 `tools_list_ok` + 184 discover 探针（460−276=184 自洽）——整 run 46 格×92 invocation 零进程 spawn；P1 的 sibling 双 spawn 在常驻 HTTP 下消失成立（era 协商变 in-place 请求）。
+4. **故障注入 8 类 ✓**（自跑 `tests/test_m31_expected_state.py` 等五组 **81 passed** 复现）：断言真实——llm_calls 41>40 触 `llm_calls_exceeded` 不可恢复（:147-151）、墙钟/成本构造参数注入、batch cap `can_start_next` False+`budget_exceeded_record`（:189-191）、跨 trial db_sha 不等+state 分文件（:204-209）、**expected 缺失子进程 rc≠0 且 "expected" in stderr**（:228-231）、损坏 fail-closed、锁竞争两进程串行（:248+）。口径差 Dev 已自披露（§6 表 max_calls vs 实际名，见 M67-3 挂账）。
+5. **46/46 全等 ✓（独立全量复算，非抽验）**：按 task_id 配对两臂 46 格六字段——`result`（含 reward 0.0/reward_basis）、`db_sha256`、`input_sha256`、`task_text_sha256`（逐 step 列表）、`model_config_sha`、`termination`——**全部 46/46 相等、不等项=无**；baseline 格 input_sha256 与 `paired_keys.json` 声明值 46/46 一致；两臂 model_config_sha 相等（`9ce07f55…`）；candidate 起跑前静态核验代码落实（n==46、model_config_sha 不符即中止，run_group.py:1083-1085）。「假模型 task_text 全同」披露诚实（input_sha 唯一值为真实结果，配对键含 task_id 仍逐格对位）；reward 为 ENV-only eval（result.reward=0.0，LLM-free judge 豁免），只证明传输层等价——报告已如实声明不证明真实语义。
+6. **冷启动对照 ✓（独立复算，n=92/臂）**：e2e p50 **4.007→1.047s（-73.9%≈-74%）**、p90 4.359→1.097s；node 3.550→0.923s、bridge 1.324→0.031s——与 G4_RESIDENT.md §5 表逐位吻合；边界声明诚实（假模型受控口径=§5.2 钉死分母，**不构成 30% 达成宣称**，G5 统计另行预注册跑）。
+7. **paired_keys.json ✓**：n=46、schema `m31-paired-keys-v1`、run_id/created_at/配方字段齐全并入交付。
+
+MINOR（5 条，均不阻塞）：
+
+- **G4-R1**：`input_sha256` 实现配方为 `sha256(canonical_json({n_steps, texts:[build_task_text 逐字输出]}))`，与报告 §5.2 字面「对输入文本按 UTF-8 字节做 sha256」有 JSON 包装层口径差；`paired_keys.json` 的 recipe 字段诚实记录了实现口径——建议 §5.2/G5 文档加注，防按 §5.2 字面复算对不上。
+- **G4-R2**：`http_server.py` 用 ThreadingHTTPServer + 共享 `bridge.env_context` 做 per-request 路由（:35），并发请求下有「最后写者生效」竞态窗口；当前 46 格串行 driver 无碍；M4 常驻化若支持多 task 并发必须改为 per-request 上下文传递。`/admin/reset` 无鉴权（127.0.0.1 绑定缓解）。
+- **G4-R3**：`reset_task_state`（expected_state 模式）重建 fresh marker 时 run_id 传空串（server.py diff 末段），marker 丢失 run 归属；不影响状态机正确性。
+- **G4-R4**：guard 触闸名口径差（§6 表 `max_calls` vs 实际 `llm_calls_exceeded`/`wall_clock_exceeded`/`cell_cost_exceeded`）——复核 67 M67-3 同源挂账，Dev 已自披露。
+- **G4-R5**：`clock-markers/` 残留 3 份调试期 sidecar jsonl（023554/023722/023955）与正式 run（024024）并存；`pair46/candidate/` 混入 sidecar.log。正式数据取 024024 无误，公开/归档时建议注明或清理，防误读。
+
+**放行意见：G4 通过。** R24 语义未被常驻破坏、expected-state fail-closed 有子进程级证据、8 类注入全绿、46/46 配对全等有全量复算支撑；5 条 MINOR 随 G5 文档与归档一并处理。G5 统计判定按 §5.2 预注册口径另行跑，本复核不构成 30% 达成的宣称依据。
