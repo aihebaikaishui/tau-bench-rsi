@@ -1240,3 +1240,11 @@ M2 已由用户批准（V2.1，`41d2961`，预算 ≤$80）。本节只落协议
 - **口径注**：M3-6 trace 为 m0-4-lite schema（run_meta/run_end 零成本回填），trace.jsonl 按仓库惯例不入 git；`trace_records_export.json` 入库；复现材料 `experiments/m3-6/REPRODUCE.md`（Dev `0493edb`）。
 - 复核 66（Reviewer a6919ec/01a941d）：**0 BLOCKER / 0 MAJOR / 4 MINOR（M66-1~4 已全部零成本补丁关闭**：paired_vs_b4.json 按 (task,trial) 键重生成（错位为 trial 序 bug、多集不变、结论不变、bootstrap 复跑逐字一致）；MCP 延迟 n=1172 口径入报告（retail-only、窗口 152 sessions、1175 调用 3 个无配对剔除）；78.0s 措辞改「session 持续 78.0s、请求跨度 69.2s」；cache 两侧字段约定（B4 含 cached / C exclusive，cr/(cr+in)）入报告注）。
 - 状态：复核 66 通过 → M3-8 验收（用户确认）。
+
+## 25. M3.1 索引：零付费工程阶段（2026-12-03 起）
+
+- **配对实验（G4）**：baseline run `20261204T022805Z` / candidate run `20261204T024024Z`（主判臂，Chief 拍板）；Evaluator 复跑臂 `024510Z` / `025252Z`；Dev30+Reg16 共 **46/46** 双臂，reward 逐格全等（4×1.0 + 42×0.0，task 12/24/57/67 为 1.0，无工具调用下由初始 DB 满足）。配对键 `experiments/m31-rework/paired_keys.json`（46 键、sha256 `a7363eaa…`，commit `514c822`）。
+- **30% 判定（G5）**：`stats_plan.py --judge` 预注册脚本（--validate 前置）；主判臂=Dev 两臂；判定=点估计≥30% 且任务级 Bootstrap 10k/seed 20261124 的 95% CI 下界>0；结果见 `reports/m3.1-report.md`（未出，占位）。
+- **可靠性**：8 类故障注入 + expected-state 5+2 测试全绿（`a417992`/`f8a26b9`）；复核链 `docs/REVIEW.md` 复核 67–70。
+- **可观测性**：same-clock 打点 `39fa231`/复现 `aba8700`；冷启动账本（假模型口径）**-73.9%**；七类 trace 完整性判据与 7→8 映射文档（Dev G5 交付）。
+- **边界**：全程零付费、只用 Dev30+Reg16、Test50/Holdout 未碰、C1 `50bf8d1` 语义未动；与 30.5s 口径隔离（不同 profile 不可对账）。
