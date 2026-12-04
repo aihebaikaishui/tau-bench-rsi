@@ -50,6 +50,9 @@ def make_bridge() -> RetailBridge:
     from .server import _state_env_dir
 
     bridge.state_dir = _state_env_dir()
+    # M3.1 G4：expected-state 状态机开关（默认关 = 正式 150 格路径原行为）
+    bridge.expected_state = os.environ.get(
+        "RETAIL_MCP_EXPECTED_STATE", "").strip() not in ("", "0", "false")
     return bridge
 
 
@@ -102,4 +105,12 @@ def serve(stdin=None, stdout=None, bridge: RetailBridge | None = None) -> None:
 
 
 if __name__ == "__main__":
-    serve()
+    import sys
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "--serve-http":
+        # M3.1 G4 常驻 sidecar：python -m retail_lab.mcp_bridge --serve-http <port>
+        from .http_server import serve_http
+
+        serve_http(int(sys.argv[2]), make_bridge())
+    else:
+        serve()

@@ -134,8 +134,71 @@ class BridgeStateError(Exception):
     """状态回灌/写盘失败（fail-closed：绝不静默回退 fresh DB）。"""
 
 
+class BridgeStateMissing(BridgeStateError):
+    """M3.1 G4 expected-state：marker=expected 但状态文件缺失。
+
+    禁止静默 fresh；必须显式 reset_task_state 才能重来。
+    """
+
+
 def _state_file_path(state_dir: Path, task_id: str, trial: int) -> Path:
     return Path(state_dir) / f"task-{_safe_key_component(task_id)}-trial-{int(trial)}.json"
+
+
+def _marker_file_path(state_dir: Path, task_id: str, trial: int) -> Path:
+    """M3.1 G4 expected-state 标记文件（与状态文件同目录、同键规则）。"""
+    return Path(state_dir) / f"task-{_safe_key_component(task_id)}-trial-{int(trial)}.marker.json"
+
+
+def _read_marker(state_dir: Path, task_id: str, trial: int) -> Optional[dict]:
+    """读 marker；不存在返回 None；损坏抛 BridgeStateError（fail-closed）。"""
+    path = _marker_file_path(state_dir, task_id, trial)
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = json.load(f)
+        phase = m.get("phase")
+        if phase not in ("fresh", "expected"):
+            raise ValueError(f"未知 phase: {phase!r}")
+        return m
+    except Exception as e:  # noqa: BLE001
+        raise BridgeStateError(
+            f"marker 文件损坏（task={task_id} trial={trial}）: {type(e).__name__}: {e}"
+        ) from e
+
+
+def _write_marker(
+    state_dir: Path, task_id: str, trial: int, phase: str, run_id: str = ""
+) -> None:
+    """原子写 marker；phase 只允许 fresh/expected。"""
+    if phase not in ("fresh", "expected"):
+        raise ValueError(f"非法 marker phase: {phase!r}")
+    _atomic_write_json(
+        _marker_file_path(state_dir, task_id, trial),
+        {
+            "phase": phase,
+            "task_id": str(task_id),
+            "trial": int(trial),
+            "run_id": run_id,
+            "created_at": _now(),
+        },
+    )
+
+
+def write_fresh_marker(state_dir: Path, task_id: str, trial: int, run_id: str = "") -> None:
+    """G4 driver 显式入口：每个 (task,trial) 首次调用前写 fresh 标记。
+
+    已存在 marker 时抛错（防双入口）；phase=expected 时同样拒绝——
+    expected 语义下禁止重新 fresh，必须走 reset_task_state。
+    """
+    existing = _read_marker(Path(state_dir), task_id, trial)
+    if existing is not None:
+        raise BridgeStateError(
+            f"fresh 标记已存在（task={task_id} trial={trial}，phase="
+            f"{existing.get('phase')!r}）；重新开始必须先 reset_task_state"
+        )
+    _write_marker(Path(state_dir), task_id, trial, "fresh", run_id)
 
 
 def _lock_file_path(state_dir: Path, task_id: str, trial: int) -> Path:
@@ -367,6 +430,10 @@ class RetailBridge:
     # （单测默认），env RETAIL_MCP_STATE_DIR 由 __main__ 注入后跨进程
     # 共享 per-(task,trial) DB。
     state_dir: Optional[Path] = None
+    # M3.1 G4 expected-state 状态机开关（默认关 = 正式 150 格路径原行为）：
+    # 打开后 env_for/reset/persist 按 marker.phase fresh/expected 六条规则走
+    # （docs/M3.1_REWORK_REPORT.md §2.4 I5）。
+    expected_state: bool = False
     # 本进程内各 (task,trial) 已见的写序号（落盘文件里的 state_seq 同源）
     _state_seqs: dict = field(default_factory=dict)
     _call_seq: int = 0
@@ -396,11 +463,36 @@ class RetailBridge:
             if self.state_dir is not None:
                 lock = _state_lock(self.state_dir, task_id, int(trial))
             try:
-                ps = (
-                    _load_persisted_state(self.state_dir, task_id, int(trial))
-                    if self.state_dir is not None
-                    else None
-                )
+                # G4 expected-state（§2.4 规则 2–5）：marker 缺失即拒（driver
+                # 必须先写 fresh）；expected+无 state 禁 fresh；fresh+有
+                # state 走恢复路径（回灌并补 expected）。
+                ps = None
+                if self.state_dir is not None:
+                    if self.expected_state:
+                        marker = _read_marker(self.state_dir, task_id, int(trial))
+                        if marker is None:
+                            raise BridgeStateError(
+                                f"expected-state 模式缺 marker（task={task_id} "
+                                f"trial={trial}）：driver 须先 write_fresh_marker"
+                            )
+                        ps = _load_persisted_state(
+                            self.state_dir, task_id, int(trial)
+                        )
+                        if marker["phase"] == "expected" and ps is None:
+                            raise BridgeStateMissing(
+                                f"expected 但状态缺失（task={task_id} "
+                                f"trial={trial}）：禁 fresh，需显式 reset_task_state"
+                            )
+                        if marker["phase"] == "fresh" and ps is not None:
+                            # 崩溃恢复路径 5b：state 已落盘、marker 未及改写
+                            _write_marker(
+                                self.state_dir, task_id, int(trial), "expected",
+                                marker.get("run_id", ""),
+                            )
+                    else:
+                        ps = _load_persisted_state(
+                            self.state_dir, task_id, int(trial)
+                        )
                 if ps is not None:
                     _, get_environment, _ = _import_upstream()
                     from tau2.domains.retail.data_model import RetailDB  # noqa: PLC0415
@@ -432,6 +524,14 @@ class RetailBridge:
             seq = self._state_seqs.get(key, 0) + 1
             sha = _persist_state(self.state_dir, task_id, int(trial), db_dump, seq)
             self._state_seqs[key] = seq
+            # G4 规则 2：首次成功写后 marker.phase → expected（幂等）
+            if self.expected_state:
+                m = _read_marker(self.state_dir, task_id, int(trial))
+                if m is not None and m["phase"] != "expected":
+                    _write_marker(
+                        self.state_dir, task_id, int(trial), "expected",
+                        m.get("run_id", ""),
+                    )
             # 附到最近一条已执行调用记录（供 trace 审计）
             for c in reversed(self.calls):
                 if (
@@ -448,12 +548,21 @@ class RetailBridge:
             lock.close()
 
     def reset_task_state(self, task_id: str, trial: int) -> None:
-        """新 (task,trial) 开始：清进程缓存 + 删状态文件（Chief 要求 5）。"""
+        """新 (task,trial) 开始：清进程缓存 + 删状态文件（Chief 要求 5）。
+
+        G4 规则 6：expected-state 模式下同时删 marker 并重建 fresh 标记
+        （跨 trial 不共享）；默认模式下不写 marker，行为与正式 150 格一致。
+        """
         key = (task_id, int(trial))
         self.envs.pop(key, None)
         self._state_seqs.pop(key, None)
         if self.state_dir is not None:
             _reset_persisted_state(self.state_dir, task_id, int(trial))
+            if self.expected_state:
+                mp = _marker_file_path(self.state_dir, task_id, int(trial))
+                if mp.exists():
+                    mp.unlink()
+                _write_marker(self.state_dir, task_id, int(trial), "fresh")
 
     def _init_task_state(self, env: Any, task_id: str) -> None:
         """复刻上游 orchestrator.initialize 的环境初始化。

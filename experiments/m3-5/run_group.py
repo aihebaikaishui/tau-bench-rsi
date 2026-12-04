@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, "experiments", "m3-4"))
@@ -96,6 +97,46 @@ M31_CLOCK_WORKSPACE = "/tmp/m31-clock-workspace"
 M31_OUT_DIR = os.path.join(REPO, "experiments", "m31-rework")
 M31_CLOCK_RECORDS = []  # 内存收集：逐格逐 invocation 打点
 
+# M3.1 G4 配对跑（Chief 2026-12-04 派单）：--m31-pair46 --m31-arm baseline|candidate
+# baseline = 传输层不复用（stdio per-invocation bridge，与 M3-5 原行为同型）；
+# candidate = 常驻 sidecar bridge（streamable-http，单进程跨格复用）。
+# 两臂同假模型/假用户/expected-state 状态机；reward 用 EvaluationType.ENV
+# （上游 evaluator.py:175 起，免 judge、零付费）。配对键与冻结清单见
+# docs/M3.1_REWORK_REPORT.md §5.2。
+M31_PAIR46 = "--m31-pair46" in sys.argv
+M31_ARM = "baseline"
+if "--m31-arm" in sys.argv:
+    _ai = sys.argv.index("--m31-arm") + 1
+    assert _ai < len(sys.argv) and sys.argv[_ai] in ("baseline", "candidate"), \
+        "--m31-arm 须为 baseline|candidate"
+    M31_ARM = sys.argv[_ai]
+M31_RESIDENT_PORT = 18732
+M31_FAKE = M31_SAME_CLOCK or M31_PAIR46
+# candidate 臂的 sidecar 进程级信息（由 _m31_pair_main 注入）
+_M31_SIDE = {"proc": None, "marker_path": None, "port": M31_RESIDENT_PORT}
+# 配对键配方（§5.2，冻结进 paired_keys.json）
+M31_MODEL_CONFIG = {
+    "provider": "fake-m31", "model": "fake-k3", "api": "openai-completions",
+    "baseURL": f"http://127.0.0.1:{M31_FAKE_PORT}/v1", "maxTokens": 4096,
+    "contextWindow": 1000000, "reasoningEfforts": False,
+    "fixed_response": "Understood, noted.",
+    "user_script": ["Hello, I need help with my order.",
+                    "Thanks, one more question about the same order.",
+                    "###STOP###"],
+}
+
+
+def _m31_canonical_sha(obj) -> str:
+    import hashlib  # noqa: PLC0415
+
+    return hashlib.sha256(json.dumps(
+        obj, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _m31_pair_state_dir() -> str:
+    return os.path.join(M31_OUT_DIR, "state", f"pair-{M31_ARM}")
+
 
 class _FakeUserSim:
     """P1 假用户：第 1 步固定诉求、第 2 步 ###STOP###（上游 STOP 常量）。"""
@@ -172,13 +213,16 @@ def _m31_fake_model_server():
     return httpd
 
 
-def _m31_ensure_profile():
-    """重建 P1 专用 DSH profile（原 /tmp/dsh-home-m3 已不存在，sha 22b64db
+def _m31_ensure_profile(resident: bool = False):
+    """重建 P1/G4 专用 DSH profile（原 /tmp/dsh-home-m3 已不存在，sha 22b64db
     不可恢复）：dsh-base+dsh-headless bundles + 假模型 provider + retail bridge。
     与 C 组同 wire 协议（openai-completions /v1）、同 maxTokens/contextWindow；
     插件栈不含 @kare/*（原 profile 是否含 kare 插件已不可考）——同钟绝对值
-    只作 P1 口径，须在 SAME_CLOCK.md 里注明。"""
-    prof = os.path.join(M31_CLOCK_HOME, "profiles", "headless")
+    只作 P1 口径，须在 SAME_CLOCK.md 里注明。
+    G4：resident=True 时 mcp 传输层换 streamable-http（常驻 sidecar），
+    其余配置逐字一致；DSH_HOME 用独立目录避免覆盖 P1 profile。"""
+    home = M31_CLOCK_HOME + ("-res" if resident else "")
+    prof = os.path.join(home, "profiles", "headless")
     os.makedirs(prof, exist_ok=True)
     pkg = os.path.join(prof, "package.json")
     if not os.path.exists(pkg):
@@ -194,8 +238,29 @@ def _m31_ensure_profile():
     # 不兼容，plugin add 被 dsh 版本门禁拒绝）。
     mcp_pkg = os.path.join(drv.KARE_HARNESS, "node_modules", "@deepseek-ai",
                            "dsh-mcp-client", "lib", "index.js")
+    if resident:
+        mcp_cfg = f"""      config:
+        serverName: retail
+        transport: streamable-http
+        url: !!js process.env.M31_MCP_URL
+"""
+    else:
+        mcp_cfg = f"""      config:
+        serverName: retail
+        transport: stdio
+        command: {REPO}/.venv/bin/python
+        args: ['-m', 'retail_lab.mcp_bridge']
+        cwd: {REPO}
+        env:
+          PYTHONPATH: '{REPO}/src'
+          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+          RETAIL_MCP_TASK: !!js process.env.RETAIL_MCP_TASK
+          RETAIL_MCP_STATE_DIR: !!js process.env.RETAIL_MCP_STATE_DIR
+          RETAIL_MCP_CLOCK_MARKERS: !!js process.env.RETAIL_MCP_CLOCK_MARKERS
+"""
     with open(patch, "w") as f:
-        f.write(f"""# M3.1 P1 同钟测量 profile（零付费假模型；由 run_group.py --m31-same-clock 生成）
+        f.write(f"""# M3.1 P1/G4 profile（零付费假模型；run_group.py --m31-same-clock/--m31-pair46 生成；
+# resident={'streamable-http 常驻 sidecar' if resident else 'stdio per-invocation'}）
 - id: agent-default-model
   config:
     provider: fake-m31
@@ -219,20 +284,9 @@ def _m31_ensure_profile():
 - insert:
     - id: mcp-retail
       name: {mcp_pkg}
-      config:
-        serverName: retail
-        transport: stdio
-        command: {REPO}/.venv/bin/python
-        args: ['-m', 'retail_lab.mcp_bridge']
-        cwd: {REPO}
-        env:
-          PYTHONPATH: '{REPO}/src'
-          LITELLM_LOCAL_MODEL_COST_MAP: 'True'
-          RETAIL_MCP_TASK: !!js process.env.RETAIL_MCP_TASK
-          RETAIL_MCP_STATE_DIR: !!js process.env.RETAIL_MCP_STATE_DIR
-          RETAIL_MCP_CLOCK_MARKERS: !!js process.env.RETAIL_MCP_CLOCK_MARKERS
-""")
+{mcp_cfg}""")
     os.makedirs(M31_CLOCK_WORKSPACE, exist_ok=True)
+    return home
 
 
 def _m31_stamp_events(proc, guard):
@@ -380,72 +434,133 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
          f"{guard.max_wall_s}s / ${guard.max_cost_usd})")
 
     apply_judge_override(args={"reasoning_effort": "low", "max_tokens": 1024,
-                               "api_base": drv.GATEWAY}) if not M31_SAME_CLOCK else None
+                               "api_base": drv.GATEWAY}) if not M31_FAKE else None
 
     # 方案 A 接线（Chief 22:27 指令）：状态目录按 run_id 隔离；新 (task,trial)
     # 开跑前 reset_task_state，防止回灌旧 run / 旧 trial 的状态。
     from retail_lab.mcp_bridge.server import RetailBridge
-    state_dir = os.path.join(
-        M31_OUT_DIR if M31_SAME_CLOCK else OUT_DIR, "state",
-        "m31-clock" if M31_SAME_CLOCK else RUN_ID)
+    if M31_PAIR46:
+        state_dir = _m31_pair_state_dir()
+    else:
+        state_dir = os.path.join(
+            M31_OUT_DIR if M31_SAME_CLOCK else OUT_DIR, "state",
+            "m31-clock" if M31_SAME_CLOCK else RUN_ID)
     os.makedirs(state_dir, exist_ok=True)
     os.environ["RETAIL_MCP_STATE_DIR"] = state_dir
     # R63-3：进程内显式设路由，不依赖外层 shell export。
     os.environ["RETAIL_MCP_TASK"] = f"{task_id}:{trial}"
-    # MCP attach 间歇失败（门禁 cell 2/3/4 实证）：bridge 冷启动时 litellm 拉远端
+    # G4 candidate：DSH 侧 mcp-client 按本格路由连 sidecar（profile 经
+    # process.env.M31_MCP_URL 模板在每次 DSH 启动时求值）。
+    if M31_PAIR46 and M31_ARM == "candidate":
+        os.environ["M31_MCP_URL"] = (
+            f"http://127.0.0.1:{_M31_SIDE['port']}/mcp/{task_id}/{trial}")
+    # MCP attach 间歇失败（门禁 cell 2/3/4 实测）：bridge 冷启动时 litellm 拉远端
     # 价格表最多 +12s 且随网络波动，DSH startupTimeoutMs=30000 内偶发超时 →
     # retail 工具整组不挂载。改用本地备份价表，启动稳定 ~2s。
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+    # G4：pair46 两臂均启用 expected-state 状态机（marker 驱动，§2.4 六条）。
+    if M31_PAIR46:
+        os.environ["RETAIL_MCP_EXPECTED_STATE"] = "1"
     # P1 同钟：bridge 生命周期打点文件（每格一份，per-invocation 读取增量）。
+    # pair46-candidate：bridge 是常驻 sidecar，marker 由 sidecar 统一写。
     marker_path = os.path.join(M31_OUT_DIR, "clock-markers",
                                f"{RUN_ID}-{task_id}-{trial}.jsonl")
-    if M31_SAME_CLOCK:
+    if M31_PAIR46 and M31_ARM == "candidate":
+        marker_path = _M31_SIDE["marker_path"]
+    if M31_FAKE and M31_ARM != "candidate":
         os.makedirs(os.path.dirname(marker_path), exist_ok=True)
         open(marker_path, "w").close()
         os.environ["RETAIL_MCP_CLOCK_MARKERS"] = marker_path
     # 零成本硬门禁：付费调用前直接以 stdio 起 bridge，确认 16 工具可同步。
     import subprocess as _sp, json as _json  # noqa: PLC0415
-    _probe_env = dict(os.environ)
-    _probe = _sp.Popen(
-        [".venv/bin/python", "-m", "retail_lab.mcp_bridge"],
-        cwd=REPO, stdin=_sp.PIPE, stdout=_sp.PIPE, text=True, env=_probe_env)
-    try:
-        _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"protocolVersion": "2024-11-05", "capabilities": {},
-                        "clientInfo": {"name": "gate", "version": "0"}}}) + "\n")
-        _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n")
-        _probe.stdin.flush()
-        _n = None
-        for _ in range(2):
-            _line = _probe.stdout.readline()
-            if not _line.strip():
-                # bridge 提前关闭 stdout 同样按 attach 失败处理（0 成本 abort）
-                _n = -1
-                break
-            _r = _json.loads(_line)
-            if _r.get("id") == 2:
-                _n = len(_r.get("result", {}).get("tools", []))
+    _preflight_ok = True
+    if M31_PAIR46 and M31_ARM == "candidate":
+        # candidate：常驻 sidecar 用 HTTP 探活（与正式路径同款 abort 语义）
+        import urllib.request  # noqa: PLC0415
+
+        _url = f"http://127.0.0.1:{_M31_SIDE['port']}/mcp/{task_id}/{trial}"
+        try:
+            def _post(u, obj):
+                r = urllib.request.Request(
+                    u, data=json.dumps(obj).encode(),
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(r, timeout=10) as resp:
+                    return json.loads(resp.read())
+            _post(_url, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                         "params": {"protocolVersion": "2024-11-05",
+                                    "capabilities": {},
+                                    "clientInfo": {"name": "gate", "version": "0"}}})
+            _n = len(_post(_url, {"jsonrpc": "2.0", "id": 2,
+                                  "method": "tools/list"}).get("tools", []))
+        except Exception as e:  # noqa: BLE001
+            _n = -1
+            _log(f"cell {task_id}:{trial} sidecar probe error: {e}")
         if _n != 16:
-            # Chief m01002-3：挂不上 → abort 该格、0 成本、记 infra，不烧钱。
             _log(f"cell {task_id}:{trial} MCP preflight FAILED: tools/list={_n} != 16 → abort cell (infra)")
             return {"task_id": task_id, "trial": trial, "run_id": RUN_ID,
                     "llm_calls": 0, "cost_usd": 0.0, "wall_s": 0.0, "steps": 0,
                     "termination": "mcp_preflight_failed", "n_tool_calls": 0,
                     "write_ledger": [], "write_ledger_ok": [], "tool_call_seq": [],
                     "normalized_errors": [], "result": {"reward": None, "reward_basis": "mcp_preflight_failed"}}
-        _log(f"cell {task_id}:{trial} MCP preflight ok: 16 retail tools via stdio")
-    finally:
-        _probe.kill()
-        _probe.wait()
-    if M31_SAME_CLOCK:
-        # preflight probe 也起 bridge：清掉它的标记，只计后续 DSH invocation
-        open(marker_path, "w").close()
-    _rb = RetailBridge()
-    _rb.reset_task_state(task_id, trial)
-    del _rb
+        _log(f"cell {task_id}:{trial} MCP preflight ok: 16 retail tools via sidecar http")
+    else:
+        _probe_env = dict(os.environ)
+        _probe = _sp.Popen(
+            [".venv/bin/python", "-m", "retail_lab.mcp_bridge"],
+            cwd=REPO, stdin=_sp.PIPE, stdout=_sp.PIPE, text=True, env=_probe_env)
+        try:
+            _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                            "clientInfo": {"name": "gate", "version": "0"}}}) + "\n")
+            _probe.stdin.write(_json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n")
+            _probe.stdin.flush()
+            _n = None
+            for _ in range(2):
+                _line = _probe.stdout.readline()
+                if not _line.strip():
+                    # bridge 提前关闭 stdout 同样按 attach 失败处理（0 成本 abort）
+                    _n = -1
+                    break
+                _r = _json.loads(_line)
+                if _r.get("id") == 2:
+                    _n = len(_r.get("result", {}).get("tools", []))
+            if _n != 16:
+                # Chief m01002-3：挂不上 → abort 该格、0 成本、记 infra，不烧钱。
+                _log(f"cell {task_id}:{trial} MCP preflight FAILED: tools/list={_n} != 16 → abort cell (infra)")
+                return {"task_id": task_id, "trial": trial, "run_id": RUN_ID,
+                        "llm_calls": 0, "cost_usd": 0.0, "wall_s": 0.0, "steps": 0,
+                        "termination": "mcp_preflight_failed", "n_tool_calls": 0,
+                        "write_ledger": [], "write_ledger_ok": [], "tool_call_seq": [],
+                        "normalized_errors": [], "result": {"reward": None, "reward_basis": "mcp_preflight_failed"}}
+            _log(f"cell {task_id}:{trial} MCP preflight ok: 16 retail tools via stdio")
+        finally:
+            _probe.kill()
+            _probe.wait()
+        if M31_SAME_CLOCK:
+            # preflight probe 也起 bridge：清掉它的标记，只计后续 DSH invocation
+            open(marker_path, "w").close()
+    # per-(task,trial) reset + fresh 标记（G4 规则 6：reset 删 state+marker 重建 fresh）
+    if M31_PAIR46 and M31_ARM == "candidate":
+        import urllib.request  # noqa: PLC0415
+
+        _r = urllib.request.Request(
+            f"http://127.0.0.1:{_M31_SIDE['port']}/admin/reset",
+            data=json.dumps({"task_id": task_id, "trial": trial,
+                             "run_id": RUN_ID}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(_r, timeout=15) as resp:
+            _rr = json.loads(resp.read())
+        assert _rr.get("ok") is True, f"sidecar reset 失败: {_rr}"
+    else:
+        _rb = RetailBridge()
+        _rb.state_dir = Path(state_dir)  # reset 须删落盘状态（R24 硬前提）
+        if M31_PAIR46:
+            _rb.expected_state = True
+        _rb.reset_task_state(task_id, trial)
+        del _rb
     _log(f"cell {task_id}:{trial} state_dir={state_dir} task_route={task_id}:{trial} reset ok")
 
-    user_sim = _FakeUserSim() if M31_SAME_CLOCK else drv.make_user_simulator(task)
+    user_sim = _FakeUserSim() if M31_FAKE else drv.make_user_simulator(task)
     agent_prompt = drv.build_agent_prompt()
     local_env = get_environment()
     domain_policy = drv.agent_prompt_domain_policy()
@@ -456,6 +571,7 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
     step_count = 0
     user_cost_acc = 0.0
     dsh_events_log = []
+    _pair_texts = []  # pair46：本格各 step 的 task_text（input_sha256 原料）
     write_ledger = []
     dsh_retries = 0   # 网关 5xx 单次调用级重试计数（逐格记录）
     tool_call_seq = []   # 全部调用名序列（报告用，含 guard 过滤前的）
@@ -494,6 +610,10 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
             agent_prompt, addendum,
             user_text if user_text is not None else _tool_results_text(current_incoming),
             first_round=(session_id is None))
+        if M31_PAIR46:
+            # §5.2 配对键 input_sha256 原料：本格全部 step 的 task_text
+            # （同构造函数产出；假 user 固定剧本，user 文本不单独入键）。
+            _pair_texts.append(task_text)
 
         import tempfile
         cmd = [drv.NODE, drv.DSH_BIN, "--profile", "headless", "--json"]
@@ -503,17 +623,17 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
         env = dict(os.environ)
         env["DSH_HOME"] = drv.DSH_HOME
         errf_path = os.path.join(
-            M31_OUT_DIR if M31_SAME_CLOCK else OUT_DIR, "dsh-stderr",
+            M31_OUT_DIR if M31_FAKE else OUT_DIR, "dsh-stderr",
             f"{RUN_ID}-{task_id}-{trial}-{len(dsh_events_log)}.log")
         os.makedirs(os.path.dirname(errf_path), exist_ok=True)
         errf = open(errf_path, "w+")
-        _inv_offset = os.path.getsize(marker_path) if M31_SAME_CLOCK else 0
-        _t_popen_ns = time.time_ns() if M31_SAME_CLOCK else None
-        _was_resume = bool(session_id) if M31_SAME_CLOCK else None
+        _inv_offset = os.path.getsize(marker_path) if M31_FAKE else 0
+        _t_popen_ns = time.time_ns() if M31_FAKE else None
+        _was_resume = bool(session_id) if M31_FAKE else None
         proc = subprocess.Popen(cmd, cwd=drv.C0_WORKSPACE, env=env,
                                 stdout=subprocess.PIPE, stderr=errf,
                                 text=True, bufsize=1)
-        if M31_SAME_CLOCK:
+        if M31_FAKE:
             events, arrivals = _m31_stamp_events(proc, guard)
         else:
             arrivals = None
@@ -542,10 +662,12 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
             if ev.get("type") == "session":
                 session_id = ev.get("sessionId")
         dsh_events_log.extend(events)
-        if M31_SAME_CLOCK:
+        if M31_FAKE:
             # 一次 DSH invocation 的同钟打点（§3.3）：t0/t4=Popen、t1=首条
             # stdout 事件到达、t7=进程退出；t2/t3=bridge 标记文件增量；
             # t5=session seeded 事件——事件流里没有该观测点就记 null。
+            # candidate 臂：bridge 常驻，无 per-invocation bridge_start；
+            # t2 记该 invocation 的 initialize_ok（HTTP 请求），t3=tools/list_ok。
             _seeded = next((a for e, a in zip(events, arrivals)
                             if e.get("type") in ("session_seeded", "seeded")), None)
             _mk = []
@@ -558,14 +680,21 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
             _starts = [m["time_ns"] for m in _mk if m["marker"] == "bridge_start"]
             _lists = [m["time_ns"] for m in _mk if m["marker"] == "tools/list_ok"]
             _inits = [m["time_ns"] for m in _mk if m["marker"] == "initialize_ok"]
+            if M31_PAIR46 and M31_ARM == "candidate":
+                _t2 = min(_inits) if _inits else None
+                _t3 = max(_lists) if _lists else None
+            else:
+                _t2 = min(_starts) if _starts else None
+                _t3 = max(_lists or _inits) if (_lists or _inits) else None
             M31_CLOCK_RECORDS.append({
                 "task_id": task_id, "trial": trial, "step": step_count,
+                "arm": M31_ARM if M31_PAIR46 else "p1",
                 "resume": _was_resume,
                 "t0_or_t4_popen_ns": _t_popen_ns,
                 "t1_first_event_ns": arrivals[0] if arrivals else None,
                 "t1_first_event_type": events[0].get("type") if events else None,
-                "t2_bridge_start_ns": min(_starts) if _starts else None,
-                "t3_tools_list_ns": max(_lists or _inits) if (_lists or _inits) else None,
+                "t2_bridge_start_ns": _t2,
+                "t3_tools_list_ns": _t3,
                 "t5_session_seeded_ns": _seeded,
                 "t5_measured": _seeded is not None,
                 "t7_exit_ns": time.time_ns(),
@@ -701,6 +830,63 @@ def run_cell(task_id: str, trial: int, batch: BatchBudget) -> dict:
             "note": "m31-same-clock: fake model/user, eval skipped (P1 timing only)",
         })
         _log(f"cell {task_id}:{trial} same-clock done: {len(M31_CLOCK_RECORDS)} invocations")
+        return rec
+
+    if M31_PAIR46:
+        # G4：免 judge 的 ENV 评估（上游 evaluator.py:175，EvaluationType.ENV
+        # 不经任何 LLM），reward 用于 baseline/candidate 全等比对；配对键
+        # 与逐 step task_text sha 一并写入 cell 记录。
+        import hashlib  # noqa: PLC0415
+
+        _input_sha = _m31_canonical_sha(
+            {"n_steps": len(_pair_texts), "texts": _pair_texts})
+        term_enum = TerminationReason(termination) if termination else TerminationReason.MAX_STEPS
+        end_time = _dt.datetime.now(_dt.timezone.utc).isoformat()
+        sim = SimulationRun(
+            id=f"{RUN_ID}-{task_id}-{trial}", task_id=str(task.id),
+            start_time=end_time, end_time=end_time, duration=0.0,
+            termination_reason=term_enum, reward_info=None,
+            user_cost=0.0, agent_cost=0.0, messages=trajectory, seed=drv.SEED,
+            mode=CommunicationMode.HALF_DUPLEX.value, speech_environment=None,
+            trial=trial,
+        )
+        try:
+            reward_info = evaluate_simulation(
+                simulation=sim, task=task, evaluation_type=EvaluationType.ENV,
+                solo_mode=False, domain="retail", mode=CommunicationMode.HALF_DUPLEX,
+                env_kwargs={}, strict_replay=True,
+                communicate_scoring=CommunicateScoring(), customer_language=None)
+            result = {"reward": reward_info.reward,
+                      "reward_basis": reward_info.reward_basis,
+                      "info": reward_info.info}
+        except Exception as e:  # noqa: BLE001
+            result = {"error": f"{type(e).__name__}: {e}"}
+        db_sha = None
+        try:
+            from retail_lab.mcp_bridge.server import db_canonical_sha256
+            local_env.set_state(initialization_data=None,
+                                initialization_actions=None,
+                                message_history=trajectory, strict=True)
+            db_sha = db_canonical_sha256(local_env.tools.db.model_dump())
+        except Exception as e:  # noqa: BLE001
+            db_sha = f"replay_error:{type(e).__name__}"
+        rec.update({
+            "result": result, "db_sha256": db_sha,
+            "input_sha256": _input_sha,
+            "model_config_sha": _m31_canonical_sha(M31_MODEL_CONFIG),
+            "task_text_sha256": [
+                hashlib.sha256(t.encode("utf-8")).hexdigest()
+                for t in _pair_texts],
+            "termination": termination,
+            "n_tool_calls": 0, "n_tool_errors": 0,
+            "usage": {"agent": {"input": 0, "output": 0, "cache_read": 0,
+                                "cache_write": 0}},
+            "cache_read_ratio": None,
+            "note": "m31-pair46: fake model/user, ENV-only eval (LLM-free)",
+        })
+        _log(f"cell {task_id}:{trial} pair46-{M31_ARM} done: reward="
+             f"{(result or {}).get('reward') if 'error' not in (result or {}) else result} "
+             f"input_sha={_input_sha[:12]}…")
         return rec
 
     term_enum = TerminationReason(termination) if termination else TerminationReason.MAX_STEPS
@@ -850,9 +1036,196 @@ def _m31_main():
     return out_path
 
 
+def _m31_pair_main():
+    """G4 配对跑入口：--m31-pair46 --m31-arm baseline|candidate。
+
+    baseline：传输层不复用（stdio per-invocation bridge），跑 devreg46×1，
+    落盘 46 格 reward/db/input_sha 与 experiments/m31-rework/paired_keys.json。
+    candidate：常驻 sidecar（streamable-http）逐格比对 paired_keys 与
+    baseline 逐 step task_text sha，任一不匹配即中止；reward 须 46/46 全等。
+    """
+    from retail_lab.agents.features import load_feature_config  # noqa: PLC0415
+
+    resident = M31_ARM == "candidate"
+    home = _m31_ensure_profile(resident=resident)
+    drv.DSH_HOME = home
+    drv.C0_WORKSPACE = M31_CLOCK_WORKSPACE
+    os.makedirs(M31_CLOCK_WORKSPACE, exist_ok=True)
+    with open(os.path.join(M31_CLOCK_WORKSPACE, "AGENTS.md"), "w") as f:
+        f.write("# Retail Customer Service Agent\n\n" + drv.build_agent_prompt()
+                + "\n")
+    os.environ.setdefault("M31_FAKE_KEY", "fake-key-not-a-secret")
+    os.environ.pop("KARE_GATEWAY_KEY", None)  # 硬保证：零付费、无真实网关凭证
+    os.environ["RETAIL_MCP_EXPECTED_STATE"] = "1"
+    os.environ["RETAIL_MCP_STATE_DIR"] = _m31_pair_state_dir()
+    _m31_fake_model_server()
+
+    with open(os.path.join(REPO, "data", "splits", "retail50",
+                          "devreg46.json")) as f:
+        tasks = [str(t) for t in json.load(f)["task_ids"]]
+    assert len(tasks) == 46, f"devreg46 应为 46 条，实得 {len(tasks)}"
+
+    pair_dir = os.path.join(M31_OUT_DIR, "pair46", M31_ARM)
+    os.makedirs(pair_dir, exist_ok=True)
+    model_config_sha = _m31_canonical_sha(M31_MODEL_CONFIG)
+
+    base_keys, base_cells = None, None
+    if resident:
+        # candidate：起 sidecar 前先核配对键清单（静态部分：n/model_config_sha）
+        keys_path = os.path.join(M31_OUT_DIR, "paired_keys.json")
+        assert os.path.exists(keys_path), "先跑 baseline 生成 paired_keys.json"
+        with open(keys_path) as f:
+            pk = json.load(f)
+        assert pk["n"] == 46 and len(pk["keys"]) == 46, "paired_keys 应为 46 条"
+        assert pk["model_config_sha"] == model_config_sha, (
+            "model_config_sha 与 baseline 不一致，中止（不得带差异跑）")
+        base_keys = {k["task_id"]: k for k in pk["keys"]}
+        cells_glob = sorted(__import__("glob").glob(
+            os.path.join(M31_OUT_DIR, "pair46", "baseline",
+                         f"{pk['run_id']}-*-0.json")))
+        assert len(cells_glob) == 46, f"baseline cells 应为 46 格，实得 {len(cells_glob)}"
+        base_cells = {}
+        for p in cells_glob:
+            with open(p) as f:
+                c = json.load(f)
+            base_cells[c["task_id"]] = c
+
+        # 起常驻 sidecar（整 run 一个进程，跨 46 格复用）
+        marker_path = os.path.join(M31_OUT_DIR, "clock-markers",
+                                   f"{RUN_ID}-sidecar.jsonl")
+        os.makedirs(os.path.dirname(marker_path), exist_ok=True)
+        open(marker_path, "w").close()
+        os.environ["RETAIL_MCP_CLOCK_MARKERS"] = marker_path
+        _M31_SIDE["marker_path"] = marker_path
+        _M31_SIDE["port"] = M31_RESIDENT_PORT
+        side_log = open(os.path.join(pair_dir, f"{RUN_ID}-sidecar.log"), "w")
+        _M31_SIDE["proc"] = subprocess.Popen(
+            [os.path.join(REPO, ".venv/bin/python"), "-m",
+             "retail_lab.mcp_bridge", "--serve-http", str(M31_RESIDENT_PORT)],
+            cwd=REPO, env=dict(os.environ), stdout=side_log, stderr=side_log)
+        import urllib.request  # noqa: PLC0415
+
+        _ready = False
+        for _ in range(120):  # 等端口就绪，最多 60s
+            try:
+                urllib.request.urlopen(
+                    f"http://127.0.0.1:{M31_RESIDENT_PORT}/mcp", timeout=1)
+                _ready = True
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(0.5)
+        # GET /mcp 不带路由段也不该崩；能回任何 HTTP 状态即端口已活。
+        # 若 120 次都 404/连接失败 → 直接探测一次 tools/list 判定。
+        if not _ready:
+            try:
+                urllib.request.urlopen(
+                    f"http://127.0.0.1:{M31_RESIDENT_PORT}/mcp/3/0", timeout=2)
+                _ready = True
+            except Exception:  # noqa: BLE001
+                _ready = False
+        assert _ready, f"sidecar 60s 内未就绪（port {M31_RESIDENT_PORT}）"
+        _log(f"pair46-candidate sidecar ready on 127.0.0.1:{M31_RESIDENT_PORT}")
+
+    _log(f"pair46-{M31_ARM} start; tasks={len(tasks)}; resident={resident}; "
+         f"DSH_HOME={home}")
+    batch = BatchBudget(max_cost_usd=0.0, next_cell_estimate_usd=0.0)
+    results = []
+    for tid in tasks:
+        rec = run_cell(tid, 0, batch)
+        with open(os.path.join(pair_dir, f"{RUN_ID}-{tid}-0.json"), "w") as f:
+            json.dump(rec, f, ensure_ascii=False, indent=1)
+        results.append(rec)
+
+    if _M31_SIDE["proc"] is not None:
+        _M31_SIDE["proc"].terminate()
+        _M31_SIDE["proc"].wait()
+
+    n_ok = sum(1 for r in results if "error" not in (r.get("result") or {}))
+    out = {
+        "run_id": RUN_ID, "arm": M31_ARM, "resident": resident,
+        "tasks": tasks, "n_cells": len(results),
+        "n_reward_ok": n_ok,
+        "model_config_sha": model_config_sha,
+        "state_dir": _m31_pair_state_dir(),
+        "invocations": M31_CLOCK_RECORDS,
+        "clock_intervals_seconds": _m31_pair_clock_stats(),
+        "cells_dir": pair_dir,
+    }
+    if not resident:
+        keys = [{"task_id": r["task_id"], "trial": r["trial"],
+                 "input_sha256": r["input_sha256"],
+                 "model_config_sha": r["model_config_sha"]} for r in results]
+        with open(os.path.join(M31_OUT_DIR, "paired_keys.json"), "w") as f:
+            json.dump({
+                "schema": "m31-paired-keys-v1", "run_id": RUN_ID, "n": len(keys),
+                "model_config_sha": model_config_sha,
+                "input_sha256_recipe": (
+                    "sha256(canonical_json({n_steps, texts:[build_task_text "
+                    "逐字输出，按 step 顺序]}))；假 user 固定剧本，user 文本"
+                    "不单独入键（§5.2）"),
+                "model_config_recipe": "M31_MODEL_CONFIG canonical JSON sha256（不含密钥）",
+                "keys": keys,
+                "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+            }, f, ensure_ascii=False, indent=1)
+        out["paired_keys_path"] = os.path.join(M31_OUT_DIR, "paired_keys.json")
+        _log(f"pair46-baseline done: {n_ok}/46 reward ok → paired_keys.json")
+    else:
+        mismatches, reward_equal, sha_equal = [], 0, 0
+        for r in results:
+            tid = r["task_id"]
+            b = base_cells.get(tid)
+            if b is None:
+                mismatches.append({"task_id": tid, "kind": "missing_baseline"})
+                continue
+            if r.get("input_sha256") != b.get("input_sha256"):
+                mismatches.append({"task_id": tid, "kind": "input_sha256"})
+            if r.get("task_text_sha256") != b.get("task_text_sha256"):
+                mismatches.append({"task_id": tid, "kind": "task_text_steps"})
+            ra = (r.get("result") or {}).get("reward")
+            ba = (b.get("result") or {}).get("reward")
+            if ra == ba and ra is not None:
+                reward_equal += 1
+            if r.get("db_sha256") == b.get("db_sha256"):
+                sha_equal += 1
+        out.update({
+            "reward_equal_46": reward_equal == 46 and not mismatches,
+            "n_reward_equal": reward_equal,
+            "n_db_sha_equal": sha_equal,
+            "mismatches": mismatches,
+            "baseline_run_id": base_keys and next(iter(base_cells.values()))["run_id"],
+        })
+        _log(f"pair46-candidate done: reward_equal={reward_equal}/46 "
+             f"db_sha_equal={sha_equal}/46 mismatches={len(mismatches)}")
+    out_path = os.path.join(M31_OUT_DIR, f"pair46-{M31_ARM}-{RUN_ID}.json")
+    with open(out_path, "w") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    _log(f"pair46-{M31_ARM} summary → {out_path}")
+    return out_path
+
+
+def _m31_pair_clock_stats() -> dict:
+    invs = M31_CLOCK_RECORDS
+    def dur(i):
+        a, b = i["t0_or_t4_popen_ns"], i["t7_exit_ns"]
+        return (b - a) / 1e9 if (a and b) else None
+    e2e = [d for d in map(dur, invs) if d is not None]
+    br = [((i["t3_tools_list_ns"] - i["t2_bridge_start_ns"]) / 1e9
+            if (i.get("t2_bridge_start_ns") and i.get("t3_tools_list_ns"))
+            else None) for i in invs]
+    br = [d for d in br if d is not None]
+    return {
+        "invocation_end_to_end_t0_t7": _m31_stats(e2e),
+        "bridge_t2_t3": _m31_stats(br),
+        "note": ("candidate: t2=initialize_ok（HTTP 请求，无进程 spawn），"
+                 "t3=tools/list_ok；baseline: t2=bridge_start（stdio spawn）") ,
+    }
+
+
 def main():
     if M31_SAME_CLOCK:
         sys.exit(0 if _m31_main() else 1)
+    if M31_PAIR46:
+        sys.exit(0 if _m31_pair_main() else 1)
     only_task = None
     only_trial = None
     for i, a in enumerate(sys.argv):
