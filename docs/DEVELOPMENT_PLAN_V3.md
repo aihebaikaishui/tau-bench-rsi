@@ -31,7 +31,7 @@
 
 ## 5. 最小补强方案（A2，`docs/M4_ARCH_PLAN.md`）
 
-三层干预 registry（注入→替换→拦截，flag 关=磁盘零工件）、checkpoint（sha 锚不存正文、fail-closed）、trace_v2 在线产出三挂点 + step 锚、fork_runner + 配对对照。分歧定稿：input_sha256 用 `_history_sha` 语义；expected-state 规则形状迁给 checkpoint、落盘机不迁；墙钟主口径 `duration_seconds`；seed 透传列待验。
+三层干预 registry（上下文注入 → 工具结果受控替换 → 执行流程干预【生成侧短路起步；以 `docs/M4_ARCH_PLAN.md` 正式命名为准】，flag 关=磁盘零工件）、checkpoint（sha 锚不存正文、fail-closed）、trace_v2 在线产出三挂点 + step 锚、fork_runner + 配对对照。分歧定稿：input_sha256 用 `_history_sha` 语义；expected-state 规则形状迁给 checkpoint、落盘机不迁；墙钟主口径 `duration_seconds`；seed 透传列待验。
 
 ## 6. 实施计划（P0–P4，复核 73 三条 MINOR 已处理）
 
@@ -51,4 +51,4 @@
 
 ## 7. 附件索引
 
-`docs/M4_ARCH_GAP.md`（Dev 差距清单）、`docs/M4_ARCH_GAP_EVAL.md`（Evaluator 独立清单）、`docs/M4_ARCH_PLAN.md`（A2 补强方案，`a8f0d30`）、`docs/REVIEW.md` 复核 72（A1 抽验）/ 复核 73（A2 复核，3 MINOR 已在本计划处理）。
+`docs/ARCH_ROUTE_ADJUSTMENT_20261204.md`（用户路线调整文件原文逐字存档，本计划的对表依据）、`docs/M4_ARCH_GAP.md`（Dev 差距清单）、`docs/M4_ARCH_GAP_EVAL.md`（Evaluator 独立清单）、`docs/M4_ARCH_PLAN.md`（A2 补强方案，`a8f0d30`）、`docs/REVIEW.md` 复核 72（A1 抽验）/ 复核 73（A2 复核，3 MINOR 已在本计划处理）/ 复核 74（A3 终判）。
