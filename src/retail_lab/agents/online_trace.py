@@ -1,0 +1,181 @@
+"""M4 P0：trace_v2 在线产出（feature-flag 默认关，env 门沿 G4 模式）。
+
+`RETAIL_TRACE_V2_OUT` 未设时 `get_emitter()` 返回 None，零行为、零磁盘工件；
+设置时 EnhancedLLMAgent 在三个挂点在线发 trace_v2 记录（追加写 jsonl）：
+  - context（含 system_prompt_sha256——B4 侧此前 N/A 的缺件）
+  - model_call（usage/latency 真值；缺失记 missing_reasons，不伪造）
+  - tool_event（call 侧一条 / result 侧一条）
+  - environment：逐 step db_sha256 轻锚（不落 db 正文）
+
+run 级元数据从 env（RETAIL_TRACE_V2_RUN_ID 等）取，缺省占位——在线产出以
+**记录级证据**为目标，run_meta/run_end 仍由 v1 路径负责（在线/离线对账只
+比共有字段，见 M4_ARCH_PLAN §1.3）。
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+from retail_lab.trace_v2 import (
+    TraceV2Recorder,
+    _history_sha,
+    _message_sha,
+    evidence_ref,
+    sha256_text,
+)
+
+
+def _env_meta() -> dict:
+    """在线产出的 run 级元数据（env 门传入；缺省占位，不伪造）。"""
+    return {
+        "run_id": os.environ.get("RETAIL_TRACE_V2_RUN_ID", "online-unknown"),
+        "exp_id": os.environ.get("RETAIL_TRACE_V2_EXP_ID", "online"),
+        "group": os.environ.get("RETAIL_TRACE_V2_GROUP", "dry-run"),
+        "mode": os.environ.get("RETAIL_TRACE_V2_MODE", "experiment"),
+        "data_source": "online_v2",
+    }
+
+
+class OnlineTraceV2:
+    """单 agent（单 (task,trial)）生命周期内的在线 v2 发射器。
+
+    trial 上游不传给 agent 工厂——经 env RETAIL_TRACE_V2_TRIAL 注入
+    （驱动侧知道），缺省 -1（在线记录的 trial 定位以 driver 台账为准）。
+    """
+
+    def __init__(self, task_id: str, out_path: str):
+        meta = _env_meta()
+        self.recorder = TraceV2Recorder(
+            run_id=meta["run_id"], exp_id=meta["exp_id"], group=meta["group"],
+            mode=meta["mode"], data_source=meta["data_source"],
+            created_at="", upstream_commit="0" * 40, upstream_version="",
+            task_split="", task_ids=[str(task_id)], seed=None,
+            num_trials=1, max_steps=0, frozen_sha256="",
+            source_run_id=meta["run_id"],
+        )
+        self.task_id = str(task_id)
+        self.trial = int(os.environ.get("RETAIL_TRACE_V2_TRIAL", "-1"))
+        self.out_path = Path(out_path)
+        self.step = 0
+        self.ctx = None
+        self.out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # -- 记录即时落盘（崩溃不丢已发证据） --------------------------------
+    def _emit(self, record: dict) -> None:
+        with open(self.out_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    # -- 挂点 1：context（每 agent 一次） ---------------------------------
+    def emit_context(self, system_messages: list, history: list) -> dict:
+        system_prompt_sha = sha256_text(
+            "".join(getattr(m, "content", None) or "" for m in system_messages)
+        ) if system_messages else None
+        self.ctx = self.recorder.context(
+            task_id=self.task_id, trial=self.trial,
+            context_id=f"{self.task_id}-{self.trial}-ctx",
+            system_prompt_sha256=system_prompt_sha,
+            history_sha256=_history_sha(
+                [{"role": getattr(m, "role", None),
+                  "content": getattr(m, "content", None)} for m in history],
+                len(history),
+            ),
+        )
+        self._emit(self.ctx)
+        return self.ctx
+
+    # -- 挂点 2：model_call（每次 generate） -------------------------------
+    def emit_model_call(self, assistant: Any, model: str,
+                        history: list) -> dict:
+        self.step += 1
+        provider, _, name = str(model).partition("/")
+        usage = getattr(assistant, "usage", None)
+        latency_s = getattr(assistant, "generation_time_seconds", None)
+        missing: dict[str, str] = {}
+        if usage is None:
+            missing["usage"] = "上游消息未携带 usage（在线路径原样缺失，不伪造）"
+        if latency_s is None:
+            missing["latency_ms"] = (
+                "上游消息未携带 generation_time_seconds（在线路径原样缺失）")
+        rec = self.recorder.model_call(
+            task_id=self.task_id, trial=self.trial,
+            call_id=f"{self.task_id}-{self.trial}-step-{self.step}",
+            actor="agent", model=name or str(model), provider=provider or "unknown",
+            messages_sha256=_history_sha(
+                [{"role": getattr(m, "role", None),
+                  "content": getattr(m, "content", None)} for m in history],
+                len(history),
+            ),
+            response_sha256=_message_sha({
+                "role": "assistant",
+                "content": getattr(assistant, "content", None),
+                "tool_calls": [
+                    {"id": c.id, "name": c.name, "arguments": c.arguments}
+                    for c in (getattr(assistant, "tool_calls", None) or [])
+                ],
+            }),
+            usage=usage,
+            cost_usd=getattr(assistant, "cost", None),
+            latency_ms=int(latency_s * 1000) if latency_s is not None else None,
+            context=self.ctx,
+        )
+        if missing:
+            rec["missing_reasons"] = missing
+        self._emit(rec)
+        return rec
+
+    # -- 挂点 3：tool_event（call 侧于 assistant 生成时） -------------------
+    def emit_tool_calls(self, assistant: Any) -> list[dict]:
+        out = []
+        for c in getattr(assistant, "tool_calls", None) or []:
+            rec = self.recorder.tool_event(
+                task_id=self.task_id, trial=self.trial,
+                call_id=str(c.id), tool_name=str(c.name),
+                candidates=[], selected=str(c.name), arguments=c.arguments,
+                evidence_refs=[self.ctx] if self.ctx else [],
+            )
+            self._emit(rec)
+            out.append(rec)
+        return out
+
+    # -- 挂点 3'：tool_event（result 侧于下一轮回包时） ---------------------
+    def emit_tool_results(self, tool_messages: list) -> list[dict]:
+        out = []
+        for m in tool_messages:
+            if getattr(m, "role", None) != "tool":
+                continue
+            rec = self.recorder.tool_event(
+                task_id=self.task_id, trial=self.trial,
+                call_id=str(getattr(m, "id", "")),
+                tool_name="unknown",  # 在线路径无法回看 call 名，见对账差异表
+                result={"content": getattr(m, "content", None),
+                        "error": bool(getattr(m, "error", False))},
+            )
+            self._emit(rec)
+            out.append(rec)
+        return out
+
+    # -- 挂点 4：逐 step db_sha256 轻锚（不落 db 正文） ----------------------
+    def emit_db_anchor(self, tools: Any) -> Optional[dict]:
+        from retail_lab.mcp_bridge.server import db_canonical_sha256  # noqa: PLC0415
+
+        db = getattr(getattr(tools, "db", None), "model_dump", None)
+        if db is None:
+            return None
+        rec = self.recorder.environment(
+            task_id=self.task_id, trial=self.trial,
+            environment_id=f"step-{self.step}-{self.task_id}-{self.trial}",
+            phase=f"step-{self.step}",
+            db_sha256=db_canonical_sha256(db()),
+        )
+        self._emit(rec)
+        return rec
+
+
+def get_emitter(task_id) -> Optional[OnlineTraceV2]:
+    """flag 门：RETAIL_TRACE_V2_OUT 未设 → None（零行为）。"""
+    out = os.environ.get("RETAIL_TRACE_V2_OUT", "").strip()
+    if not out:
+        return None
+    return OnlineTraceV2(str(task_id), out)

@@ -74,6 +74,20 @@ class EnhancedLLMAgent(LLMAgent):
             if isinstance(message, MultiToolMessage)
             else [message]
         )
+        # M4 P0 trace_v2 在线产出（flag 默认关：RETAIL_TRACE_V2_OUT 未设时
+        # emitter=None，以下四个挂点零行为、零磁盘工件）。
+        from retail_lab.agents.online_trace import get_emitter  # noqa: PLC0415
+
+        emitter = getattr(self, "_v2_emitter", None)
+        if emitter is None and not hasattr(self, "_v2_emitter_checked"):
+            emitter = get_emitter(self.task_id)
+            self._v2_emitter = emitter
+            self._v2_emitter_checked = True
+        if emitter is not None and not getattr(emitter, "_ctx_done", False):
+            emitter.emit_context(state.system_messages, incoming)
+            emitter._ctx_done = True
+        if emitter is not None:
+            emitter.emit_tool_results(incoming)
         addendum, ctx = self.feature_runtime.prepare(
             state.messages + incoming,
             self.tools,
@@ -102,6 +116,10 @@ class EnhancedLLMAgent(LLMAgent):
             call_name="agent_response",
             **self.llm_args,
         )
+        if emitter is not None:
+            emitter.emit_model_call(assistant_message, self.llm, messages)
+            emitter.emit_tool_calls(assistant_message)
+            emitter.emit_db_anchor(self.tools)
         event = self.feature_runtime.post(ctx, assistant_message)
         raw_data = dict(getattr(assistant_message, "raw_data", None) or {})
         raw_data["retail_lab_features"] = event

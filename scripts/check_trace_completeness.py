@@ -121,8 +121,8 @@ def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
             result_side[(key, cid)] += 1
     unmatched_call = [k for k, n in call_side.items() if result_side.get(k, 0) != n]
     orphan_result = [k for k, n in result_side.items() if call_side.get(k, 0) != n]
-    ok = not dup_ids and not unmatched_call
-    verdict("③ tool call/result 1:1 且 call_id 唯一", ok, gap=False,
+    ok = not dup_ids and not unmatched_call and not orphan_result
+    verdict("③ tool call/result 1:1 且 call_id 唯一（含 orphan_result）", ok, gap=False,
             detail=f"tool_event n={len(te)}，call 侧 {sum(call_side.values())} / "
                    f"result 侧 {sum(result_side.values())}"
                    + (f"；dup={dup_ids[:3]} unmatched={unmatched_call[:3]} "
@@ -152,7 +152,7 @@ def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
             detail=f"复算 {sum(1 for v in env_by_cell.values() for r in v if r.get('db') is not None)} 份全一致"
             if not bad_sha else f"sha 不符: {bad_sha[:5]}")
 
-    # -- ⑤ 断言评估有 verification；无断言任务显式 N/A ------------------------
+    # -- ⑤ 断言评估有 verification（1:1 按 locator 对账，修复缺陷一） -------
     ver_by_cell = collections.defaultdict(list)
     for r in by_kind["verification"]:
         ver_by_cell[(str(r.get("task_id")), r.get("trial"))].append(r)
@@ -160,9 +160,30 @@ def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
     n_zero = len(cells) - n_with
     explicit_na = sum(1 for v in ver_by_cell.values()
                       if any(r.get("verdict") == "N/A" for r in v))
-    verdict("⑤ assertion_eval↔verification 1:1", True, gap=False,
+    dup_vid = [k for k, v in ver_by_cell.items()
+               if len({r.get("verification_id") for r in v}) != len(v)]
+    # 与 v1 源 1:1 对账（--from-v1 时）：逐 (task,trial) 数量相等 +
+    # verification_id 内嵌的 assertion_index 与源 assertion_eval 一一对应
+    mismatch_cells = []
+    if v1_path is not None:
+        v1 = [json.loads(l) for l in v1_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        ae_by_cell = collections.defaultdict(list)
+        for r in v1:
+            if r.get("record_kind") == "assertion_eval":
+                ae_by_cell[(str(r.get("task_id")), r.get("trial"))].append(r)
+        for key, ae in ae_by_cell.items():
+            vs = ver_by_cell.get(key, [])
+            ae_idx = sorted(str(r.get("assertion_index")) for r in ae)
+            v_idx = sorted(str(r.get("verification_id", "").rsplit("-", 1)[-1])
+                           for r in vs)
+            if len(vs) != len(ae) or ae_idx != v_idx:
+                mismatch_cells.append((key, len(ae), len(vs)))
+    one2one_ok = not dup_vid and not mismatch_cells
+    verdict("⑤ assertion_eval↔verification 1:1（locator 对账）", one2one_ok, gap=False,
             detail=f"verification n={sum(len(v) for v in ver_by_cell.values())}，"
-                   f"call_id 唯一性见 ①③ 同源 record_sha256")
+                   f"id 唯一、逐格 locator 对账通过"
+                   + (f"；dup_vid={dup_vid[:3]} mismatch={mismatch_cells[:3]}"
+                      if not one2one_ok else ""))
     verdict("⑤ 零断言格显式 N/A", n_zero == 0, gap=n_zero > 0,
             detail=f"零断言格 {n_zero} 个、显式 N/A {explicit_na} 条"
                    "（导出未产 N/A 记录，报告 §2.3 已挂账，不以无记录当通过）"
@@ -187,13 +208,18 @@ def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
     bad_count = [k for k, v in ev_by_cell.items() if len(v) != 1]
     missing_eval = [k for k in cells if k not in ev_by_cell]
     bad_ref = []
-    for r in by_kind["evaluation"]:
+    for src_idx, r in enumerate(v2):
+        if r.get("record_kind") != "evaluation":
+            continue
         for ref in r.get("evidence_refs") or []:
             target = sha_index.get(ref.get("record_sha256"))
             if target is None:
                 bad_ref.append((r.get("task_id"), r.get("trial"), "unresolved"))
+            elif target >= src_idx:
+                # 修复缺陷三：后向可达必须含顺序——目标记录须在引用者之前
+                bad_ref.append((r.get("task_id"), r.get("trial"), "forward_ref"))
     ok7 = not bad_count and not missing_eval and not bad_ref
-    verdict("⑦ 每 task/trial 恰一条 evaluation 且 refs 后向可达", ok7, gap=False,
+    verdict("⑦ 每 task/trial 恰一条 evaluation 且 refs 后向可达（含顺序）", ok7, gap=False,
             detail=f"evaluation n={sum(len(v) for v in ev_by_cell.values())}"
                    f"（cells {len(cells)}）"
                    + (f"；bad_count={bad_count[:3]} missing={missing_eval[:3]} "
