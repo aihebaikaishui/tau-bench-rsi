@@ -2935,3 +2935,95 @@ $1.00 smoke + $1.00 等价 + $24.00 C 组 + $7.00 九维 + $2.00 储备 = **$35.
 
 - 全部核心数字独立复算通过（零付费）：①Test50 双口径 0.8200（123/150）/0.8542（123/144）、6 guard 格、21 真实失败（10 格 B4 同 trial 同挂、11 格 C 独有、26:1/80:2/105:0/105:1 零写）逐格核对 ✓；②主比较 diff +0.0067、CI [−0.0800,+0.0933]（`experiments/m3-5/paired_bootstrap.py` 入 git，10k/seed 20261124/任务级 percentile，复跑逐字一致；且我用 cells+B4 trace 从权威源独立重建 bootstrap 得相同 CI——M65-4 关闭）、MDE ±0.0887（t 半宽复算一致）、12/11/27、全过 31 vs 33、工具错误 12/1033=1.16% vs 13/1088=1.19%（B4 trace tool_error 逐条数出）、cache 0.933 vs 0.897（两侧口径均正确：B4 input_tokens 含 cached⊂input 比 21796209/24302498=0.8969；C 事件 exclusive 用 cr/(cr+in)=0.9326，语义均为「命中占全部 prompt 的份额」，+3.6pp 可比 ✓）；③devreg46 +0.0652、CI [−0.0652,+0.1957]、MDE ±0.1454（t_{0.975,45} 复算一致）、7/4/35、B4 36×1+10×0 ✓；④九维 30/12/3/1 vs 26/15/5/0、同类 27/升 12/降 7（序 Bad<Unc<Imp<Good，55 Imp→Unc 计降档，逐条与附录 A 全等）、native×九维 2×2 两侧逐格核对（C native=1 判 Bad 1/Imp 8、native=0 判 Imp 4/Bad 2/Unc 1；B4 native=1 判 Bad 1 = task 46 ✓）、prompt_sha256 46/46、B4 $1.2395/49 调用/3 重试 ✓；27/84 失败尝试 $0.2846016 计入 $1.5762708 精确对账（retry_note+errors 块已按 5e20cae 恢复）✓；⑤成本总账逐项求和 $49.9333≈报告 ≈$49.93 ≤$50、guard 6 格 $2.6831、median $0.1709/p90 $0.3141/max $0.4652（n=150 线性插值复算一致）、误启 M65-2 session-dc6b372b 实存（7 请求）est ≈$0.18 标注合规、per-success 28.9268/123=0.2352 vs 19.1085/122=0.1566（B4 逐条数出 122 成功、$19.1085 复算精确相等）✓；⑥B4 canonical trace sha 8b9e6501…f658 == frozen ✓；⑦M0-2 CLOSED 表述与 M0-2_FINAL/TASKS 一致，R23 残余风险如实；⑧run_end 修正 n_scored=45/n_not_evaluated=1 落盘 ✓；⑨复核 65 的 M65-1/2/3/5 全部真实关闭。
 - MINOR（M66-1…4，均为报告层注记，不阻塞验收）：M66-1 `experiments/m3-5/paired_vs_b4.json` C 侧 trial 标签与 cells 错位（10 任务 20/150 trial 值在任务内错位，多集不变）——报告所有统计为任务级/置换不变量（我用权威源独立重建得相同 CI），但该入 git 文件作为复现输入须修 trial 对齐或加注记；M66-2 §2 MCP 延迟 n=1172/152 sessions 的过滤口径未给出（我按 retail-only 全窗 2045 对得 p50 0.015/p95 0.196，量级一致但 n 不可复现）；M66-3 §5 M65-2 报「实测 78.0s」实际为估算口径（session 请求跨 69.2s），建议统一写「session 取证估算」；M66-4 §2 cache 表两行口径备注可再加一句「两侧 usage 字段约定不同（inclusive vs exclusive），比值均为命中份额」防误读。
+
+## 复核 67：M3.1 G1 首轮返工成果（v1.3 报告 + manifest + verify + prototype，2026-12-03，工作树交付、HEAD aa868164；工具恢复后全部本人实跑）
+
+**结论：有条件通过 — 0 BLOCKER / 2 MAJOR / 8 MINOR。G1 复核通过，v1.3 报告可作 G2 设计输入；两项 MAJOR 为 G2 开跑前置（30% 分母口径、配对键冻结配方），v1.4 未钉死前不得执行 30% 判定与配对统计。P1 同钟打点采集本身不依赖分母定义，可先行开工。**
+
+执行披露（零付费；只读 + 一条 /tmp 原型复跑；git 命令加 `env -u GIT_CONFIG_*` 绕过宿主残缺注入）：
+
+- `python3 scripts/verify_m31_rework.py` → rc=0 `RESULT PASS`（八份 sources、17 项 supplemental、5 项 delivery、17 个报告结构断言、5 个锁定值×报告/VALIDATION 双引用、冻结集 diff 全 PASS）。
+- SHA 独立复算：八份 sources snapshot blob（`git show 33bf9dc:<path> | shasum -a 256`）8/8 逐位一致；13 份 supplemental snapshot blob（8 份@33bf9dc + REPRODUCE@0493edb + devreg46@00efc36 + A-002@184364b + B4@c4947f3 + cells@0493edb）逐位一致；3 份 working-tree 草案（PUBLIC_MATERIALS/PUBLIC_TRACE_SCHEMA/check_public_trace）与 5 份 delivery（69c3b648…/64d40002…/c78da051…/c865a5f1…/582feae9…）与 manifest 一致。
+- `git cat-file -e 9e429e5` → rc=128「Not a valid object name」：本地不存在，与 manifest `verified_locally:false` 诚实一致；`git diff --quiet 33bf9dc -- data/splits/retail50 data/splits/official40` → unchanged。
+- pytest `.venv/bin/python -m pytest -q -o addopts='' tests/test_trace_v2.py tests/test_dsh_core.py tests/test_mcp_bridge.py` → **62 passed, 1 warning**（7.72s）复现。
+- 原型 `.venv/bin/python scripts/m31_reuse_prototype.py --out /tmp/…` → rc=0、zero_cost/model_calls=0；锁定 `reuse_results.json` sha 复验仍 `582feae9…` 未被触碰；拒绝覆盖实测 `--out experiments/m31-rework/reuse_results.json` → **rc=1** `refusing to overwrite locked reuse_results.json`（VALIDATION §2 期望行为成立，目录无新文件）。本人复跑值：node p50 0.090、init p50 3.949、tools p50 3.969、reuse_total 4.023、reuse_p50 0.0205——与锁定值（1.055/4.669/4.693/6.674/0.0210）差异大，锁定 JSON 为单次样本（见 M67-6）。
+- devreg46 交集独立闭环：∩test50=0、∩holdout18=0、devreg46==dev30∪reg16（30+16=46）✓。
+- 行号锚点 20 处逐一命中：dsh_core.py:469/517/579/643、features.py:820/855/861（FeatureRuntime.prepare/select_tools/post）、server.py:144/155/177/365/403/430、trace_v2.py:138/181/209/247/277/309/335 全部逐行精确；引用测试 14 个实存（test_dsh_core.py:138/154/185/240/367、test_mcp_bridge.py:660/683/698/715/731/747、test_trace_v2.py:143/190/203/228）；`test_state_*` 共 6 条（含 seq_and_audit_fields:747）✓。
+- 算术复算：121.0=71.1+30.5+19.4 ✓、19.4=12.5+6.1+0.4+0.4 ✓、121.0−54.8=66.2 ✓、29.6+30.5+6.2=66.3 ✓、30.5/121.0=25.2% ✓、36.3s 与 5.8s ✓；3.24s(p50)/3.58s(mean)/8.51 次/30.5s 与本人 latency_review.md（1f1b794）账本一致。
+
+重点审项结论：
+
+- **§3.2 边界矛盾：处理正确。** v1.1「8.51×7.85=66.8 证明区间重叠」的错误推理已撤回（v1.3 §3.2:195「不能据此证明」+ verify 机器断言）；4.668690 与 latency review 3.24s per-invocation 不同边界不得相加 ✓；30.5s 未归 bridge ✓。残留见 M67-1。
+- **§3.4 30% 算术：全部正确。** 25.2%/36.3s/差 5.8s 复算一致；「30% 未证明、属目标冲突」如实声明。分母缺口见 M67-A1。
+- **§2.4 五类干预：无误标为已完成。** 明确「待确认接口草案，不是已完成口径」（:146）；I1–I4 调用点行号与现有 parity 测试实存；I5 expected-state 明确「本版新增设计、供审查后实施」（:156），五个新测试名是设计目标而非既有事实，报告未声称已实现。引用不精确见 M67-2。
+- **§6 注入矩阵：可落地。** LLM 上限语义与代码一致（guard.py:91-98 仅 type=status 且含 usage 的事件计 llm_calls，工具调用不计，§6 首行「不是工具调用数」正确）；墙钟/成本是构造参数（run_group.py:201-202 传参覆盖，测试可用小阈值注入）；批量断点续跑预载 run_group.py:536-545 可测；跨 trial 隔离 test_state_trial_isolation 既有；预期丢失/损坏/锁竞争对应 §2.4 五个新测试，单元级可测；attach 失败 preflight 实存（guard.py:172）。字面值与注入途径缺口见 M67-3/4。
+
+**MAJOR（G2 开跑前置，v1.4 处理）**：
+
+- **M67-A1（30% 分母未钉死）**：§3.4:221/§5.2:247「C 基线 T_total」未定义是历史付费账本 121.0s/格（含真实 LLM 71.1s）还是「同一受控 harness、同一假模型、不带复用的 baseline run」的 T_total。若取 121.0s 与零付费假模型 candidate 比较，LLM 延迟差主导、判定不可执行。v1.4 必须钉死为后者，并与 §5.1「46/46 全等」同口径。
+- **M67-A2（配对键两个分量算不出）**：devreg46.json 仅 task_ids 清单（实读确认），逐条 (task,trial) 的 input_sha256 计算配方（哈希哪些字节：任务输入+DB 初态+seed？）与冻结文件不存在；model_config_sha 是否含 C1 core 50bf8d1/prompt 版本/effort 未写。§5.2:246 四元组配对键有两个字段无法落地。G2 前须补配方+冻结清单入 manifest。
+
+**MINOR**：
+
+- M67-1：§11.1:322 残留 v1.2 旧值「本机 7.85s」（v1.1:146/v1.2:164 的 bridge 冷启动 7.8493s），v1.3 §3.2 已改 4.668690，读者在 v1.3 正文找不到 7.85 出处；应同步为 4.668690 或注明历史值。
+- M67-2：§2.4 I1 测试名写 `test_core_prepare_output_matches_tau2`，实际为 `test_core_prepare_output_matches_tau2_runtime`（tests/test_dsh_core.py:138）。
+- M67-3：§6 断言字面值与代码不符：实际触闸 reason 为 `llm_calls_exceeded`/`wall_clock_exceeded`/`cell_cost_exceeded`（guard.py:105/108/111），参数名 `max_llm_calls`（:73）；报告写 `guard.reason=="max_calls"`，`BUDGET_EXCEEDED` 未区分 cell 层（cell_cost_exceeded）与 batch 层。实施以代码为准，验收口径应写对。
+- M67-4：§6 成本行未写假 usage 注入途径：guard 仅在 ev.type=="status" 且含 usage 时计费（guard.py:95-97，K3 价 configs/pricing.yaml $3/$15/cache 0.30/3.75 per 1M）；报告未写假 usage 如何挂到 DSH status 事件、测试中价格表取值来源。
+- M67-5：reuse 段 p50 只能从 6 位舍入 seconds 复算到 0.021048 vs 锁定 0.021047（1e-6 差）；fresh 段存 raw rows、reuse 段未存，建议补。
+- M67-6：reuse_total=6.674478 为 n=1 单次测量，§3.2 表未标注「不作分布统计量」；本人复跑 4.023396（−40%），node p50 1.055→0.090 波动更大——锁定 JSON 仅是单次样本，G2 不得以其作比较基线。
+- M67-7：原型脚本硬编码本机绝对路径（kare_harness node/dsh bin）与 `TASK='3:0'`，跨机/公开复跑不可移植；报告与 VALIDATION 未声明该限制。
+- M67-8：§2.1 引用 run_group.py:311-317「每 step Popen」，实际 Popen 语句在 :320（311-317 为 cmd/env 构造）；偏差 3 行、语义无误。
+
+三方对照：本人独立得出的两项 MAJOR 与 Evaluator 终判一致（分母钉死、input_sha256/model_config_sha 冻结配方），无未解释矛盾；Evaluator MINOR 中「devreg46 交集独立复核」本轮已由我实测闭环（∩Test50=0、∩Holdout18=0）。
+
+**放行意见：G1 通过。** P1 同钟打点（Dev）可开工；G2 的 30% 判定与配对统计须待 v1.4 钉死 M67-A1/A2 后执行；8 条 MINOR 随 v1.4/后续任务消化，不阻塞。
+
+## 复核 68：M3.1 G1 v1.4 终判（2026-12-03，v1.4 报告 sha `35953e20…`、manifest `e4203f99…`，工作树 HEAD `39fa231`；全部本人实跑）
+
+**结论：G1 通过 — 0 BLOCKER / 0 MAJOR / 10 MINOR。复核 67 的两项 MAJOR（M67-A1 分母、M67-A2 配对键配方）已在 v1.4 正文落地并判关闭；G2 可按 §5.2 新口径开跑。**
+
+过程披露（时序）：19:22 取证时撞上 v1.4 写入中间态（报告只改了头部、manifest 未同步），verify 一度 rc=1 `FAIL delivery: docs/M3.1_REWORK_REPORT.md working-tree sha256`；间隔 8s 两次复检 sha/mtime 确认文件冻结（`35953e20…`/`e4203f99…` 稳定）后复跑 **verify rc=0 `RESULT PASS`**。该 FAIL 是取证时点问题、非交付缺陷，同时证明 fail-closed 校验链在工作。
+
+v1.4 增量核对（`diff M3.1_REWORK_REPORT_v1.3.md M3.1_REWORK_REPORT.md`，全文仅两处）：
+
+- **M67-A1 关闭 ✓**：§5.2:251 分母 `T_base` 钉死为「同一受控 harness（同 driver、同传输栈、同 46 条固定输入、同假模型/固定响应、同 guard 阈值）、未启用任何连接/进程复用（per-step 新起进程，与 M3-5 原行为一致）的 baseline 单格总墙钟；不是 B4、不是 30.5、也不是历史 C 组付费跑的 121.0s」——五个「同」+ 排除 121.0s，与本人 M67-A1 要求逐点吻合，可执行。
+- **M67-A2 关闭 ✓**：§5.2:248-250 配方完整可执行——`input_sha256`=driver `build_task_text` 逐字输出（system 注入+task 文本+本轮 user 文本）UTF-8 sha256，baseline/candidate 同一构造函数；`model_config_sha`=canonical JSON（键排序、紧凑分隔符、ensure_ascii=False；provider/model id/effort/max_tokens/temperature/假模型 id 与固定响应表 sha；不含密钥）；`paired_keys.json` 冻结清单（baseline 46 格跑完落盘 46×四元组+run_id、candidate 逐格比对、不匹配即中止、并入 manifest delivery、verify 在文件存在前不校验先留位——诚实处理，verify 脚本 sha `c78da051…` 未改与声明一致）。
+
+重跑结果（冻结态）：verify **rc=0 RESULT PASS**（sources/supplemental/delivery/报告结构/锁定值×双引用/冻结集全 PASS）；pytest 三组 **62 passed, 1 warning**（7.13s）；八份 sources snapshot blob 复算沿用复核 67（逐位一致，且 verify 每次实跑覆盖）；`reuse_results.json` sha `582feae9…` 未动；VALIDATION/原型脚本 sha 未变（`64d40002…`/`c865a5f1…`）。
+
+MINOR（10 条 = 复核 67 的 M67-1…8 全部未处理继续挂账 + v1.4 新增 2 条）：
+
+- **M68-1**：§3.4:222 仍写「分母：C 基线 T_total…36.3s/格」的历史账本口径演示（25.2%/5.8s 同），未注明「演示口径、执行分母以 §5.2 钉死口径为准」——G2 执行者若只读 §3.4 有误拿 36.3s 当门槛的风险，建议加一句指向 §5.2。
+- **M68-2**：`input_sha256` 不含 DB 初态/seed 的边界未写说明（口径本身自洽：DB 初态由 task_id+frozen 环境唯一决定、seed 由 §5.1 固定表经 (task,trial) 唯一决定），建议补一句「二者不单独入键、由冻结环境与固定表隐含锚定」。
+- M67-1…M67-8 维持原判（§11.1:326 的 7.85s 残留确认仍在；其余见复核 67）。
+
+与 P1 一致性：Dev `39fa231` 同钟实测（bridge 段 p50 1.28–1.31s 与 Node 段同 invocation 重叠、交集 p50 1.29s≈bridge 全长、两段不可相加）与报告 §3.2「撤回跨样本重叠推断」不矛盾——P1 恰按 §3.3 同一次 invocation 起止点规则给出同钟证据，补上了 v1.3 留白的「回灌/重叠待同钟实测」；t5 无观测点按规则记 `measured=false` 与「未测的回灌必须标未测」约束一致。
+
+**放行意见：G1 通过，G2 可开跑。** 30% 判定按 §5.2:251 新分母执行；paired_keys.json 于 G2 baseline 46 格跑完后落盘并入 verify；10 条 MINOR 不阻塞，随 v1.5/G2 文档一并消化。
+
+## 复核 69：M3.1 G2 — Dev P1 同钟测量裁定（2026-12-03，commit `39fa231`；全部本人实跑复算）
+
+**结论：通过（P1 数据与结论成立，供 G2/G5 引用）— 0 BLOCKER / 0 MAJOR / 4 MINOR。**
+
+复算明细（`experiments/m31-rework/same-clock-20261203T111849Z-m3-5-c-group.json` 10 条 invocation 逐条，numpy 线性插值百分位）：node fresh/resume、bridge fresh/resume、overlap、端到端的 mean/p50/p90/min/max 与 SAME_CLOCK.md §2 表**逐位一致**；`tests/test_m31_clock_markers.py` 4 passed 复现。
+
+① **边界可加性：成立，且比 Dev 表述更强。** 逐条验证 [t2,t3] 10/10 完全落在 [t0,t1] 内（t2≥t0 且 t3≤t1 恒成立，t1−t3 仅 9–51ms），交集/bridge 段比值 p50=1.0000——「交集≈bridge 全长」实为**恒等**。「两段不可相加」由同一 invocation 数据支撑 ✓。样本量 n=10（fresh 5/resume 5）对机制结论足够（10/10 一致、resume≈fresh 仅差 0.03s）；收益点估计由 G2 46 条配对承担，**不需补样本**。t5 0/10 观测、null+measured=false 与「未测必须标未测」一致 ✓。
+
+② **与 30.5s 非同边界，不可对账**：原 C 组 profile（sha 22b64db）已不存在、本 profile 无 @kare 插件栈、假模型、t1 为 driver 观测首事件。SAME_CLOCK.md §5 caveat 已写死「不得与 30.5s 直接相减或对账」✓；历史口径 30.5s（8.51×3.58）与同钟口径独立并存、不因 P1 修改。
+
+③ **裁定数字（per-invocation，区间口径）**：
+- **bridge 常驻可回收：已证实下界 1.29s**（bridge 段 p50=1.290，10 条 range 1.245–1.526；t3 紧贴 t1，证明该段是 DSH 串行等待 attach，常驻后整体消失）；**上界未测**——bridge spawn→ready（t2−t0 均值≈2.1s）与 DSH 启动并发，可回收份额取决于 DSH 自身启动时长。
+- **DSH 进程常驻可回收：至多 node 段 p50 3.42s**（fresh 3.424/resume 3.452，占端到端 3.877s 的 88%）；resume 不省启动（3.45≈3.42）实测证明每次 invocation 重付启动成本。常驻后请求处理/回灌开销未测（t5 缺观测点）。
+- **外推整格：禁止 ×8.51**；等 G2 46 条配对实测（v1.4 §5.2 分母 + paired_keys.json）。
+
+④ **30% 可行性（供 G5 引用）**：历史口径 30.5 全消除=25.2%、缺 5.8s 不变（P1 不并入历史账本）。执行口径（假模型基线 T_base）：per-invocation 启动开销占端到端 88%，若 G2 确认每格 invocation 数与常驻有效性，30% **机制空间存在但未证明**，回灌段收益未测；未证明前不得宣称达成。
+
+MINOR（4 条，文字级，随 G2 文档消化）：
+- **G2-R1**：t2 语义标注不准——§1 写「bridge 子进程启动 marker」，实际 `bridge_start` 写于 `make_bridge()`（τ² import+RetailDB load）完成后、serve loop 开始处（server.py:310-326、__main__.py:56-62），即 **server ready 时刻**；spawn→ready ≈2.0–2.9s 不在 [t2,t3]、在 [t0,t1] 内。须改 §1 定义，防 G2 把 [t2,t3] 当 bridge 完整冷启动。
+- **G2-R2**：t2=`min(_starts)`/t3=`max(_lists or _inits)`（run_group.py:567-568）跨 pid 配对——jsonl 显示每次 invocation spawn 两个 bridge（24: 96449 孤立 ready→1.3s 后 96452 完成三件套；44: 96501/96504、96509/96512 同型），[t2,t3] 含双 spawn 交错；成因（DSH mcp-client 行为）未查明，建议 Dev 顺手查（M4 常驻化会用到）。对不可相加结论无影响。
+- **G2-R3**：JSON 内联 ns 经 float 编码 ≤~100ns 损失（jsonl `…787292000` vs JSON `…787291904`），秒级无影响；t7 为 driver 读完事件后打点、边界略宽，caveat 未提及。
+- **G2-R4**：§3「bridge 常驻至多省 ≈1.29s」把已证实**下界**写成上界（真实上界可能含并发 spawn 段，未测）；建议改「已证实下界 1.29s、上界未测」。
+
+marker 误删判定：3/5/31 的 jsonl 缺失，但 JSON invocations 内联 t2/t3 10/10 齐全；24/44 两份 jsonl 与内联值交叉验证一致（含 min/max 取法），**证据不缺失成立** ✓。工程面：flag 默认关（run_group.py:92）、bridge 侧 env 未设零行为、marker 写失败不抛错、`_inv_offset` 增量读取防跨 invocation 混淆 ✓，正式 150 格路径打点代码全在 flag 分支内不受影响。
+
+**放行意见：P1 通过，G2 按此口径推进。** 不需补样本；t5 继续标未测；R1/R4 由 Dev 小修 SAME_CLOCK.md 文字，R2 查双 spawn 成因（不阻塞）。

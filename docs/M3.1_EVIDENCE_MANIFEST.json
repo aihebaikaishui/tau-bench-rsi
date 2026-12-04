@@ -1,0 +1,404 @@
+{
+  "schema_version": "m31-evidence-manifest-v1",
+  "task_id": "daily_f6bef65e2087426ababdc3b31e3982b3",
+  "report_version": "1.4",
+  "generated_at": "2026-12-03T15:36:45+08:00",
+  "baseline_snapshot": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+  "public_baseline": {
+    "commit": "ba5aee30718de3a41fa50f4a8934502ea2f0c42c",
+    "branch": "codex/public-research-delivery",
+    "verified_locally": false
+  },
+  "scope": {
+    "zero_paid": true,
+    "dev_reg_only": true,
+    "test_holdout_frozen": true,
+    "core_changes": false
+  },
+  "sources": [
+    {
+      "id": "dashboard",
+      "path": "docs/DASHBOARD.md",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "a7152546b26006ed369fab5d192b3cc1e50e4fd1",
+      "last_changed_at": "2026-11-30T21:28:33+08:00",
+      "sha256": "a3a9dd4fd986d8579b84822a432181afb19fccf36dfbbe8e011ca58b7e33c438",
+      "bytes": 6347,
+      "role": "状态基线"
+    },
+    {
+      "id": "m3_acceptance",
+      "path": "docs/M3_ACCEPTANCE.md",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "0cea792fb8648174468bec8c7c8ba1eb92848a04",
+      "last_changed_at": "2026-11-29T17:35:44+08:00",
+      "sha256": "2ad98823b37a030ce9168d410b69a3e3330575f9b57849105c8b0332d6ae0b2a",
+      "bytes": 4072,
+      "role": "M3验收"
+    },
+    {
+      "id": "latency",
+      "path": "docs/C_VS_B4_LATENCY.md",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "086135888ee166c068800a1d14bb3891c25b744e",
+      "last_changed_at": "2026-11-30T16:48:29+08:00",
+      "sha256": "c385380fce98962c956b1882346fd2a9bcd14e16e2218e22383b0089faa58030",
+      "bytes": 6887,
+      "role": "时延账本"
+    },
+    {
+      "id": "runtime",
+      "path": "src/retail_lab/dsh_core.py",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "50bf8d1c42caf1a951ee77a98f532a612e82be10",
+      "last_changed_at": "2026-11-28T18:15:59+08:00",
+      "sha256": "e9fa560fc03021089c808003adce0dfb8891b922e3875846430379179ee32ff3",
+      "bytes": 28152,
+      "role": "DSH核心"
+    },
+    {
+      "id": "bridge",
+      "path": "src/retail_lab/mcp_bridge/server.py",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "096ed2946959ad98c4f6c595f947979deef58866",
+      "last_changed_at": "2026-11-28T22:26:47+08:00",
+      "sha256": "c524572bb7b4c553e7c62faa05db121d666ff17f0769e0d4342b619ecb526366",
+      "bytes": 30012,
+      "role": "状态持久化"
+    },
+    {
+      "id": "driver",
+      "path": "experiments/m3-5/run_group.py",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "29476371fd4be63aec48425fa3bce9f140f7f22a",
+      "last_changed_at": "2026-11-29T08:13:25+08:00",
+      "sha256": "66bc7d33b6039d70661dce84144dc8085b15d197f0087b7c59a99d2ae27e1a5d",
+      "bytes": 30312,
+      "role": "每步启动"
+    },
+    {
+      "id": "runtime_tests",
+      "path": "tests/test_dsh_core.py",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "50bf8d1c42caf1a951ee77a98f532a612e82be10",
+      "last_changed_at": "2026-11-28T18:15:59+08:00",
+      "sha256": "f34c4fe45d1adb69d52856f1a6ff8518946c30c72e548c17ce3279932c9ffc39",
+      "bytes": 16780,
+      "role": "核心测试"
+    },
+    {
+      "id": "bridge_tests",
+      "path": "tests/test_mcp_bridge.py",
+      "revision": "33bf9dc2272fab224f242a0cb25513fb62fa7874",
+      "status": "available",
+      "last_changed_commit": "096ed2946959ad98c4f6c595f947979deef58866",
+      "last_changed_at": "2026-11-28T22:26:47+08:00",
+      "sha256": "271cab6c88abaad9001662ba751f07940bc03e083234554dd38c0a39598a6fbf",
+      "bytes": 29121,
+      "role": "状态测试"
+    }
+  ],
+  "supplemental": [
+    {
+      "id": "trace_v2",
+      "path": "src/retail_lab/trace_v2.py",
+      "status": "tracked",
+      "last_changed_commit": "370e9d3eae60d3f881c0e1324d5e47a7edfc79ed",
+      "sha256": "00a29dd0d879c9eab8faecda250dc4d3614528badff9e74153ecffe4259c7aa3",
+      "role": "七类Trace实现"
+    },
+    {
+      "id": "trace_export",
+      "path": "scripts/export_trace_v2.py",
+      "status": "tracked",
+      "last_changed_commit": "d5f366c4c455c510ed2b031bd537c144eb61a6f8",
+      "sha256": "f863bcaf216a677c4fcf8488ea55c903dea368f6c946897eb7bb212991802365",
+      "role": "七类Trace导出"
+    },
+    {
+      "id": "trace_tests",
+      "path": "tests/test_trace_v2.py",
+      "status": "tracked",
+      "last_changed_commit": "370e9d3eae60d3f881c0e1324d5e47a7edfc79ed",
+      "sha256": "b939117477355a75eb7a86fc175f4ccef587ec2fbc8ad8f4aa41e6d4de0adf0e",
+      "role": "七类Trace测试"
+    },
+    {
+      "id": "trace_design",
+      "path": "docs/M1-7-TRACE-V2.md",
+      "status": "tracked",
+      "last_changed_commit": "370e9d3eae60d3f881c0e1324d5e47a7edfc79ed",
+      "sha256": "eb41fd6ceb662c6178a9a93c199c39040c0eb7a31f54ea80a1a4512e9df9d454",
+      "role": "七类Trace设计"
+    },
+    {
+      "id": "features",
+      "path": "src/retail_lab/agents/features.py",
+      "status": "tracked",
+      "last_changed_commit": "d5bf79423024a83af780d6bcf374d6297c960012",
+      "sha256": "b1758456f0a65fec031cd01e6384d0f98c2d0b814bc130705099e4b10addc172",
+      "role": "七模块/干预实现"
+    },
+    {
+      "id": "run_trace",
+      "path": "scripts/run_trace.py",
+      "status": "tracked",
+      "last_changed_commit": "8fd0025208cbd3a52304c66111dcbef6ce7aa8fa",
+      "sha256": "8a0e7fd2a2315152d82cf171448293075b844fa10b91d63f9d16329573ec971b",
+      "role": "预算/运行入口"
+    },
+    {
+      "id": "m3_report",
+      "path": "reports/m3-7-report.md",
+      "status": "tracked",
+      "last_changed_commit": "ea0db7e3e2caa2ccfea2cbcc321520244c79630d",
+      "sha256": "a9510c154cfd0f87c8444661c4e410165ab23f68081a5939298292c492577913",
+      "role": "M3主报告"
+    },
+    {
+      "id": "latency_review",
+      "path": "experiments/m3-5/latency_review.md",
+      "status": "tracked",
+      "last_changed_commit": "1f1b7943ab918f0915c7c55342390467f60e96e8",
+      "sha256": "b629efd994f6f999d0ced523ddb4f36144bc60656f6451f63273aa27597aa3bc",
+      "role": "时延独立裁定"
+    },
+    {
+      "id": "public_materials",
+      "path": "docs/PUBLIC_MATERIALS.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "74dee5b7cfbf30c369d937c0ab066172fefa76d112c867886c1e1ed35082ee6a",
+      "role": "公开材料规范草案"
+    },
+    {
+      "id": "public_schema",
+      "path": "docs/PUBLIC_TRACE_SCHEMA.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "c867427891065059677d98fa4d48f97216cf6ce26bc03e7b0ef5882a6896b60c",
+      "role": "公开轨迹schema草案"
+    },
+    {
+      "id": "public_checker",
+      "path": "scripts/check_public_trace.py",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "7066eb5981c249444fd9f98515cbdf5a018aa2c2a357fe8ed4f2db027bf9ef49",
+      "role": "公开轨迹检查器草案"
+    },
+    {
+      "id": "m3_reproduce",
+      "path": "experiments/m3-6/REPRODUCE.md",
+      "status": "tracked",
+      "revision": "0493edbccb00ae6a665510d052d979c08a937509",
+      "last_changed_commit": "0493edbccb00ae6a665510d052d979c08a937509",
+      "sha256": "5f86c0de41d59826162b2349f93bd92fede588d9d925db8df7d31c0286332b66",
+      "role": "M3-6复现入口"
+    },
+    {
+      "id": "m3_devreg46",
+      "path": "data/splits/retail50/devreg46.json",
+      "status": "tracked",
+      "revision": "00efc3670dd9083ff2bf8fee86c99f6163bb4d19",
+      "last_changed_commit": "00efc3670dd9083ff2bf8fee86c99f6163bb4d19",
+      "sha256": "686e5da420170eb9a831fb3297a88ad958443e6cc8faa84b1f34b30849cbf21a",
+      "role": "Dev30+Reg16固定输入"
+    },
+    {
+      "id": "m3_a002_frozen",
+      "path": "experiments/m1-k3-A-002/frozen.json",
+      "status": "tracked",
+      "revision": "184364b509547377af4ae77e59f65f00aca50164",
+      "last_changed_commit": "184364b509547377af4ae77e59f65f00aca50164",
+      "sha256": "60ddcec3e3c05bf26e83f6e14347d38adc022f1f729193e75a2a57bb08ab4bc5",
+      "role": "A-002冻结基线"
+    },
+    {
+      "id": "m3_b4_frozen",
+      "path": "experiments/m2-4-b4/frozen.json",
+      "status": "tracked",
+      "revision": "c4947f3375b173edc6353c92e8b4da48a2d1554c",
+      "last_changed_commit": "c4947f3375b173edc6353c92e8b4da48a2d1554c",
+      "sha256": "629ff72dde648650f36c860f655bb59faac426dae58bed8808798f8216fcd8f1",
+      "role": "B4冻结对照"
+    },
+    {
+      "id": "m3_cells_sha",
+      "path": "experiments/m3-6/cells_sha256.txt",
+      "status": "tracked",
+      "revision": "0493edbccb00ae6a665510d052d979c08a937509",
+      "last_changed_commit": "0493edbccb00ae6a665510d052d979c08a937509",
+      "sha256": "f2c8e8e8d160502bf05c49ad536f8f359dfa9cac19c207085d6e6fb17a7ab23d",
+      "role": "M3-6 46格产物清单"
+    }
+  ],
+  "delivery": [
+    {
+      "id": "report",
+      "path": "docs/M3.1_REWORK_REPORT.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "4b98c1ef36c9b0551ceaeeac9534e63174398c4cb32ad0a61d3b5ead55fe4823",
+      "role": "独立返工报告"
+    },
+    {
+      "id": "validation",
+      "path": "docs/M3.1_VALIDATION.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "64d400023e4ecd4374c62bcff72686e571c4a5d2e55e3716cd22b8ecc1a4473a",
+      "role": "逐步验收步骤"
+    },
+    {
+      "id": "verifier",
+      "path": "scripts/verify_m31_rework.py",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "c78da0515adea731a49e813111fe7a60723571abce25a60a226a13e0c06b0979",
+      "role": "只读验收脚本"
+    },
+    {
+      "id": "prototype",
+      "path": "scripts/m31_reuse_prototype.py",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "c865a5f1cdd1930409bc7f41608b799fefe6ace6ad19f8be703611484ec0ce3c",
+      "role": "零付费原型"
+    },
+    {
+      "id": "prototype_results",
+      "path": "experiments/m31-rework/reuse_results.json",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "582feae9afa10d105306431cc0cd9df8b08234d5719f5f9c54ada27cc9df2f74",
+      "role": "原型实测输出"
+    }
+  ],
+  "notes": [
+    "交付文件由项目团队直接提交入库（2026-12-04 起 Codex/AI-Office 自动审查机制暂停，用户与 ChatGPT 独立审查重要成果）；last_changed_commit 为 null 时以 git log 为准。",
+    "33bf9dc 是资料快照，不等于每个文件最后修改版本。",
+    "回灌未测，不得以减法推算。"
+  ],
+  "corrections": [
+    "Prototype values aligned to locked JSON 1.055078/4.668690/4.692534/6.674478/0.021047; verifier compares them.",
+    "Prototype reruns now default to timestamped paths and refuse the locked reuse_results.json.",
+    "Historical evidence snapshot 33bf9dc, delivery HEAD aa868164, audit snapshot 9e429e5 distinguished.",
+    "Added M3 reproduction entry REPRODUCE.md (0493edb), devreg46, A-002/B4 frozen and cells manifest.",
+    "Runtime residual uses independently measured components; fresh->expected state machine; LLM/wall/cost trip cases split.",
+    "v1.4: denominator pinned to non-reuse fake-model baseline T_total (not historical 121.0s); input_sha256/model_config_sha recipe and paired_keys.json freeze mechanism added (Evaluator G1 MAJOR-1/2)."
+  ],
+  "historical": [
+    {
+      "id": "report_v1_1",
+      "path": "docs/M3.1_REWORK_REPORT_v1.1.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "bc9f1e60c89e6998d3ff94b5adf50d0c7ec1083742b690b147d2f5f29ffde53b",
+      "role": "历史v1.1"
+    },
+    {
+      "id": "report_v1_2",
+      "path": "docs/M3.1_REWORK_REPORT_v1.2.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "9191afd1f9106fbc52e54de103fa8be4a40a64a0b80bb192f3ebd1ef2ef4357a",
+      "role": "历史v1.2"
+    },
+    {
+      "id": "report_v1_3",
+      "path": "docs/M3.1_REWORK_REPORT_v1.3.md",
+      "status": "working-tree",
+      "last_changed_commit": null,
+      "sha256": "69c3b648c6ea14718cba5fbf80b1ac2c1fc8f85713ad2ae846f254f93575e6b2",
+      "role": "历史v1.3"
+    }
+  ],
+  "audit_package": [
+    {
+      "id": "report",
+      "path": "docs/M3.1_REWORK_REPORT.md",
+      "sha256": "4b98c1ef36c9b0551ceaeeac9534e63174398c4cb32ad0a61d3b5ead55fe4823"
+    },
+    {
+      "id": "validation",
+      "path": "docs/M3.1_VALIDATION.md",
+      "sha256": "64d400023e4ecd4374c62bcff72686e571c4a5d2e55e3716cd22b8ecc1a4473a"
+    },
+    {
+      "id": "verifier",
+      "path": "scripts/verify_m31_rework.py",
+      "sha256": "c78da0515adea731a49e813111fe7a60723571abce25a60a226a13e0c06b0979"
+    },
+    {
+      "id": "prototype",
+      "path": "scripts/m31_reuse_prototype.py",
+      "sha256": "c865a5f1cdd1930409bc7f41608b799fefe6ace6ad19f8be703611484ec0ce3c"
+    },
+    {
+      "id": "prototype_results",
+      "path": "experiments/m31-rework/reuse_results.json",
+      "sha256": "582feae9afa10d105306431cc0cd9df8b08234d5719f5f9c54ada27cc9df2f74"
+    },
+    {
+      "id": "m3_report",
+      "path": "reports/m3-7-report.md",
+      "sha256": "a9510c154cfd0f87c8444661c4e410165ab23f68081a5939298292c492577913"
+    },
+    {
+      "id": "m3_reproduce",
+      "path": "experiments/m3-6/REPRODUCE.md",
+      "sha256": "5f86c0de41d59826162b2349f93bd92fede588d9d925db8df7d31c0286332b66"
+    },
+    {
+      "id": "m3_devreg46",
+      "path": "data/splits/retail50/devreg46.json",
+      "sha256": "686e5da420170eb9a831fb3297a88ad958443e6cc8faa84b1f34b30849cbf21a"
+    },
+    {
+      "id": "m3_a002_frozen",
+      "path": "experiments/m1-k3-A-002/frozen.json",
+      "sha256": "60ddcec3e3c05bf26e83f6e14347d38adc022f1f729193e75a2a57bb08ab4bc5"
+    },
+    {
+      "id": "m3_b4_frozen",
+      "path": "experiments/m2-4-b4/frozen.json",
+      "sha256": "629ff72dde648650f36c860f655bb59faac426dae58bed8808798f8216fcd8f1"
+    },
+    {
+      "id": "m3_cells_sha",
+      "path": "experiments/m3-6/cells_sha256.txt",
+      "sha256": "f2c8e8e8d160502bf05c49ad536f8f359dfa9cac19c207085d6e6fb17a7ab23d"
+    },
+    {
+      "id": "manifest",
+      "path": "docs/M3.1_EVIDENCE_MANIFEST.json",
+      "sha256": null
+    }
+  ],
+  "current_head_at_delivery": "aa868164c295de09e5e775c4c5a3c63e6b51c8e6",
+  "working_tree_drift": {
+    "head": "aa868164c295de09e5e775c4c5a3c63e6b51c8e6",
+    "note": "The original eight evidence files are verified at snapshot 33bf9dc. DASHBOARD moved after the snapshot with PM charter commit; it is not re-hashed into the source evidence.",
+    "paths": [
+      {
+        "path": "docs/DASHBOARD.md",
+        "current_sha256": "15b2149ccf6b39b7dfe263ed4e7ac33f58fa885459c32945d814dee349ccc829",
+        "current_last_changed_commit": "aa868164c295de09e5e775c4c5a3c63e6b51c8e6"
+      }
+    ]
+  },
+  "audit_snapshot": {
+    "commit": "9e429e5",
+    "source": "outer audit collection snapshot (user-supplied)",
+    "verified_locally": false,
+    "note": "not found in local Retail git objects"
+  }
+}

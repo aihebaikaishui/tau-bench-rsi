@@ -1,0 +1,110 @@
+{
+  "schema_version": "m31-reuse-prototype-v1",
+  "repo": "/Users/ghhe/Projects/my_github/retail-agent-evolution-lab",
+  "zero_cost": true,
+  "model_calls": 0,
+  "node": {
+    "boundary": "Popen(node dsh --profile headless --help) -> exit; includes Node + DSH profile load, no task/session",
+    "seconds": [
+      2.199081,
+      1.103159,
+      1.055078,
+      1.00239,
+      0.951372
+    ],
+    "n": 5,
+    "mean": 1.262216,
+    "p50": 1.055078,
+    "min": 0.951372,
+    "max": 2.199081
+  },
+  "bridge_fresh": {
+    "boundary": "Popen(python -m retail_lab.mcp_bridge) -> initialize response / tools/list response; includes Python+tau2 import and RetailDB load",
+    "init": {
+      "seconds": [
+        5.349728,
+        6.33258,
+        4.66869,
+        4.371151,
+        4.295358
+      ],
+      "n": 5,
+      "mean": 5.003501,
+      "p50": 4.66869,
+      "min": 4.295358,
+      "max": 6.33258
+    },
+    "tools": {
+      "seconds": [
+        5.371054,
+        6.35822,
+        4.692534,
+        4.395869,
+        4.316682
+      ],
+      "n": 5,
+      "mean": 5.026872,
+      "p50": 4.692534,
+      "min": 4.316682,
+      "max": 6.35822
+    },
+    "n_tools": 16,
+    "rows": [
+      {
+        "init_s": 5.349727833992802,
+        "tools_s": 5.3710543339839205,
+        "n_tools": 16
+      },
+      {
+        "init_s": 6.33258033299353,
+        "tools_s": 6.358219832996838,
+        "n_tools": 16
+      },
+      {
+        "init_s": 4.6686895419843495,
+        "tools_s": 4.692534125002567,
+        "n_tools": 16
+      },
+      {
+        "init_s": 4.371151207975345,
+        "tools_s": 4.395869332976872,
+        "n_tools": 16
+      },
+      {
+        "init_s": 4.29535791699891,
+        "tools_s": 4.316682167002,
+        "n_tools": 16
+      }
+    ]
+  },
+  "bridge_reuse": {
+    "boundary": "one bridge process: Popen -> initialize -> N tools/list; compare against N cold starts",
+    "init_s": 6.448789,
+    "tools_list_s": {
+      "seconds": [
+        0.020898,
+        0.022038,
+        0.020335,
+        0.021328,
+        0.020024,
+        0.07992,
+        0.019943,
+        0.021197
+      ],
+      "n": 8,
+      "mean": 0.028211,
+      "p50": 0.021047,
+      "min": 0.019943,
+      "max": 0.07992
+    },
+    "total_s": 6.674478,
+    "n_tools": 16,
+    "note": "tools/list is a capability read; it is not a tool execution and does not mutate state."
+  },
+  "session_replay": {
+    "measured": false,
+    "reason": "C-group /tmp DSH session archives are gone; replay requires a new instrumented DSH run with same-invocation start/end points.",
+    "do_not_add_to": "30.5s combined cold-start chain"
+  },
+  "warning": "These boundaries are not additive and are not the 30.5s Popen->seeded chain. Cross-sample means/medians cannot establish interval overlap; only same-invocation start/end points can. Do not call bridge numbers \"the cold-start saving\"."
+}

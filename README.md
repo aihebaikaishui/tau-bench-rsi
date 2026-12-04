@@ -5,7 +5,7 @@ A controlled, cost-audited research lab that asks one question: when an agent ge
 
 Experiments run on [τ²-bench](https://github.com/sierra-research/tau2-bench) Retail (return/refund customer service) with pre-registered A/B/C/D arms, frozen configs, per-run cost ledgers and failure attribution.
 
-> Status: research preview. M1 baseline accepted; M2 enhanced-agent ablations in progress. Not production software.
+> Status: research preview. M3 accepted; M4 has not started. Results and remaining caveats: [M3 acceptance](docs/M3_ACCEPTANCE.md) and [M3 report](reports/m3-7-report.md). Not production software.
 
 ## Why this repo
 
@@ -31,7 +31,7 @@ New Kimi-K3 baseline on the frozen 50-task `retail_50` test set, 50 tasks × 3 t
 | Trial-level TSR | 78 / 84 / 78 per trial (no trend) |
 | Known cost (M1) | $21.64 (range with estimates $23.64–24.34) |
 
-M2 (in progress) adds a seven-module enhanced agent (dynamic context, skills, RAG, tool routing, state tracking, policy guard, self-check) and runs groups B1–B4 as cumulative ablations.
+M2 evaluated a seven-module enhanced agent (dynamic context, skills, RAG, tool routing, state tracking, policy guard, self-check) and runs groups B1–B4 as cumulative ablations.
 
 ## Evaluation stack
 
@@ -106,3 +106,7 @@ Model calls go through a local gateway (`127.0.0.1:8787`) that exposes Anthropic
 ## License
 
 [MIT](LICENSE) © 2026 aihebaikaishui. If you cite this work or build on it, see [CITATION.cff](CITATION.cff).
+
+## Public materials and independent review
+
+Raw experiment logs remain local. Curated traces require source, license, privacy, frozen-set and human review; the public materials policy and proposed trace schema are in [PUBLIC_MATERIALS.md](docs/PUBLIC_MATERIALS.md) and [PUBLIC_TRACE_SCHEMA.md](docs/PUBLIC_TRACE_SCHEMA.md). The project team commits and pushes directly; important results and milestones are independently reviewed by the author with ChatGPT. Availability and coverage of real public traces are not yet verified.
