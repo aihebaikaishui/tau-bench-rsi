@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -261,8 +262,9 @@ def test_fi_lock_contention(tmp_path):
         " 'address1': 'proc2-%d' % i, 'address2': '', 'city': 'X', 'state': 'CA',"
         " 'country': 'USA', 'zip': '0'}, task_id='3', trial=0) for i in range(5)]"
     )
+    env = {k: v for k, v in os.environ.items() if k != "TAU2_DATA_DIR"}
     r = subprocess.run([sys.executable, "-c", code, str(tmp_path)],
-                       capture_output=True, text=True, cwd=Path.cwd())
+                       capture_output=True, text=True, cwd=Path.cwd(), env=env)
     assert r.returncode == 0, r.stderr[-500:]
     # 主进程同时在写：5+5 次全部落盘，state_seq 单调到 10，文件始终可解析
     for i in range(5):
