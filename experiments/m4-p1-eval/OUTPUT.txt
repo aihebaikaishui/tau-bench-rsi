@@ -1,0 +1,21 @@
+2026-12-04 16:15:30.945 +08:00 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+2026-12-04 16:15:31.036 +08:00 | DEBUG    | tau2.environment.environment:get_response:490 - Response: order_id='#W2611340' user_id='james_li_5688' address=UserAddress(address1='215 River Road', address2='Suite 991', city='New York', country='USA', state='NY', zip='10083') items=[OrderItem(name='Water Bottle', product_id='8310926033', item_id='6469567736', price=47.84, options={'capacity': '1000ml', 'material': 'glass', 'color': 'blue'}), OrderItem(name='Office Chair', product_id='4794339885', item_id='8426249116', price=488.81, options={'material': 'fabric', 'color': 'black', 'armrest': 'fixed', 'backrest height': 'standard'})] status='processed' fulfillments=[OrderFullfilment(tracking_id=['357962501027'], item_ids=['6469567736', '8426249116'])] payment_history=[OrderPayment(transaction_type='payment', amount=536.65, payment_method_id='gift_card_1725971')] cancel_reason=None exchange_items=None exchange_new_items=None exchange_payment_method_id=None exchange_price_difference=None return_items=None return_payment_method_id=None
+2026-12-04 16:15:31.141 +08:00 | DEBUG    | tau2.environment.environment:get_response:490 - Response: order_id='#W2611340' user_id='james_li_5688' address=UserAddress(address1='215 River Road', address2='Suite 991', city='New York', country='USA', state='NY', zip='10083') items=[OrderItem(name='Water Bottle', product_id='8310926033', item_id='6469567736', price=47.84, options={'capacity': '1000ml', 'material': 'glass', 'color': 'blue'}), OrderItem(name='Office Chair', product_id='4794339885', item_id='8426249116', price=488.81, options={'material': 'fabric', 'color': 'black', 'armrest': 'fixed', 'backrest height': 'standard'})] status='processed' fulfillments=[OrderFullfilment(tracking_id=['357962501027'], item_ids=['6469567736', '8426249116'])] payment_history=[OrderPayment(transaction_type='payment', amount=536.65, payment_method_id='gift_card_1725971')] cancel_reason=None exchange_items=None exchange_new_items=None exchange_payment_method_id=None exchange_price_difference=None return_items=None return_payment_method_id=None
+PASS  A1 注入后消息史恰 +1: diff=1 (6→7)
+PASS  A2 新增恰为注入条且含注入文本: extra=[('system', 'EVAL-INJECT-9421: check delivery window')]
+PASS  A3 其余消息史逐条等价（delta 不多不少）: multiset 差恰为注入条
+PASS  B1 agent 收到替换内容（原文不泄漏）: content='EVAL-REPLACED-RESULT-9'
+PASS  B2 DB 不动（db_sha 前后相等）: 373f120dd8c7…
+PASS  B3 correction 记录 before/after sha 且不等: n=1
+PASS  B4 不匹配 call_id 为 no-op: content_len=1003 records=0
+PASS  C1 短路后恰少一次模型调用（2 轮 1 调用）: generate_calls=1（预期 1）
+PASS  C2 step1 返回预置内容: content='EVAL-SHORT-CIRCUIT-9'
+PASS  C3 features 事件与 B4 同形（键集一致）: ['addendum_chars', 'addendum_sha256', 'context_sources', 'enabled_modules']
+PASS  C4 干预标记 kinds=[short_circuit]: {'step': 1, 'kinds': ['short_circuit']}
+PASS  D1 未知 kind 拒绝: ValueError: 未知干预类型: 'teleport'（允许 ('context_inject', 'context_replace', 'context_delete', 'tool_result_replace', 'short_circuit')）
+PASS  D2 wrong task no-op（无注入、无标记）: 消息史无注入文本
+PASS  D3 flag 关 raw_data 无干预标记: keys=['retail_lab_features']
+PASS  E1 同 step 双注入：合并为 1 条 addendum（count-only delta 抓不住）: diff=1、注入条数=1、双文本合并进同一条（计数判据恒 +1，内容断言才有效——已实证）
+PASS  E2 漏注（step 5 未到达）实得 +0、判据判不通过: diff=0
+
+== 16 checks, 0 FAIL ==
