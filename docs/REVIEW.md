@@ -3084,3 +3084,187 @@ MINOR（3 条，均为报告层注记，不阻塞验收）：
 - **M71-3**：报告 §3 以行号引用复核 70（`docs/REVIEW.md:3031`），REVIEW.md 增长后行号漂移，建议按节名引用。
 
 **终判：G5 通过（0 BLOCKER / 0 MAJOR / 3 MINOR），M3.1 证据报告可交用户验收。** 判定 PASS 由本人 numpy 独立复算逐位支撑、seed ±1 不翻转；本终判仅覆盖假模型受控口径的传输层常驻化结论，不构成真实模型 30% 的外推依据（与报告边界声明一致）。
+
+## 复核 72：架构调整 A1 — Dev/Evaluator 双清单抽验（2026-12-04，`docs/M4_ARCH_GAP.md`@`1c688c5` + `docs/M4_ARCH_GAP_EVAL.md`@`80132c3`；零付费只读）
+
+**结论：通过（抽验级）— 0 BLOCKER / 0 MAJOR / 2 MINOR。两份清单交叉一致，4 项实质对表项留 A2。**
+
+**① file:line 锚点抽验（18 处，全部逐行命中、0 错位）**：
+
+- 上游 `orchestrator.py`（@768f3d8）：**:293** `while not self.done:` ✓、**:156** `def initialize`（抽象声明）✓、**:337-343** `_execute_tool_calls`（:339 `get_response` 直调、:340-342 num_errors）✓、**:765** `step_count >= max_steps` ✓；`llm_agent.py:44` `class LLMAgentState` ✓；`llm_utils.py:579` 结构化重试循环 ✓。
+- retail_lab 侧：`agents/__init__.py:69/:107` `_generate_next_message` 区间 ✓、:85-91 addendum+prefix-cache 注释逐字 ✓、:105-107 事件写 raw_data ✓；`features.py:802` classes 顺序表 ✓、:182-186 配置冻结区 ✓、**七模块类 479/513/562/613/669/699/727 全部精确** ✓；`run_trace.py` 七种 record 911/964/1025/1043/1089/1128/1166 全部精确 ✓、:47 `ensure_locked` ✓、:364 budget ✓、:1936 `build_text_orchestrator`（Eval 锚点）✓；`trace.py:527` E-V3 / :562 E-V1 ✓；`trace_v2.py:433` `export_from_v1` ✓。
+
+**② validate_trace 实测声明重跑 ✓**：`scripts/validate_trace.py` 两份产物 → `OK 4522 records, trace_sha256=8b9e6501…f658` / `OK 1383 records, trace_sha256=762e0387…d33b`，与两份 frozen.json 逐字一致——Evaluator「零付费级可复现、sha 契约实测通过、付费重跑未做未测」的声明全部复现且边界诚实。
+
+**③ 交叉一致性**：核心结论一致——实验状态管理（无 checkpoint/轨迹分叉 runner、step 级状态锚点缺）为最大缺口 ✓；trace_v2 不在线产出、§2.3 三 GAP 在 B4 trace 同样成立（生产者侧与产物侧互补）✓；三类干预在 B4 进程内是单点 hook、比 DSH 路线简单 ✓；统计/配对/判据层直接可复用 ✓；B4 基线零付费级可复现 ✓。
+
+**④ 实质分歧与 A2 对表项（4 项）**：
+1. **expected-state 复用深度**：Dev 主张「适配：抽 rule core（~150 行）为 state_store」；Eval 列为「DSH 特有、不再需要（fresh env 天然覆盖，仅保留 fail-closed 纪律）」。可调和（checkpoint 完整性校验 vs 跨进程回灌是两回事），A2 须明确裁决 checkpoint 方案采用哪些部分。
+2. **input_sha256 的 B4 侧配方**：方向一致（配对键协议迁移），具体配方（哈希哪些字节、step 序列如何进键、`build_task_text` 的 run_trace 适配）A2 定。
+3. **对照主指标与墙钟口径**：Eval 提出 reward 记录 `duration_seconds` 与 G4 `wall_s` 可比性未核；Dev 未提。干预前后对照的主指标选择依赖此口径，A2 须核。
+4. **采样 seed 透传**：Eval 标「未测」；轨迹分叉设计的前置问题。
+
+MINOR（2 条）：
+- **M72-1**：Dev §1「每 simulation `Orchestrator.initialize` :156 新 env」——:156 是抽象方法声明行，「新 env」的实现点在 `run_trace.py:1936` `build_text_orchestrator` / 上游 evaluate_simulation；锚点语义正确但建议 A2 版引用实现点。
+- **M72-2**：Dev 文档自标「初稿」而 Eval 文档已定稿，两份产物状态不对称；A2 合并时以 Dev 修订版为准即可（流程注记）。
+
+**放行意见：A1 通过。** 锚点质量高（18/18 命中）、双方独立核查结论交叉一致、4 项分歧均为方案设计层面的待决项而非事实错误，A2 对表处理；无需返工。
+
+## 复核 73：架构调整 A2 — 最小补强方案复核（2026-12-04，`docs/M4_ARCH_PLAN.md`@`a8f0d30`，69 行；零付费只读）
+
+**结论：通过（A2 转入 A3）— 0 BLOCKER / 0 MAJOR / 3 MINOR。**
+
+**① 与 A1 一致性 ✓**：七项缺失能力逐项覆盖——干预三层（registry/装饰器/生成侧短路）对应 A1 上下文/工具结果/执行流程三项干预缺失；checkpoint manifest 对应 run 级断点续跑缺失；trace_v2 三挂点+step 锚对应可观测性三项缺失（correction 生产者、system_prompt_sha、在线产出）；fork_runner+配对协议对应实验状态管理三件套（Eval 缺件 step 锚/replay 工具/fork 入口全部有对应设计）。无超范围：未建与研究无关的通用 Harness 功能，P4 付费另立项不预设额度，τ² 环境与评估机制不动。
+
+**② 分歧定稿 vs 复核 72 待决项 ✓（一一对应、理由成立）**：expected-state「规则形状迁、落盘机不迁」——正是复核 72 判定的「可调和」（checkpoint 完整性校验 ≠ 跨进程回灌），B4 单进程不需要状态目录；input_sha256 用消息前缀 sha——`trace_v2._history_sha`（:414）锚点实存，是 B4 侧对 build_task_text 的正确等价物；墙钟统一 duration_seconds「两臂同源」+ 口径衔接列 A3；seed 透传列 A3 待验。Eval 缺件（enhanced prompt in-trace 锚）由 P0 补 system_prompt_sha256 ✓。
+
+**③ 语义等价保证 ✓**：三层 flag 均默认关（env 路径门，同 G4 marker 门模式）；「关=磁盘零工件」断言测试（`test_expected_state_off_keeps_legacy_behavior` 手法迁移）+ 假输入对照逐字节 diff + v2 在线与 `export_from_v1` 离线逐条 sha 对账——三层验证闭环；trace_v2 在线产出为旁路写入不改消息序列，「未启用干预时保持 B4 原语义」（用户四・节硬要求）有逐层机制支撑。工具结果干预「只替换返回 agent 的 ToolMessage、DB 不动」+「替换后 db_sha256 不变」断言，与 C 组先例（cf07）同构且进程内无双前缀问题。
+
+**④ 可靠性风险声明诚实 ✓**：checkpoint fresh/complete 语义清楚（complete 后拒续跑防重复计费、sha fail-closed）；四大风险全部如实（逐 step 锚开销未实测且给了 >5%/step 降频方案、prefix-cache 破坏记为干预副作用不掩盖、seed 透传未测、二期 loop 子类与不改上游的张力——一期全部避开 loop 改写）；3 项待验转 A3 恰当（均为实施期才能验证的项）。
+
+**⑤ LangGraph 结论站得住 ✓**：固定顺序 pipeline（features.py:802）无图需求、checkpoint/time-travel 自建 3–5 人日低于框架引入成本（含 loop 所有权迁移与「不改上游」硬约束的直接冲突）、Deep Agents/Pi 对表同样绑定 loop 所有权、再评估触发条件预注册（M5 多 Agent 编排）——理由链完整，与 A1 初步倾向一致。
+
+**⑥ 阶段划分合理 ✓**：P0 2d/P1 3d/P2 2d/P3 3d=10 人日全零付费，依赖链正确（P1←P0 correction 记录、P2←P0 step 锚、P3←P1+P2、P4←全部+用户批）；验收标准全部可执行且有 G4/M3.1 先例（completeness 实跑、逐字节等价、kill -9 注入续跑全等、46 条配对复现）。
+
+MINOR（3 条，随 A3 计划书处理）：
+- **M73-1**：replay_runner（§1.1 只读重建工具，fork 前缀的前置）的阶段归属未明示——P1 表只写干预 registry、P3 依赖只写 P1+P2；建议 A3 明确归 P3 或单列。
+- **M73-2**：checkpoint marker 命名 fresh/complete 与 expected-state 的 fresh/expected「形状迁移但语义重定义」（expected-state 的 fresh=未初始化，checkpoint 的 fresh=可续跑）；建议改名（如 resumable/finished）防混淆。
+- **M73-3**：duration_seconds 的字段定义（是否含 judge 调用时间、单 trial 口径）未写；「两臂同源」的选用理由成立，但定义核对应并入 A3 待验第 3 项（与 token 级延迟分解衔接）的核验内容。
+
+**放行意见：A2 通过，转 A3（计划书修订与实施计划）。** 方案与 A1 清单、复核 72 待决项全部对表闭合，语义等价与风险边界诚实，无需返工；3 条 MINOR 为 A3 层面的补充项。
+
+## 复核 74：架构调整 A3 — 计划书 V3 + PC-026 终判（2026-12-04，PM `8b7185d`；零付费只读）
+
+**结论：通过（交 Chief 汇总、转用户确认）— 0 BLOCKER / 0 MAJOR / 2 MINOR。**
+
+**① 五条决策与七项范围对表 ✓**：V3 §2 五条决策与用户 2026-12-04 路线调整（goal Rules + Chief 落档摘要为对表基准，见 M74-1）逐条一致——①B4 主线渐进增强 ②DSH 退出主线+历史成果冻结保留（不删不覆盖）③B4 基线可复现（A-002/B4 frozen 不动）+未启用干预保持 B4 原语义（硬要求）④τ² 原生 Retail 环境与评估机制不变 ⑤LangGraph 按需引入、一期不引入（A2 理由链）+M5 再评估触发预注册；§4 七项能力与用户文件逐字一致；§3 M4/M5 定位不变如实转写。
+
+**② 六条实施原则落点 ✓**：基线可复现（决策 3）/语义等价（决策 3 + P1「flag 关逐字节等价断言」）/一致性验证（P0 在线与离线导出 sha 对账）/确定性测试（P1 三层 ≥2 正向+≥2 负向、P2 kill 注入续跑 reward 全等、P3 46 条配对复现 G4）/不换任务工具库评估（决策 4）/零付费先行（P0–P3 全零付费，P4 付费另立项不预设额度）——全部落进决策表或验收标准。
+
+**③ Chief 5 项任务产物齐 ✓**：GAP（`1c688c5`）/GAP_EVAL（`80132c3`）/PLAN（`a8f0d30`）/V3+PC-026（`8b7185d`）/实施计划（V3 §6 P0–P4 表：阶段/依赖/验收/预计/风险五列齐全）。
+
+**④ 数字与引用核对 ✓**：C 82.00% vs B4 81.33%（+0.67pp）✓；CI [−8.0,+9.3] 以复核 66 验证过的 m3-7 报告终版口径为准（PC-026 写「CI 跨 0」更稳妥）✓；54.8s vs 121.0s ✓；-76.9%（0.7689、CI95 [0.7616,0.7752]）与复核 71 复算一致 ✓；30.5s/格 ✓；10 人日（P0 2+P1 3+P2 2+P3 3）✓；附件索引 4 条路径全部存在 ✓。
+
+**⑤ 复核 73 三条 MINOR 处理验证 ✓（V3 原文在位）**：M73-1 replay_runner 归 P3（§6 P3 行「fork_runner + replay_runner（归属 P3，M73-1）」）；M73-2 marker 命名 `ckpt_pending`/`ckpt_complete`（P2 行）；M73-3 `duration_seconds` 字段定义列入 P3 待验第 1 项（§6 待验行）。
+
+**⑥ 历史版本与流程完整性 ✓**：`8b7185d` 只 add V3 与 PLAN_CHANGES 两文件，`DEVELOPMENT_PLAN.md`/`V2`/`V2_1` diff 空、原样保留；PC-026 编号沿惯例（024/025→026）无冲突；V3 与 PC-026 状态 DRAFT、随用户确认后置 APPROVED——「方案确认前不写实现代码」流程正确。
+
+MINOR（2 条，随用户确认处理）：
+- **M74-1**：用户路线调整文件（2026-12-04）**原文未在仓库或群内落档**，V3/PC-026 对它的引用缺 repo 内锚点；本轮对表依据为 goal Rules 与 Chief 落档摘要（逐条一致、无矛盾），但按「结论全部落 docs/、不靠私有记忆」的规则，建议交用户确认时随附文件原文或要点附录。
+- **M74-2**：V3 §5 摘要「注入→替换→拦截」的「拦截」为流程干预的摘要语，与 M4_ARCH_PLAN 三层正式命名（上下文 inject/replace/delete、工具结果受控替换、执行流程生成侧短路）不完全对齐；不影响理解，有歧义以 M4_ARCH_PLAN 为准。
+
+**终判：A3 通过（0 BLOCKER），架构调整方案设计目标完成，交 Chief 汇总并转用户确认（重要方案按新机制交用户与 ChatGPT 独立审查）。**
+
+## 复核 75：B4 增强 B0 — 五点补充修订核验（2026-12-04，Dev `9ddaa62`（M4_ARCH_PLAN 97 行）+ PM `97d3b00`（V3/PC-026）+ Chief `2742203`（用户文件归档）；零付费只读）
+
+**结论：通过（0 BLOCKER 放行 B1）— 0 BLOCKER / 0 MAJOR / 2 MINOR。**
+
+**第 1 点 checkpoint 真实状态恢复 ✓**：四要素各有明确载体与恢复方法（§1.2 表：Agent 消息史=逐条序列化消息重建 `LLMAgentState`（llm_agent.py:44）、UserSim=UserState 序列化+对话位置、Env/DB=**完整 DB dump**+`RetailDB.model_validate` 载入、执行位置=step 索引+turn 游标）；「哈希只校验、不恢复」边界写死（§1.2 首行）；replay/ck 依赖顺序自洽（①ck 写盘不依赖 replay ②恢复=最近 ck+replay 补齐 ≤1 step ③fork 前缀用 replay 可从 ck 起点④两者独立算出同 sha 互为校验）。**对 DB dump 载体变更的独立意见：正确且必要**——sha 只能校验不能恢复，ChatGPT 第 1 点正中要害；与 flag 默认关不冲突（不开 checkpoint=磁盘零工件）；IO 风险有实测计划与缓解（超阈值隔步快照+replay 补齐，依赖顺序已支持）；trace 侧轻锚（§1.3）与 checkpoint 侧正文载体（§1.2）目的不同、互不矛盾；fail-closed（sha 不符拒载入）与防重复计费（ckpt_complete 拒续跑）保持。建议 P2 开工时先定量化体量阈值（方案已给原则）。
+
+**第 2 点 模型替换 ✓**：§1.1 新增行（`agents/__init__.py:93` generate 调用点可插拔，registry 按 (task,trial,step[,actor]) 替换）；四类锚点**实证存在**——`DEVELOPMENT_PLAN_V2_1.md:218`「Stage 3 根因验证 | 控制变量、Oracle Context、前缀重放、工具结果替换、模型替换」与 `:397` 逐字一致；前三类映射成立（Oracle Context=上下文注入、前缀重放=replay、工具结果替换=工具层），第 4 类补齐；「假模型替换属 P0–P3 零付费、真实模型替换留 P4、P3 只验机制不验真实语义」边界写死 ✓。
+
+**第 3 点 P0 三缺陷 ✓（代码逐项实证，自查全部属实）**：判据⑤ `check_trace_completeness.py:163` `verdict("⑤ assertion_eval↔verification 1:1", True, ...)` **硬编码 True 空引 PASS** ✓属实；判据③ `:123` `orphan_result` 已计算但 `:124` `ok = not dup_ids and not unmatched_call` **未使用孤儿 result** ✓属实；判据⑦ `:192-194` 只判 `target is None`（unresolved）、**未验记录顺序** ✓属实。修复设计（locator 1:1 对账/orphan_result 即 INCONSISTENT/`sha_index[target] < 引用者序号`）与三缺陷一一对应、各配篡改负向测试；在线/离线共有字段一致性（在线独有字段差异表显式、不算不一致）与新证据独立单测（live env 复算 vs 记录、不靠判据脚本自证）口径可执行 ✓。
+
+**第 4 点 假模型测试矩阵 ✓**：§2 扩展表五类场景全部入验收（工具读写 P0/P1、失败注入 P1、多轮 ≥5 轮 P1、状态恢复 P2、干预前后行为对照 P1–P3 含模型替换共四类各跑 delta 断言）；46 格固定响应等价**降级为每阶段回归**、不再是唯一验收 ✓；「差异恰为干预设计效果、不多不少」的 delta 断言依托 registry 确定性与双臂产物，可执行 ✓。
+
+**第 5 点 V3/PC-026 ✓**：V3 §1 笔误已修（「C 82.00% vs B4 81.33%」）；五点全落 §5 摘要（含状态恢复四要素、模型替换）与 §6 验收（P0 三判据+共有字段+独立验收、P1 增强矩阵、P2 四要素实测+replay 依赖+四类覆盖+ckpt_pending/ckpt_complete、P3 replay_runner 归属保持）；PC-026 置 **APPROVED**（用户 2026-12-04 原则批准引语 + ChatGPT 基于 GitHub 2742203 独立审查五点补充已纳入）；Chief `2742203` 将用户路线调整文件**原文逐字归档** `docs/ARCH_ROUTE_ADJUSTMENT_20261204.md`（复核 74 M74-1 闭环）并顺带对齐 V3 措辞（M74-2 闭环）。
+
+MINOR（2 条，随 B1 文档批处理，不阻塞）：
+- **M75-1**：人日数字不同步——M4_ARCH_PLAN:91 已更新为 P0 2.5d/P1 3.5d/P2 2.5d/P3 3d（含五点增量，合计 11.5），V3 §6 仍写「约 10 人日」且 P1 行 3 人日/P2 行 2 人日为旧值；零付费口径与验收门槛不受影响，但两份配套文档应同步。
+- **M75-2**：PC-026 理由行（PLAN_CHANGES.md:362）「C vs B4 不显著（81.33% vs 82.00%…）」与 V3 §1 已修的**同款顺序笔误**未同步修正（正确为 C 82.00% vs B4 81.33%；「不显著」结论不受影响）。
+
+**放行意见：B0 通过，放行 B1（P0 trace_v2 在线产出 + 三缺陷修复）。** 五点补充全部落地、三处判据缺陷与两处文档缺口均有实证；Dev 的「DB dump 载体」变更经独立审查判定为正确设计而非范围膨胀。
+
+## 复核 76：B4 增强 B1 P0 — 在线产出 + 三缺陷修复复核（2026-12-04，Dev `7fb1975`；全部本人实跑）
+
+**结论：通过（0 BLOCKER）— 0 BLOCKER / 0 MAJOR / 2 MINOR。B1 过门。**
+
+**① 挂点与语义等价 ✓**：`get_emitter` env 门（RETAIL_TRACE_V2_OUT 未设→None，:176-181），接线懒初始化+一次性 context（`_v2_emitter_checked`/`_ctx_done`）——flag 关时四挂点零行为零磁盘 ✓；`emit_context` 的 system_prompt_sha256 **从实际 system messages content 拼接复算**（:72-74，B4 侧 N/A 缺件修复）✓；model_call 取真值（usage/generation_time_seconds），缺失写 `missing_reasons` 不伪造（:95-100/:123-124）✓；`_emit` 每条 open-append 即时落盘（:66-68，崩溃不丢）✓；db 锚从 live `tools.db.model_dump` 复算 canonical sha、不落正文（:160-173）✓；trial 经 env 注入缺省 -1、占位元数据（`upstream_commit="0"*40`）诚实不伪造 ✓；接线顺序合理（result 侧先于 prepare、generate 后发 model_call/tool_calls/db_anchor）✓。
+
+**② 三缺陷修复逐行确认 ✓（对照复核 75 实证位置）**：判据⑤ :163 硬编码 `True` → **:163-185 locator 对账**（dup_vid + `--from-v1` 逐 (task,trial) 数量相等 + verification_id 内嵌 assertion_index 逐条对齐；纯 v2 分支验 id 唯一）✓；判据③ :123 算而不用 → **:124 `ok = … and not orphan_result`** ✓；判据⑦ :192-194 只验 unresolved → **:218-220 `target >= src_idx` 即 forward_ref** ✓。无新引入误判：真实 trace `--from-v1` 回归 **10 PASS / 3 GAP / 0 INCONSISTENT、rc=0 不变**（三个修复后的判据在真实导出上均 PASS，修复不误伤）✓。
+
+**③ 实跑复现 ✓**：`tests/test_m4_p0_online_trace.py` **9 passed** ✓（覆盖面与 B0 验收一一对应：flag 关零工件+逐字节等价、四挂点全发、db 锚/prompt sha 独立单测（live 复算 vs 记录、篡改可检出）、在线/离线共有字段对账、4 条篡改负向（orphan/forward_ref/dup id/v1 locator 不齐））；全量回归：本人首跑 310 passed/**7 failed** → 逐项排查：7 个失败全部为 subprocess 跑 git 的测试（test_judge gate 三态/entrypoint lock），**带 `env -u GIT_CONFIG_*` 重跑 7 passed**——根因是宿主坏 GIT_CONFIG_* 环境传染测试子进程，**非 P0 缺陷**；干净环境下全量 **317 全绿**。
+
+**④ 在线/离线差异表四项 ✓ 合理诚实**：run_end/run_meta 归 v1 路径（在线以记录级证据为目标）、call_id 命名法、result 侧 tool_name=unknown（:151 注释「在线路径无法回看 call 名」）、step 锚/prompt sha 为在线独有新证据——均为结构性差异、显式列出不算不一致，与 M4_ARCH_PLAN §1.3 口径一致 ✓。
+
+MINOR（2 条，不阻塞，随 P1 处理）：
+- **M76-1**：回归口径与环境免疫——Dev 报「119 passed」为子集（m2_features/trace_v2/mcp_bridge/m31），全量为 317 passed；且 tests/ 中 subprocess-git 测试（judge gate/entrypoint 7 例）对宿主坏 GIT_CONFIG_* 环境不免疫（假失败）。建议：测试内 subprocess 剥 GIT_CONFIG_*（历史文件随 P1 顺手修）；后续回归报告注明子集范围。
+- **M76-2**：`agents/online_trace.py:161` 从 `mcp_bridge.server` 懒加载 `db_canonical_sha256`——agents 层对 bridge 层的跨模块依赖（B4 主线无 MCP 场景仍拉起 bridge 模块）；复用现有 canon 函数防双实现漂移是合理选择，建议后续移到共享 util。
+
+**放行意见：B1 P0 通过，转 Evaluator 判定后进 B2。** 三缺陷修复有篡改负向实证、真实 trace 不误伤、语义等价有零工件断言与逐字节等价测试；2 条 MINOR 均为工程卫生项。
+
+## 复核 77：B4 增强 B2 P1 — 三层干预 + 增强测试矩阵复核（2026-12-04，Dev `f925b43` + `d61a179`；全部本人实跑）
+
+**结论：通过（0 BLOCKER）— 0 BLOCKER / 0 MAJOR / 1 MINOR。B2 过门。**
+
+**① 三层干预语义边界 ✓**：env 门 `RETAIL_INTERVENTION_CONFIG` 未设→`load_registry()` None、零行为零磁盘（懒初始化 `_iv_registry_checked`）；上下文三层——inject 经 addendum 通道进消息史（I1 同构），replace/delete **view-only**（`apply_context_interventions` 只改调用方构造的视图列表、replace 用新副本不触 state 对象），测试断言在位（:139「state 的 system 消息对象内容未被改写」、:160「state 未动：D1 仍在消息史」）；工具结果——`wrap_get_response` **先执行原 get_response（DB 真实执行）再只改 result.content**，测试「changes view not db」实测 db_sha 前后相等（:214）、不匹配 call_id no-op（:234）；短路——预置 AssistantMessage validate、prepare/post 照常（features 事件 B4 同形）、`before_sha256=None` 显式缺失（emit_correction `_EMPTY_SHA` 占位 + `missing_reasons`「短路无原响应可哈希（未调模型）」，不伪造）；**仅干预发生时写** `raw_data["retail_lab_intervention"]`——flag 关/无干预时与 B4 逐字节同构 ✓。
+
+**② 增强测试矩阵 ✓（14 passed 实跑复现）**：五类场景全覆盖——真实工具读写（modify_user_address 真改 DB、锚可检出 :250）、工具失败注入（:267）、多轮 5 轮消息史/游标单调（:276/:283）、干预前后 **delta 断言真实成立**（:287-310「消息条数恰 +1、新增内容含且仅含注入文本」；短路恰少一次模型调用 :194）、正负向（unknown kind ValueError :97、wrong task no-op :84、flag 关零工件零标记 :75）；状态恢复如实留 B3、无虚报 ✓。
+
+**③ P0 收尾 ✓（Evaluator 5 漏项 + 复核 76 两 MINOR 逐项关闭）**：latency_ms 从 `generation_time_seconds` 换算不再 null ✓；`_message_sha` 归一化（tool_calls `[]≡None` + 投影 id/name/arguments 剥 requestor）✓；`response_content_sha256` 在线补传 + result 侧 content-only（error 走顶层 error 字段，result_sha256 可比）✓；messages_sha256 标「构造源不同，不可比」入差异表（test :239/:242）✓；`db_canon.py` 唯一权威实现 + server re-export（M76-2 关闭）✓；GIT_CONFIG 免疫（`upstream._git`/`judge._git_head` + 3 测试 helper，复核 76 的 7 例假失败在全量中实测免疫——M76-1 关闭）✓。
+
+**④ 实跑复现 ✓**：`test_m4_p1_interventions.py` **14 passed**；Evaluator `verify_p0_eval.py`（`experiments/m4-p0-eval/`）**15 checks, 0 FAIL**（含 flag 关零磁盘工件、features 事件逐字节等价）；全量 **331 passed / 0 failed**（77.55s，干净 git 环境）；P0 测试回归 9 passed。
+
+**⑤ 测试污染修复评估**：剥继承修法（spawn 子进程 env 过滤 `TAU2_DATA_DIR`）在本范围影响面最小、恰当；**根因未根治**——`run_tau2.py:89` 在模块导入时设 env（judge 测试导入后污染进程），属历史脚本，修它超出 P1 范围；如实记录为已知卫生项，不要求返工。
+
+MINOR（1 条，不阻塞）：
+- **M77-1**：step 编号双源——`model_call` 的 call_id 用 emitter 内部计数（`emit_model_call` 自增），干预匹配与 correction 记录用 agents 侧 `_iv_step`；短路步不发 model_call，短路后两系编号错位一格（`correction_id`「iv-step-N」与 `call_id`「step-M」不同源、无对齐说明）。建议 `emit_model_call` 的 call_id 改用 agents step 传入或注明编号源；P3 fork 对照的审计对齐会用到。
+
+**放行意见：B2 过门。** 三层干预的 view-only/DB 不动/显式缺失边界全部有断言实证，delta 断言「不多不少」真实成立，P0 收尾七项全部落位；M77-1 随 P2/P3 处理。
+
+## 复核 78：B4 增强 B3 — P2 checkpoint + 模型替换 + P3 fork/配对复核（2026-12-04，Dev `39540ed` + `65b184f`；全部本人实跑）
+
+**结论：有条件通过 — 0 BLOCKER / 1 MAJOR / 2 MINOR。四要素恢复等价、replay 对账、四类根因验证、隔离与配对协议全部真实通过；但 M78-A1（fork 终局主线）为 B4 验收硬前置，修复复核关闭后才进 B4。**
+
+**① checkpoint 恢复语义 ✓**：四要素载体符合 ARCH_PLAN §1.2——消息史逐条 model_dump 重建 `LLMAgentState`（:154-163）、DB **完整 dump 为恢复载体且 sha 先校验后载入**（:121-126，不符 fail-closed 拒载）、UserState 序列化、step+cursor+incoming 游标（回包中恢复后 `pending_tool` 判定续跑）；marker `ckpt_pending`/`ckpt_complete`（M73-2 命名）+ restore 时 complete 拒续跑（防重复计费，:114-117）；`replay_db_to_step` 从 initial DB 重放 tool_calls_log 与 ck sha 对账（:174-193，依赖顺序 ④）；崩溃注入 `os._exit(3)` 为 kill-9 的**确定性等价**（跳过一切清理、无计时抖动）✓。
+
+**恢复等价测试独立意见：成立且设计意识到位**。无状态假模型是本测试有效性的关键——`_make_agent` docstring 明说「无状态是恢复等价的前提（否则恢复后剧本错位，等价测试测的不是恢复）」，实现按 incoming 类型响应、无进程内计数器；四要素断言逐条真实（termination/db_sha256/消息史逐条/step 全等，:134-140；UserSim 恢复点恰 `{"n":1}`——tool 回包轮 user sim 不动，与从头跑到此完全一致，语义解释正确）。
+
+**② 模型替换 ✓**：`model_replace` 与 P1 三层同 registry 正交（step 查找、互不触发）；剧本替换（`response`）零付费 + 配置替换（`model` 实测断言 generate 收到换的模型）两模式有测试（:299/:322）；correction 记 `intervention:model_replace`、`before_sha256=None` 显式缺失（原模型输出未产生）✓；真实模型留 P4 边界写在 docstring ✓。
+
+**③ P3 四类根因验证逐条 ✓（7 passed 实跑）**：类 1 Oracle Context=分叉点注入（`base_msgs[:len(anchor)] == anchor` 前缀逐条一致 + 注入产生新增 system 消息，:113-116）；类 2 前缀重放=无干预 fork 与主线**全等**（db_sha/termination/消息史逐条，:122-126）；类 3 工具结果替换（`cand.db_sha == baseline.db_sha` 替换不改 DB 实测 + fork_input_sha256 在，:135-136）；类 4 模型替换（替换输出进轨迹、主线无，:146-148）；fork 隔离断言在位（不追加/改写主线 ck、marker 不变，:68/:76）；缺锚 fail-closed（:153-156）；paired_keys §5.2 配方（fork_input_sha256=ck 锚点 history_sha256）✓。
+
+**④ M77-1 关闭 ✓**：`emit_model_call`/`emit_db_anchor` 增 step 参数由 agents `_iv_step` 传入（短路/替换路径显式 `step=step`），call_id 与干预/correction 单源，短路后不再错位。
+
+**⑤ 实跑 ✓**：P2 9 + P3 7 = **16 passed**；全量 **347 passed / 0 failed**（91.84s，干净 git 环境）。
+
+**MAJOR（B4 验收硬前置）**：
+- **M78-A1（fork 终局主线不可用）**：`run_sim` 正常结束必置 `ckpt_complete`（:278-279），而 `fork_run` 经 `store.restore()` 继承 complete 拒载入（:114-117）——**对一切正常完成的主线 fork 都会抛 CheckpointError**；P3 测试靠 `_baseline` 手动拨回 pending 绕过（:47「fork 语境：主线未终局」），且该手法同时破坏防重复计费保护。M4 根因验证的核心路径（失败 case=终局轨迹分叉，M4=对已跑完失败 case 的 Stage3 验证）在当前实现下不可用。修复方向明确：fork 走**只读恢复通道**（绕过 complete 检查 + 产物显式记 fork_run_id），resume（防重复计费）与 fork（新轨迹只读历史）语义分离。
+
+MINOR（2 条，随 A1 修复一并处理）：
+- **M78-M1**：`sim_runtime` docstring「非 pydantic 时 fail-closed 拒存」与实现不符——:72-73 非 pydantic user_state **原样存**（dict 可行，不可序列化时 `json.dumps` 异常为隐式 fail）；修 docstring 或补显式检查。
+- **M78-M2**：剧本替换路径 `emit_model_call(assistant, self.llm, …)` 记的是原 self.llm + correction 标注——「model_call 记实际所用模型标识」的声明在剧本替换时不成立（该步无模型调用）；建议 model 字段标 replaced 或 missing_reasons 注明。
+
+**放行意见：B3 有条件通过。** 已实现且验收单内的四要素/四类验证/隔离/配对全部真实通过；但 M78-A1 须修复并经复核关闭后才进 B4（阶段验收与 GitHub 同步）——fork 对终局主线可用是 M4 首错定位的日常路径，不应带着已知 MAJOR 进验收。
+
+### 复核 78 追加 · B3 返工核验（2026-12-04，Dev `ce2f10b`；全部本人实跑）
+
+**四条逐条判定：全部关闭 — B3 过门。**
+
+- **M78-A1 关闭 ✓**：`restore(step, readonly=False)` 增只读通道——`ckpt_complete` 拒载入**仅当 not readonly**（sim_runtime.py:121-122，报错信息指路 readonly=True）；sha 先校验后载入的 fail-closed 两通道都在（:129-134）；resume 通道原样（`test_complete_marker_refuses_resume` 单项回归 1 passed）。`fork_run` 走 `restore(at_step, readonly=True)`（:304）、产物记 `fork_readonly: true` + `fork_run_id`（:327-328）、不传 ck 主线零写（:321-323）。P3 测试**已删拨回 pending 绕过**（diff 删 `set_phase("ckpt_pending")`），7 个测试全部从 `ckpt_complete` 主线直接 fork，隔离断言升级为 `marker_before == "ckpt_complete"` + `fork_readonly/fork_run_id` 断言。防重复计费保护不破坏：fork 通道不推进主线 marker/ck ✓。
+- **FINDING-1 关闭 ✓**：`fork_run` 检测 registry 含 `tool_result_replace` 时装 P1 的 `wrap_get_response`（:315-320，on_record 收集进 `fork_tool_replace_records`）；test_rootcause_3 断言补强为**非平凡**——替换内容 `FAKE-RESULT: refund already issued` 必出现在 fork 轨迹消息 + 替换记录在案 + DB 不动。`call_id:"*"` 通配核验：仅**显式配置** `call_id="*"` 时生效（interventions.py:156 `key == "*" or key == cid`），未配置/其他值不匹配，注释「首个 tool_result_replace 生效」如实，无误伤路径 ✓。
+- **M78-M1 关闭 ✓**：docstring 改为「非 pydantic 对象按可 JSON 序列化值**原样存**，跨进程一致性由调用方保证」——与实现（:72-73 原样存）一致。
+- **M78-M2 关闭 ✓**：剧本替换记确定性剧本源标识 `scripted://<sha16>`、配置替换记替换 model（agents/__init__.py:166-170 `used_model`），均不记原 self.llm。
+
+实跑复现：P3 7 + P2 9 = **16 passed**；resume 拒 complete 单项 **1 passed**（未回归）；全量 **347 passed / 0 failed**（85.86s，干净 git 环境）。
+
+**终判：B3 过门（0 BLOCKER / 0 MAJOR / 0 遗留）。** 修复均为语义级正确（resume 与 fork 分离、替换真正进轨迹、通配有边界、标识确定性），可进 B4 阶段验收。
+
+## 复核 79：P4 立项方案 C2（2026-12-04，PM `03e23ec`，`docs/M4_P4_PROPOSAL.md` 55 行；成本口径本人独立复算）
+
+**结论：通过（0 BLOCKER）— 0 BLOCKER / 0 MAJOR / 1 MINOR。C2 过门，交 Chief 提请用户批准预算。**
+
+**① 四条保留点覆盖 ✓**：验收页 §6a 四条逐条有对应前置门禁——门禁①（语义一致性双循环 diff + 路线 B 正式链路：挂回原生 Orchestrator、官方 Evaluator 直消费 `_finalize`、checkpoint 子类包 step() 不改上游、step 边界差一拍显式对齐）覆盖 §6a-1 含真实 UserSim/Env/Evaluator/Checkpoint/Fork 接入；门禁②（三分关联键 policy_guard_ref/all_call_ids/kept_call_ids + tool_event executed + correction model_call_ref）覆盖 §6a-2；门禁③（通配收紧 opt-in+once:true、定位四元组入记录）覆盖 §6a-3；门禁④（config_sha fail-closed、恢复后 invariants、marker-ck 文件集、prompt sha 对账、只读通道同过）覆盖 §6a-4。依据链在位（Dev `8442cc0`）；**阶段一→二门禁写死**（:21「前置自测全绿 + Reviewer 复核 0 BLOCKER 后才进阶段二」）；端到端真实链路验证归探针①。
+
+**② 成本推导一致 ✓（本人独立复算）**：从 `m2-4-b4/trace.jsonl` reward 记录复算（agent_cost_usd+user_cost_usd 口径）：**n=150 mean $0.1258 / p50 $0.1158 / max $0.3524**——与标定逐位吻合；5 任务在 `m2-5-b4-rollout` 实付 101=$0.2855（确为历史最大成本格）/27=$0.1800/37=$0.1857/57=$0.0682/7=$0.1309，**sum $0.8504**（方案 $0.8503，1e-4 浮点舍入）✓；推导链自洽：$0.8504×2 臂=$1.70、fork ≈80 次/$0.65、judge 仅 task 37 ≈$0.01（模型调用与 judge **分列**口径明确）、×1.3 缓冲 → 270–290 次/$2.4–3.6、硬上限 $5.0（>3.6 合理）✓。
+
+**③ 停止条件可执行 ✓**：preflight（401/200、价表 sha 冻结）沿 M3 惯例；单格 $0.35/45 调用/900s 触闸**暂停整批报 Chief、不自动记 0**——与 C 组计分语义显式区分且如实声明；批量硬停 $5.0、累计 2 格触闸即停、attach 连续 2 失败/judge error/infra error 停批（沿 M3-6 惯例）；B4 臂 reward 历史偏差、④⑤ 判据破缺停批人核；失败格完整保留不补跑——全部可机械执行 ✓。
+
+**④ 无越界 ✓**：定位写死「小规模真实模型工程验收，非架构优化、非研究对比」（:8）；B4+ 全开**不配置干预**（只测挂载开销）；n=5 **不做 CI 与显著性宣称**（:54，效率只报逐格配对差值点估计）；Test50 只作评估集、Holdout18 一律不碰（:8）；阶段一超范围发现停下报 Chief 不自行扩大（:55）。
+
+**⑤ 两阶段依赖 ✓**：阶段一 7 人日 = ①验证 1.5d+接入 2.5d + ②1d + ③1d + ④1d，与 Dev 评估一致、全零付费；唯一需付费的残余（端到端真实链路）确实归探针①。
+
+MINOR（1 条，阶段一实现前修正）：
+- **M79-1**：§2 :21「paired_keys B4 侧 `input_sha256` 配方落地（build_task_text 适配 run_trace）」沿用了 Evaluator A1 时期的旧表述；**A2 定稿口径是消息前缀 sha（`_history_sha` 语义，非 build_task_text）**（M4_ARCH_PLAN §1.4，P3 已按此实现 `fork_input_sha256`）。阶段一实现时以 ARCH_PLAN §1.4 为准，建议 PM 顺手改一词防止 Dev 走错配方。
+
+**放行意见：C2 通过。** 四条保留点、成本推导（独立复算逐位吻合）、停止条件、边界与依赖全部核验成立；M79-1 为措辞级修正，不影响预算批准。可交 Chief 提请用户批准 P4 预算（$2.4–3.6，硬上限 $5.0）。

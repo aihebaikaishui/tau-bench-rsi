@@ -18,7 +18,7 @@ P4 = **小规模真实模型工程验收**（5 任务探针），非架构优化
 | ③ | 干预精确定位与隔离 | 1d | `call_id:"*"` 通配收紧为显式 opt-in + `once:true` 一次性消费；定位四元组（task/trial/step/call_id）入干预记录 |
 | ④ | Checkpoint 完整性校验 | 1d | 补 config_sha 校验（fail-closed）、恢复后 invariants、marker-ck 文件集一致、prompt sha 对账；只读 fork 通道同过校验 |
 
-前置自测全绿 + Reviewer 复核 0 BLOCKER 后才进阶段二。**paired_keys B4 侧 `input_sha256` 配方落地**（build_task_text 适配 run_trace，Evaluator 标注的缺件）也在本阶段。
+前置自测全绿 + Reviewer 复核 0 BLOCKER 后才进阶段二。**paired_keys B4 侧 `input_sha256` 配方落地**（按 A2 定稿口径：`_history_sha` 消息前缀 sha，ARCH_PLAN §1.4，P3 已按此实现；Evaluator 标注的 B4 正式链路侧缺件）也在本阶段。
 
 **阶段二（付费，待用户批准预算）**——5 任务探针双臂 run（§3–§5）。
 
