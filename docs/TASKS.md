@@ -220,6 +220,15 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M3.1-4 | 46 条固定输入配对 + 故障注入（G4） | Dev/Evaluator | M3.1-3 | **DONE**：配对实验 run `022805Z`（baseline）/`024024Z`（candidate）+ 复跑 `024510Z`/`025252Z`，46/46 双臂 reward 全等（4×1.0+42×0.0 两臂一致）；`paired_keys.json`（46 键、sha `a7363eaa…`，`514c822`）；8 类故障注入 + expected-state 5+2 测试全绿（`f8a26b9`）；故障注入矩阵逐条落地（复核 70） |
 | M3.1-5 | 四维证据报告与 30% 判定（G5） | Evaluator/Reviewer | M3.1-4 | **DONE（2026-12-04）**：Evaluator `a77cdfa` 报告 `reports/m3.1-report.md` + stats_plan 判定——**点估计 0.7689（76.9%）、CI95 [0.7616, 0.7752]、判定 PASS**（n=46、Dev 两臂 022805Z/024024Z 主判、假模型受控口径不外推真实模型；单格墙钟 9.548→2.198s；residual 1.442→0.069s/格全正）；Reviewer 复核 71 **0 BLOCKER/0 MAJOR/3 MINOR**（numpy 交叉复算逐位一致、seed ±1 判定不翻转；3 条报告层 MINOR 由 Evaluator 修正中）。：主判臂=Dev 两臂（022805Z/024024Z，Chief 拍板）；判定=点估计≥30% 且任务级 Bootstrap 10k/seed 20261124 CI 下界>0；T_replay/session_seeded 按未测列出（t5 null）不算 0；报告 `reports/m3.1-report.md` | **判定数字待 G5（占位）** |
 | M3.1-6 | 用户验收 | 用户 | M3.1-5 | **DONE（2026-12-04，用户项目群确认「M3.1 确认签收」）**：验收页已签认（依据含 `docs/ARCH_ROUTE_ADJUSTMENT_20261204.md`）。**M3.1 整体 ACCEPTED（2026-12-04）：M3.1-0…6 全 DONE**；复核链 67–71 全 0 BLOCKER | 用户签认 |
+### 4.6 M4 架构补强（B 阶段，2026-12-04 起，零付费；PC-026 APPROVED）
+
+| ID | 任务 | 负责人 | 依赖 | 状态 | 验收与证据 |
+|---|---|---|---|---|---|
+| B0 | 五点补充纳入设计 + PC-026 APPROVED | Dev（M4_ARCH_PLAN）/PM（V3/PC-026） | 用户原则批准 | **DONE**：Dev `9ddaa62`、PM `97d3b00`/`3e09842`；复核 75 0 BLOCKER（DB dump 载体判正确设计；三缺陷代码实证） |
+| B1=P0 | trace_v2 在线产出 + 完整性三缺陷修复 | Dev | B0 | **DONE**：`7fb1975`；三挂点+step db_sha 锚、verification 1:1/orphan_result/后向可达各配篡改负向、在线/离线共有字段一致、flag 关逐字节等价；复核 76；Evaluator m4-p0 15/15 |
+| B2=P1 | 三层干预 + 增强假模型测试矩阵 | Dev | B1 | **DONE**：`f925b43`+`d61a179`；上下文注入/工具结果受控替换/生成侧短路 + correction 记录；测试含工具读写/失败/多轮/状态恢复/干预前后对照；复核 77；m4-p1 16/16 |
+| B3=P2+P3 | checkpoint 真实状态恢复 + 模型替换 + fork/配对 | Dev | B2 | **DONE**：`39540ed`/`65b184f`/返工 `ce2f10b`；恢复四要素等价、fail-closed、resume 防重复计费、fork_readonly 只读通道、四类根因验证各跑通一次；复核 77/78（返工核验 0 BLOCKER）；m4-p2p3-eval 25/25（`dc6428d`）；全量 347 passed |
+| B4 | 阶段验收 + GitHub 同步 | PM（文档）/Chief（同步）/用户（签认） | B0–B3 | **RUNNING**：验收页 `docs/M4_ARCH_ACCEPTANCE.md` 已出待用户签认 |
 | M4 隔离 | Optimizer 不得读取 Test/Holdout 金标与 Judge prompt；校准集只验证 Verifier 本身 | AGENTS §7 / PC-009 |
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
