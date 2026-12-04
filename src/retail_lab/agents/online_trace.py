@@ -90,8 +90,10 @@ class OnlineTraceV2:
 
     # -- 挂点 2：model_call（每次 generate） -------------------------------
     def emit_model_call(self, assistant: Any, model: str,
-                        history: list) -> dict:
-        self.step += 1
+                        history: list, step: int | None = None) -> dict:
+        # M77-1：step 单源——由 agents 侧 _iv_step 传入（短路错位修复）
+        if step is not None:
+            self.step = int(step)
         provider, _, name = str(model).partition("/")
         usage = getattr(assistant, "usage", None)
         latency_s = getattr(assistant, "generation_time_seconds", None)
@@ -165,12 +167,15 @@ class OnlineTraceV2:
         return out
 
     # -- 挂点 4：逐 step db_sha256 轻锚（不落 db 正文） ----------------------
-    def emit_db_anchor(self, tools: Any) -> Optional[dict]:
+    def emit_db_anchor(self, tools: Any,
+                       step: int | None = None) -> Optional[dict]:
         from retail_lab.db_canon import db_canonical_sha256  # noqa: PLC0415
 
         db = getattr(getattr(tools, "db", None), "model_dump", None)
         if db is None:
             return None
+        if step is not None:
+            self.step = int(step)
         rec = self.recorder.environment(
             task_id=self.task_id, trial=self.trial,
             environment_id=f"step-{self.step}-{self.task_id}-{self.trial}",

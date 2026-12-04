@@ -132,7 +132,10 @@ class EnhancedLLMAgent(LLMAgent):
 
         # P1 执行流程干预（生成侧短路一期）：指定 step 不调模型，返回预置
         # 消息；prepare/post 照常（features 事件结构保持 B4 同形）。
-        short = next((iv for iv in step_ivs if iv["kind"] == "short_circuit"), None)
+        short = next((iv for iv in step_ivs
+                      if iv["kind"] == "short_circuit"), None)
+        rep = next((iv for iv in step_ivs
+                    if iv["kind"] == "model_replace"), None)
         if short is not None:
             from tau2.data_model.message import AssistantMessage as _AM  # noqa: PLC0415
 
@@ -147,6 +150,34 @@ class EnhancedLLMAgent(LLMAgent):
                     "reason": "intervention:short_circuit",
                     "made_by": "intervention_registry",
                 })
+        elif rep is not None:
+            # 模型替换（第四类根因验证）：换生成器；剧本替换零付费
+            if "response" in rep:
+                from tau2.data_model.message import AssistantMessage as _AM2  # noqa: PLC0415
+                assistant_message = _AM2(role="assistant",
+                                        content=str(rep["response"]), cost=0.0)
+                assistant_message.validate()
+            else:
+                assistant_message = generate(
+                    model=str(rep.get("model", self.llm)),
+                    tools=tools, messages=messages,
+                    call_name="agent_response", **self.llm_args)
+            if emitter is not None:
+                emitter.emit_model_call(assistant_message,
+                                        str(rep.get("model",
+                                                    "fake/replaced-model")),
+                                        messages, step=step)
+                emitter.emit_tool_calls(assistant_message)
+                emitter.emit_db_anchor(self.tools, step=step)
+                emitter.emit_correction({
+                    "kind": "model_replace", "step": step,
+                    "before_sha256": None,  # 原模型输出未产生（已替换）
+                    "after_sha256": _after_sha(str(rep.get(
+                        "response", getattr(assistant_message, "content", "")
+                        or ""))),
+                    "reason": "intervention:model_replace",
+                    "made_by": "model_replacement",
+                })
         else:
             assistant_message = generate(
                 model=self.llm,
@@ -156,9 +187,11 @@ class EnhancedLLMAgent(LLMAgent):
                 **self.llm_args,
             )
             if emitter is not None:
-                emitter.emit_model_call(assistant_message, self.llm, messages)
+                # M77-1：step 单源（agents _iv_step），短路后不错位
+                emitter.emit_model_call(assistant_message, self.llm, messages,
+                                        step=step)
                 emitter.emit_tool_calls(assistant_message)
-                emitter.emit_db_anchor(self.tools)
+                emitter.emit_db_anchor(self.tools, step=step)
         event = self.feature_runtime.post(ctx, assistant_message)
         raw_data = dict(getattr(assistant_message, "raw_data", None) or {})
         raw_data["retail_lab_features"] = event

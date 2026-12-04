@@ -11,6 +11,9 @@ _generate_next_message +1，与 online_trace 的 step 同源）。
   tool_result_replace 装饰 env.get_response：只替换返回 agent 的 ToolMessage，
                       DB 不动（wrap_get_response 由驱动/测试在 env 上安装）
   short_circuit       生成侧短路：指定 step 不调模型，返回预置消息
+  model_replace      模型替换：generate 调用点换模型配置（{"model": ...}）
+                      或确定性剧本（{"response": ...}，假模型替换——
+                      P0–P3 零付费；真实模型替换留 P4 付费另立项）
 
 干预记录：trace_v2 correction 类（before/after sha + reason + made_by + 位置），
 经 online emitter 落盘（无 emitter 时干预仍生效、只缺在线记录——记录属可
@@ -26,7 +29,9 @@ from typing import Any, Optional
 CONTEXT_KINDS = ("context_inject", "context_replace", "context_delete")
 TOOL_RESULT_KIND = "tool_result_replace"
 SHORT_CIRCUIT_KIND = "short_circuit"
-KNOWN_KINDS = CONTEXT_KINDS + (TOOL_RESULT_KIND, SHORT_CIRCUIT_KIND)
+MODEL_REPLACE_KIND = "model_replace"  # 第四类根因验证（V2.1:218/397）
+KNOWN_KINDS = (CONTEXT_KINDS + (TOOL_RESULT_KIND, SHORT_CIRCUIT_KIND,
+                                MODEL_REPLACE_KIND))
 
 
 def _sha(text: str) -> str:

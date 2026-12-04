@@ -138,7 +138,7 @@ def test_db_anchor_recomputes_from_live_env(tmp_path, monkeypatch):
     e = get_emitter("3")
     e.emit_context([], [])
     tools = SimpleNamespace(db=SimpleNamespace(model_dump=lambda: _fake_db()))
-    e.emit_db_anchor(tools)
+    e.emit_db_anchor(tools, step=1)
     from retail_lab.db_canon import db_canonical_sha256  # noqa: PLC0415
 
     rec = json.loads(out.read_text().splitlines()[-1])
@@ -148,7 +148,7 @@ def test_db_anchor_recomputes_from_live_env(tmp_path, monkeypatch):
         model_dump=lambda: {**_fake_db(), "orders": {"o9": {}}}))
     e2 = get_emitter("3")
     e2.emit_context([], [])
-    e2.emit_db_anchor(tools2)
+    e2.emit_db_anchor(tools2, step=1)
     rec2 = json.loads(out.read_text().splitlines()[-1])
     assert rec2["db_sha256"] != rec["db_sha256"]
 
