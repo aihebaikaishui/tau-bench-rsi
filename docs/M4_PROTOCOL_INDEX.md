@@ -40,8 +40,23 @@
 
 真实评测/归因参考集 ≥30 条（Dev 内标定）、已知故障注入集 ≥30 条、独立复核集 ≥20 条（按 task 隔离、不用于调 Prompt/规则）；Dev30 内开发/复核任务预先冻结，Regression16 仅回归，Test50/Holdout18 不碰。
 
-## 6. 待 Chief 确认事项（M4-1 开工时）
+## 6. 标注 Bot 落地登记（Chief 创建，2026-12-05）
 
-- 三 Bot 的最终模型配置与家族分配；
+| Bot | 模型 | 隔离方式 |
+|---|---|---|
+| Annotator-A | kimi-k3.1 | 不入项目群；仅经 Evaluator 案例包派发（包内只有案例证据，无被测评测器/归因器输出、无其他 Bot 意见） |
+| Annotator-B | glm-5.3 | 同上 |
+| Annotator-C | deepseek-v4-pro | 同上 |
+
+- 升级候选（争议 3→5 Bot 时启用）：未参与家族/不同配置追加 2 Bot，预注册名单由 Chief 在触发前确定。
+- S0 严重缺陷全部转 Reviewer 强制复核；原始投票/分歧/证据冻结落 `experiments/m4-gold/`。
+
+## 7. 风险记录
+
+- **LOCAL-ONLY 核心工件**（M4-0 清单内 4 份 v1 trace 等不在 Git）：按计划 §10 口径「保留本机+哈希+索引」；**建议用户自行做一份本机备份**（团队不擅自上传公开仓库）；工件哈希已入 `docs/M4_DATA_INVENTORY.md` 可校验。
+
+## 8. 待 Chief 确认事项（M4-1 开工时）
+
+- ~~三 Bot 的最终模型配置与家族分配~~（已落地：A=kimi-k3.1、B=glm-5.3、C=deepseek-v4-pro）；
 - 标注任务包模板（证据格式 + schema 版本）；
 - 升级 Bot 的预注册名单（避免临时挑选引入偏置）。
