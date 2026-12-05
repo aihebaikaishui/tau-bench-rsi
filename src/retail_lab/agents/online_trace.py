@@ -50,6 +50,14 @@ class OnlineTraceV2:
 
     def __init__(self, task_id: str, out_path: str):
         meta = _env_meta()
+        # M4-0 门禁：run 级文件隔离——RETAIL_TRACE_V2_OUT 指向**目录**时按
+        # (run_id, task, trial) 分文件（P4 b4plus-101 append 污染的整改：
+        # 两次 run 同文件 → call_id 撞键；分文件后 run_id 不同的重跑天然
+        # 不互撞）。指到普通文件时保留旧单文件模式（兼容既有测试）。
+        outp = Path(out_path)
+        if outp.is_dir():
+            outp = outp / (f"{meta['run_id']}-{task_id}-"
+                           f"{int(os.environ.get('RETAIL_TRACE_V2_TRIAL', '-1'))}.jsonl")
         self.recorder = TraceV2Recorder(
             run_id=meta["run_id"], exp_id=meta["exp_id"], group=meta["group"],
             mode=meta["mode"], data_source=meta["data_source"],
@@ -60,7 +68,7 @@ class OnlineTraceV2:
         )
         self.task_id = str(task_id)
         self.trial = int(os.environ.get("RETAIL_TRACE_V2_TRIAL", "-1"))
-        self.out_path = Path(out_path)
+        self.out_path = Path(outp)
         self.step = 0
         self.ctx = None
         self.out_path.parent.mkdir(parents=True, exist_ok=True)

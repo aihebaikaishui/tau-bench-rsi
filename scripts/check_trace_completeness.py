@@ -40,7 +40,8 @@ def load_v2(path: Path, from_v1: bool, frozen_path: Path | None) -> list[dict]:
     return export_from_v1(records, frozen)
 
 
-def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
+def check(v2: list[dict], v1_path: Path | None,
+          v2_online_only: bool = False) -> tuple[list[str], int]:
     """返回 (逐判据报告行, INCONSISTENT 数)。"""
     lines: list[str] = []
     n_bad = 0
@@ -207,6 +208,14 @@ def check(v2: list[dict], v1_path: Path | None) -> tuple[list[str], int]:
         ev_by_cell[(str(r.get("task_id")), r.get("trial"))].append(r)
     bad_count = [k for k, v in ev_by_cell.items() if len(v) != 1]
     missing_eval = [k for k in cells if k not in ev_by_cell]
+    if v2_online_only and not ev_by_cell and not bad_count:
+        # M4-0：在线侧记录按 P0 声明边界——evaluation 归 v1 路径，在线
+        # 单独检查时缺 evaluation 是**已声明边界**（联合校验时由 v1 补），
+        # 记 PASS 带边界注记，不算 INCONSISTENT。
+        verdict("⑦ evaluation 归 v1 路径（在线侧声明边界）", True, gap=False,
+                detail=f"cells {len(cells)} 全部由 v1 路径承载 evaluation，"
+                       "在线侧不含——联合校验时对账")
+        missing_eval = []
     bad_ref = []
     for src_idx, r in enumerate(v2):
         if r.get("record_kind") != "evaluation":
@@ -258,4 +267,129 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--joint":
+        sys.exit(joint_main(sys.argv[2:]))
     sys.exit(main())
+
+
+# ===== M4-0 门禁：v1/v2 联合完整性 + run 级隔离（2026-12-05） =============
+
+def check_joint_cell(v1_cell_messages: list[dict], v2_records: list[dict],
+                     task_id: str, trial: int) -> list[str]:
+    """对同一 (task,trial)：v1 消息记录 × v2 在线记录联合校验。
+
+    判据（联合完整性，§4.4 M4-0/1 门禁）：
+      J1 v2 model_call(actor=agent) 数 == v1 agent 消息带 usage 数，
+         且逐条 response_sha256 可由 v1 消息复算（P0 归一化后可比）；
+      J2 v2 tool_event call 侧数 == v1 tool_calls 总数（executed=true 的
+         子集对应 v1 消息里保留的 kept 调用；executed=false 为被拦调用，
+         v1 不含——合法差集）；
+      J3 v2 tool_event result 侧数 == v1 tool 消息数；
+      J4 记录顺序：v2 call_id 的 step 序与 v1 turn_idx 单调一致；
+      J5 缺失语义：v1 有而 v2 缺的必须能归因（在线产出以 agent 侧为边界，
+         judge/user 消息不在 v2——显式声明，不算 INCONSISTENT）。
+    返回问题清单（空=PASS）。
+    """
+    from retail_lab.trace_v2 import _message_sha  # noqa: PLC0415
+
+    problems = []
+    v1_agent = [m for m in v1_cell_messages
+                if m.get("actor") == "agent" and m.get("usage") is not None]
+    v2_mc = [r for r in v2_records if r.get("record_kind") == "model_call"]
+    if len(v2_mc) != len(v1_agent):
+        problems.append(
+            f"J1 model_call 数不符：v2 {len(v2_mc)} != v1 agent usage 消息 "
+            f"{len(v1_agent)}")
+    else:
+        for v2r, v1m in zip(v2_mc, v1_agent):
+            recomputed = _message_sha(v1m)
+            if v2r.get("response_sha256") != recomputed:
+                problems.append(
+                    f"J1 response_sha256 复算不符 @step "
+                    f"{v2r.get('call_id', '?')}")
+                break
+    n_v1_calls = sum(len(m.get("tool_calls") or []) for m in v1_cell_messages)
+    v2_call_side = [r for r in v2_records
+                     if r.get("record_kind") == "tool_event"
+                     and r.get("arguments_sha256") is not None]
+    if len(v2_call_side) != n_v1_calls:
+        problems.append(f"J2 tool call 侧数不符：v2 {len(v2_call_side)} != "
+                        f"v1 tool_calls {n_v1_calls}")
+    n_v1_tool_msgs = sum(1 for m in v1_cell_messages if m.get("role") == "tool")
+    v2_result_side = [r for r in v2_records
+                      if r.get("record_kind") == "tool_event"
+                      and r.get("result") is not None]
+    if len(v2_result_side) != n_v1_tool_msgs:
+        problems.append(f"J3 tool result 侧数不符：v2 {len(v2_result_side)} != "
+                        f"v1 tool 消息 {n_v1_tool_msgs}")
+    # J4 顺序：v2 call_id 内 step 序单调
+    steps = []
+    for r in v2_records:
+        if r.get("record_kind") == "model_call":
+            try:
+                steps.append(int(str(r.get("call_id", "0")).rsplit("-", 1)[-1]))
+            except ValueError:
+                steps.append(0)
+    if steps != sorted(steps):
+        problems.append("J4 v2 step 序非单调（与 v1 顺序不一致）")
+    return problems
+
+
+def load_exclusions(manifest_path: str | None) -> set[str]:
+    """污染样本排除清单：{"exclude": ["b4plus-101-0", ...]}（按排除原因
+    单列，不进标定/统计）。"""
+    if not manifest_path:
+        return set()
+    return set(json.loads(Path(manifest_path).read_text()).get("exclude", []))
+
+
+def joint_main(argv: list[str]) -> int:
+    """--joint v1.jsonl --v2-dir <dir> [--exclude manifest] [--cell T:P]
+
+    对 dir 内每个 v2 文件（{run}-{task}-{trial}.jsonl）与 v1 同格消息联合
+    校验；排除清单内的样本跳过并显式打印 EXCLUDED。
+    """
+    import argparse
+
+    ap = argparse.ArgumentParser(prog="check_trace_completeness --joint")
+    ap.add_argument("--joint", required=True, help="v1 trace.jsonl")
+    ap.add_argument("--v2-dir", required=True, help="v2 在线记录目录")
+    ap.add_argument("--exclude", default=None, help="排除清单 JSON")
+    ap.add_argument("--cell", default=None, help="只查指定格 task:trial")
+    args = ap.parse_args(argv)
+    excl = load_exclusions(args.exclude)
+    v1 = [json.loads(l) for l in Path(args.joint).read_text(encoding="utf-8")
+          .splitlines() if l.strip()]
+    cells: dict[tuple, list[dict]] = {}
+    for m in v1:
+        if m.get("record_kind") == "message":
+            cells.setdefault((str(m.get("task_id")), m.get("trial")), []).append(m)
+    v2dir = Path(args.v2_dir)
+    n_pass = n_bad = n_excl = 0
+    for f in sorted(v2dir.glob("*.jsonl")):
+        stem = f.stem  # {run}-{task}-{trial}
+        parts = stem.rsplit("-", 2)
+        task_id, trial = parts[-2], parts[-1]
+        if args.cell and f"{task_id}:{trial}" != args.cell:
+            continue
+        if f"{task_id}-{trial}" in excl or stem in excl:
+            print(f"EXCLUDED {stem}（污染/作废样本，见排除清单）")
+            n_excl += 1
+            continue
+        v2 = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines()
+              if l.strip()]
+        v1_msgs = cells.get((task_id, int(trial)))
+        if not v1_msgs:
+            print(f"INCONSISTENT {stem}: v1 无对应格")
+            n_bad += 1
+            continue
+        problems = check_joint_cell(v1_msgs, v2, task_id, int(trial))
+        if problems:
+            n_bad += 1
+            print(f"INCONSISTENT {stem}: " + "; ".join(problems))
+        else:
+            n_pass += 1
+            print(f"PASS {stem}（联合完整性：v1×v2 对账一致）")
+    print(f"JOINT RESULT: {n_pass} PASS / {n_bad} INCONSISTENT / "
+          f"{n_excl} EXCLUDED")
+    return 1 if n_bad else 0

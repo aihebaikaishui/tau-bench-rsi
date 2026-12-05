@@ -1,0 +1,7 @@
+{
+  "schema": "m4-excluded-samples-v1",
+  "scope": "experiments/m4-p4-probe/traces",
+  "reason_code": "append_pollution",
+  "note": "P4 b4plus-101 在线 trace 被作废首跑 append 污染（两次 run 同文件→call_id 撞键，2026-12-04 事故，详见同目录 VOID_NOTE.md 与 REPORT.md 注记 A）。判据复跑实证：b4plus-101 INCONSISTENT×2（①call_id 撞键、③dup），其余 4 格 CLEAN。该样本不进 M4 标定/统计/失败库。机制整改（run 级文件隔离）已于 M4-0 落地。",
+  "exclude": ["b4plus-101-0"]
+}
