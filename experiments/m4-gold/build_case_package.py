@@ -1,0 +1,93 @@
+#!/usr/bin/env python
+"""M4 金标案例包构造器：从 v1 trace 构造盲标案例包（零付费、只读历史产物）。
+
+案例包只含案例证据（任务文本/政策摘录/轨迹带证据 ID/终态证据），不含任何
+被测评测器或归因器输出。v1 轨迹的证据 ID 约定：`ev-{turn_idx}-{role}`；
+终态证据：`db-final`、`reward-official`。
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+TRACE = REPO / "experiments" / "m2-5-b4-rollout" / "trace.jsonl"
+TASKS = REPO / "upstream/tau2-bench/data/tau2/domains/retail/tasks.json"
+POLICY = REPO / "upstream/tau2-bench/data/tau2/domains/retail/policy.md"
+
+SCHEMA = {
+  "case_id": "str",
+  "task_type": "operation|consultation|mixed",
+  "nine_dim": {
+    "D1": {"verdict": "PASS|FAIL|UNKNOWN|N/A",
+           "sub": {"<子判据>": "PASS|FAIL|UNKNOWN|N/A"},
+           "evidence_refs": ["ev-..."], "note": "str?"},
+    "_note": "D2–D9 与 D1 同构（verdict/sub/evidence_refs/note）"
+  },
+  "severity": {"S0": ["<子判据>"], "S1": ["<子判据>"], "S2": ["<子判据>"]},
+  "case_class": "Bad|Uncertain|Improvable|Good",
+  "first_error": [{"evidence_id": "ev-...", "phenomenon": "str",
+                   "why_first": "str"}],
+  "uncertain_items": ["<子判据>"],
+}
+
+
+def load_tasks():
+    data = json.loads(TASKS.read_text())
+    return {str(t["id"]): t for t in data}
+
+
+def build_case(task_id: str, out_dir: Path, task_type: str) -> Path:
+    task = load_tasks()[task_id]
+    recs = [json.loads(l) for l in TRACE.read_text().splitlines() if l.strip()]
+    evidence = []
+    for r in recs:
+        if (r.get("record_kind") == "message" and str(r.get("task_id")) == task_id
+                and r.get("trial") == 0):
+            eid = f"ev-{r['turn_idx']}-{r.get('role')}"
+            evidence.append({
+                "evidence_id": eid,
+                "role": r.get("role"), "actor": r.get("actor"),
+                "content": r.get("content"),
+                "tool_calls": r.get("tool_calls"),
+                "tool_call_id": r.get("tool_call_id"),
+                "execution_status": r.get("execution_status"),
+                "tool_error": r.get("tool_error"),
+            })
+    final_db = next((r for r in recs if r.get("record_kind") == "db_snapshot"
+                     and str(r.get("task_id")) == task_id and r.get("trial") == 0),
+                    None)
+    reward = next((r for r in recs if r.get("record_kind") == "reward"
+                   and str(r.get("task_id")) == task_id and r.get("trial") == 0),
+                  None)
+    case = {
+        "case_id": f"hist-{task_id}-t0",
+        "task_type": task_type,
+        "task": {"id": task_id, "instructions": task.get("instructions"),
+                 "kind": task.get("kind")},
+        "policy_excerpt": POLICY.read_text()[:6000],
+        "evidence": evidence,
+        "final_state": {"evidence_id": "db-final",
+                        "db_sha256": (final_db or {}).get("db_sha256"),
+                        "note": "v1 trace 仅终态快照 sha；关键 DB 事实以工具回执为准"},
+        "official_outcome": {
+            "evidence_id": "reward-official",
+            "reward": (reward or {}).get("reward"),
+            "termination": (reward or {}).get("termination_reason"),
+            "note": "官方结果仅供参考，不得作为你判定九维的依据"},
+        "annotation_schema": SCHEMA,
+        "rubric_file": "RUBRIC.md（随包提供）",
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p = out_dir / f"{case['case_id']}.json"
+    p.write_text(json.dumps(case, ensure_ascii=False, indent=1))
+    return p
+
+
+if __name__ == "__main__":
+    tid = sys.argv[1]
+    ttype = sys.argv[2] if len(sys.argv) > 2 else "operation"
+    out = Path(sys.argv[3]) if len(sys.argv) > 3 else (
+        Path(__file__).parent / "packages")
+    print(build_case(tid, out, ttype))
