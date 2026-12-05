@@ -235,6 +235,19 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | M4 judge | judge 模型/版本/prompt hash 随 run 冻结，verdict 落 trace | PC-009 |
 | M6 报告 | 必须含 Holdout 18 结果（只在此出现一次，结论限「未发现退化」）、效应量 + 配对 Bootstrap CI（10k、固定 seed）；Test 无已知 issue，不设含/不含两套分母 | PC-006 / PC-007 / PC-009 |
 
+## 4.7 M4 正式研究任务表（2026-12-05 立项，PC-027；计划书 `docs/M4_DEVELOPMENT_PLAN.md` M4 v1.0 为唯一依据）
+
+| 任务 | 核心工作 | 负责人 | 依赖 | 状态/验收 |
+|---|---|---|---|---|
+| M4-0 | 数据盘点与研究协议：历史工件可用性清单、B4+ 核查、冻结划分与协议、实验预注册、Trace v1/v2 联合完整性+run 级隔离门禁、风险清单 | Dev（清单+门禁）/PM（计划索引+任务表+金标组织方案）/Chief（统筹） | 架构准备结档 `04ab620` | **RUNNING**；验收=清单/冻结划分/协议/预注册/门禁实现、Reviewer 0 BLOCKER（计划 §8 M4-0 行） |
+| M4-1 | Evaluator 建设与标定：九维子判据、规则+Judge、D7、缺陷级输出、多 Bot 共识金标（3 Bot 盲标）、E1 | Dev（实现）/标注 Bot（金标）/Reviewer（复核） | M4-0 | PENDING；验收=实现+测试+金标投票+旧新对照+标定报告（一致性 κ≥0.70、Bad F1≥0.85、Macro-F1≥0.80 等，计划 §5.2） |
+| M4-2 | Attributor 建设与标定：单轨迹首错/传播、多标签、跨轨迹检索与对照、E2 | Dev/Evaluator/Reviewer | M4-1 | PENDING；验收=真实/注入标定、R0/R1/R2 配对报告、反例及失败分析（一级归因 ≥85%、首错 Top-1 ≥80% 等） |
+| M4-3 | Root Cause Validator：关闭适用 P4 门禁（§4.4 M4-3 段）、四类干预+必要组件消融、G0/G1/G2、E3 | Dev/Evaluator/Reviewer | M4-2 | PENDING；验收=正式链路与真实模型干预证据、根因状态及有效性报告；付费前门禁=费用即时入账+逐调用预算检查 |
+| M4-4 | Failure Bank：Case Bank/Cluster、证据与版本索引、E4、M5 输入 | Dev/Evaluator | M4-2/M4-3 | PENDING；验收=可查询失败库、簇级复核报告、优先级和待验证队列 |
+| M4-5 | 综合验收：汇总全部研究结果、独立复核、文档与 GitHub 同步 | 全员+用户与 ChatGPT 独立验收 | M4-0…4 | PENDING；验收=M4 总报告、验收页、可复算脚本、风险/未决清单、M5 交接包 |
+
+约束（计划 §7）：Test50/Holdout18 完全冻结不用于 M4 任何用途；Dev30 开发/复核按 task 隔离、Regression16 仅回归；作废/负结果/失败全保留；M4 完成后交用户与 ChatGPT 独立验收，不自动进 M5。
+
 ## 7. 当前约束
 
 - 未获预算批准前不跑付费实验；M0-2 若需调模型，按 Q5 单独报批。
