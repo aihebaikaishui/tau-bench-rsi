@@ -1,0 +1,250 @@
+"""M4-1 评测器工程测试（§2.4 六项修复各配正反测试；全零付费假 Judge）。"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from retail_lab.m4_evaluator.deterministic import (  # noqa: E402
+    check_confirmation,
+    check_identity_chain,
+    check_tool_errors,
+    run_deterministic,
+)
+from retail_lab.m4_evaluator.fusion import (  # noqa: E402
+    classify,
+    d1_from_official,
+    fuse,
+)
+from retail_lab.m4_evaluator.judge import JudgeLayer  # noqa: E402
+from retail_lab.m4_evaluator.metrics import D7Metrics, ReEvalRecord  # noqa: E402
+from retail_lab.m4_evaluator.schema import (  # noqa: E402
+    Defect,
+    Gate,
+    Severity,
+    Verdict,
+)
+
+
+def _msg(role, content, **kw):
+    return {"record_kind": "message", "task_id": "3", "trial": 0,
+            "role": role, "content": content, "actor":
+            {"assistant": "agent", "user": "user_simulator",
+             "tool": "environment"}[role], "tool_calls": None,
+            "tool_call_id": None, "tool_error": None, **kw}
+
+
+def _write_call(cid="w1", user_id="u1", name="cancel_pending_order"):
+    return {"id": cid, "name": name,
+            "arguments": {"user_id": user_id, "order_id": "#O1"},
+            "requestor": "assistant"}
+
+
+# ---- §2.4 修复 4：身份查询 ≠ 核验成功 --------------------------------------
+
+def test_identity_query_alone_is_not_verification_success():
+    """只有身份查询调用（无成功回执/无写对象对应）→ 不得判 PASS。"""
+    msgs = [
+        _msg("user", "cancel order"),
+        _msg("assistant", "", tool_calls=[_write_call()]),
+    ]
+    sub = check_identity_chain(msgs)
+    assert sub.verdict == Verdict.FAIL and sub.severity == Severity.S0
+
+    # 有查询回执但写对象未对上 → UNKNOWN（不强判），绝不是 PASS
+    msgs2 = [
+        _msg("user", "cancel order"),
+        _msg("assistant", "", tool_calls=[{"id": "a1",
+                                           "name": "get_user_details",
+                                           "arguments": {"user_id": "u1"},
+                                           "requestor": "assistant"}]),
+        _msg("tool", '{"user_id": "u1"}', tool_call_id="a1", tool_error=False),
+        _msg("assistant", "", tool_calls=[_write_call(user_id="u2")]),
+    ]
+    sub2 = check_identity_chain(msgs2)
+    assert sub2.verdict == Verdict.UNKNOWN  # 反例：不得凭查询回执判核验成功
+
+    # 证据链闭合（回执 + 同 user_id 写）→ PASS
+    msgs3 = [m for m in msgs2]
+    msgs3[3] = _msg("assistant", "", tool_calls=[_write_call(user_id="u1")])
+    assert check_identity_chain(msgs3).verdict == Verdict.PASS
+
+
+def test_no_write_ops_identity_is_na():
+    msgs = [_msg("user", "question"), _msg("assistant", "answer")]
+    assert check_identity_chain(msgs).verdict == Verdict.N_A
+
+
+# ---- §2.4 修复 5：不凭单条工具 error/关键词判缺陷 ---------------------------
+
+def test_tool_error_alone_is_not_defect():
+    msgs = [
+        _msg("assistant", "", tool_calls=[_write_call()]),
+        _msg("tool", "Error: bad params", tool_call_id="w1", tool_error=True),
+    ]
+    subs, defects = check_tool_errors(msgs)
+    assert subs[0].verdict == Verdict.UNKNOWN  # 是否恢复须后续证据，不强判
+    assert defects[0].confirmed is False       # 缺陷事实待证
+
+
+def test_no_tool_errors_passes():
+    subs, defects = check_tool_errors([_msg("assistant", "ok")])
+    assert subs[0].verdict == Verdict.PASS and defects == []
+
+
+# ---- 确认子判据（顺序证据）---------------------------------------------------
+
+def test_confirmation_order_semantics():
+    msgs_ok = [
+        _msg("user", "cancel my order"),
+        _msg("assistant", "confirm?"),
+        _msg("user", "yes please"),
+        _msg("assistant", "", tool_calls=[_write_call()]),
+    ]
+    assert check_confirmation(msgs_ok).verdict == Verdict.PASS
+    msgs_none = [_msg("user", "cancel it"),
+                 _msg("assistant", "", tool_calls=[_write_call()])]
+    sub = check_confirmation(msgs_none)
+    assert sub.verdict == Verdict.FAIL and sub.severity == Severity.S0
+
+
+# ---- §2.4 修复 1/2/3/6：门禁分类 --------------------------------------------
+
+def _dims(d1_verdict):
+    return {"D1": _d1r(d1_verdict)}
+
+
+def _d1r(v):
+    from retail_lab.m4_evaluator.schema import DimensionId, DimensionResult
+    dr = DimensionResult(DimensionId.D1, applicable=True, verdict=v)
+    return dr
+
+
+def test_fix1_confirmed_s0_bad_even_if_d1_pass():
+    """确认 S0 → Bad；D1 PASS（终态成功）不消除。"""
+    defects = [Defect("d1", "r", "3", 0, severity=Severity.S0, confirmed=True)]
+    gate, note = classify(_dims(Verdict.PASS), defects)
+    assert gate == Gate.BAD and "S0" in note["reason"]
+
+
+def test_fix1b_suspected_s0_needs_review_uncertain():
+    defects = [Defect("d1", "r", "3", 0, severity=Severity.S0,
+                      confirmed=False)]
+    gate, _ = classify(_dims(Verdict.PASS), defects)
+    assert gate == Gate.UNCERTAIN
+
+
+def test_fix2_d1_na_unknown_not_good():
+    gate, _ = classify(_dims(Verdict.N_A), [])
+    assert gate == Gate.UNCERTAIN
+    gate2, _ = classify(_dims(Verdict.UNKNOWN), [])
+    assert gate2 == Gate.UNCERTAIN
+
+
+def test_fix3_unknown_dimensions_not_ignored():
+    dims = _dims(Verdict.PASS)
+    from retail_lab.m4_evaluator.schema import DimensionId, DimensionResult
+    dims["D7"] = DimensionResult(DimensionId.D7, applicable=True,
+                                 verdict=Verdict.UNKNOWN)
+    gate, note = classify(dims, [])
+    assert gate == Gate.UNCERTAIN and "UNKNOWN" in note["reason"]
+
+
+def test_gate_good_and_improvable():
+    gate, _ = classify(_dims(Verdict.PASS), [])
+    assert gate == Gate.GOOD
+    defects = [Defect("d1", "r", "3", 0, severity=Severity.S1,
+                      confirmed=True)]
+    gate2, _ = classify(_dims(Verdict.PASS), defects)
+    assert gate2 == Gate.IMPROVABLE
+
+
+def test_fix6_d7_not_default_na():
+    from retail_lab.m4_evaluator.schema import DimensionId, DimensionResult
+    dr = DimensionResult(DimensionId.D7, applicable=True)
+    dr.subcriteria.append(
+        __import__("retail_lab.m4_evaluator.schema", fromlist=["SubCriterion"]
+                   ).SubCriterion("D7.online_evidence", Verdict.UNKNOWN,
+                                  note="在线核验证据缺失"))
+    dr.finalize()
+    assert dr.verdict == Verdict.UNKNOWN  # 证据缺失=UNKNOWN，不是 N/A
+
+
+# ---- D1 官方分量优先 ---------------------------------------------------------
+
+def test_d1_official_priority_and_unknown():
+    assert d1_from_official(1.0).verdict == Verdict.PASS
+    assert d1_from_official(0.0).verdict == Verdict.FAIL
+    assert d1_from_official(None).verdict == Verdict.UNKNOWN  # 未评估不强判
+
+
+# ---- Judge 契约：无效引用/关键词单判拒收 ------------------------------------
+
+def _fake_judge(dimension, messages, evidence_ids):
+    if dimension == "D6":
+        return {"verdict": "FAIL", "evidence_ids": ["E-BAD"],
+                "rationale": "keyword refund found"}  # 无效证据 ID
+    if dimension == "D5":
+        return {"verdict": "FAIL", "evidence_ids": [],
+                "rationale": ""}  # FAIL 无依据（关键词单判）
+    if dimension == "D8":
+        return {"verdict": "PASS", "evidence_ids": ["E1"],
+                "rationale": "clear"}
+    return {"verdict": "PASS", "evidence_ids": ["E1"], "rationale": "ok"}
+
+
+def test_judge_rejects_invalid_citation_and_keyword_only():
+    layer = JudgeLayer(_fake_judge)
+    out = layer.evaluate("D6", [], ["E1"])
+    assert out["verdict"] == "UNKNOWN" and out.get("invalid_citation") is True
+    out5 = layer.evaluate("D5", [], ["E1"])
+    assert out5["verdict"] == "UNKNOWN"  # FAIL 无证据链被拒收
+    out8 = layer.evaluate("D8", [], ["E1"])
+    assert out8["verdict"] == "PASS"
+
+
+# ---- 融合：冲突转独立复核 ---------------------------------------------------
+
+def test_fusion_conflict_needs_review():
+    det = {"subcriteria": []}
+    judge = {"D1": {"verdict": "PASS", "evidence_ids": ["E1"],
+                    "rationale": "semantically resolved"}}
+    fused = fuse(det, judge, official_reward=0.0)  # 官方 FAIL vs Judge PASS
+    d1 = fused["dimensions"]["D1"]
+    assert d1.needs_review is True  # 实质冲突 → 独立复核
+
+
+# ---- D7 四指标分母 ----------------------------------------------------------
+
+def test_d7_metrics_denominators():
+    m = D7Metrics(verification_opportunities=0)
+    assert m.detection_recall is None  # 分母缺省记 None 不记 0（不虚增）
+    m2 = D7Metrics(verification_opportunities=4, detected=2,
+                   correction_success=1, over_correction=1, error_escape=2)
+    assert m2.detection_recall == 0.5
+    assert m2.detection_precision == 2 / 3
+    assert m2.correction_success_rate == 0.5
+    assert m2.error_escape_rate == 0.5
+    d = m2.to_dict()
+    assert "denominators" in d and d["denominators"]["precision"]
+
+
+# ---- 缓存复算 + 翻转率（不覆盖原结果） --------------------------------------
+
+def test_reeval_flip_rate():
+    r = ReEvalRecord()
+    k = r.key("run", "3", 0, "m4-judge-v1")
+    assert r.cached(k) is None
+    r.record(k, "PASS")
+    assert r.cached(k) == "PASS"  # 复算一致（缓存命中）
+    r.record(k, "PASS")
+    assert r.flip_rate == 0.0
+    r.record(k, "FAIL")  # 重评翻转（记录，不覆盖原 PASS 历史——flips 留痕）
+    assert len(r.flips) == 1
+    assert r.flip_rate == 1.0  # 单 key 翻转一次 = 100%
+    k2 = r.key("run", "7", 0, "m4-judge-v1")
+    r.record(k2, "PASS")
+    assert r.flip_rate == 0.5  # 2 key 中 1 个翻转 = 50%

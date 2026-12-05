@@ -246,12 +246,15 @@ def main() -> int:
     ap.add_argument("--from-v1", action="store_true",
                     help="输入是 v1 trace.jsonl（只读转换后检查，不落盘）")
     ap.add_argument("--frozen", default=None, help="v1 frozen.json（--from-v1 可选）")
+    ap.add_argument("--v2-online-only", action="store_true",
+                    help="输入是 v2 在线侧记录（evaluation 归 v1 路径=声明边界，"
+                         "不报 INCONSISTENT；M83-1：CLI 此前误报）")
     args = ap.parse_args()
 
     v2 = load_v2(Path(args.trace), args.from_v1,
                  Path(args.frozen) if args.frozen else None)
     v1_path = Path(args.trace) if args.from_v1 else None
-    lines, n_bad = check(v2, v1_path)
+    lines, n_bad = check(v2, v1_path, v2_online_only=args.v2_online_only)
     for line in lines:
         print(line)
     n_gap = sum(1 for l in lines if l.startswith("GAP"))
