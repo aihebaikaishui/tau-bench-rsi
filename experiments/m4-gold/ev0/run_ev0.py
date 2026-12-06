@@ -24,7 +24,9 @@ spec.loader.exec_module(nd)
 m1 = nd.m1
 nd.patch_globals()          # JUDGE_MAX_TOKENS=3072 / PROMPT_VERSION=m2-nine-dim-v1
 
-OUT = ROOT / "experiments/m4-gold/ev0"
+import sys as _s0
+OUT = (ROOT / "experiments/m4-gold/ev0_inj"
+       if len(_s0.argv) > 1 else ROOT / "experiments/m4-gold/ev0")
 OUT.mkdir(exist_ok=True)
 CAP_USD = 8.0
 
