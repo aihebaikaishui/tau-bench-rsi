@@ -123,11 +123,14 @@ def build_case_from_ck(task_id: str, trial: int, out_dir: Path,
                        task_type: str = "operation") -> Path:
     import glob as _glob
     task = load_tasks()[task_id]
-    ck_dir = COLL / "ck" / f"{task_id}-t{trial}" / f"task-{task_id}-trial-{trial}"
+    import os as _os
+    _b3 = _os.environ.get("B4PKG_B3") == "1"
+    _base = (REPO / "experiments/m4-gold/batch3" if _b3 else COLL)
+    ck_dir = _base / "ck" / f"{task_id}-t{trial}" / f"task-{task_id}-trial-{trial}"
     cks = sorted(_glob.glob(str(ck_dir / "ck-*.json")),
                  key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
     ck = json.loads(Path(cks[-1]).read_text())      # 终局 ck（全量消息）
-    cell = json.loads((COLL / "cells" / f"b4plus-{task_id}-t{trial}.json")
+    cell = json.loads((_base / "cells" / f"b4plus-{task_id}-t{trial}.json")
                       .read_text())
     evidence = []
     for i, m in enumerate(ck["messages"]):
