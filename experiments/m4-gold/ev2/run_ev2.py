@@ -16,10 +16,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
-OUT = ROOT / "experiments/m4-gold/ev2"
+OUT = ROOT / "experiments/m4-gold/ev2_r3"
 OUT.mkdir(exist_ok=True)
 CAP_USD = 8.0
-JUDGE_DIMS = ("D1", "D4", "D5", "D6", "D8", "D9")  # b0ef5b0: fusion 接线 D4
+import retail_lab.m4_evaluator.judge as _jm
+try:
+    JUDGE_DIMS = tuple(d for d in ("D1","D2","D3","D4","D5","D6","D8","D9")
+                      if d in _jm.RUBRIC)
+except Exception:
+    JUDGE_DIMS = ("D1", "D4", "D5", "D6", "D8", "D9")  # fallback
 
 # judge_fn 与 EV0 同源：nine_dim 的 call_model（kimi-k3.1/3072，网关直连）
 M2 = ROOT / "experiments/m2-5/nine_dim_m2.py"
