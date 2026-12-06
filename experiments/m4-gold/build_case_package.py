@@ -140,7 +140,8 @@ def build_case_from_ck(task_id: str, trial: int, out_dir: Path,
                              "arguments": c.get("arguments")} for c in tcs]
                            if isinstance(tcs, list) else
                            ([tcs] if tcs else None)),
-            "tool_call_id": m.get("tool_call_id"),
+            # ToolMessage 的关联字段是 id（=call id）；v1 记录里叫 tool_call_id
+            "tool_call_id": m.get("tool_call_id") or m.get("id"),
             "execution_status": None, "tool_error": None,
         })
         # tool 回执附执行/错误事实（来自相邻 tool 消息自身）

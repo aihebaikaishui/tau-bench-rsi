@@ -56,8 +56,8 @@ def make_judge_fn():
     from retail_lab.m4_evaluator.judge import JudgeLayer, make_prompt
 
     def judge_fn(dimension, messages, evidence_ids):
-        prompt = make_prompt(dimension, messages, evidence_ids)
-        resp = call_model(prompt["system"], prompt["user"])
+        system, user = make_prompt(dimension, messages, evidence_ids)
+        resp = call_model(system, user)
         text = nd.m1.strip_fence(resp.choices[0].message.content)
         usage = dict(resp.usage) if isinstance(resp.usage, dict) \
             else getattr(resp.usage, "__dict__", {})
