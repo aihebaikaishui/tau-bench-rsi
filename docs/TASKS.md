@@ -240,7 +240,7 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 | 任务 | 核心工作 | 负责人 | 依赖 | 状态/验收 |
 |---|---|---|---|---|
 | M4-0 | 数据盘点与研究协议：历史工件可用性清单、B4+ 核查、冻结划分与协议、实验预注册、Trace v1/v2 联合完整性+run 级隔离门禁、风险清单 | Dev（清单+门禁）/PM/Chief | 架构准备结档 `04ab620` | **DONE（2026-12-05）**：Dev `a4acb76`（清单+门禁，6 测试绿）、Evaluator `a532ed3`、PM `8bdaf6b`；复核 83 **0 BLOCKER/0 MAJOR/2 MINOR**（M83-1 CLI 参数、M83-2 Reg16 失败分布——均转 M4-1 处理）；张力①裁决=维持原划分（不移失败任务入复核组；Reg16 另有 5 个历史失败 34/41/54/81/91，按冻结仅回归） |
-| M4-1 | Evaluator 建设与标定：九维子判据、规则+Judge、D7、缺陷级输出、多 Bot 共识金标（3 Bot 盲标）、E1 | Dev（实现）/Evaluator（金标案例包+标注执行）/Reviewer（复核） | M4-0 | **RUNNING（2026-12-05）**：标注 Bot 就绪（Annotator-A kimi-k3.1 / Annotator-B glm-5.3 / Annotator-C deepseek-v4-pro，不入群盲标）；验收=实现+测试+金标投票+旧新对照+标定报告（一致性 κ≥0.70、Bad F1≥0.85、Macro-F1≥0.80 等，计划 §5.2）；先收 M83-1/M83-2 |
+| M4-1 | Evaluator 建设与标定：九维子判据、规则+Judge、D7、缺陷级输出、多 Bot 共识金标（3 Bot 盲标）、E1 | Dev（实现）/Evaluator（金标案例包+标注执行）/Reviewer（复核） | M4-0 | **RUNNING·三线并行（12-06）**：评测器工程 DONE（`46bbb47` 383 绿，M83-1/2 已收）；批 1 采集 DONE（`06c7f61`，30/30 格 $4.6791）；**90 份盲标批量派发中**（votes_full/）；批 2 注入配方 Chief 已批待跑（预估 $4.5–5.5）；E1 清单预注册（EV0/EV1/EV2，Judge ≈$0.9–2.7）；M4-2 工程提前并行 DONE（`d68cb83` 390 绿）；验收=金标投票+旧新对照+标定报告达 §5.2 |
 | M4-2 | Attributor 建设与标定：单轨迹首错/传播、多标签、跨轨迹检索与对照、E2 | Dev/Evaluator/Reviewer | M4-1 | PENDING；验收=真实/注入标定、R0/R1/R2 配对报告、反例及失败分析（一级归因 ≥85%、首错 Top-1 ≥80% 等） |
 | M4-3 | Root Cause Validator：关闭适用 P4 门禁（§4.4 M4-3 段）、四类干预+必要组件消融、G0/G1/G2、E3 | Dev/Evaluator/Reviewer | M4-2 | PENDING；验收=正式链路与真实模型干预证据、根因状态及有效性报告；付费前门禁=费用即时入账+逐调用预算检查 |
 | M4-4 | Failure Bank：Case Bank/Cluster、证据与版本索引、E4、M5 输入 | Dev/Evaluator | M4-2/M4-3 | PENDING；验收=可查询失败库、簇级复核报告、优先级和待验证队列 |
