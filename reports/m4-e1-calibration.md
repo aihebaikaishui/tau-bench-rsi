@@ -34,3 +34,11 @@
 ---
 
 *出处索引：GOLD_V1.md / GOLD_V1_LABELS.json / GOLD_INJ.md / GOLD_INJ_LABELS.json / reports/m4-e1-real.md / reports/m4-e1-injection.md / S0_REVIEW.md / S0_REVIEW_INJ.md / ev2_r3 产物（本轮复算命令输出在提交记录）*。
+
+## 7. 勘误注记（2026-12-07）
+
+「注入命中断言缺失」阻塞项的原始动机描述中「S1/T5 重采漂移未命中」的送达层归因
+经 INJECTION_HIT_AUDIT.json（30/30 own-sha 终审）证伪：**注入全部送达**；真实问题是
+**行为层映射不稳定**（送达确认下 agent 仍可恢复/不触发设计缺陷）。阻塞项本身
+（命中断言进 schema）依然必要——它锚定的是判据适用性而非送达。据此批 3 计划的
+注入臂判据锚已从「未命中剔除」细化为「送达确认（机械）+ 行为漂移如实记录」。
