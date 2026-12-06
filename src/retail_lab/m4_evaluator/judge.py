@@ -81,3 +81,89 @@ class JudgeLayer:
                     "invalid_citation": True}
         out.setdefault("rationale", "")
         return out
+
+
+# ===== round-4（2026-12-07）：judge 多数表决（复核 85 认可、S3/S4 翻转对策）==
+
+JUDGE_VOTE_VERSION = "m4-judge-v2-majority"
+
+
+class MajorityJudgeLayer(JudgeLayer):
+    """每维重复 k 次调用（k 可配，默认 3）：
+
+    - 全部 k 份原始判定与 rationale 逐份记录（供复算与翻转率审计）；
+    - **有效**判定（通过 JudgeLayer.evaluate 的证据/依据门）参与多数决，
+      无效/拒收调用如实单列（`rejected_votes`）不参与多数；
+    - 多数 = 严格 > n_valid/2；平局（含 1:1、三方分裂）→ UNKNOWN
+      （不臆断，交 fusion 落 Uncertain 路径）；
+    - 版本化：JUDGE_VOTE_VERSION 与 prompt/rubric 版本随输出；缓存键须
+      含 vote 版本，与旧单调用产物不混算。
+    - 成本影响：judge 调用次数 = 单次成本 ×k（k=3 时 EV2 单 case judge
+      成本约 ×3），供 preflight 估算（Chief 2026-12-07 单）。
+    """
+
+    def __init__(self, judge_fn: JudgeFn, k: int = 3):
+        super().__init__(judge_fn)
+        if k < 1:
+            raise ValueError("k 必须 ≥1")
+        self.k = int(k)
+
+    def evaluate_majority(self, dimension: str, messages: list[dict],
+                          evidence_ids: list[str]) -> dict:
+        votes, rejected = [], []
+        for _ in range(self.k):
+            raw = self.judge_fn(dimension, messages, evidence_ids)
+            # 对每次独立判定跑一遍与单次路径相同的门
+            gated = self._gate(raw, evidence_ids)
+            if gated is None or gated.get("invalid_citation"):
+                rejected.append({"raw": raw, "reason":
+                                 (gated or {}).get("rationale", "输出缺失")})
+            else:
+                votes.append({"verdict": gated["verdict"],
+                              "rationale": gated.get("rationale", ""),
+                              "evidence_ids": list(gated.get("evidence_ids", []))})
+        n_valid = len(votes)
+        if n_valid == 0:
+            verdict = "UNKNOWN"
+        else:
+            counts: dict[str, int] = {}
+            for v in votes:
+                counts[v["verdict"]] = counts.get(v["verdict"], 0) + 1
+            top = max(counts.values())
+            winners = [c for c, n in counts.items() if n == top]
+            # 严格多数：唯一赢家且 > n_valid/2；否则平局 → UNKNOWN
+            verdict = (winners[0] if len(winners) == 1 and top * 2 > n_valid
+                       else "UNKNOWN")
+        return {
+            "verdict": verdict,
+            "votes": votes,
+            "n_valid": n_valid,
+            "n_rejected": len(rejected),
+            "rejected_votes": rejected,
+            "voting": f"majority-k{self.k}",
+            "prompt_version": PROMPT_VERSION,
+            "rubric_version": RUBRIC_VERSION,
+            "vote_version": JUDGE_VOTE_VERSION,
+            "rationale": f"majority of {n_valid} valid votes "
+                         f"(k={self.k}, rejected={len(rejected)})",
+        }
+
+    def _gate(self, raw, evidence_ids: list[str]):
+        """对单份 raw 输出跑 JudgeLayer 相同的门（复用其校验逻辑）。"""
+        if not isinstance(raw, dict):
+            return None
+        verdict = raw.get("verdict")
+        if verdict not in ("PASS", "FAIL", "UNKNOWN"):
+            return None
+        valid = set(evidence_ids)
+        cited = list(raw.get("evidence_ids") or [])
+        if any(e not in valid for e in cited):
+            return {"verdict": "UNKNOWN", "evidence_ids": [],
+                    "rationale": "judge 引用无效证据 ID，输出被拒绝",
+                    "invalid_citation": True}
+        if verdict == "FAIL" and (not cited or not raw.get("rationale")):
+            return {"verdict": "UNKNOWN", "evidence_ids": [],
+                    "rationale": "FAIL 无证据/语义依据，按关键词单判拒收",
+                    "invalid_citation": True}
+        raw.setdefault("rationale", "")
+        return raw

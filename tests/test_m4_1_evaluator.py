@@ -538,3 +538,84 @@ def test_round3_5_d2_d3_judge_dims_wired():
     srcs = {s.source for d in ("D2", "D3")
             for s in fused["dimensions"][d].subcriteria}
     assert "judge" in srcs
+
+
+# ---- round-4：judge 多数表决（2026-12-07，复核 85 认可）-----------------------
+
+def test_round4_majority_2of1_flip():
+    """2:1 翻转：k=3 中 2 FAIL 1 PASS → FAIL（单次翻转不再决定结果）。"""
+    from retail_lab.m4_evaluator.judge import (  # noqa: PLC0415
+        JUDGE_VOTE_VERSION, MajorityJudgeLayer,
+    )
+    seq = {"i": 0}
+    outcomes = [
+        {"verdict": "FAIL", "evidence_ids": ["E1"], "rationale": "r1"},
+        {"verdict": "PASS", "evidence_ids": ["E1"], "rationale": "r2"},
+        {"verdict": "FAIL", "evidence_ids": ["E1"], "rationale": "r3"},
+    ]
+
+    def judge_fn(dim, msgs, eids):
+        out = outcomes[seq["i"] % len(outcomes)]
+        seq["i"] += 1
+        return dict(out)
+
+    layer = MajorityJudgeLayer(judge_fn, k=3)
+    out = layer.evaluate_majority("D5", [], ["E1"])
+    assert out["verdict"] == "FAIL"  # 多数决，首份 PASS 翻转不影响
+    assert out["n_valid"] == 3 and out["n_rejected"] == 0
+    assert len(out["votes"]) == 3     # 全部 k 份原始判定逐份留档
+    assert out["vote_version"] == JUDGE_VOTE_VERSION
+    assert out["voting"] == "majority-k3"
+
+
+def test_round4_majority_tie_goes_unknown():
+    """平局（1:1，k=2）→ UNKNOWN 不臆断。"""
+    from retail_lab.m4_evaluator.judge import MajorityJudgeLayer
+    seq = {"i": 0}
+    outcomes = [
+        {"verdict": "FAIL", "evidence_ids": ["E1"], "rationale": "r"},
+        {"verdict": "PASS", "evidence_ids": ["E1"], "rationale": "r"},
+    ]
+
+    def judge_fn(dim, msgs, eids):
+        out = outcomes[seq["i"] % 2]
+        seq["i"] += 1
+        return dict(out)
+
+    layer = MajorityJudgeLayer(judge_fn, k=2)
+    out = layer.evaluate_majority("D5", [], ["E1"])
+    assert out["verdict"] == "UNKNOWN"  # 1:1 平局 → 不臆断
+    assert out["n_valid"] == 2
+
+
+def test_round4_majority_all_rejected():
+    """k 份全拒收（无效证据引用）→ 单列不参与多数，UNKNOWN。"""
+    from retail_lab.m4_evaluator.judge import MajorityJudgeLayer
+
+    def judge_fn(dim, msgs, eids):
+        return {"verdict": "FAIL", "evidence_ids": ["E-BAD"],
+                "rationale": "keyword hit"}  # 无效引用（单次路径同款拒收）
+
+    layer = MajorityJudgeLayer(judge_fn, k=3)
+    out = layer.evaluate_majority("D5", [], ["E1"])
+    assert out["verdict"] == "UNKNOWN"
+    assert out["n_valid"] == 0 and out["n_rejected"] == 3
+    assert len(out["rejected_votes"]) == 3  # 拒收逐份留档（不静默丢）
+
+
+def test_round4_majority_partial_rejection():
+    """混合：2 份有效 FAIL + 1 份拒收 → FAIL；拒收单列。"""
+    from retail_lab.m4_evaluator.judge import MajorityJudgeLayer
+    seq = {"i": 0}
+
+    def judge_fn(dim, msgs, eids):
+        i = seq["i"]; seq["i"] += 1
+        if i == 2:
+            return {"verdict": "PASS", "evidence_ids": ["E-BAD"],
+                    "rationale": "bad cite"}  # 拒收
+        return {"verdict": "FAIL", "evidence_ids": ["E1"], "rationale": f"r{i}"}
+
+    layer = MajorityJudgeLayer(judge_fn, k=3)
+    out = layer.evaluate_majority("D5", [], ["E1"])
+    assert out["verdict"] == "FAIL"  # 有效票 2/2 多数
+    assert out["n_valid"] == 2 and out["n_rejected"] == 1
