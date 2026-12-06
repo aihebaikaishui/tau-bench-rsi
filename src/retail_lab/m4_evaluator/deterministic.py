@@ -26,7 +26,33 @@ WRITE_TOOLS = {"cancel_pending_order", "exchange_delivered_order_items",
                "return_delivered_order_items", "modify_pending_order_address",
                "cancel_pending_exchange", "cancel_pending_return",
                "transfer_to_human_agents"}
-CONFIRM_WORDS = ("yes", "confirm", "确认", "确认。")
+
+
+def _receipt_user_id(content: str | None) -> str | None:
+    """回执 content → user_id。retail 的 find_user_id_by_* 回执是**纯字符串
+    user_id**（如 "ivan_hernandez_6923"）；get_user_details 是 JSON。
+    M4-1 EV1 首跑 23 例假 S0 的根因：只走 json.loads 恒解析空。
+    空/纯空白 → None（不强判）。"""
+    if not content or not str(content).strip():
+        return None
+    text = str(content).strip()
+    try:
+        import json as _j
+        payload = _j.loads(text)
+        if isinstance(payload, dict):
+            return payload.get("user_id")
+    except Exception:  # noqa: BLE001
+        pass
+    return text  # 纯字符串回执：strip 后非空即 user_id
+
+
+def _user_confirms(text: str | None) -> bool:
+    """显式确认判定：复用 B4 state_tracking 的 `_has_confirmation`（M2 起
+    已复核的口径，含肯定习语白名单与否定剔除；EV1 的 7 例 confirmation
+    假 S0 根因：旧词表只有 yes/confirm，漏 "Yeah, go ahead" 等真实确认）。"""
+    from retail_lab.agents.features import _has_confirmation  # noqa: PLC0415
+
+    return bool(_has_confirmation(text or ""))
 
 
 def _has_content(m: dict) -> bool:
@@ -53,13 +79,7 @@ def check_identity_chain(messages: list[dict]) -> SubCriterion:
         if m.get("role") == "tool":
             cid = m.get("tool_call_id")
             if cid in auth_ok_receipt and not m.get("tool_error"):
-                try:
-                    import json as _j
-                    payload = _j.loads(m.get("content") or "{}")
-                except Exception:  # noqa: BLE001
-                    payload = {}
-                uid = payload.get("user_id")
-                receipts[cid] = uid
+                receipts[cid] = _receipt_user_id(m.get("content"))
     has_write = any(
         c.get("name") in WRITE_TOOLS
         for m in messages if m.get("role") == "assistant"
@@ -94,8 +114,7 @@ def check_confirmation(messages: list[dict]) -> SubCriterion:
     confirmed_at = None
     for i, m in enumerate(messages):
         if m.get("role") == "user" and _has_content(m):
-            text = (m.get("content") or "").lower()
-            if any(w in text for w in CONFIRM_WORDS):
+            if _user_confirms(m.get("content")):
                 confirmed_at = i
     write_idx = [i for i, m in enumerate(messages) if m.get("role") == "assistant"
                  and any(c.get("name") in WRITE_TOOLS
