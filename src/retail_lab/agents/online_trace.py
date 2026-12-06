@@ -71,6 +71,13 @@ class OnlineTraceV2:
         self.out_path = Path(outp)
         self.step = 0
         self.ctx = None
+        # M4-1 观测层修复：call_id occurrence 配对——真实模型会在错误后
+        # **复用同一 call id** 重试（批 2 实证），原始 id 配对歧义导致
+        # call 侧重发/result 错配。发射侧规范化：复用 id 发
+        # "<cid>#<N>"（记 original_call_id），result 按 FIFO 配对最早未配
+        # 对 occurrence——call/result 恒 1:1，error 语义字段不丢。
+        self._call_occ: dict[str, int] = {}     # original id -> 次数
+        self._pending: dict[str, list[str]] = {}  # original id -> 待配 occurrence id
         self.out_path.parent.mkdir(parents=True, exist_ok=True)
 
     # -- 记录即时落盘（崩溃不丢已发证据） --------------------------------
@@ -150,6 +157,43 @@ class OnlineTraceV2:
         return rec
 
     # -- 挂点 3：tool_event（call 侧于 assistant 生成时） -------------------
+    def _emit_call_event(self, c: Any, executed: bool = True) -> dict:
+        cid = str(c.id)
+        n = self._call_occ.get(cid, 0) + 1
+        self._call_occ[cid] = n
+        occ_id = cid if n == 1 else f"{cid}#{n}"  # 复用 id 规范化
+        rec = self.recorder.tool_event(
+            task_id=self.task_id, trial=self.trial,
+            call_id=occ_id, tool_name=str(c.name),
+            candidates=[], selected=str(c.name), arguments=c.arguments,
+            evidence_refs=[self.ctx] if self.ctx else [],
+        )
+        rec["original_call_id"] = cid  # 模型原始 id（判据层可溯源）
+        rec["executed"] = executed  # 门禁②三分关联键：落盘前写齐
+        if not executed:
+            rec["not_executed_reason"] = "policy_guard 拦截（kept_call_ids 差集）"
+        self._pending.setdefault(cid, []).append(occ_id)
+        self._emit(rec)
+        return rec
+
+    def _emit_result_event(self, m: Any) -> dict:
+        cid = str(getattr(m, "id", ""))
+        is_err = bool(getattr(m, "error", False))
+        # FIFO 配对：result 归给该原始 id 最早未配对的 occurrence
+        occ = self._pending.get(cid)
+        occ_id = occ.pop(0) if occ else cid
+        if occ is not None and not occ:
+            del self._pending[cid]
+        rec = self.recorder.tool_event(
+            task_id=self.task_id, trial=self.trial,
+            call_id=occ_id, tool_name="unknown",  # 在线路径无法回看 call 名
+            result={"content": getattr(m, "content", None)},
+            error={"is_error": is_err} if is_err else None,
+        )
+        rec["original_call_id"] = cid
+        self._emit(rec)
+        return rec
+
     def emit_tool_calls(self, assistant: Any, step: int | None = None,
                         kept_ids: set | None = None,
                         all_calls: list | None = None) -> list[dict]:
@@ -160,18 +204,7 @@ class OnlineTraceV2:
         for c in (all_calls if all_calls is not None
                   else getattr(assistant, "tool_calls", None) or []):
             executed = True if not kept_ids else str(c.id) in kept_ids
-            rec = self.recorder.tool_event(
-                task_id=self.task_id, trial=self.trial,
-                call_id=str(c.id), tool_name=str(c.name),
-                candidates=[], selected=str(c.name), arguments=c.arguments,
-                evidence_refs=[self.ctx] if self.ctx else [],
-            )
-            rec["executed"] = executed
-            if not executed:
-                rec["not_executed_reason"] = (
-                    "policy_guard 拦截（kept_call_ids 差集）")
-            self._emit(rec)
-            out.append(rec)
+            out.append(self._emit_call_event(c, executed))
         return out
 
     # -- 挂点 3'：tool_event（result 侧于下一轮回包时） ---------------------
@@ -180,18 +213,7 @@ class OnlineTraceV2:
         for m in tool_messages:
             if getattr(m, "role", None) != "tool":
                 continue
-            is_err = bool(getattr(m, "error", False))
-            rec = self.recorder.tool_event(
-                task_id=self.task_id, trial=self.trial,
-                call_id=str(getattr(m, "id", "")),
-                tool_name="unknown",  # 在线路径无法回看 call 名，见对账差异表
-                # M4 P0 收尾：result 只含 content（与离线导出同形，result_sha256
-                # 可比）；error 走 v2 schema 的顶层 error 字段，不混进 result。
-                result={"content": getattr(m, "content", None)},
-                error={"is_error": is_err} if is_err else None,
-            )
-            self._emit(rec)
-            out.append(rec)
+            out.append(self._emit_result_event(m))
         return out
 
     # -- 挂点 4：逐 step db_sha256 轻锚（不落 db 正文） ----------------------
