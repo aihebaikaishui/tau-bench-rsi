@@ -111,7 +111,9 @@ def main():
         results = prev.get("results") or []
         spent = float(prev.get("summary", {}).get("cost_usd") or 0)
     done = {r["case_id"] for r in results}
-    for p in sorted((ROOT / "experiments/m4-gold/packages_full").glob("b4p-*.json")):
+    pkgs = Path(sys.argv[1]) if len(sys.argv) > 1 else (
+        ROOT / "experiments/m4-gold/packages_full")
+    for p in sorted(pkgs.glob("*.json")):
         c = json.loads(p.read_text())
         if c["case_id"] in done:
             continue
@@ -119,9 +121,12 @@ def main():
                  "tool_calls": e.get("tool_calls"),
                  "tool_call_id": e.get("tool_call_id")}
                 for e in c["evidence"] if e["role"] in ("assistant", "user", "tool")]
-        cell = json.loads((ROOT / "experiments/m4-gold/collection/cells" /
-                           f"b4plus-{c['case_id'].split('b4p-')[1].replace('-t','-t')}.json"
-                           ).read_text())
+        if c["case_id"].startswith("inj-"):
+            cell = json.loads((ROOT / "experiments/m4-gold/collection/injections" /
+                               f"{c['case_id']}.json").read_text())
+        else:
+            cell = json.loads((ROOT / "experiments/m4-gold/collection/cells" /
+                               f"b4plus-{c['case_id'].split('b4p-')[1]}.json").read_text())
         official = cell["reward"]
         det = run_deterministic(msgs)
         det_plain = {"subcriteria": [

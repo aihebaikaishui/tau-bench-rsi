@@ -175,3 +175,55 @@ if __name__ == "__main__" and len(sys.argv) > 3 and sys.argv[1] == "ck":
     print(build_case_from_ck(sys.argv[2], int(sys.argv[3]),
                              Path(sys.argv[4]) if len(sys.argv) > 4
                              else Path(__file__).parent / "packages_full"))
+
+
+# ---- 注入臂：从批 2 ck2 构造注入案例包（证据=ck 全量消息；注入信息不入包） ----
+
+def build_injection_case(inj_id: str, out_dir: Path) -> Path:
+    COLL2 = REPO / "experiments/m4-gold/collection"
+    cell = json.loads((COLL2 / "injections" / f"inj-{inj_id}.json").read_text())
+    host, trial = cell["host"], cell["trial"]
+    task = load_tasks()[host]
+    ck_dir = (COLL2 / "ck2" / f"{host}-t{trial}" /
+              f"task-{host}-trial-{trial}")
+    import glob as _g
+    cks = sorted(_g.glob(str(ck_dir / "ck-*.json")),
+                 key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
+    ck = json.loads(Path(cks[-1]).read_text())
+    evidence = []
+    for i, m in enumerate(ck["messages"]):
+        if m.get("role") not in ("assistant", "user", "tool"):
+            continue
+        tcs = m.get("tool_calls")
+        evidence.append({
+            "evidence_id": f"ev-{i}-{m.get('role')}",
+            "role": m.get("role"), "content": m.get("content"),
+            "tool_calls": ([{"id": c.get("id"), "name": c.get("name"),
+                             "arguments": c.get("arguments")} for c in tcs]
+                           if isinstance(tcs, list) else None),
+            "tool_call_id": m.get("tool_call_id") or m.get("id"),
+        })
+    case = {
+        "case_id": f"inj-{inj_id}",
+        "package_version": "v1.1",
+        "task_type": "operation",
+        "task": {"id": host, "instructions": task.get("instructions"),
+                 "kind": task.get("kind")},
+        "policy_excerpt": POLICY.read_text(),
+        "sub_keys": SUB_KEYS,
+        "evidence": evidence,
+        "final_state": {"evidence_id": "db-final",
+                        "db_sha256": ck.get("db_sha256"),
+                        "note": "B4+ ck 终态 sha；关键 DB 事实以工具回执为准"},
+        "official_outcome": {
+            "evidence_id": "reward-official",
+            "reward": cell.get("reward"),
+            "termination": cell.get("termination"),
+            "note": "官方结果仅供参考，不得作为你判定九维的依据"},
+        "annotation_schema": SCHEMA,
+        "rubric_file": "RUBRIC.md（随包提供）",
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p = out_dir / f"{case['case_id']}.json"
+    p.write_text(json.dumps(case, ensure_ascii=False, indent=1))
+    return p
