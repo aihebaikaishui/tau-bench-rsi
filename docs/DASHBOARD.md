@@ -50,13 +50,7 @@
 
 **结论：无阻塞；4 条限制已如实记录。**
 
-| 问题 | 影响 | 处理 | 状态 |
-|---|---|---|---|
-| M3-3 task0 死循环（R23） | 烧 $1.9812、C0 等价中断 | 已修（`1c9109e`）+ 三重硬闸（`0204b32`）；重跑 0 触闸 | **已缓解，留观** |
-| Test50 增强组均不显著 | 不能宣称增强有效 | 报告按 CI 跨 0 写，效应量≈0 | 已记录 |
-| B4 6.25% judge 重试 | 单条判定疑点 | Reviewer 判保留，reward 不变 | 已裁定 |
-| 3072 截断 2 例 | 九维首次调用失败 | 只取最终成功调用，入已知偏差 | 已知偏差 |
-| LOO 单 trial、n=30 | 不能判模块价值 | 只作探索性、不写因果 | 已限定 |
+历史 M3 问题（R23 死循环、Test50 不显著、judge 重试、3072 截断、LOO 探索性）已全部结档，明细见 `docs/RISKS.md`；**LOCAL-ONLY 核心工件建议用户自行本机备份**（M4_DATA_INVENTORY.md 有哈希可校验）。
 
 ## 5. 核心实验
 
@@ -71,18 +65,17 @@
 
 ## 6. 下一步计划
 
-1. **评测器工程实现｜Dev**：九维 schema+确定性/Judge/融合+§2.4 六项缺陷修复（配正反测试、旧版冻结）；验收=全量测试绿、Reviewer 复核。
-2. **金标案例包+标注执行｜Evaluator**：真实 ≥30+注入 ≥30 案例包派 3 Annotator 盲标；验收=投票/分歧/证据全冻结落 `experiments/m4-gold/`。
-3. **M83-1/M83-2 收尾｜Dev**：CLI 暴露 --v2-online-only、协议补 Reg16 失败分布事实。
+1. **90 份盲标聚合｜Evaluator**：收齐 → κ/2/3/S0 聚合 → S0 转 Reviewer → gold-v1 冻结。
+2. **批 2 注入采集｜Evaluator**：配方已批（30 条预注册、≈$4.5–5.5/$8.0 硬停），与标注并行。
+3. **E1 对照+Reviewer 复核｜Evaluator/Reviewer**：EV0/EV1 零成本 → EV2 preflight 后跑 → M4-1 收口。
 
 ## 7. M3 待决策
 
-**结论：M3 已验收（含全部预算例外 10/11/12/13 结清）；当前无待批项。**
-
-- 例外 11：R24 作废 $4.49 后，C 组 ≈$28.4 + 九维 $2 超原 $35 约 $5；用户批总盘上调 **≤$40**，C 组 150 格与九维全做。
-- 已结：M0-2 CLOSED（用户确认）；judge 探针 $1.4 已批（已花 $0.2348）；例外 10 生效（C 组 cap $30）。
+**结论：M0–M3.1 全部验收结档（预算例外 10/11/12/13 结清）；当前无待批项**——M4 按效果优先口径执行，付费不逐次申请，异常按停止条件上报。
 
 
+
+**证据**：`reports/m2-6-report.md`（`be8d3c9`/`a7c3f7e`）、`docs/REVIEW.md` 复核 51（`28cab38`）、`docs/TASKS.md` §4.3、`docs/EXPERIMENTS.md` §20–§22、`experiments/m2-4/`、`experiments/m2-5/`、`experiments/m2-6/loo_summary.json`。
 ## 8. 效率统计（M4 起，按用户 2026-12-06 调度指令第 05 项）
 
 数据截止 2026-12-06 16:31；口径=git 提交时间线+台账+群记录可复原项，其余标 N/A 不虚构。
@@ -102,16 +95,3 @@
 | 当前态 | 运行中：90 份盲标聚合、批 2 采集（已批待跑）；待执行：EV0/EV1/EV2、Reviewer 复核、gold-v1 冻结 | 依赖驱动接力队列已排 |
 
 新机制（用户 2026-12-06 批准，`docs/M4_SCHEDULING_DIRECTIVE.md`）：依赖驱动调度、最大化并行、阻塞检测（>10 分钟查因/>30 分钟报用户）、持续交付（完成即推 GitHub）、效率记录、自动接力、Review 严重度驱动、Chief 范围内自主。
-
-**证据**：`reports/m2-6-report.md`（`be8d3c9`/`a7c3f7e`）、`docs/REVIEW.md` 复核 51（`28cab38`）、`docs/TASKS.md` §4.3、`docs/EXPERIMENTS.md` §20–§22、`experiments/m2-4/`、`experiments/m2-5/`、`experiments/m2-6/loo_summary.json`。
-
-- **M3-6 DONE（复核 66 前置抽查 5 项全过）**：rollout 46/46 mean **0.8478**（$8.498823）+ 九维 46/46 **Good 30/Imp 12/Bad 3/Unc 1**（judge $1.5762708）；总 $10.0751 ≤$10.2；配对同 27/异 19（升 12/降 7）。
-- **M3-7 报告 DONE**（`f9f91ba`+`5e20cae`；复核 66 `a6919ec`/`01a941d` **0 BLOCKER/0 MAJOR/4 MINOR 注记级**）：C vs B4 **+0.0067、CI [−0.0800,+0.0933]** 不显著、MDE ±8.9pp；DevReg46 +0.0652 不显著；per-success $0.2352 vs $0.1566；M65 五条全落；M0-2 CLOSED。4 条 M66 MINOR 已由补丁 `ea0db7e` 零成本关闭（bootstrap 复跑逐字不变、MCP n=1172 精确复现）。
-- **M3-8 验收页定稿**：`docs/M3_ACCEPTANCE.md`（引用复核 65+66、成本 $49.9333/$50、约束遵守、R23 残余），待用户确认。
-- **M3-8 验收通过（2026-11-29）**：用户在项目群确认「接受」；验收页 `docs/M3_ACCEPTANCE.md` 已签认；M3 置 **ACCEPTED**（总账 $49.9333/$50、复核 65/66 均 0 BLOCKER、M66 补丁 `ea0db7e` 已关）。
-
-- **M3.1 报告版本链**：v1.1 → v1.3（0/2/8 复核 67）→ **v1.4（工作树，不提交留 Codex）**：两 MAJOR 修复=§5.2:248-251 分母钉死（T_base=受控 harness 未启用复用的单格墙钟，非历史 121.0s）+ input_sha256/model_config_sha 配方与 paired_keys.json 冻结清单；v1.3 保留 `_v1.3.md`；manifest report_version 1.4。Reviewer 复核 68 终判 0/0/10（M68-1/2 新增挂账）。
-
-- **M3.1 G1–G4 收口（2026-12-04）**：G1 报告 v1.4 终判 0/0/10；G2 same-clock `39fa231`（冷启动账本假模型口径 **-73.9%**，与 30.5s 不同 profile 不对账）；G3 公开材料已同步 GitHub（`fd07dfe`；2026-12-04 机制调整：暂停 Codex/AI-Office，重要成果用户与 ChatGPT 审查）；G4 常驻 bridge+expected-state 与 46/46 双臂配对（reward 全等 4×1.0+42×0.0）、8 类故障注入全绿（复核 70）。**30% 判定数字待 G5（占位）**。
-
-- **M3.1 G5 收口（2026-12-04）**：30% 判定 **PASS**——点估计 **0.7689（76.9%）**、CI95 **[0.7616, 0.7752]**（任务级 Bootstrap 10k/seed 20261124；n=46、Dev 两臂 022805Z/024024Z 主判、假模型受控口径不外推真实模型）；单格墙钟 9.548→2.198s、residual 1.442→0.069s/格全正；Reviewer 复核 71 **0 BLOCKER/0 MAJOR/3 MINOR**（numpy 交叉复算逐位一致、seed ±1 判定不翻转）；可靠性 ✅（8 类注入+expected-state 全绿）、可观测性 ✅（7→8 映射+完整性判据 10 PASS/3 GAP/0 INCONSISTENT，GAP 为已知挂账）、干预 ✅（五类契约+测试）。3 条报告层 MINOR 修正中，不阻塞验收。
