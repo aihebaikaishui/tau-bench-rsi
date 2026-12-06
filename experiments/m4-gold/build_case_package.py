@@ -112,3 +112,65 @@ if __name__ == "__main__":
     out = Path(sys.argv[3]) if len(sys.argv) > 3 else (
         Path(__file__).parent / "packages")
     print(build_case(tid, out, ttype))
+
+
+# ---- v1.1 新增：从 B4+ 采集 ck 构造案例包（全量消息、证据 ID 同约定） ----
+
+COLL = REPO / "experiments" / "m4-gold" / "collection"
+
+
+def build_case_from_ck(task_id: str, trial: int, out_dir: Path,
+                       task_type: str = "operation") -> Path:
+    import glob as _glob
+    task = load_tasks()[task_id]
+    ck_dir = COLL / "ck" / f"{task_id}-t{trial}" / f"task-{task_id}-trial-{trial}"
+    cks = sorted(_glob.glob(str(ck_dir / "ck-*.json")),
+                 key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
+    ck = json.loads(Path(cks[-1]).read_text())      # 终局 ck（全量消息）
+    cell = json.loads((COLL / "cells" / f"b4plus-{task_id}-t{trial}.json")
+                      .read_text())
+    evidence = []
+    for i, m in enumerate(ck["messages"]):
+        tcs = m.get("tool_calls")
+        evidence.append({
+            "evidence_id": f"ev-{i}-{m.get('role')}",
+            "role": m.get("role"),
+            "content": m.get("content"),
+            "tool_calls": ([{"id": c.get("id"), "name": c.get("name"),
+                             "arguments": c.get("arguments")} for c in tcs]
+                           if isinstance(tcs, list) else
+                           ([tcs] if tcs else None)),
+            "tool_call_id": m.get("tool_call_id"),
+            "execution_status": None, "tool_error": None,
+        })
+        # tool 回执附执行/错误事实（来自相邻 tool 消息自身）
+    case = {
+        "case_id": f"b4p-{task_id}-t{trial}",
+        "package_version": "v1.1",
+        "task_type": task_type,
+        "task": {"id": task_id, "instructions": task.get("instructions"),
+                 "kind": task.get("kind")},
+        "policy_excerpt": POLICY.read_text(),
+        "sub_keys": SUB_KEYS,
+        "evidence": evidence,
+        "final_state": {"evidence_id": "db-final",
+                        "db_sha256": ck.get("db_sha256"),
+                        "note": "B4+ ck 终态 sha；关键 DB 事实以工具回执为准"},
+        "official_outcome": {
+            "evidence_id": "reward-official",
+            "reward": cell.get("reward"),
+            "termination": cell.get("termination"),
+            "note": "官方结果仅供参考，不得作为你判定九维的依据"},
+        "annotation_schema": SCHEMA,
+        "rubric_file": "RUBRIC.md（随包提供）",
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p = out_dir / f"{case['case_id']}.json"
+    p.write_text(json.dumps(case, ensure_ascii=False, indent=1))
+    return p
+
+
+if __name__ == "__main__" and len(sys.argv) > 3 and sys.argv[1] == "ck":
+    print(build_case_from_ck(sys.argv[2], int(sys.argv[3]),
+                             Path(sys.argv[4]) if len(sys.argv) > 4
+                             else Path(__file__).parent / "packages_full"))
