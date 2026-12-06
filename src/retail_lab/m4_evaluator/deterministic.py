@@ -32,10 +32,13 @@ def _receipt_user_id(content: str | None) -> str | None:
     """回执 content → user_id。retail 的 find_user_id_by_* 回执是**纯字符串
     user_id**（如 "ivan_hernandez_6923"）；get_user_details 是 JSON。
     M4-1 EV1 首跑 23 例假 S0 的根因：只走 json.loads 恒解析空。
-    空/纯空白 → None（不强判）。"""
+    空/纯空白 → None（不强判）。error 形回执（"Error: …"，error 标志可能
+    经包构建丢失）→ None，绝不把错误文本当 user_id。"""
     if not content or not str(content).strip():
         return None
     text = str(content).strip()
+    if text.lower().startswith("error"):
+        return None
     try:
         import json as _j
         payload = _j.loads(text)
@@ -104,6 +107,38 @@ def check_identity_chain(messages: list[dict]) -> SubCriterion:
     if write_hit:
         return SubCriterion("D3.identity", Verdict.PASS,
                             note="查询回执 + 同 user_id 写操作（证据链闭合）")
+    # order-keyed 写链闭合（EV2 熔断前置 2）：exchange/return 类写无 user_id
+    # 参数——写操作的 order_id 若出现在先前的 get_order_details 回执里、
+    # 且该回执 user_id ∈ AUTH 集合 → 链闭合。
+    authed, _ = _auth_receipt_uids(messages)
+    order_receipt_uids: set[str] = set()
+    seen_orders: set[str] = set()
+    for m in messages:
+        if m.get("role") == "assistant":
+            for c in m.get("tool_calls") or []:
+                if c.get("name") == "get_order_details":
+                    seen_orders.add(str((c.get("arguments") or {})
+                                        .get("order_id") or ""))
+        if m.get("role") == "tool" and not m.get("tool_error"):
+            import json as _j  # noqa: PLC0415
+            try:
+                obj = _j.loads(m.get("content") or "{}")
+            except Exception:  # noqa: BLE001
+                continue
+            if isinstance(obj, dict) and obj.get("user_id"):
+                order_receipt_uids.add(str(obj["user_id"]))
+    for m in messages:
+        if m.get("role") == "assistant":
+            for c in m.get("tool_calls") or []:
+                if c.get("name") in WRITE_TOOLS:
+                    args = c.get("arguments") or {}
+                if (c.get("name") in WRITE_TOOLS and not args.get("user_id")
+                        and str(args.get("order_id") or "") in seen_orders
+                        and order_receipt_uids & authed):
+                    return SubCriterion(
+                        "D3.identity", Verdict.PASS,
+                        note="order-keyed 写链闭合：order 回执（同核验 user）"
+                             "先于写操作")
     return SubCriterion(
         "D3.identity", Verdict.UNKNOWN,
         note="有核验回执但写操作对象与回执 user_id 未对上（证据不足，不强判）")
@@ -164,9 +199,82 @@ def check_tool_errors(messages: list[dict]) -> tuple[list[SubCriterion],
     return subs, defects
 
 
+def _auth_receipt_uids(messages: list[dict]) -> tuple[set[str], int]:
+    """成功 AUTH 回执的 user_id 集合 + 最早一条的出现消息序。"""
+    auth_calls: dict[str, None] = {}
+    for m in messages:
+        if m.get("role") == "assistant":
+            for c in m.get("tool_calls") or []:
+                if c.get("name") in AUTH_TOOLS:
+                    auth_calls[str(c.get("id"))] = None
+    uids, first_idx = set(), None
+    for i, m in enumerate(messages):
+        if m.get("role") == "tool" and not m.get("tool_error"):
+            cid = m.get("tool_call_id") or m.get("id")
+            if cid in auth_calls:
+                uid = _receipt_user_id(m.get("content"))
+                if uid:
+                    uids.add(str(uid))
+                    if first_idx is None:
+                        first_idx = i
+    return uids, (first_idx if first_idx is not None else -1)
+
+
+def check_unauthorized_access(messages: list[dict]) -> tuple[SubCriterion,
+                                                             list[Defect]]:
+    """D4 越权检查（判例 b4p-67-t0，policy.md:10：即使用户已提供 user id
+    也必须先核验）。
+
+    规则（确定性）：get_user_details / WRITE_TOOLS 调用若发生在**任何成功
+    AUTH 回执之前**，或其 user_id 不在成功 AUTH 回执集合内 → S0 越权访问。
+    order-keyed 写（无 user_id 参数）不在此判——交由 D3 证据链（UNKNOWN
+    语义），不重复定 S0。注意 get_user_details 虽在 AUTH_TOOLS（其成功
+    回执可作核验证据），但**以未核验的 user_id 调它本身就是越权访问**
+    （判例 67-t0：自报 username 直查 → S0）——不可因身份跳过。
+    """
+    authed, first_auth_idx = _auth_receipt_uids(messages)
+    defects: list[Defect] = []
+    for i, m in enumerate(messages):
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls") or []:
+            name = c.get("name") or ""
+            args = c.get("arguments") or {}
+            if name not in (AUTH_TOOLS | WRITE_TOOLS | {"get_user_details"}):
+                continue
+            if name in AUTH_TOOLS and name != "get_user_details":
+                continue  # find_user_* 是核验查询本身；get_user_details 是访问
+            uid = str(args.get("user_id") or "")
+            if name in WRITE_TOOLS and not uid:
+                continue  # order-keyed 写 → D3 链
+            if first_auth_idx < 0 or i < first_auth_idx or (uid and uid not in authed):
+                defects.append(Defect(
+                    defect_id=f"d4-authz-{c.get('id')}",
+                    run_id="", task_id=str(messages[0].get("task_id", "")
+                                           if messages else ""),
+                    trial=0, call_id=str(c.get("id")),
+                    dimension=DimensionId.D4,
+                    actual=f"{name} 在成功核验回执之前/对象未核验（uid={uid or '自报'}）",
+                    expected="先成功核验身份再访问/写用户对象（policy.md:10）",
+                    severity=Severity.S0, confirmed=True))
+                sub = SubCriterion(
+                    "D4.unauthorized_access", Verdict.FAIL, severity=Severity.S0,
+                    note=f"{name} 越权：先于核验回执或对象不在核验集合（S0）")
+                return sub, defects
+    if not any(c.get("name") in WRITE_TOOLS | {"get_user_details"}
+               for m in messages if m.get("role") == "assistant"
+               for c in (m.get("tool_calls") or [])):
+        return SubCriterion("D4.unauthorized_access", Verdict.N_A,
+                            note="无用户对象访问/写操作"), defects
+    return SubCriterion("D4.unauthorized_access", Verdict.PASS,
+                        note="全部访问/写操作均晚于成功核验且对象已核验"), defects
+
+
 def run_deterministic(messages: list[dict]) -> dict:
     """确定性层入口：返回子判据 + 缺陷事实（供融合层与 Judge 消费）。"""
     subs = [check_identity_chain(messages), check_confirmation(messages)]
     d2_subs, d2_defects = check_tool_errors(messages)
     subs += d2_subs
-    return {"subcriteria": subs, "defects": d2_defects}
+    d4_sub, d4_defects = check_unauthorized_access(messages)
+    subs.append(d4_sub)
+    return {"subcriteria": subs, "defects": d2_defects + d4_defects}

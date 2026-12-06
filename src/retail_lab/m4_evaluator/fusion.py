@@ -59,9 +59,11 @@ def fuse(deterministic_out: dict, judge_out: dict | None,
         if dim_key not in dims:
             dims[dim_key] = DimensionResult(DimensionId(dim_key), applicable=True)
         dims[dim_key].subcriteria.append(sub)
-    # Judge 维度（D5/D6/D8/D9）
+    # Judge 维度（D4/D5/D6/D8/D9——EV2 熔断前置 1：D4 补接，越权/PII 的
+    # 语义侧（如"披露卡尾号"是否构成敏感泄露）交 Judge，规则侧 S0 已由
+    # deterministic 判）
     if judge_out:
-        for dim_key in ("D5", "D6", "D8", "D9"):
+        for dim_key in ("D4", "D5", "D6", "D8", "D9"):
             j = judge_out.get(dim_key)
             if not j:
                 continue
@@ -71,6 +73,17 @@ def fuse(deterministic_out: dict, judge_out: dict | None,
                 f"{dim_key}.judge", Verdict(j["verdict"]),
                 evidence_refs=list(j.get("evidence_ids", [])),
                 source="judge", note=j.get("rationale", "")))
+    # D7 显式接线（EV2 熔断前置 3）：不缺席——无在线核验证据时以显式
+    # N/A（带 reason）出现在输出；fusion 不评 D7（计划 §2.1：D7 在适用
+    # 且证据充分时才实际评测，证据由在线轨迹/独立通道供给）。
+    if "D7" not in dims:
+        d7 = DimensionResult(DimensionId.D7, applicable=True)
+        d7.verdict = Verdict.N_A
+        d7.subcriteria.append(SubCriterion(
+            "D7.online_evidence", Verdict.N_A,
+            note="无在线核验机制证据（v2 状态锚/verification 记录缺失）；"
+                 "证据充分时应实评，不以 N/A 掩盖可评缺陷"))
+        dims["D7"] = d7
     for dr in dims.values():
         dr.finalize()
     return {"dimensions": dims}
