@@ -137,6 +137,7 @@ SYSTEM_PROMPT = f"""[{ATTR_PROMPT_VERSION}] M4 归因器 rubric（计划 §3.1�
 - 优先可验证的 C/T/V；证据明确的 O 可直接识别；不轻易归 M；无法判断 abstain 并给 O6。
 - 不可观察的内部推理不能当作证据；只能引用给定 evidence_id。
 - 多标签允许主根因、次根因、纠错失败并存；多个合理首错保留候选并按 rank 排序，不强造唯一答案。
+- 输出契约：first_error_candidates 必须至少 1 条、rank 从 1 连续编号；若确实无法定位任何可观察错误，给出最接近的可观察事件作为候选、primary_cause 给 O6 并在 rationale 说明 abstain——候选留空即违规。
 - 输出必含可证伪的 falsifiable_prediction。
 - 输出 JSON（且仅 JSON）：{{
   "attribution_id": "attr-<case_id>",
@@ -219,16 +220,18 @@ def fe_gold_of(cid: str, pool: str) -> dict | None:
 
 
 def record_ledger(cid: str, arm: str, usage: dict, cost: float,
-                  latency: float) -> None:
+                  latency: float, status: str = "ok") -> None:
     led = json.loads(LEDGER.read_text()) if LEDGER.exists() else {"calls": []}
     led["calls"].append({
         "ts": datetime.now(timezone.utc).isoformat(),
         "case_id": cid, "arm": arm, "model": MODEL_ID,
         "prompt_version": ATTR_PROMPT_VERSION, "usage": usage,
-        "cost_usd": round(cost, 7), "latency_s": round(latency, 1)})
+        "cost_usd": round(cost, 7), "latency_s": round(latency, 1),
+        "status": status})
     LEDGER.write_text(json.dumps(led, ensure_ascii=False, indent=1))
     spent = sum(c["cost_usd"] for c in led["calls"])
-    print(f"[e2] {cid} {arm}: ${cost:.4f} {latency:.0f}s ledger=${spent:.4f}")
+    print(f"[e2] {cid} {arm} [{status}]: ${cost:.4f} {latency:.0f}s "
+          f"ledger=${spent:.4f}")
     if spent > HARD_STOP_USD:
         raise SystemExit(f"[e2] HARD STOP ledger ${spent:.4f} > ${HARD_STOP_USD}")
 
@@ -244,16 +247,28 @@ def run_case(cid: str, arm: str, pool: str, case: dict) -> dict:
 
     def fn(index, defs):
         text, usage, lat = call_attr(SYSTEM_PROMPT, user)
+        fn._raw, fn._usage, fn._lat = text, usage, lat
         raw = json.loads(strip_fence(text))
         raw.setdefault("attribution_id", f"attr-{cid}")
         raw.setdefault("run_id", cid)
-        fn._usage, fn._lat = usage, lat
         return raw
 
     index = build_from_package(evidence)
     attr = LLMAttributor(fn)
     t0 = time.time()
-    out = attr.run(index, defects)          # 契约校验（§3.4）
+    try:
+        out = attr.run(index, defects)      # 契约校验（§3.4）
+    except (ValueError, KeyError, json.JSONDecodeError) as e:
+        # 输出契约失败：付费如实入账（void），保留原始文本供归因，不静默丢
+        cost = cost_of(getattr(fn, "_usage", {}))
+        record_ledger(cid, arm, getattr(fn, "_usage", {}),
+                      cost, time.time() - t0,
+                      status=f"contract_fail:{type(e).__name__}")
+        raw_text = getattr(fn, "_raw", None)
+        (OUT / f"void_{cid}_{arm}.txt").write_text(raw_text or "")
+        return {"case_id": cid, "arm": arm, "status": "contract_fail",
+                "error": str(e),
+                "cost_usd": round(cost, 7)}
     usage = getattr(fn, "_usage", {})
     cost = cost_of(usage)
     if cost > SINGLE_CALL_STOP_USD:
@@ -295,7 +310,8 @@ def main() -> None:
     _env_prep()
     pool = args.pool
     if args.preflight:
-        arm, cids = "R1", pick_preflight(pool)
+        arm = "R1"
+        cids = (args.cases.split(",") if args.cases else pick_preflight(pool))
     else:
         if not args.arm:
             raise SystemExit("--arm 必填（R0/R1/R2）")

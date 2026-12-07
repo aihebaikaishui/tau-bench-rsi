@@ -1,0 +1,130 @@
+{
+ "calls": [
+  {
+   "ts": "2026-12-07T04:19:48.669416+00:00",
+   "case_id": "b4p-0-t2",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 802,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.016068,
+   "latency_s": 4.7,
+   "status": "ok"
+  },
+  {
+   "ts": "2026-12-07T04:19:55.663307+00:00",
+   "case_id": "b4p-27-t0",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 932,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.018668,
+   "latency_s": 7.0,
+   "status": "ok"
+  },
+  {
+   "ts": "2026-12-07T04:2x:00+00:00",
+   "case_id": "(third preflight case, pre-patch crash)",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": null,
+   "cost_usd": 0.018,
+   "latency_s": null,
+   "status": "void_unrecorded_cost_est_from_neighbors",
+   "note": "run_e2.py 首跑第3例契约失败，调用已发生但未过 record_ledger（pre-patch 缺陷）；成本按相邻两例 $0.0161/$0.0187 估 $0.018，如实标注 estimated"
+  },
+  {
+   "ts": "2026-12-07T04:20:48.753961+00:00",
+   "case_id": "b4p-0-t2",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 814,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.016308,
+   "latency_s": 6.1,
+   "status": "void_duplicate_dispatch",
+   "note": "--cases 参数被 preflight 分支覆盖（runner bug，已修复 commit 内），首跑成功 2 例被重复跑；重复费用作废单列；副产品：k=1 同 prompt 复跑输出一致（top1 两次均 True）"
+  },
+  {
+   "ts": "2026-12-07T04:20:54.695047+00:00",
+   "case_id": "b4p-27-t0",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 968,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.019388,
+   "latency_s": 5.9,
+   "status": "void_duplicate_dispatch",
+   "note": "--cases 参数被 preflight 分支覆盖（runner bug，已修复 commit 内），首跑成功 2 例被重复跑；重复费用作废单列；副产品：k=1 同 prompt 复跑输出一致（top1 两次均 True）"
+  },
+  {
+   "ts": "2026-12-07T04:20:59.237419+00:00",
+   "case_id": "b4p-0-t1",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 725,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.014528,
+   "latency_s": 4.5,
+   "status": "ok"
+  },
+  {
+   "ts": "2026-12-07T04:21:03.181217+00:00",
+   "case_id": "inj-S3",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 759,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.015208,
+   "latency_s": 3.9,
+   "status": "ok"
+  },
+  {
+   "ts": "2026-12-07T04:21:07.005345+00:00",
+   "case_id": "inj-C8",
+   "arm": "R1",
+   "model": "global.moonshotai.kimi-k3.1",
+   "prompt_version": "m4-attr-e2-v1",
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 624,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "cost_usd": 0.012508,
+   "latency_s": 3.8,
+   "status": "ok"
+  }
+ ]
+}
