@@ -2,32 +2,40 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-11-30T21:30:00+08:00",
-    "kind": "项目总览（快捷菜单 1）：M0–M3 均已验收、M4 未立项；M3 C vs B4 +0.67pp 不显著；C 组耗时归因文档已出（冷启动链 30.5s/格，bridge 常驻可省）",
-    "git_commit": "a715254",
-    "data_cutoff": "2026-11-30T21:30:00+08:00",
+    "delivered_at": "2026-12-07T15:45:00+08:00",
+    "kind": "M4-3 完成回执：Root Cause Validator + E3 过门（group_goal stage 4 passed），进入 M4-4",
+    "git_commit": "c4f7ee9",
+    "data_cutoff": "2026-12-07T15:45:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "ACCEPTED（2026-11-26）",
       "M2": "ACCEPTED_WITH_RESERVATIONS（2026-11-28）",
-      "M3": "ACCEPTED（2026-11-29，用户「接受」）",
-      "M4": "未立项（草案未出）"
+      "M3": "ACCEPTED（2026-11-29）",
+      "M4-0": "PASSED（复核 83，0 BLOCKER）",
+      "M4-1": "PASSED（复核 84/85/86 全 0 BLOCKER）",
+      "M4-2": "PASSED（复核 87/88 全 0 BLOCKER）",
+      "M4-3": "PASSED（2026-12-07，复核 89/90 全 0 BLOCKER）"
     },
     "key_issues": [
-      "R23 M3-3 task0 死循环（已修+三重硬闸，留观）",
-      "42:0 与 55:0 单格确定性死循环（记 0，同类真实失败）",
-      "Test50 各增强组相对 A/B4 均不显著（效应量≈0）",
-      "C(DSH) 单格 121.0s vs B4 54.8s：冷启动链 30.5s 为 C 独有，属可消除的工程开销"
+      "M4-3-ISS-1 E3 四态终判如实：RC-1 Refuted（政策事实不足改变顺序决策、根因在规划层——M5 直接输入）、RC-2 Inconclusive（对照有效性存疑：无关事实 G2 亦降低复现 80%→40%）、RC-3 结构性 Inconclusive（注入宿主预置步不可干预）、RC-4 Inconclusive+S1 特异性、RC-5 Supported-partial（假 Bad 分解：升级路径 6+D1 确定性路径 4）",
+      "M4-3-ISS-2 官方 reward 未接入 fork 最小 runner（局部签名+user_stop 代理口径，如实披露，Dev 挂账）——影响 E3 端到端判定的口径需在 M4-5 总报告声明",
+      "六项 post-hoc 待用户决策（不阻塞 M4-4）：RC-6 正式验证臂、judge 升级门槛修订、RC-5 G2 反向观察深究、官方 reward 接入 fork runner、RC-2 对照有效性进一步验证、第三标注家族回补"
     ],
     "open_decisions": [
-      "是否 M4 立项（草案未出，无新付费）",
-      "是否先立零成本 bridge 常驻 spike",
-      "M4 前复核闸门阈值（R23 留观）"
+      "六项 post-hoc 事项（详见 M4-3-ISS 清单，随 M4-4/M4-5 或 M5 前置决定）"
     ],
     "next_actions": [
-      "M4 立项决策（用户）",
-      "bridge 常驻 spike 决策（用户）",
-      "档案固化"
+      "M4-4 Failure Bank + E4（stage 5 已开：Dev 失败库工程、Evaluator E4 预注册与填充、PM 文档）",
+      "M4-5 综合研究与验收（最后一个 stage）"
     ]
-  }
+  },
+  "task_status_snapshot": {
+    "M4_3_validator_engineering": "DONE（428 绿，四态引擎+G0/G1/G2 支架+消融沙箱，20cfb2d）",
+    "paid_gates": "CLOSED（入账/预算闸/上界/Fork 语义/C0/真实 LLM 替换 3/3，复核 89/90）",
+    "E3_arms": "DONE（ARMS_FINAL_V2 44 有效格 $9.1117 + RC-2 扩样 $0.83，五 RC 四态终判）",
+    "review_89_90": "ALL PASSED 0 BLOCKER（afe690d；M89-1/M90-1/2 已落实 c4f7ee9）",
+    "M4_3_costs": "≈$9.7（含 $0.81 早期记账口径差如实注）",
+    "M4_total_costs": "≈$33（批1 $4.68+E1 $3.08+恢复链 $3.99+批3 ≈$8.8+E2 $2.86+E3 ≈$9.7，作废全单列）"
+  },
+  "important_issue_ids": ["M4-3-ISS-1", "M4-3-ISS-2", "RC-6-candidate", "M86-2-closed-as-RC5"]
 }
