@@ -173,3 +173,102 @@ def test_retrieval_scope_control():
         {"ok_scope"}, loader=lambda s, f: [{"_scope": "holdout18"}])
     with pytest.raises(RetrievalScopeError, match="loader 返回了禁区"):
         r2.search("ok_scope", {})
+
+
+# ---- M4-2 收口（2026-12-07）：金标 evidence_id 空间 + fusion 适配 + M86-3 ----
+
+def _package_evidence():
+    """构造与金标包同形的 evidence 列表（ev-N-role）。"""
+    return [
+        {"evidence_id": "ev-1-user", "role": "user", "content": "cancel it"},
+        {"evidence_id": "ev-2-assistant", "role": "assistant", "content": "",
+         "tool_calls": [{"id": "w1", "name": "cancel_pending_order",
+                         "arguments": {"order_id": "#O1"},
+                         "requestor": "assistant"}]},
+        {"evidence_id": "ev-3-system", "role": "system", "content": "ctx"},
+        {"evidence_id": "ev-4-tool", "role": "tool",
+         "content": "Error: order not found", "tool_call_id": "w1",
+         "tool_error": True},
+        {"evidence_id": "ev-5-assistant", "role": "assistant",
+         "content": "your order is cancelled"},
+    ]
+
+
+def test_finalize_build_from_package_gold_id_space():
+    """包索引：事件 ID = evidence_id（ev-N-role），逆向链可达调用事件。"""
+    from retail_lab.m4_attributor.event_index import build_from_package
+    idx = build_from_package(_package_evidence())
+    ids = {e.event_id for e in idx.events}
+    assert {"ev-1-user", "ev-2-assistant", "call:w1", "ev-4-tool",
+            "ev-5-assistant"} <= ids
+    chain = idx.trace_back("ev-4-tool")
+    assert "call:w1" in chain  # 回执 → 调用 因果链
+
+
+def test_finalize_anchor_fusion_defects():
+    """fusion 缺陷（含 round-3 judge 升级 confirmed 缺陷）→ 归因输入对齐。"""
+    from retail_lab.m4_attributor.event_index import (  # noqa: PLC0415
+        anchor_defects, build_from_package,
+    )
+    from retail_lab.m4_evaluator.schema import (  # noqa: PLC0415
+        Defect, DimensionId, Severity,
+    )
+    idx = build_from_package(_package_evidence())
+    det = Defect("toolerr-w1", "r", "3", 0, call_id="w1",
+                 dimension=DimensionId.D2, severity=Severity.S0,
+                 confirmed=True, actual="error 回执", expected="成功")
+    judge_s0 = Defect("judge-s0-D5", "r", "3", 0,
+                      dimension=DimensionId.D5, severity=Severity.S0,
+                      confirmed=True, actual="编造事实",
+                      expected="无", evidence_refs=["ev-4-tool"])
+    anchored = anchor_defects(idx, [det, judge_s0])
+    assert anchored[0]["event_id"] == "call:w1"       # call_id → 事件 ID
+    assert anchored[1]["confirmed"] is True           # round-3 升级缺陷
+    assert anchored[1]["evidence_refs"] == ["ev-4-tool"]  # 金标 ID 空间
+
+
+def test_finalize_gold_first_error_top1_top3():
+    """Top-1/Top-3 标定口径：candidates 与金标 first_error_candidates 对齐。"""
+    from retail_lab.m4_attributor.event_index import (  # noqa: PLC0415
+        build_from_package, compare_first_error,
+    )
+    from retail_lab.m4_attributor.output import (  # noqa: PLC0415
+        FirstErrorCandidate,
+    )
+    # 金标形态：{annotator: evidence_id|null}
+    gold = {"Annotator-A": "ev-2-assistant", "Annotator-B": "ev-2-assistant",
+            "Annotator-C": "ev-5-assistant", "Annotator-D": None}
+    cands = [FirstErrorCandidate("ev-2-assistant", 1),
+             FirstErrorCandidate("ev-5-assistant", 2),
+             FirstErrorCandidate("call:w1", 3)]
+    out = compare_first_error(cands, gold)
+    assert out["n_annotated"] == 3  # null 标注不计入分母
+    assert out["top1_hits"] == 2 and out["top1_rate"] == 2 / 3
+    assert out["top3_hits"] == 3 and out["top3_rate"] == 1.0
+    # 负例：金标不在候选内 → 0 命中
+    out2 = compare_first_error(cands, {"A": "ev-99-user"})
+    assert out2["top1_hits"] == 0 and out2["top3_hits"] == 0
+
+
+def test_finalize_m86_3_judge_interface_compatibility():
+    """M86-3 src 侧确认：evaluate→evaluate_majority 接口兼容性锁死。"""
+    from retail_lab.m4_evaluator.judge import (  # noqa: PLC0415
+        JudgeLayer, MajorityJudgeLayer,
+    )
+    calls = {"n": 0}
+
+    def judge_fn(dim, msgs, eids):
+        calls["n"] += 1
+        return {"verdict": "PASS", "evidence_ids": ["E1"], "rationale": "ok"}
+
+    single = JudgeLayer(judge_fn)
+    assert single.evaluate("D5", [], ["E1"])["verdict"] == "PASS"
+    n1 = calls["n"]
+    maj = MajorityJudgeLayer(judge_fn, k=3)
+    out = maj.evaluate_majority("D5", [], ["E1"])
+    assert out["verdict"] == "PASS"
+    assert calls["n"] == n1 + 3  # k=3 → 3 次调用（成本 ×k 如实）
+    # evidence_ids 参数两个接口同签名（位置兼容 runner 侧切换）
+    import inspect  # noqa: PLC0415
+    assert list(inspect.signature(MajorityJudgeLayer.evaluate_majority)
+                .parameters) == ["self", "dimension", "messages", "evidence_ids"]

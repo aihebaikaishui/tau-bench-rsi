@@ -96,3 +96,101 @@ class EventIndex:
             if e:
                 stack.extend(e.refs)
         return chain
+
+
+# ===== M4-2 收口（2026-12-07）：金标 evidence_id 空间适配 =====
+
+def build_from_package(evidence: list[dict]) -> "EventIndex":
+    """从金标案例包构造事件索引（Chief m4-m2-attributor-finalize-v1 第 3 项）。
+
+    金标 first_error 用**包证据 ID**（ev-N-role，如 "ev-21-assistant"）——
+    本构造器把包 evidence 的 evidence_id 作为事件 ID，使归因器的
+    first_error_candidates 直接落在金标 ID 空间（Top-1/Top-3 可对齐）。
+    因果链：tool-result → 同 tool_call_id 的调用事件；assistant → 前序
+    tool-result（回执驱动下一轮）。
+    """
+    task_id = str((evidence[0] or {}).get("task_id", "pkg")) if evidence else "pkg"
+    idx = EventIndex(task_id, 0)
+    prev_results: list[str] = []
+    for e in evidence:
+        role = e.get("role")
+        eid = e.get("evidence_id")
+        if not eid:
+            continue
+        ev = Event(eid, role or "message",
+                   call_id=e.get("tool_call_id"),
+                   payload={"content": (e.get("content") or "")[:400],
+                            "tool_error": bool(e.get("tool_error")
+                                               or e.get("error"))})
+        ev.refs.extend(prev_results)
+        prev_results = []
+        idx._add(ev)
+        if role == "assistant":
+            for c in e.get("tool_calls") or []:
+                cid = str(c.get("id"))
+                idx._add(Event(f"call:{cid}", "tool_call", call_id=cid,
+                               payload={"name": c.get("name"),
+                                         "arguments": c.get("arguments")}))
+        elif role == "tool":
+            prev_results.append(eid)
+            ev.refs.append(f"call:{e.get('tool_call_id')}")
+    return idx
+
+
+def _attr(d, name):
+    """dict / 对象 双形取值（fusion Defect 对象与 E2 runner dict 均支持）。"""
+    if isinstance(d, dict):
+        return d.get(name)
+    return getattr(d, name, None)
+
+
+def anchor_defects(index: "EventIndex",
+                   defects: list) -> list[dict]:
+    """M4-2 收口第 1 项：fusion 缺陷（schema.Defect）→ 归因输入 dict，
+    call_id 解析为事件 ID（fusion round-3/4 输出的缺陷级 evidence_id/
+    call_id 与事件索引对齐）。"""
+    by_call = {}
+    for ev in index.events:
+        if ev.call_id:
+            by_call.setdefault(str(ev.call_id), ev.event_id)
+    out = []
+    for d in defects:
+        if not isinstance(d, dict):
+            cid = getattr(d, "call_id", None)
+        else:
+            cid = d.get("call_id")
+        out.append({
+            "defect_id": _attr(d, "defect_id"),
+            "dimension": str(_attr(d, "dimension") or "?"),
+            "severity": str(_attr(d, "severity") or "?"),
+            "confirmed": bool(_attr(d, "confirmed")),
+            "actual": _attr(d, "actual"),
+            "expected": _attr(d, "expected"),
+            "evidence_refs": list(_attr(d, "evidence_refs") or []),
+            "event_id": by_call.get(str(cid)) if cid else None,
+        })
+    return out
+
+
+def compare_first_error(candidates: list, gold_candidates: dict) -> dict:
+    """金标对齐（第 3 项）：candidates=[FirstErrorCandidate…]（本归因器输出，
+    event_id 空间=包 evidence_id）；gold_candidates={annotator: evidence_id|null}。
+
+    返回 Top-1 / Top-3 命中（按各标注 Bot 分列；null 标注不计入分母）。
+    """
+    ranked = [c.event_id for c in candidates]
+    top1, top3, n = 0, 0, 0
+    per_annotator = {}
+    for annot, gold in (gold_candidates or {}).items():
+        if not gold:
+            continue
+        n += 1
+        hit1 = bool(ranked) and ranked[0] == gold
+        hit3 = gold in ranked[:3]
+        per_annotator[annot] = {"top1": hit1, "top3": hit3, "gold": gold}
+        top1 += hit1
+        top3 += hit3
+    return {"top1_hits": top1, "top3_hits": top3, "n_annotated": n,
+            "top1_rate": (top1 / n) if n else None,
+            "top3_rate": (top3 / n) if n else None,
+            "per_annotator": per_annotator}
