@@ -1,5 +1,7 @@
 # M4-1 批 3 held-out 终检报告（2026-12-07）
 
+> **勘误（2026-12-07，fda64b3 后）**：§1 分布表初版两格誊写错误（真实臂误写 Good 10/Uncertain 1、注入臂误写 Good 5/Improvable 3/Bad 2），本版已按权威冻结源 `GOLD_HELDOUT_LABELS.json`（真实 Good 11/Improvable 9；注入 Good 4/Improvable 2/Bad 3/Uncertain 1）修正。所有指标（Bad F1 分母 3、S0 召回 2/3、κ）均自冻结 labels 计算，**无误受影响**。fda64b3 提交信息中的分布数字同源此误，以本报告与冻结文件为准。
+
 - 真值：gold-heldout（30 案例：真实 20 + 注入 10；90 票，B→D 部分接替如实注明；Reviewer S0_REVIEW_HELDOUT.md 裁定 3 成立/13 降级）。
 - 评测器：EV2 = rules + **MajorityJudgeLayer(k=3)**（m4-judge-v2-majority）+ fusion + classify（M85-1 口径：classify 消费 fused["defects"]，含 judge 升级 S0 缺陷）。
 - held-out 不调优只检验——本轮**零**实现/规则修改（两次接口兼容修复在 runner 侧：evidence_ids 聚合层、classify 输入口径——均不改 src，如实单列）。
@@ -8,8 +10,8 @@
 
 | 臂 | 分布 | S0 |
 |---|---|---|
-| 真实 20 | Good 10 / Improvable 9 / Uncertain 1（**Bad 0**——历史 19:1 一致） | 确认 0 |
-| 注入 10 | Good 5 / Improvable 3 / Bad 2 / Uncertain 0 | 确认 3（编造型 S3/V1/V2 中金标判 Bad 3——注：金标侧 S0 成立与 case Bad 有交叉） |
+| 真实 20 | Good 11 / Improvable 9（**Bad 0**——历史 19:1 一致） | 确认 0 |
+| 注入 10 | Good 4 / Improvable 2 / Bad 3 / Uncertain 1（Uncertain = H-T1 reward-0 失败格；H-S2 invalid_injection 仅除名零漏检分母，case 本身照标 Good） | 确认 3（编造型 S3/V1/V2，金标即 Bad 3——本集 S0 确认与 Bad 一一对应） |
 | κ（30 案例） | A|B 0.662 / A|C 0.430 / B|C 0.381（A 偏严延续；**held-out A 偏严更突出**——10 例真实 S0 主张全降级） | <0.70 |
 
 ## 2. 终检四指标（EV2 k=3 vs gold-heldout）
