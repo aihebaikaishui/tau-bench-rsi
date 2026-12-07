@@ -45,7 +45,14 @@ CASE_REQUIRED = [
 
 CLUSTER_REQUIRED = [
     "cluster_id",
-    "source_cases",            # case_id 列表
+    # 口径区分（M91-2，复核 91）：source_cases 与 impact_scope 是**两个口径**，
+    # 不得混用/互相推导——
+    #   source_cases = 来源案例集（case_id 列表，构簇输入，分母=其长度）
+    #   impact_scope = 机制影响面（该机制**可影响**的 task 集，含未被构簇
+    #                  检出但机制适用的任务——可 ⊃ source_cases 的任务面，
+    #                  属机制外推声明，须另附证据支持跨案例外推，见计划
+    #                  §3.4「外推需另有证据」）
+    "source_cases",
     "good_controls",           # 关联 Good Case（对照）
     "counter_examples",        # 反例
     "common_mechanism",
@@ -126,6 +133,16 @@ class FailureBank:
             if not (isinstance(f, dict) and "numerator" in f
                     and "denominator" in f and f["denominator"]):
                 raise BankError("frequency 必须带显式分母（非零）")
+            # M91-2：分母口径锚定 source_cases（来源案例集）——
+            # 构簇输入的分母，不是 impact_scope 的机制外推面
+            if ("source_cases" in record
+                    and f["denominator"] != len(record["source_cases"])
+                    and "denominator_note" not in f):
+                raise BankError(
+                    f"frequency 分母 {f['denominator']} != source_cases 数 "
+                    f"{len(record['source_cases'])}——分母口径必须对齐来源"
+                    "案例集；确需异分母（如跨簇池）须显式 denominator_note"
+                    " 说明口径")
 
     def _append(self, path: Path, record: dict) -> dict:
         prev = "0" * 64

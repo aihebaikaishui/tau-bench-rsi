@@ -41,7 +41,8 @@ def _cluster(cid="cl1", validation="supported", priority="P1",
         "good_controls": ["g1"], "counter_examples": [],
         "common_mechanism": "参数不校验直接写",
         "impact_scope": "retail write tools",
-        "frequency": {"numerator": 2, "denominator": 3},
+        # 分母口径=source_cases（M91-2：异分母须 denominator_note）
+        "frequency": {"numerator": len(members), "denominator": len(members)},
         "primary_cause": "T3", "secondary_causes": [],
         "validation_status": validation,
         "validated_members": list(members) if validation == "supported" else [],
@@ -72,6 +73,12 @@ def test_schema_missing_fields_rejected(bank):
     bank.add_case(_case())
     with pytest.raises(BankError, match="分母"):
         bank.add_cluster(cl)
+    # 异分母（跨簇池口径）必须显式 denominator_note——正例（M91-2 逃生口）
+    cl2 = _cluster("cl-note")
+    cl2["frequency"] = {"numerator": 2, "denominator": 33,
+                        "denominator_note": "分母=E4 候选池 33 例（非簇内"
+                                            "来源案例数）"}   # 合法异口径
+    bank.add_cluster(cl2)  # 通过
 
 
 # ---- append-only + hash 链 ----------------------------------------------------
@@ -169,3 +176,38 @@ def test_no_prompt_writeback_path():
     import retail_lab.m4_failurebank as fb  # noqa: E402
     for name in dir(fb):
         assert "prompt" not in name.lower()
+
+
+# ---- M91-2（复核 91）：impact_scope 与 source_cases 两口径区分 ----------------
+
+def test_m91_2_impact_scope_vs_source_cases_two_calibers(bank):
+    """正例：impact_scope（机制影响面，task 集）可含来源案例任务之外的
+    任务——与 source_cases（来源案例集，分母）是两个口径，互不推导。"""
+    bank.add_case(_case("c1", task_id="27"))
+    cl = _cluster("cl1", validation="supported", members=("c1",))
+    cl["impact_scope"] = {"tasks": ["27", "5", "55"],   # 机制适用面 > 来源面
+                          "note": "同机制可影响的任务集（外推声明）"}
+    bank.add_cluster(cl)  # 合法：两口径允许不同，非错误
+    loaded = bank.load_clusters()[0]
+    assert loaded["source_cases"] == ["c1"]
+    assert set(loaded["impact_scope"]["tasks"]) >= {"27", "5", "55"}
+
+
+def test_m91_2_source_cases_is_the_denominator_source(bank):
+    """反例（口径锚定）：frequency 分母必须对齐 source_cases（来源案例集）
+    而非 impact_scope——错配分母被拒绝。"""
+    bank.add_case(_case("c1", task_id="27"))
+    cl = _cluster("cl1", validation="supported", members=("c1",))
+    cl["frequency"] = {"numerator": 1, "denominator": 3}  # 3≠len(source)=1
+    with pytest.raises(BankError, match="分母"):
+        bank.add_cluster(cl)
+
+
+def test_m91_2_schema_comment_documents_two_calibers():
+    """口径区分写进 schema 注释（文档性断言：两口径的区分说明在案）。"""
+    src = Path(REPO_ROOT / "src/retail_lab/m4_failurebank/bank.py"
+               ).read_text(encoding="utf-8")
+    assert "两个口径" in src
+    assert "source_cases = 来源案例集" in src
+    assert "impact_scope = 机制影响面" in src
+    assert "外推" in src
