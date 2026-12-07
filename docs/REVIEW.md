@@ -3545,3 +3545,21 @@ MINOR（2 条，随 M4-4/M4-5 处理）：
 - **M90-2（run 标记）**：27-t0 G1 的 5 runs 无「初始 3 次/触闸补跑」标记——报告「3/3（池 5/5）」口径可读但 run 级需从成本区分；建议 run 记录补 tag。
 
 **放行意见：M4-3 过门材料就绪（0 BLOCKER / 0 MAJOR / 2 MINOR）。** E3 全链完成：五根因候选四态终判（1 Supported-partial、1 Refuted 高价值负结果、3 Inconclusive 如实含结构性阻塞）、真实模型替换门禁关闭、账目逐位对账、零调优纪律合规、RC-6 新发现按纪律移交；2 条 MINOR 为证据显式化工程卫生。
+
+## 复核 91：M4-4 失败库 + E4 聚类对照复核（2026-12-07，Dev `7c9b08e` + Evaluator `bdff39f`；库机制本人逐项实测）
+
+**结论：通过（M4-4 过门材料就绪）— 0 BLOCKER / 0 MAJOR / 2 MINOR。**
+
+**① 失败库可校验/可查询/可复算 ✓（逐项本人实测）**：**hash 链防篡改实测**——改一行后 load 被拒（`content_sha256 不符`）✓；**Schema fail-closed 实测**——伪造记录缺必填字段被拒（config_version/trace_version/dimension_verdicts/defect_ids…）✓；**52 案例+4 簇**、验证状态分布 unverified 39/refuted 7/inconclusive 6 **逐位一致** ✓；查询索引可复算（task=27→7 例、P0 簇检索正常）✓；库测试 **6 passed 实跑**（schema 拒/tamper/冻结集拒/M5 过滤/索引/无 prompt 回写源码级断言）✓；**冻结集断言 ✓**——`test_frozen_set_rejected`（BankError「冻结集」）+ 簇级同拦；official40 口径修正（79→68）src 注记在案、批 1∩Test50/Holdout18=**零交集**、修正过程全程入档未绕过 ✓。
+
+**② E4 聚类对照 ✓**：A 臂过度合并实证（L1-M 12 例混 5 机制——计划禁止的「错误合并」实证）、B 臂 4 机制簇单机制纯度+63.6% 覆盖（12 abstain 如实）——**预注册预测命中**。**三项判据本人判定（预注册归 Reviewer）**：**簇内机制一致性 4/4 簇成立**（每簇单一机械签名：SIG-1 Non-delivered 7 例/SIG-2 并发调用 6 例/SIG-3 claim-before-receipt 4 例/SIG-4 伪回执 4 例——机械签名定义保证、判定有效）；**组件映射准确率：与已有验证证据一致 4/4**（SIG-1→规划层〔E3 Refuted 的直接证据〕、SIG-2→交互规范、SIG-3→M6/M3〔与 RC-5 门控签名同型〕、SIG-4→责任注入单列）——**无独立组件金标，判定基准=与 E3/归因证据的一致性（如实声明）**；**反例错误合并：B 臂 0 例**（counter_examples 机制在位；A 臂实证为反向证据）——两臂互补、B 臂为主结构的结论成立 ✓。
+
+**③ M5 准入约束 ✓**：**m5_queue=[] 本人实测**（supported=0 → 空队列）；refuted 7 例全在库、永不入队 ✓；豁免须理由逐条留档（无理由即拒）✓；无 prompt 回写路径（源码级断言）✓；**RC-5 Supported-partial 的库内映射正确分离**——检测器组件级结论（judge 门槛）与案例/簇根因验证状态（SIG-3 unverified——受控干预结构性阻塞）**两个维度未混淆**，E3 四态与库内状态一致性核对通过（refuted 7=E3 RC-1 簇、inconclusive 6=E3 RC-2）✓。
+
+**④ 两起事故处置 ✓**：official40 断言源事故（Dev mid-turn 修正为 retail50 口径、重跑未绕断言、src 注记+提交信息完整记录）；SIG-2 检测器首版偏离冻结定义（按冻结定义修正、两版 git 历史保留）——全程入档合规。
+
+MINOR（2 条，随 M4-5 处理）：
+- **M91-1**：RC-5 Supported-partial（检测器门槛）与簇记录的关联未显式承载——CL-SIG-3 的 common_mechanism 与 RC-5 门控签名同型，但簇记录未引 RC-5 证据（消费者读簇时不可见检测器侧已有 Supported 证据）；建议簇记录补一行关联注记。
+- **M91-2**：CL-SIG-3 的 `impact_scope`（tasks 0/101/76/82——机制影响面）与 `source_cases`（inj-S1/S7/V2/V4）的任务对应关系为两个口径，未注明区分——建议 schema 注释补一句。
+
+**放行意见：M4-4 过门材料就绪（0 BLOCKER / 0 MAJOR / 2 MINOR）。** 失败库三级验收全过：可校验（schema+hash 链 fail-closed 双实测）、可查询（索引复算）、可复算（52 案例+4 簇逐位）；E4 三判据本人判定通过；M5 准入约束（supported-only+审计豁免+refuted 永不入+无回写+冻结断言）机制层全部实测；supported=0 → M5 自动队列空的如实性与计划「未验证根因不进 M5」一致。2 条 MINOR 为注记层。
