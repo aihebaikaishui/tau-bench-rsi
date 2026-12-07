@@ -2759,5 +2759,13 @@
    "latency_s": 4.9,
    "status": "ok"
   }
- ]
+ ],
+ "status_schema": {
+  "ok": "有效调用（结果已持久化并被分析消费）",
+  "void_duplicate_dispatch": "无效重复：同案例同配置重复跑（派发/参数 bug），费用如实入账不进结果",
+  "void_lost_no_persist": "无效丢失：调用完成但产物因中断未持久化（runner 批末写盘缺陷，已改增量持久化），案例已幂等重跑",
+  "void_unrecorded_cost_est_from_neighbors": "pre-patch 契约失败调用未过记账，按相邻调用估成本（标注 estimated）",
+  "contract_fail:ValueError": "模型输出违反 §3.4 契约（如空候选），原始输出存 void_*.txt，案例重试成功",
+  "_note": "作废/失败全保留不删除；作废笔费用计入总账但不进任何结果指标（M88-3）"
+ }
 }
