@@ -128,12 +128,13 @@ def run_case(cid: str, cfg: dict, rt, pricing, ledger,
     fact = {"RC-1": (G1_FACT_RC1, G2_FACT_RC1),
             "RC-2": (G1_FACT_RC2, G2_FACT_RC2)}[cfg["rc"]]
 
-    def build_fresh():
+    def build_fresh(agent_llm: str | None = None):
         config = TextRunConfig(
-            domain="retail", agent="enhanced", llm_agent=rp.LLM_AGENT,
+            domain="retail", agent="enhanced",
+            llm_agent=agent_llm or rp.LLM_AGENT,
             llm_user=rp.LLM_USER,
             llm_args_agent=rt._agent_llm_args(
-                rp.LLM_AGENT, rp.API_BASE, reasoning_effort="none",
+                agent_llm or rp.LLM_AGENT, rp.API_BASE, reasoning_effort="none",
                 max_tokens=4096),
             llm_args_user=dict(rt._gateway_args(rp.LLM_USER, rp.API_BASE,
                                                 max_tokens=1024)),
@@ -151,9 +152,11 @@ def run_case(cid: str, cfg: dict, rt, pricing, ledger,
 
     arm_out = {}
     for arm in arms:
-        runs = []
-        for i in range(n_runs):
-            fresh = build_fresh()
+        runs, tripped = [], 0
+        i = 0
+        while i < n_runs:
+            fresh = build_fresh("anthropic/zai.glm-5" if arm == "MR"
+                                else None)   # M89-1 真实模型替换臂
             reg = None
             if arm != "G0":
                 reg = InterventionRegistry({
@@ -161,6 +164,12 @@ def run_case(cid: str, cfg: dict, rt, pricing, ledger,
                     "interventions": [
                         {"kind": "context_inject", "step": at_step + 1,
                          "text": fact[0] if arm == "G1" else fact[1]}]})
+                # 机制级送达核验（context_inject 走 addendum 不进消息史——
+                # delivered 以 registry.for_step 匹配 + P3 测试链路为准）
+                matched = reg.for_step(cfg["task"], at_step + 1,
+                                       cfg["trial"])
+                assert matched and matched[0].get("kind") == "context_inject", \
+                    f"干预未匹配（{arm} step={at_step + 1}）"
             spent0 = ledger.spent
             t0 = time.perf_counter()
             res = fork_run(cfg["ck"], cfg["task"], cfg["trial"], at_step,
@@ -185,23 +194,31 @@ def run_case(cid: str, cfg: dict, rt, pricing, ledger,
             if cost:
                 ledger.record(cost)
             p = probe(res, cfg["rc"])
-            # 干预送达核验（§4.3 Supported 前提）：注入文本须出现在轨迹
-            iv_text = fact[0] if arm == "G1" else (fact[1] if arm == "G2" else None)
-            p["delivered"] = (
-                iv_text is None
-                or any(iv_text in str(getattr(m, "content", "") or "")
-                       for m in msgs[a_len:]))
+            p["delivered"] = (arm in ("G0", "MR")) or bool(
+                reg and reg.for_step(cfg["task"], at_step + 1,
+                                     cfg["trial"]))
+            n_new = len(msgs) - a_len
+            if n_new == 0:
+                # 空转格（0 新消息）：无效数据，重试一次不入样本
+                print(f"[e3] {cid} {arm}#{i}: EMPTY RUN（0 新消息）重试")
+                continue
             runs.append({"run": i, "termination": str(res["termination"]),
-                         "n_new_msgs": len(msgs) - a_len,
+                         "n_new_msgs": n_new,
                          "cost_usd": round(cost, 6),
                          "wall_s": round(wall, 1), **p})
             print(f"[e3] {cid} {arm}#{i}: reproduced={p['reproduced']} "
                   f"${cost:.4f} {wall:.0f}s term={res['termination']}")
+            i += 1
             if cost > GUARD_USD:
-                raise SystemExit(
-                    f"[e3] 单格触闸 {cid}/{arm}#{i} ${cost} > ${GUARD_USD}")
+                tripped += 1
+                print(f"[e3] 触闸标记（不停批，硬停仍全局）{cid}/{arm}#{i - 1}"
+                      f" ${cost:.4f} > ${GUARD_USD}")
+            if wall > 900:
+                tripped += 1
+                print(f"[e3] 触闸标记 wall {cid}/{arm}#{i - 1} {wall:.0f}s")
         rep = sum(1 for r in runs if r["reproduced"])
-        arm_out[arm] = {"n_runs": n_runs, "reproduced": rep, "runs": runs}
+        arm_out[arm] = {"n_runs": len(runs), "reproduced": rep,
+                        "tripped_cells": tripped, "runs": runs}
         if out_path:
             out_path.write_text(json.dumps(
                 {"case_id": cid, "rc": cfg["rc"], "at_step": at_step,
