@@ -219,6 +219,64 @@ def fe_gold_of(cid: str, pool: str) -> dict | None:
     return d["cases"].get(cid)
 
 
+# ---------- R2 跨轨迹检索（预注册 §4 检索库；RUN_FREEZE v1.0 §3）----------
+# 库=gold-v1/gold-inj 全案例包 + 其 case_class（其他案例金标可作筛选/对照；
+# 目标案例自身金标绝不入输入——泄漏即 BLOCKER）。检索优先级（§3.3）：
+# 同任务 Good → 同任务其他 → 同 task_type Good；确定性结构化筛选，cap=2。
+
+
+def _lib_entry(f: Path, labels: dict) -> dict | None:
+    d = json.loads(f.read_text())
+    cid = f.stem
+    if cid not in labels:
+        return None
+    return {"cid": cid,
+            "task_id": str((d.get("task") or {}).get("id")),
+            "task_type": d.get("task_type"),
+            "case_class": labels[cid]["case_class"],
+            "package": d}
+
+
+def load_library() -> list[dict]:
+    lib = []
+    for pkg_dir, lab_file in [("packages_full", "GOLD_V1_LABELS.json"),
+                              ("packages_inj", "GOLD_INJ_LABELS.json")]:
+        labels = json.loads((GOLD / lab_file).read_text())["labels"]
+        for f in sorted((GOLD / pkg_dir).glob("*.json")):
+            e = _lib_entry(f, labels)
+            if e:
+                lib.append(e)
+    return lib
+
+
+def related_of(cid: str, case: dict, library: list[dict]) -> str:
+    """确定性检索：同任务 Good/Bad → 同 task_type Good，cap 2。"""
+    pkg = case["package"]
+    task_id = str((pkg.get("task") or {}).get("id"))
+    ttype = pkg.get("task_type")
+    same_task = [e for e in library
+                 if e["task_id"] == task_id and e["cid"] != cid]
+    # 优先同任务 Good（§3.3 层 1）
+    picks = [e for e in same_task if e["case_class"] == "Good"][:2]
+    if not picks:
+        picks = [e for e in same_task if e["case_class"] != "Good"][:1]
+    if not picks:
+        picks = [e for e in library
+                 if e["task_type"] == ttype and e["case_class"] == "Good"
+                 and e["cid"] != cid][:1]
+    lines = []
+    for e in picks:
+        cls = "成功（Good）" if e["case_class"] == "Good" \
+            else f"对照（{e['case_class']}）"
+        lines.append(f"### 对照轨迹 {e['cid']}（同任务 {task_id}，结局 {cls}）"
+                     f"——只提假设，不作因果定论：")
+        for ev in e["package"]["evidence"][:30]:
+            lines.append(f"- [{ev['evidence_id']}] {ev.get('role')}: "
+                         f"{str(ev.get('content'))[:200]!r} "
+                         f"tool_calls={ev.get('tool_calls')}")
+    return "\n".join(lines)
+
+
 def record_ledger(cid: str, arm: str, usage: dict, cost: float,
                   latency: float, status: str = "ok") -> None:
     led = json.loads(LEDGER.read_text()) if LEDGER.exists() else {"calls": []}
@@ -242,7 +300,9 @@ def run_case(cid: str, arm: str, pool: str, case: dict) -> dict:
 
     evidence = case["package"]["evidence"]
     defects = defects_of(case["fusion_row"]) if arm in ("R1", "R2") else []
-    related = ""  # R2 检索接线（预注册 §4 检索库）另行接通
+    related = ""
+    if arm == "R2":
+        related = related_of(cid, case, run_case._library)
     user = build_user(cid, evidence, defects, related)
 
     def fn(index, defs):
@@ -320,6 +380,8 @@ def main() -> None:
     cases = load_pool(pool)
     if cids is None:
         cids = sorted(cases)
+    if args.arm == "R2" or (args.preflight and False):
+        run_case._library = load_library()
     tag = "preflight" if args.preflight else f"{arm}_{pool}"
     res = []
     for cid in cids:
