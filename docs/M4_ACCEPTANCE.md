@@ -8,7 +8,7 @@
 | 阶段 | done-when 对照 | 关键证据 | 复核 |
 |---|---|---|---|
 | M4-0 数据盘点与协议 | 清单/冻结划分/协议/预注册/门禁实现/风险清单齐 | Dev `a4acb76`（M4_DATA_INVENTORY sha 全核、v1/v2 联合完整性+run 级隔离 6 测试）、Evaluator `a532ed3`（协议草案/拆分 10+20 互斥/E1–E4 预注册）、PM `8bdaf6b` | 83（2 MINOR→M4-1 收） |
-| M4-1 Evaluator+E1 | 实现+测试+金标投票+新旧对照+标定报告；§5.2 达标或明确阻塞 | 工程 `46bbb47`→round2/3/4（415 绿）、gold-v1/gold-inj/gold-heldout 三集冻结、E1 三臂 EV0 0.500→EV1 0.714→EV2 R=1.000、held-out 无调优（src 零提交实证）；§5.2 三态=1 达标+4 阻塞+处理意见+1 移交 | 84/85/86（M84-A1/M86-1/2 落实 `6492b19`；M86-3 转 M4-2） |
+| M4-1 Evaluator+E1 | 实现+测试+金标投票+新旧对照+标定报告；§5.2 达标或明确阻塞 | 工程 `46bbb47`→round2/3/4（415 绿）、gold-v1/gold-inj/gold-heldout 三集冻结、E1 三臂 EV0 Bad F1 0.500→EV1 0.615→EV2 0.714（EV2 Bad recall 1.000，复核 84 口径）、held-out 无调优（src 零提交实证）；§5.2 三态=1 达标+4 阻塞+处理意见+1 移交 | 84/85/86（M84-A1/M86-1/2 落实 `6492b19`；M86-3 转 M4-2） |
 | M4-2 Attributor+E2 | 实现+标定达 §5.2 或明确阻塞+处理意见 | 工程 `d68cb83`+收口；E2 R0/R1/R2——R1_dev Top-1 63.0%/Top-3 70.4%（未达 80%/90%，明确阻塞口径）；负结果三条如实；GOLD_FE 三集冻结、R1_dev 33 例单文件可复算 | 87/88（M87-1/M88-1/2/3 落实 `07c0dcf`） |
 | M4-3 Validator+E3 | 付费门禁关闭+E3 受控实验+四态判定 | 付费前门禁三项工程关闭+**真实 LLM 替换门禁①关闭**（MR 3/3 非预置生成）；E3 44 有效格 ARMS_FINAL_V2（$9.1117、delivered 全 True）；四态：RC-1 **Refuted**、RC-2/3/4 Inconclusive、RC-5 Supported-partial | 89/90（M89-1 关闭/M90-1/2 落实 `c4f7ee9`） |
 | M4-4 Failure Bank+E4 | Case Bank/Cluster+Schema+索引+M5 准入约束+E4 对照 | Dev `7c9b08e`（两级 JSONL+hash 链 append-only+冻结集硬断言+M5 过滤门，437 绿）；E4 两臂对照预注册命中（L1 过度合并实证）、52 案例+4 簇、validation dist=refuted 7/inconclusive 6/unverified 39、**supported=0 → M5 自动队列空（准入约束如实）** | 91（M91-1/2 落实 `dd8ed38`/`45f9ccd`） |
