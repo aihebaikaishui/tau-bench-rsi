@@ -2,40 +2,38 @@
   "schema_version": 1,
   "first_report": false,
   "last_report": {
-    "delivered_at": "2026-12-07T15:45:00+08:00",
-    "kind": "M4-3 完成回执：Root Cause Validator + E3 过门（group_goal stage 4 passed），进入 M4-4",
-    "git_commit": "c4f7ee9",
-    "data_cutoff": "2026-12-07T15:45:00+08:00",
+    "delivered_at": "2026-12-07T19:30:00+08:00",
+    "kind": "M4 有保留接受与冻结落档：三分状态（交付完成/可靠性未达标/M5 准入未通过）+ ChatGPT 六项记录 + 冻结声明",
+    "git_commit": "0d2cb8f",
+    "data_cutoff": "2026-12-07T19:30:00+08:00",
     "milestones": {
       "M0": "ACCEPTED",
       "M1": "ACCEPTED（2026-11-26）",
       "M2": "ACCEPTED_WITH_RESERVATIONS（2026-11-28）",
       "M3": "ACCEPTED（2026-11-29）",
-      "M4-0": "PASSED（复核 83，0 BLOCKER）",
-      "M4-1": "PASSED（复核 84/85/86 全 0 BLOCKER）",
-      "M4-2": "PASSED（复核 87/88 全 0 BLOCKER）",
-      "M4-3": "PASSED（2026-12-07，复核 89/90 全 0 BLOCKER）"
+      "M3.1": "ACCEPTED（2026-12-04）",
+      "P4": "ACCEPTED_WITH_RESERVATIONS（2026-12-04，架构准备阶段结档）",
+      "M4": "ACCEPTED_WITH_RESERVATIONS（2026-12-07，用户+ChatGPT 独立审查；六阶段全过，复核 83–92 十轮 0 BLOCKER）"
     },
     "key_issues": [
-      "M4-3-ISS-1 E3 四态终判如实：RC-1 Refuted（政策事实不足改变顺序决策、根因在规划层——M5 直接输入）、RC-2 Inconclusive（对照有效性存疑：无关事实 G2 亦降低复现 80%→40%）、RC-3 结构性 Inconclusive（注入宿主预置步不可干预）、RC-4 Inconclusive+S1 特异性、RC-5 Supported-partial（假 Bad 分解：升级路径 6+D1 确定性路径 4）",
-      "M4-3-ISS-2 官方 reward 未接入 fork 最小 runner（局部签名+user_stop 代理口径，如实披露，Dev 挂账）——影响 E3 端到端判定的口径需在 M4-5 总报告声明",
-      "六项 post-hoc 待用户决策（不阻塞 M4-4）：RC-6 正式验证臂、judge 升级门槛修订、RC-5 G2 反向观察深究、官方 reward 接入 fork runner、RC-2 对照有效性进一步验证、第三标注家族回补"
+      "M4-三分状态：研究交付完成（四资产建成、≈$33）；可靠性未达标（κ/Bad F1/Macro-F1/零漏检四项阻塞+归因未正式标定）；M5 准入未通过（supported=0，R1 为默认归因方案）",
+      "ChatGPT 六项：#1–4 勘误/声明/风险记录落实（Evaluator）；#5 Failure Bank 豁免审批校验、#6 官方 reward 接 fork 挂账 M4 补强候选",
+      "冻结声明生效：原始结果不改、门槛不降、六项待决实验暂不启动、不自动进 M5"
     ],
     "open_decisions": [
-      "六项 post-hoc 事项（详见 M4-3-ISS 清单，随 M4-4/M4-5 或 M5 前置决定）"
+      "M4 补强方案：用户与 ChatGPT 讨论确定目标后交团队实施",
+      "六项 post-hoc 待决实验暂不启动（RC-6 验证臂、judge 门槛修订等）"
     ],
     "next_actions": [
-      "M4-4 Failure Bank + E4（stage 5 已开：Dev 失败库工程、Evaluator E4 预注册与填充、PM 文档）",
-      "M4-5 综合研究与验收（最后一个 stage）"
+      "团队待命（M4 冻结期）；补强方案到达后按需处理挂账两件",
+      "M5 不自动启动"
     ]
   },
   "task_status_snapshot": {
-    "M4_3_validator_engineering": "DONE（428 绿，四态引擎+G0/G1/G2 支架+消融沙箱，20cfb2d）",
-    "paid_gates": "CLOSED（入账/预算闸/上界/Fork 语义/C0/真实 LLM 替换 3/3，复核 89/90）",
-    "E3_arms": "DONE（ARMS_FINAL_V2 44 有效格 $9.1117 + RC-2 扩样 $0.83，五 RC 四态终判）",
-    "review_89_90": "ALL PASSED 0 BLOCKER（afe690d；M89-1/M90-1/2 已落实 c4f7ee9）",
-    "M4_3_costs": "≈$9.7（含 $0.81 早期记账口径差如实注）",
+    "M4_stages": "M4-0…M4-5 ALL PASSED（复核 83–92 全 0 BLOCKER）",
+    "M4_status": "ACCEPTED_WITH_RESERVATIONS + FROZEN（成果冻结、门槛不降）",
+    "M5_admission": "NOT PASSED（auto queue empty supported=0；R1 default attribution）",
     "M4_total_costs": "≈$33（批1 $4.68+E1 $3.08+恢复链 $3.99+批3 ≈$8.8+E2 $2.86+E3 ≈$9.7，作废全单列）"
   },
-  "important_issue_ids": ["M4-3-ISS-1", "M4-3-ISS-2", "RC-6-candidate", "M86-2-closed-as-RC5"]
+  "important_issue_ids": ["M4-三分状态", "ChatGPT六项-2026-12-07", "M4补强候选-#5豁免审批", "M4补强候选-#6官方reward"]
 }
