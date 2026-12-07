@@ -55,8 +55,7 @@ FUSION_SRC = {
         "inj": GOLD / "ev2_r3/ev2_inj_results.json",
     },
     "heldout": {
-        "v1": GOLD / "batch3/ev2_final/ev2_final_results.json",
-        "inj": GOLD / "batch3/ev2_final/ev2_final_results.json",
+        "heldout": GOLD / "batch3/ev2_final/ev2_final_results.json",
     },
 }
 PKG_DIR = {
@@ -383,25 +382,38 @@ def main() -> None:
     if args.arm == "R2" or (args.preflight and False):
         run_case._library = load_library()
     tag = "preflight" if args.preflight else f"{arm}_{pool}"
+    out_path = OUT / f"{tag}.json"
+    # 增量持久化：每例跑完立即合并落盘（防中断丢失已付结果）
     res = []
+    if out_path.exists():
+        prev = json.loads(out_path.read_text())
+        if prev.get("arm") == arm and prev.get("pool") == pool:
+            res = prev["results"]
+    def persist():
+        out_path.write_text(json.dumps(
+            {"arm": arm, "pool": pool, "n": len(res),
+             "prompt_version": ATTR_PROMPT_VERSION, "model": MODEL_ID,
+             "results": res}, ensure_ascii=False, indent=1))
+
     for cid in cids:
+        if any(r.get("case_id") == cid for r in res):
+            continue                       # 幂等：已有结果不重跑
         rec = run_case(cid, arm, pool, cases[cid])
         fe = fe_gold_of(cid, pool)
-        if fe and fe["fe_status"] == "consensus":
+        if (fe and fe["fe_status"] in ("consensus", "adjudicated")
+                and rec.get("first_error_candidates")):
             ranked = [c["event_id"] for c in rec["first_error_candidates"]]
+            gold_list = fe.get("fe_gold_candidates") or [fe["fe_gold"]]
             rec["fe_check"] = {"gold": fe["fe_gold"],
+                               "gold_candidates": gold_list,
                                "top1": ranked[0] == fe["fe_gold"],
-                               "top3": fe["fe_gold"] in ranked[:3]}
+                               "top3": bool(set(ranked[:3]) & set(gold_list))}
             print(f"[e2]   fe gold={fe['fe_gold']} top1={rec['fe_check']['top1']}"
                   f" top3={rec['fe_check']['top3']}")
         res.append(rec)
-    out = OUT / f"{tag}.json"
-    out.write_text(json.dumps(
-        {"arm": arm, "pool": pool, "n": len(res),
-         "prompt_version": ATTR_PROMPT_VERSION, "model": MODEL_ID,
-         "results": res}, ensure_ascii=False, indent=1))
-    spent = sum(r["cost_usd"] for r in res)
-    print(f"[e2] DONE {tag}: n={len(res)} cost=${spent:.4f} -> {out}")
+        persist()
+    spent = sum(r.get("cost_usd", 0) for r in res)
+    print(f"[e2] DONE {tag}: n={len(res)} cost=${spent:.4f} -> {out_path}")
 
 
 if __name__ == "__main__":

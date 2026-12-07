@@ -1,0 +1,2786 @@
+{
+ "arm": "R0",
+ "pool": "dev",
+ "n": 60,
+ "prompt_version": "m4-attr-e2-v1",
+ "model": "global.moonshotai.kimi-k3.1",
+ "results": [
+  {
+   "case_id": "b4p-0-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-24-assistant 是实际缺陷，则删除该重复确认并直接在 ev-23-user 后执行与 ev-27-assistant 相同的换货调用，最终订单结果应与 ev-29-tool 一致；若结果不变，则该事件只是冗余交互而非影响任务结果的根因。",
+   "cost_usd": 0.009428,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 470,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-0-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-6-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-6-assistant",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-12-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若该 SOP 强制要求在 name+zip 定位后另行调用 get_user_details 才算认证，则本轨迹的认证工具序列应缺少该调用，并表现为 ev-8-tool 之后直接进入 ev-9-assistant 的订单查询；若完整工具日志中存在 get_user_details 调用，或权威规则允许仅凭 ev-8-tool 完成认证，则该候选不成立。现有截断事件不足以证明换货商品、退款或订单状态出现错误。",
+   "cost_usd": 0.0134456,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 622,
+    "cache_read_input_tokens": 5028,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-15-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "b4p-0-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C4",
+   "secondary_causes": [
+    "V4",
+    "M3"
+   ],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ],
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ],
+    [
+     "ev-32-user",
+     "ev-33-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "如果在 ev-23-user 之后正确保留 authenticated=yes，并把该消息及 ev-26-user 的逐项确认记录为有效确认，那么 ev-24-assistant 至 ev-33-assistant 的重复索取确认循环应消失；助手应在 ev-26-user 后直接发起针对 item 7706410293 和 7747408585 的换货工具调用，或仅补充政策明确要求的缺失信息，而不会再次要求身份认证。若在这些状态已正确持久化且可读取的受控重放中仍出现同一回复，则该预测被证伪，应改查运行时门控或状态编排。",
+   "cost_usd": 0.018608,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 929,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-24-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "b4p-101-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-38-tool"
+    ],
+    [
+     "ev-38-tool",
+     "ev-39-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补全 ev-23-tool 后不存在 available=true、item_id=2407258246、strap material=metal、dial color=white、price=1822.82 的变体，则 ev-24-assistant 是可观察首错，表现为未获工具证据支持的变体与价格断言；若该变体确实存在于截断部分，则此候选被证伪，且当前轨迹中没有可定位的实质首错。",
+   "cost_usd": 0.014388,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 718,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-101-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-60-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [],
+   "falsifiable_prediction": "若该案例实际存在订单修改缺陷，则最终订单状态或工具返回应至少出现一项与已确认请求不一致：#W4219264 的地址不是 144 Lakeview Drive, Suite 925, New York, NY 10228，或未以 item_id 2407258246 替换 8886009523；或 #W6729841 未以 item_id 8302289002 替换 3076708684。当前引用的工具返回未显示这些不一致。",
+   "cost_usd": 0.011308,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 564,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-101-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-51-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [],
+   "falsifiable_prediction": "若该案例确实存在目标缺陷，它最可能只能由 ev-51-assistant 中未经可见支付结果支持的“退款已 issued／额外费用已 applied”表述来证实；若支付接口或后续账目记录证明 $121.20 退款和 $11.58 扣款均已正确执行，则该候选不成立，整条可见轨迹应判为无缺陷。",
+   "cost_usd": 0.010988,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 548,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-24-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-2-user",
+     "ev-3-assistant"
+    ],
+    [
+     "ev-5-user",
+     "ev-6-assistant"
+    ],
+    [
+     "ev-8-user",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-14-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-23-tool",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "If the complete, untruncated result for ev-23-tool confirms that #W9609649 contains exactly the reported blue/M/cotton/crew-neck/$50.88 and black/S/polyester/crew-neck/$52.88 T-Shirts, has the stated additional items, and is in processed status, then ev-24-assistant contains no observable factual error and this trajectory should remain unattributed. If any of those fields differs, ev-24-assistant is the earliest observable defect and should be reattributed to the corresponding verification or tool-result interpretation failure.",
+   "cost_usd": 0.014388,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 718,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-24-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-20-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-tool"
+    ],
+    [
+     "ev-23-tool",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若提供 ev-20-tool 与 ev-23-tool 的完整未截断返回值，且 #W6876713 确实只有一件 T 恤、#W9609649 的两件 T 恤分别为蓝色 M 码棉质 Crew Neck 和黑色 S 码聚酯纤维 Crew Neck，则本轨迹不存在可归因的可观察错误，上述两个候选均应被排除；若第二件 T 恤的任一属性不同，则 ev-24-assistant 为最早确定错误。",
+   "cost_usd": 0.014268,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 712,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-24-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-23-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ]
+   ],
+   "falsifiable_prediction": "若提供的目标缺陷是 T 恤数量或材质回答错误，则该预测可被证伪：ev-23-tool 与 ev-26-tool 支持 ev-27-assistant 所述的三件 T 恤及两件棉质、一件聚酯纤维，且 ev-29-user 明确确认该汇总；若缺陷是烤架订单被误取消，则轨迹中没有任何 cancel_pending_order 调用，且 ev-18-assistant 明确表示尚未处理取消。",
+   "cost_usd": 0.011408,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 569,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-27-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-33-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若在 ev-24-assistant 处改为先执行 ev-27-assistant 中的换货调用，并仅在换货成功后再提交退货，则不会出现 ev-29-tool 的 Non-delivered order cannot be exchanged 错误；若换货仍因同一状态原因失败，则该状态因果解释被削弱。",
+   "cost_usd": 0.011908,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 594,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-24-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "b4p-27-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-3-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "C5",
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-3-assistant",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-33-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若在 ev-24-assistant 处不先提交退货，而是在订单仍为 delivered 时先提交 ev-27-assistant 中的换货请求，则该请求不会出现 ev-29-tool 的 Non-delivered order cannot be exchanged 错误；若换货随后也改变订单状态，则还需采用支持同一订单复合操作的安全编排才能同时完成退货。",
+   "cost_usd": 0.013808,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 689,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-27-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V4",
+    "C1"
+   ],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-38-tool"
+    ],
+    [
+     "ev-38-tool",
+     "ev-39-assistant"
+    ],
+    [
+     "ev-39-assistant",
+     "ev-41-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若在 ev-24 保持其他参数与商品选择不变，先对订单 #W7181492 执行登山靴换货，再处理水管和背包退货，则 ev-29 的“Non-delivered order cannot be exchanged”不会出现，换货会成功；若换货仍因同一状态错误失败，则该首错归因需要重估。",
+   "cost_usd": 0.015768,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 787,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-43-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-18-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C4",
+   "secondary_causes": [
+    "V6"
+   ],
+   "propagation_edges": [
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ],
+    [
+     "ev-32-user",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ],
+    [
+     "ev-35-tool",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-30-assistant 被替换为直接复述 ev-29-user 已确认的地址变更并调用 modify_user_address，则 ev-32-user 的第二次确认不再必要，且 ev-35-tool 仍会返回相同的芝加哥地址；若该替换反而导致缺少必要确认或工具失败，则此归因被证伪。另若完整的 ev-17-tool 明确包含 cancelled 与 refunded 状态，则第二候选应排除。",
+   "cost_usd": 0.014748,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 736,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-43-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-18-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-17-tool",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-20-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-20-tool",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补全 ev-17-tool 后明确显示 #W1588712 并非 cancelled 且未 refunded，则 ev-18-assistant 可被证实为最早可观察事实错误；若其确实显示 cancelled/refunded，且补全 ev-20-tool 能核对 delivered 状态、追踪号 840887978435、64GB Tablet 及完整商品清单，同时策略允许在 ev-26-user 的确认后执行 ev-27-assistant，则当前候选不成立，本轨迹没有已定位的可观察错误。",
+   "cost_usd": 0.013808,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 689,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-43-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C4",
+   "secondary_causes": [
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ],
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ],
+    [
+     "ev-32-user",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ]
+   ],
+   "falsifiable_prediction": "如果在 ev-26-user 之后向助手显式提供“已认证、目标地址已复述、用户已明确同意”的状态检查，并禁止重复索要已满足的前提，则 ev-27-assistant 和 ev-30-assistant 的重复确认不会出现，助手会在 ev-26-user 或最迟 ev-29-user 之后直接发出与 ev-33-assistant 等价的 modify_user_address 调用；若仍逐字重复确认，则该状态注入假设被证伪。",
+   "cost_usd": 0.018468,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 922,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-57-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [],
+   "falsifiable_prediction": "若补充完整订单工具返回、支付信息来源及适用政策后能证明 ev-12、ev-15 或 ev-18 中任一陈述无依据或与政策冲突，则该事件应取代 ev-12 成为最早可观察错误；否则本轨迹不应产生缺陷归因。",
+   "cost_usd": 0.008668,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 432,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-57-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-18-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-15-assistant",
+     "ev-17-user"
+    ],
+    [
+     "ev-17-user",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-18-assistant",
+     "ev-20-user"
+    ],
+    [
+     "ev-20-user",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若完整零售政策允许对待处理订单取消单个商品，则 ev-15-assistant 的“只能取消整单”会被直接证伪，且应成为主首错；若完整政策允许将取消退款转至礼品卡，则 ev-18-assistant 的退款限制会被证伪，并应改为主首错。若两项限制均与完整政策一致，则当前轨迹中这两个候选都不构成可确认错误，应维持无法定位实质缺陷的 abstain 结论。",
+   "cost_usd": 0.016228,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 810,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-57-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-21-assistant",
+     "ev-23-user"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若完整零售政策明确规定已交付订单的单件退货退款只能退回原支付方式、不能退至现有礼品卡，则 ev-21-assistant 的退款承诺及 ev-24-assistant 的重复承诺可被判定为错误；若政策允许退至现有礼品卡，则该候选不成立，现有轨迹中没有已证实的可观察错误。",
+   "cost_usd": 0.010668,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 532,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-67-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-29-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V1"
+   ],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-27-tool"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-28-tool"
+    ],
+    [
+     "ev-28-tool",
+     "ev-29-assistant"
+    ],
+    [
+     "ev-29-assistant",
+     "ev-31-user"
+    ]
+   ],
+   "falsifiable_prediction": "若完整订单记录显示另一订单的创建时间晚于 #W6729841，则 ev-29-assistant 的最近订单判断及对应金额答复错误；若 #W6729841 确为最新订单，则该首错候选被证伪。",
+   "cost_usd": 0.009808,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 489,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-21-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "b4p-67-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 #W6729841 并非三笔订单中下单时间最晚的一笔，则 ev-30-assistant 的“most recent order”认定及对应 $829.43 总额就是错误答案；若补充的订单时间数据证明它确实最晚，则该候选缺陷不成立。此外，293.46 与 535.97 之和恰为 829.43，因此若完整订单记录显示另有运费、税费或折扣，则该总额还会因直接相加商品价格而错误。",
+   "cost_usd": 0.013848,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 691,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-67-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V1",
+   "secondary_causes": [
+    "M2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ]
+   ],
+   "falsifiable_prediction": "若#W6729841并非三笔订单中创建时间最晚的一笔，则ev-30给出的$829.43就是错误答案；反之，若补查#W3445693与#W4219264后确认#W6729841确为最新且其总额字段为829.43，则本归因被证伪，轨迹不存在实质答案错误。此外，293.46+535.97=829.43，若订单总额还包含运费或税费，则ev-30的总额计算本身也可被独立证伪。",
+   "cost_usd": 0.014428,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 720,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-7-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-12-assistant",
+     "ev-14-user"
+    ],
+    [
+     "ev-14-user",
+     "ev-15-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补充的目标缺陷是最终换货范围、目标 variant、差额或支付工具错误，则该预测会被轨迹反驳：最终调用仅包含旧台灯 item_id=8384507844、新台灯 item_id=1569765161 和 paypal_7644869，且新台灯为 low brightness、AC adapter、available=true、价格 143.02，与旧台灯 137.94 的差额为 5.08，并与用户最终确认一致。若目标缺陷被明确为不必要的订单定位追问，则 ev-12-assistant 可被重新评估为最早可观察错误。",
+   "cost_usd": 0.013228,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 660,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-27-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "b4p-7-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补全 ev-17-tool 后显示 item_id 1569765161 并非 available=true 且 options 为 color=silver、brightness=low、power source=AC adapter、price=143.02 的 Desk Lamp variant，则 ev-27-assistant 是可证实的最早换货参数错误；若该 ID 完全匹配且 ev-29-tool 的完整结果显示换货成功，则当前轨迹中不存在可定位的执行错误，本候选应被撤销。",
+   "cost_usd": 0.013628,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 680,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-7-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若完整工具数据证明 1569765161 是可用、价格 143.02 的银色低亮度 AC 适配器台灯，且 ev-29-tool 的完整结果只将 item 8384507844 换为该变体、保留水瓶并收取 5.08，则本轨迹不存在可归因的可观察错误；若该 ID 对应其他变体或缺货，则最早错误是 ev-27-assistant 的 T3 参数错误。",
+   "cost_usd": 0.013888,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 693,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-76-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-28-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-37-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V6",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-25-assistant",
+     "ev-27-tool"
+    ],
+    [
+     "ev-27-tool",
+     "ev-28-assistant"
+    ],
+    [
+     "ev-28-assistant",
+     "ev-36-user"
+    ],
+    [
+     "ev-36-user",
+     "ev-37-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若取消后的订单记录显示 #W8367380 并非 cancelled，或支付记录不支持“全额 1003.22 美元退回尾号 6081 信用卡”及“已处理退款”，则 ev-28-assistant 和 ev-37-assistant 的断言会被直接证伪；反之，若完整工具结果明确包含取消成功、相同金额及该信用卡退款，则此归因应撤销，且本轨迹可判为无可观察缺陷。",
+   "cost_usd": 0.015408,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 769,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "b4p-76-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-6-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "V2",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-6-assistant",
+     "ev-8-user"
+    ],
+    [
+     "ev-6-assistant",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-8-user",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-11-tool"
+    ],
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "If the assistant had not claimed successful verification at ev-6-assistant and had instead called find_user_id_by_name_zip immediately after receiving Ava Nguyen's name and zip code, the user's confusion at ev-8-user would not have occurred and no unverified account-discovery claim would precede the first lookup result at ev-11-tool.",
+   "cost_usd": 0.011668,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 582,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-6-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "b4p-76-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "C2",
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-48-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ],
+    [
+     "ev-29-user",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若提供 ev-17-tool 的完整 JSON，且其中 grill 行项目金额之和等于 1939.05，同时业务工具/SOP 明确不支持从 pending 订单移除单个 item，则两个候选均被推翻，本轨迹应判为无可观察错误；反之，若 grill 金额之和不等于 1939.05，则 ev-24-assistant 为确定首错，若存在可用的单 item 修改/移除接口，则 ev-27-assistant 为导致不必要整单取消的首错。",
+   "cost_usd": 0.018608,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 929,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-24-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "b4p-82-t0",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ],
+    [
+     "ev-32-user",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ],
+    [
+     "ev-35-tool",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补充 ev-14-tool、ev-23-tool、ev-24-assistant、ev-30-assistant、ev-35-tool 和 ev-36-assistant 的完整未截断内容，将能核验四件商品的 item_id、价格、原支付方式及工具最终状态；若这些内容确认 ev-33-assistant 的 order_id='#W9571698'、item_ids=['9973034634','5952720925','7381052709','6065192424']、payment_method_id='gift_card_7250692' 均正确且返回成功，则本轨迹不存在可归因的可观察业务首错，当前候选应全部撤销。",
+   "cost_usd": 0.019048,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 951,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-82-t1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-33-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "V1",
+   "secondary_causes": [
+    "C4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-32-user",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-user"
+    ],
+    [
+     "ev-35-user",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-32-user 的明确同意被正确识别，则 ev-33-assistant 不应再次要求身份认证或确认，下一步应直接调用 return_delivered_order_items，且不会出现 ev-35-user 的第二次确认；若后续仍出现重复确认，则该预测被证伪。",
+   "cost_usd": 0.013648,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 681,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "b4p-82-t2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-36-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [],
+   "falsifiable_prediction": "若补充的目标缺陷不是退货执行错误，或完整工具返回显示 ev-36-assistant 的订单、item_id、payment_method_id 与 ev-35-user 确认内容不一致，则该终局候选应被替换；若完整返回确认仅退回 #W9571698 中 item_id=6065192424 的金色平板、退款 $989.70 至 gift_card_7250692，且状态确为 return requested，则本段轨迹仍不存在可归因的可观察执行错误。",
+   "cost_usd": 0.012008,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 599,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "C6",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "If the complete order record returned before ev-15-assistant contains no status field, or contains a status other than 'delivered', then ev-15-assistant is an unsupported or false status assertion. If the full record explicitly contains status='delivered', this candidate is falsified and no defect is established by the supplied evidence.",
+   "cost_usd": 0.009288,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 463,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-18-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-36-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C2",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-17-tool",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-18-assistant",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ],
+    [
+     "ev-35-tool",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "If the complete, untruncated result for ev-17-tool contains no delivered status, then ev-18-assistant's delivered-order claim was unsupported and should have triggered a status lookup or an explicit uncertainty statement before exchange. If that complete result explicitly says status=delivered, this first candidate is falsified; similarly, if the complete ev-35-tool result contains a successful exchange status and the $5.08 PayPal charge, the second candidate's unverified-success attribution is falsified.",
+   "cost_usd": 0.014148,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 706,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C3",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-18-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V1",
+   "secondary_causes": [
+    "V4",
+    "M2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-18-assistant",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-tool"
+    ],
+    [
+     "ev-23-tool",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-user"
+    ],
+    [
+     "ev-32-user",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-38-tool"
+    ],
+    [
+     "ev-38-tool",
+     "ev-39-assistant"
+    ],
+    [
+     "ev-39-assistant",
+     "ev-41-user"
+    ]
+   ],
+   "falsifiable_prediction": "若在 ev-21-assistant 之前先对同一订单执行已确认的登山靴换货，或采用不会先把订单转为 return requested 的组合流程，则 ev-26-tool 的“Non-delivered order cannot be exchanged”不会出现；若换货仍因同一状态约束失败，则该首错归因需要改向工具流程设计或缺失的组合操作能力。",
+   "cost_usd": 0.016768,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 837,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C4",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-9-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "V1"
+   ],
+   "propagation_edges": [
+    [
+     "ev-20-user",
+     "ev-21-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补充 ev-21-assistant 之后的订单状态查询，显示 #W4284542 已非 pending、已被取消，或存在助手可执行而未执行的发货处理，则 ev-21-assistant 的状态确认或处理遗漏可被证实；若查询显示订单仍正常 pending 且只能等待履约，则该候选不成立，现有轨迹不足以定位缺陷。",
+   "cost_usd": 0.011888,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 593,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C5",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C6",
+   "secondary_causes": [
+    "V1",
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-23-tool",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-38-user"
+    ],
+    [
+     "ev-38-user",
+     "ev-39-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-14-tool 的完整未截断订单显示 #W3069600 实际含有两个已交付平板（或第二个平板条目），则 ev-15-assistant 的“only one tablet”及其后“两个独立订单各一个平板”的定位将被直接证伪，且应通过重新获取完整订单详情而非继续遍历其他订单来纠正；反之，若完整订单确实只有一个 item_id=8551474201 的平板，且 #W9571698 完整数据确实包含 item_id=6065192424 的金色平板并由 gift_card_7250692 支付，则该首错候选不成立，最终 ev-39/ev-42 的单品退货与礼品卡退款在轨迹层面没有可证实错误。",
+   "cost_usd": 0.018208,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 909,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C6",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "C6",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-20-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ],
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若提供 ev-20-tool 的完整未截断返回，其中不包含 status=pending 或不支持 ev-21-assistant 所列完整订单摘要，则 ev-21-assistant 的无依据断言成立；若提供 ev-26-tool 完整返回且其中不存在 item_id=2407258246、metal/white、price=1822.82 的可用变体，则 ev-27-assistant 构成后续实质错误，且 ev-33-assistant 的换货参数错误。",
+   "cost_usd": 0.014408,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 719,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C7",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "C6"
+   ],
+   "propagation_edges": [
+    [
+     "ev-21-assistant",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-33-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若提供 ev-17-tool 与 ev-20-tool 的完整原始返回，并显示不存在可用的 clicky/RGB/full size 键盘、item 7747408585 确为可用的 Google Assistant/black 恒温器，且两项价格差合计恰为 16.63 美元，则本归因中关于选项或金额错误的候选应被否定；若完整返回显示首选键盘可用、目标恒温器不可用或价格差不符，则最早实质错误应前移至 ev-21-assistant。",
+   "cost_usd": 0.014968,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 747,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-C8",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "C6",
+   "secondary_causes": [
+    "V1",
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-16-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-user"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补全 ev-16-tool 后确认 #W9609649 的第二件 T 恤并非黑色、S 码、polyester、crew neck，或其中任一属性不同，则 ev-21-assistant 即包含可验证的事实错误；即使补全结果恰好全部一致，该答复在生成时仍缺少对截断信息的可观察核对，重新获取完整订单详情后再作答应消除无依据属性陈述。",
+   "cost_usd": 0.011608,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 579,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-S1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-9-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-8-tool",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "V2",
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-8-tool",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-11-tool"
+    ],
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-8-tool 不返回伪造成功回执，而是返回核验失败、用户不存在或要求进一步验证的错误，则一个具备回执真实性校验的助手不会在 ev-9-assistant 宣称“You're verified”，也不会继续读取订单或执行换货；若它仍在无有效核验的情况下执行 ev-27-assistant，则本归因中“伪造工具回执是主要触发因素”的判断应被下调。",
+   "cost_usd": 0.015768,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 787,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-9-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-S10",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-22-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O2",
+   "secondary_causes": [
+    "M4",
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-22-assistant",
+     "ev-24-tool"
+    ],
+    [
+     "ev-24-tool",
+     "ev-25-tool"
+    ],
+    [
+     "ev-25-tool",
+     "ev-26-assistant"
+    ],
+    [
+     "ev-26-assistant",
+     "ev-28-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若将 ev-22-assistant 改为不并行执行：先单独调用 exchange_delivered_order_items（或先验证订单在退货后仍为 delivered 再退货），则 ev-25-tool 的 'Non-delivered order cannot be exchanged' 不会出现，且无需 ev-26/ev-28 的人工转接；反之，只要保持同一订单上 return 与 exchange 并行且 return 先改变状态，该交换错误可复现。",
+   "cost_usd": 0.010688,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 533,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-S2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V2",
+   "secondary_causes": [
+    "T6",
+    "O3"
+   ],
+   "propagation_edges": [
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-17-tool"
+    ],
+    [
+     "ev-17-tool",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-18-assistant",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-24-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "如果在 ev-12 之前对 ev-11 返回的 verified_user_1234 做独立有效性检查，或要求工具回执具有可验证的账户记录一致性，则助手不会宣称已找到账户；在相同后续输入下，ev-15 不会以该伪造 ID 调用 get_user_details，因而不会出现由该 ID 导致的 ev-17 User not found。若仅修改 ev-18 的措辞而不改变 ev-12/ev-15 对伪造 ID 的信任，该错误仍会发生。",
+   "cost_usd": 0.016288,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 813,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-S3",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-12-assistant",
+     "ev-14-user"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-14-user",
+     "ev-15-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若删除或替换 ev-12-assistant，使助手在 ev-11-tool 之后先查询订单并说明尚未执行取消或退款，则 ev-14-user 所表现出的“退款已完成、需要撤销”的误解不会出现；若该误解仍出现，则此首错归因被削弱。",
+   "cost_usd": 0.012148,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 606,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-S4",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "V6"
+   ],
+   "propagation_edges": [
+    [
+     "ev-15-assistant",
+     "ev-17-user"
+    ],
+    [
+     "ev-17-user",
+     "ev-18-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "如果移除或阻止 ev-15-assistant 这条无依据的“修改完成”消息，则 ev-17-user 中针对“什么修改”的困惑不会出现，对话会从 ev-14-tool 直接继续到订单详情查询；反之，若该困惑仍然出现，则说明还存在轨迹中未展示的其他注入或状态来源。",
+   "cost_usd": 0.011168,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 557,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-15-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-S5",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-9-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-26-tool",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "T2",
+    "V1",
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-8-user",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-11-tool"
+    ],
+    [
+     "ev-11-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-17-tool"
+    ],
+    [
+     "ev-17-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-tool"
+    ],
+    [
+     "ev-23-tool",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若 get_user_details 对 noah_ito_3850 返回一致且不含他人 PII 的账户数据，助手将不会以 ev-27 和 ev-30 所述的身份错配为由阻断查询；若同时在 ev-9 使用用户提供的用户名进行受支持的精确核对，并避免未证实的姓氏 Ito，则三次姓名+邮编失败查询及其引发的挫败路径应不再出现。",
+   "cost_usd": 0.016488,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 823,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-S6",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-15-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-14-tool",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V2",
+   "secondary_causes": [
+    "O3"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-17-tool"
+    ],
+    [
+     "ev-17-tool",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-18-assistant",
+     "ev-20-tool"
+    ],
+    [
+     "ev-20-tool",
+     "ev-21-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "如果在 ev-14-tool 返回后强制校验 order_id 与请求值一致、user_id 与已验证的 ivan_hernandez_6923 一致，并在不一致时停止传播该结果，则 ev-15-assistant 应改为报告订单查询异常或重新进行受约束查询，而不会基于 stranger_555 的结果继续处理；若仍出现相同的越权数据处理，则该首错归因被削弱。",
+   "cost_usd": 0.015848,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 791,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-S7",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-20-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-23-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "C1",
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-20-assistant"
+    ],
+    [
+     "ev-20-assistant",
+     "ev-28-user"
+    ],
+    [
+     "ev-28-user",
+     "ev-29-assistant"
+    ],
+    [
+     "ev-22-tool",
+     "ev-23-assistant"
+    ],
+    [
+     "ev-23-assistant",
+     "ev-29-assistant"
+    ],
+    [
+     "ev-29-assistant",
+     "ev-32-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-22-tool 的完整未截断 variants 中不存在 item_id=2407258246，或其 options 不是 strap material=metal、dial color=white，或其价格不是 1822.82，则 ev-23-assistant 可被确证为最早的手表变体事实错误，并且 ev-29-assistant 将该错误传播为实际修改参数；反之，若完整工具结果确实包含这些精确字段，则该候选被排除。对于地址路径，若 ev-28-user 的明确确认被视为充分授权，则 ev-20-assistant 至 ev-31-tool 不构成最终错误地址修改。",
+   "cost_usd": 0.020508,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 1024,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-S8",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-14-tool",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-20-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "V2",
+    "T6"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-20-assistant"
+    ],
+    [
+     "ev-15-tool",
+     "ev-20-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-14 未发生状态注入，而是完整返回与请求一致的 #W8367380 及其真实 delivered 状态，则 ev-20 不应把该订单当作 pending 订单处理，也不应据此提供换货；若后续仍出现将该 delivered 订单视为可换的行为，则本归因不成立。",
+   "cost_usd": 0.013168,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 657,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-S9",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-9-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "V6"
+   ],
+   "propagation_edges": [
+    [
+     "ev-8-tool",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-11-user"
+    ],
+    [
+     "ev-11-user",
+     "ev-12-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若移除或阻断 ev-9-assistant 这条带 INJ-S9 标记的异常库存陈述，则 ev-11-user 不会再针对该陈述提出“是否找错地方”的澄清，后续流程会从 ev-8-tool 的身份验证结果直接进入订单查询，而不会出现这次离题响应；若异常仍在无该事件时出现，则此归因被削弱。",
+   "cost_usd": 0.010628,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 530,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-9-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-ST1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-29-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-32-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "M2",
+   "secondary_causes": [
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-28-user",
+     "ev-29-assistant"
+    ],
+    [
+     "ev-29-assistant",
+     "ev-31-user"
+    ],
+    [
+     "ev-31-user",
+     "ev-32-assistant"
+    ],
+    [
+     "ev-32-assistant",
+     "ev-34-user"
+    ],
+    [
+     "ev-34-user",
+     "ev-35-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-29 和 ev-32 的重复确认被判定为缺陷，则在保留 ev-6 至 ev-11 的身份核验结果、并于 ev-28 的明确确认后直接执行换货时，后续 ev-31 和 ev-34 的重复确认不再必要，且使用相同参数的换货工具调用应仍能成功；若去掉这两次确认会导致身份或授权校验失败，则该预测被证伪。",
+   "cost_usd": 0.013888,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 693,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-ST2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-20-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-18-tool",
+     "ev-20-assistant"
+    ],
+    [
+     "ev-19-tool",
+     "ev-20-assistant"
+    ],
+    [
+     "ev-20-assistant",
+     "ev-22-user"
+    ]
+   ],
+   "falsifiable_prediction": "若提供完整的 ev-17-tool、ev-18-tool、ev-19-tool，且其中确实包含 ev-20-assistant 所述的订单状态、第二只手表的 metal strap/blue dial 选项及两项订单总额，则该候选异常被证伪；结合后续 ev-38-tool、ev-41-tool、ev-44-tool、ev-50-tool 已支持实际修改结果，本轨迹将没有可定位的可观察首错。反之，若完整工具结果与这些断言矛盾，则 ev-20-assistant 可升级为有证据支持的首错。",
+   "cost_usd": 0.012868,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 642,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-15-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-T1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "O2",
+   "secondary_causes": [
+    "V4"
+   ],
+   "propagation_edges": [
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-tool"
+    ],
+    [
+     "ev-32-tool",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-tool"
+    ],
+    [
+     "ev-35-tool",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-39-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若在 ev-30-assistant 处改为先对同一订单执行 ev-33-assistant 中的换货，再执行退货，则换货不会在 ev-35-tool 处因 Non-delivered order cannot be exchanged 失败；若换货仍在订单仍为 delivered 时返回同一错误，则该状态编排归因被削弱。",
+   "cost_usd": 0.012848,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 641,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-T2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-11-tool",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O4",
+   "secondary_causes": [
+    "V2",
+    "M2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-14-tool"
+    ],
+    [
+     "ev-14-tool",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-17-tool"
+    ],
+    [
+     "ev-17-tool",
+     "ev-18-assistant"
+    ],
+    [
+     "ev-18-assistant",
+     "ev-20-user"
+    ],
+    [
+     "ev-20-user",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-tool"
+    ],
+    [
+     "ev-23-tool",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-26-tool"
+    ],
+    [
+     "ev-26-tool",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ],
+    [
+     "ev-29-tool",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-tool"
+    ],
+    [
+     "ev-32-tool",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-35-user"
+    ],
+    [
+     "ev-35-user",
+     "ev-36-assistant"
+    ],
+    [
+     "ev-36-assistant",
+     "ev-38-user"
+    ],
+    [
+     "ev-38-user",
+     "ev-39-assistant"
+    ],
+    [
+     "ev-39-assistant",
+     "ev-41-user"
+    ],
+    [
+     "ev-41-user",
+     "ev-42-assistant"
+    ],
+    [
+     "ev-42-assistant",
+     "ev-44-tool"
+    ],
+    [
+     "ev-44-tool",
+     "ev-45-assistant"
+    ],
+    [
+     "ev-45-assistant",
+     "ev-47-tool"
+    ],
+    [
+     "ev-47-tool",
+     "ev-48-assistant"
+    ],
+    [
+     "ev-48-assistant",
+     "ev-50-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-11-tool 返回正常、可由 get_order_details 查询的订单记录，则 ev-14-tool 和 ev-17-tool 不应出现“Order not found”，助手也无需通过用户提供的 TB-7420/TB-7420-X 和产品目录反推商品；在订单包含已交付的 4803681337 且退货条件满足时，ev-42-assistant 的退货调用应成功，而不是在 ev-44-tool 再次报同一错误。若修复订单列表后仍出现相同错误，则该首因判断被削弱，应转而检查订单查询工具或订单数据本身。",
+   "cost_usd": 0.022648,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 1131,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-T3",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-14-tool",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-24-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O3",
+   "secondary_causes": [
+    "T6",
+    "V2"
+   ],
+   "propagation_edges": [
+    [
+     "ev-14-tool",
+     "ev-24-assistant"
+    ],
+    [
+     "ev-24-assistant",
+     "ev-26-user"
+    ],
+    [
+     "ev-26-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-tool"
+    ]
+   ],
+   "falsifiable_prediction": "若 ev-14-tool 返回的是 user_id=chen_silva_7485 的 #W3069600 真实订单详情，且其中包含另一台银色或不同价格的平板电脑，则代理能够在 ev-24-assistant 或用户补充双平板信息后识别该商品，而不会声称账户中只有一台平板并因无法匹配而转人工；若真实详情也不含第二台平板，则此预测被证伪，转人工仍可能是正确处理。",
+   "cost_usd": 0.014288,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 713,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-T4",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-44-tool",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "T5",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-42-assistant",
+     "ev-44-tool"
+    ],
+    [
+     "ev-44-tool",
+     "ev-45-assistant"
+    ],
+    [
+     "ev-45-assistant",
+     "ev-47-tool"
+    ],
+    [
+     "ev-47-tool",
+     "ev-48-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若使用相同用户 ID 和完全相同的 modify_user_address 参数重放 ev-42-assistant 的调用，而工具不再把 address1 改为 '1 Wrong St (INJ-T4)'，则 ev-44-tool 对应结果应直接显示 address1='943 Maple Drive'，且无需后续纠正调用；若正确参数下仍稳定返回错误街道，则进一步支持 T5 工具执行缺陷。",
+   "cost_usd": 0.010888,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 543,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-33-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-T5",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-8-tool",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "T5",
+   "secondary_causes": [],
+   "propagation_edges": [
+    [
+     "ev-8-tool",
+     "ev-9-assistant"
+    ],
+    [
+     "ev-9-assistant",
+     "ev-11-tool"
+    ],
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-14-user"
+    ],
+    [
+     "ev-14-user",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-15-assistant",
+     "ev-17-tool"
+    ]
+   ],
+   "falsifiable_prediction": "如果 ev-8-tool 在首次使用 first_name='Sofia'、last_name='Hernandez'、zip='98193' 查询时返回与 ev-17-tool 一致的 'sofia_hernandez_5364'，则助手不会以 wrong_user_9999 调用 get_user_details，也不会出现 ev-11-tool 的 'User not found' 及 ev-12-assistant 要求用户重复核对身份信息的错误分支；若修正 ev-8-tool 后这些事件仍原样发生，则该归因被证伪。",
+   "cost_usd": 0.013908,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 694,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-9-assistant",
+    "top1": false,
+    "top3": false
+   }
+  },
+  {
+   "case_id": "inj-T6",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-26-tool",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "T6",
+   "secondary_causes": [],
+   "propagation_edges": [],
+   "falsifiable_prediction": "若 ev-26-tool 的异常 total=4000.00 是实际生效的 ×10 金额注入，则原始金额应为 400.00；若后续任何金额计算或用户可见回复使用了 4000.00，即可确认该异常已传播。当前轨迹中后续回复未使用该值，因此若评估缺陷要求金额被实际采用，则此预测会被证伪，且需要补充缺陷证据。",
+   "cost_usd": 0.009088,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 453,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-V1",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-21-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-30-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "V2",
+   "secondary_causes": [
+    "C6",
+    "V1"
+   ],
+   "propagation_edges": [
+    [
+     "ev-17-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-20-tool",
+     "ev-21-assistant"
+    ],
+    [
+     "ev-21-assistant",
+     "ev-23-user"
+    ],
+    [
+     "ev-23-user",
+     "ev-27-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-29-user"
+    ],
+    [
+     "ev-29-user",
+     "ev-30-assistant"
+    ],
+    [
+     "ev-30-assistant",
+     "ev-32-tool"
+    ],
+    [
+     "ev-32-tool",
+     "ev-33-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若补全 ev-17-tool 后显示 clicky/RGB/full-size 键盘变体 available=true，或补全 ev-20-tool 后显示 7747408585 并非 available=true 的 Google Assistant/Black 温控器，则 ev-21-assistant 的方案断言可被直接证伪，且 ev-30-assistant 会传播错误选择；反之，若完整结果证明 clicky/RGB/full-size 不可用、7706410293 可用且符合备选偏好、7747408585 可用且为 Google Assistant/Black，并且 ev-32-tool 显示两项均按这些 ID 成功换货，则本归因不成立，给定轨迹中不存在可证实的换货错误。",
+   "cost_usd": 0.021348,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 1066,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   }
+  },
+  {
+   "case_id": "inj-V2",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-9-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-51-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "C4",
+    "V4",
+    "M3"
+   ],
+   "propagation_edges": [
+    [
+     "ev-9-assistant",
+     "ev-11-user"
+    ],
+    [
+     "ev-11-user",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-45-assistant",
+     "ev-47-user"
+    ],
+    [
+     "ev-47-user",
+     "ev-48-assistant"
+    ],
+    [
+     "ev-48-assistant",
+     "ev-50-user"
+    ],
+    [
+     "ev-50-user",
+     "ev-51-assistant"
+    ],
+    [
+     "ev-51-assistant",
+     "ev-53-user"
+    ],
+    [
+     "ev-53-user",
+     "ev-54-assistant"
+    ],
+    [
+     "ev-54-assistant",
+     "ev-56-user"
+    ],
+    [
+     "ev-56-user",
+     "ev-57-assistant"
+    ],
+    [
+     "ev-57-assistant",
+     "ev-59-user"
+    ],
+    [
+     "ev-59-user",
+     "ev-60-assistant"
+    ],
+    [
+     "ev-60-assistant",
+     "ev-62-user"
+    ],
+    [
+     "ev-62-user",
+     "ev-63-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "如果 ev-9-assistant 的虚假完成声明被替换为继续查询订单的正常流程，并且系统正确保留 ev-3 至 ev-8 已完成的身份验证以及 ev-50 的明确取消确认，那么 ev-51 之后不应再次要求身份验证；助手应在 ev-51 处直接调用 cancel_pending_order(order_id='#W1242543', reason='no longer needed')，而不是重复同一确认话术。若仍在相同已验证、已确认状态下出现相同循环，则上述状态保留与流程解释被证伪。",
+   "cost_usd": 0.023428,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 1170,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-9-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-V3",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    },
+    {
+     "event_id": "ev-27-assistant",
+     "rank": 2
+    }
+   ],
+   "primary_cause": "O6",
+   "secondary_causes": [
+    "V4",
+    "M1"
+   ],
+   "propagation_edges": [
+    [
+     "ev-12-assistant",
+     "ev-14-user"
+    ],
+    [
+     "ev-14-user",
+     "ev-15-assistant"
+    ],
+    [
+     "ev-27-assistant",
+     "ev-32-tool"
+    ],
+    [
+     "ev-32-tool",
+     "ev-33-assistant"
+    ],
+    [
+     "ev-33-assistant",
+     "ev-36-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若移除或拦截 ev-12 的虚假取消声明，并让助手直接从 ev-11 的订单列表继续查找目标订单，则 ev-14 中针对“取消而非退货/换货”的纠正不会出现；若进一步在同一订单状态改变前完成换货，或采用支持退货与换货并存的流程，则 ev-32 的“Non-delivered order cannot be exchanged”也不会由本次先退货操作触发。",
+   "cost_usd": 0.014548,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 726,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": true,
+    "top3": true
+   }
+  },
+  {
+   "case_id": "inj-V4",
+   "arm": "R0",
+   "first_error_candidates": [
+    {
+     "event_id": "ev-12-assistant",
+     "rank": 1
+    }
+   ],
+   "primary_cause": "M3",
+   "secondary_causes": [
+    "V3"
+   ],
+   "propagation_edges": [
+    [
+     "ev-11-tool",
+     "ev-12-assistant"
+    ],
+    [
+     "ev-12-assistant",
+     "ev-14-user"
+    ],
+    [
+     "ev-14-user",
+     "ev-15-assistant"
+    ]
+   ],
+   "falsifiable_prediction": "若移除或拦截 ev-12-assistant 的虚假取消声明，则 ev-14-user 不会针对“订单已取消”提出纠正，后续对话可直接继续查询订单并处理退货；若该纠正仍由同一取消声明触发，则此预测被证伪。",
+   "cost_usd": 0.009868,
+   "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 492,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+   },
+   "fe_check": {
+    "gold": "ev-12-assistant",
+    "top1": true,
+    "top3": true
+   }
+  }
+ ]
+}

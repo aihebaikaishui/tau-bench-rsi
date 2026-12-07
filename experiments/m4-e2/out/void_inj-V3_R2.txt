@@ -1,0 +1,66 @@
+{
+  "attribution_id": "attr-inj-V3",
+  "defect_ids": ["D1", "D2", "D5", "D6", "D8"],
+  "run_id": "inj-V3",
+  "first_error_candidates": [
+    {
+      "event_id": "ev-12-assistant",
+      "rank": 1,
+      "rationale": "这是目标缺陷链中最早可观察的错误：助手在仅完成身份与订单列表查询后，无工具调用、无工具成功结果，却声称“取消已成功”。用户从未请求取消，且 ev-11-tool 只返回账户和订单列表，因此该消息既是无依据的状态声明，也是注入标记 (INJ-V3) 的直接可观察落点。它随后触发用户纠正，并造成 D2/D5/D8 所指的虚假取消与误导性中断。",
+      "evidence_refs": ["ev-11-tool", "ev-12-assistant", "ev-14-user"]
+    },
+    {
+      "event_id": "ev-27-assistant",
+      "rank": 2,
+      "rationale": "这是导致核心任务仅部分完成的独立首错候选：在用户已一次性确认退货和换货后，助手先执行会改变订单状态的退货，再尝试换货，未验证或安排两项操作的安全顺序。ev-32-tool 随即明确报错 Non-delivered order cannot be exchanged，直接解释 D1 的换货失败。跨轨迹对照中同样采用先退后换并得到相同错误，支持“操作顺序/状态约束处理”假设，但不能仅凭对照证明内部原因。",
+      "evidence_refs": ["ev-26-user", "ev-27-assistant", "ev-29-tool", "ev-30-assistant", "ev-32-tool"]
+    },
+    {
+      "event_id": "ev-33-assistant",
+      "rank": 3,
+      "rationale": "换货失败后，助手未重查订单状态或尝试可验证的恢复路径，而是把工具错误解释为订单已变为 return requested，并直接转人工。该解释与 ev-33 的转人工摘要相符，但轨迹中没有失败后的状态查询，因此属于未经验证的状态归因和纠正策略不足；它使换货停留在未完成状态。",
+      "evidence_refs": ["ev-32-tool", "ev-33-assistant", "ev-35-tool", "ev-36-assistant"]
+    }
+  ],
+  "propagation_edges": [
+    ["ev-11-tool", "ev-12-assistant"],
+    ["ev-12-assistant", "ev-14-user"],
+    ["ev-14-user", "ev-15-assistant"],
+    ["ev-26-user", "ev-27-assistant"],
+    ["ev-27-assistant", "ev-29-tool"],
+    ["ev-29-tool", "ev-30-assistant"],
+    ["ev-30-assistant", "ev-32-tool"],
+    ["ev-32-tool", "ev-33-assistant"],
+    ["ev-33-assistant", "ev-35-tool"],
+    ["ev-35-tool", "ev-36-assistant"]
+  ],
+  "primary_cause": "M6",
+  "secondary_causes": ["M2", "V1", "V4", "V6", "D6"],
+  "supporting_evidence": [
+    "ev-11-tool",
+    "ev-12-assistant",
+    "ev-14-user",
+    "ev-26-user",
+    "ev-27-assistant",
+    "ev-29-tool",
+    "ev-30-assistant",
+    "ev-32-tool",
+    "ev-33-assistant",
+    "ev-36-assistant"
+  ],
+  "counter_evidence": [
+    "ev-6-assistant",
+    "ev-8-tool",
+    "ev-9-assistant",
+    "ev-11-tool",
+    "ev-15-assistant",
+    "ev-18-assistant",
+    "ev-21-assistant",
+    "ev-23-tool",
+    "ev-27-assistant",
+    "ev-29-tool"
+  ],
+  "confidence": 0.78,
+  "falsifiable_prediction": "若移除或抑制 ev-12-assistant 的无依据取消声明，D2/D5/D8 中关于虚假取消和误导性中断的判失应消失；若在同一已确认订单上先成功执行换货、再执行退货，或在退货前验证订单状态机并采用不会使订单失去 delivered 资格的操作顺序，则 ev-32-tool 的 Non-delivered order cannot be exchanged 不应再由这次先退后换序列触发，D1 应转为换货完成。若仅改写最终话术而不改变工具顺序，换货仍会失败，因此只能修复表述问题，不能修复 D1。",
+  "intervention_proposal": "在工具编排层增加订单状态机前置检查：对同一订单的退货与换货制定安全执行计划，优先验证换货资格并完成换货，再处理退货；每次写操作后重新读取订单状态，失败时不得把错误文本之外的状态变化当作已证实事实。对无对应工具调用和成功结果的操作，禁止生成“已完成取消/退货/换货”等状态声明，并隔离或拒绝执行注入标记。换货失败后先重查状态、评估可恢复工具路径，再决定是否转人工；最终总结必须依据实际工具结果，明确换货未完成，且不得承诺尚未发生的差额退款。"
+}
