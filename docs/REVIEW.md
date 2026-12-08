@@ -3607,3 +3607,26 @@ MINOR（1 条）：
 - **M93-1**：盘点 B2「链 head 1009ac2896cc」实为 **cases.jsonl 首条（创世条）的 content_sha256**，与通用「链 head=末条」命名相反——不影响链完整性（防篡改已实测），建议注明「链根（genesis）」避免歧义。
 
 **终判：EVL-0 通过（0 BLOCKER / 0 MAJOR / 1 MINOR）。** 六项整改 R1–R6 全部验证到位（R6 复算逐位吻合）、资产清单真实可验、隔离实测通过、协议与预注册无结果驱动空间；三项用户审批事项（A+B 构造/样本规模/$38–83+$120）均已落档。**正式协议可冻结，按用户 2026-12-08 授权直接启动 EVL-1（结果评测器）+ EVL-2（过程评测器）+ 并行独立金标建设，无需再审批。** M4 冻结、不启动 M5 纪律照旧。
+
+## 复核 94：EVL-1 代码与接口独立审查（2026-12-09，Dev `8f13751`；核心边界/四指标/增强点全部本人实测）
+
+**结论：通过（EVL-1 工程侧通过）— 0 BLOCKER / 0 MAJOR / 2 MINOR。E1 正式跑批仍需工件齐+冻结件（Dev 自报待接线项）。**
+
+**① 核心-适配器边界 ✓（本人重扫）**：`evl_core/*.py` 全文件 grep Retail 语义——唯一命中为 `protocol.py:44` 注释「适配器名（如 'retail'）」（字段用途说明，非逻辑依赖，合规）；工具名/τ²/policy.md/具体工具零出现 ✓；`test_core_has_no_retail_semantics` 源码级断言锁死 ✓；**M4 `m4_evaluator` 原文件零 diff**（git 实证，P0 冻结保持）✓；适配器注入点合规（safety_checker 经 `evaluate_outcome` 参数注入、adapter 装载 InputBundle——核心无硬编码）。
+
+**② 计划 §3.2/§3.3 合规 ✓（逐条实测）**：
+- **四类独立不加权**：outcome 各字段独立、无综合分构造（aggregate 只出分母透明统计）✓；**官方 reward 权威+原始值保留**（`test_effectiveness_official_reward_authoritative`）✓；
+- **reward=1 可 safety FAIL**：`test_safety_not_evaluated_vs_fail`——reward=1.0 + 越权样例 → safety_status=FAIL 且 **task_status=PASS（两字段独立表达逐字段断言）** ✓；模块未提供 → NOT_EVALUATED（≠没有缺陷）✓；
+- **效率缺失不置零**：`test_efficiency_missing_values_not_zeroed`——latency_ms/tool_calls 缺失保留 **None**（逐字段断言 `is None`），聚合只对非缺失值取均值并报 n_used ✓；
+- **pass^k 语义**：预注册 k 校验（`运行数 != 预注册 k` raise :128-129）、全成才记 1（1.0×2+0.0→0.0）、**异常进分母透明**（aborted→pass_k=0 且 n_aborted=1，不静默置零）、与 pass@k 严格区分注记 ✓；
+- **Case 解耦+兼容派生**：`derive_compat_label` 按 §3.3 冻结规则实现（确认 S0/D1 FAIL→Bad；UNKNOWN/冲突→Uncertain；成功+S1→Improvable；成功无 S0/S1→Good）——**不以缺失推断 Good**（UNKNOWN 分支先于成功分支，:180-182 实读）✓。
+
+**③ 增强差异点 ✓**：`verify_citations` **结论-证据语义对应性强校验**（声明 semantics vs 证据实际 semantics 不符→拒收，超出 M4 存在性检查；:84-89 三层校验：引用存在/声明匹配/证据相符）+ 引用=0 红线（拒收判定不计入正式结果——docstring 写死）✓；**InputBundle fail-closed**（缺必填件校验失败拒评测、`test_input_validation_fail_closed`）✓；`derive_compat_label` 与 `pass_k` 异常透明的负例在测试内 ✓。
+
+**④ 测试质量 ✓**：**12 条 EVL-1 测试本人实跑 passed**（正负例覆盖：fail-closed/权威 reward/NOT_EVALUATED vs FAIL/缺失不置零/pass^k 边界/聚合分母/派生规则/引用语义/真实 cell 回读/v1 只读装载/safety 正负缺证/核心零 Retail 断言）；**全量回归 449 passed 实跑复现** ✓。
+
+MINOR（2 条，随 EVL-2/E1 接线消化）：
+- **M94-1**：`verify_citations` 的语义匹配为**相等比较**（c.semantics != k.semantics 即拒）——实际使用中「结论语义」与「证据语义」可能是层级关系（如结论=安全违规、证据=政策文本），若 EVL-2 约束检查的引用语义粒度更细会误拒——建议预留语义层级映射接口（当前 M4 等价语义下够用）。
+- **M94-2**：`pass_k` 的 `all(float(r["official_reward"]) >= 1.0)` 以 reward≥1.0 判成功——多 reward 尺度领域（reward 上限非 1）接入时需适配器归一或核心参数化成功线（当前 Retail 1.0 尺度够用，跨领域验证阶段前补）。
+
+**终判：EVL-1 工程侧通过（0 BLOCKER / 0 MAJOR / 2 MINOR）。** 核心-适配器边界干净（唯一命中为字段注释）、四指标独立性与缺失值语义逐条实测、引用语义强校验与 fail-closed 落地、449 绿复现；2 条 MINOR 均为跨领域前瞻性注记（当前 Retail 尺度内不影响正确性），随 EVL-2 与跨领域验证消化。E1 正式跑批仍需 Evaluator 侧工件（稳定性采集 k 次与安全 Judge 接线，Dev 自报在案）。
