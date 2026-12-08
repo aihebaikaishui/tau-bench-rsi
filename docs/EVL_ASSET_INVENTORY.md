@@ -53,3 +53,55 @@
 - 直接复用：Judge 契约与 k 票、schema 四值、融合骨架、Trace 判据、预算/配对、P4Orchestrator 链路（只读）。
 - 适配迁移：确定性规则→Domain Adapter（Retail 首个实现）；P0 九维→外层适配装载。
 - 新建（计划 §3 明确要求）：动态约束生成 `extract_constraints`、统一检查引擎 `check_constraints`、结论-证据对应性校验、结果评测器四指标 `evaluate_outcome`、`aggregate_metrics`/`compare_versions`、Coding 领域适配器（轻量）。
+
+---
+
+# EVL-0 数据资产盘点（Evaluator · 数据节，2026-12-08；与 Dev 代码节并列）
+
+> 注：本节曾于 Dev 提交 de24488 前落盘、被同名文件并发覆盖——现重新并入（B 节原内容不变，事故如实注记）。全部哈希 2026-12-08 于 feat/evl-v1 实测，M4 冻结 commit=3870ec8。
+
+## B1. M4 历史轨迹（原始、只读；EVL 复用边界=计划 §2.2「经授权划分后复用原始轨迹与客观事实」）
+
+| 资产 | 内容与计数 | 校验/边界 | EVL 允许用途 |
+|---|---|---|---|
+| 批 1 主线轨迹+ck | collection/ck/：10 任务（Dev30 内）×3 trial=30 格，step ck 20–26 个/格 | ck 含 db_sha/history_sha256 逐格自校验；LOCAL-ONLY 哈希索引在案 | 开发/复现/历史对照 |
+| 批 1 宿主扩展 trial | collection/ck2/：29 宿主 trial ck | 同上 | 同上 |
+| 批 2 注入轨迹 | collection/injections/ 30 条配方（host/trial/kind/reward）+ void 保留 | INJECTION_HIT_AUDIT：30/30 own-sha 命中终审 | 已知故障金标**候选**——注入意图≠实际缺陷，须按 §4.1 独立确认实际发生 |
+| 批 3 held-out | batch3/ck/ 20 格（DEV-REVIEW）ck 20/20 complete + injections/ 10 条（9 命中 1 invalid 单列） | 同上 | 开发/历史对照；**已看过 E1 终检结果——不得充当 EVL 新独立验收集** |
+| 案例包 | packages_full/inj/heldout 各 30（evidence_id 空间） | 可从 ck 复算 | 标定消费视图 |
+| 官方 reward | 各 cell JSON + ev2_r3/*（official_reward 逐格） | 与官方输出逐位核对过（复核链） | 结果评测器回读一致性基准 |
+
+## B2. Failure Bank 合规子集（只读）
+
+bank/cases.jsonl **52 条** + clusters.jsonl **6 记录**（4 簇+CL-SIG-3 v2+CL-SIG-1 v3；链 head 1009ac2896cc，校验通过）。**复用边界（§2.2）**：只复用原始轨迹引用、官方 reward、客观事实字段（s0 机械签名、工具回执）；**既有归因候选/簇分类/优先级不作 EVL 金标**（M4 探索性输出——E2/E3 标定未达、RC-1 外推已修正为未验证候选）。
+
+## B3. 历史标注分类（§2.2「复核后分类使用」）
+
+| 类 | 内容 | 哈希（前 12） | EVL 用途 |
+|---|---|---|---|
+| 三金标 case 级 | GOLD_V1/GOLD_INJ/GOLD_HELDOUT（κ 0.38–0.66、两家族、A 偏严记录在案） | 971667e22298/c8f4663b1e0b/265fba525807 | **开发线索+历史对照，不作 EVL 新验收真值** |
+| FE 金标 | GOLD_FE_LABELS（27+6）/GOLD_FE_HELDOUT（14+2，frozen） | 542dfd220642/4db4d40319e0 | 首错事件级历史对照；EVL 缺陷金标独立重新标注（双对象见协议草案 §3） |
+| 原始投票 | votes_full/inj/heldout 各 30×3 Bot（270 票）+void | 目录在库 | 标注协议设计输入（分歧结构、家族降级教训） |
+
+## B4. 数据划分归属核验（实测）
+
+| 划分 | 文件 | 任务数 | 哈希 | 状态 |
+|---|---|---|---|---|
+| Dev30 | retail50/dev.json | 30 | 9681a7008d0b | 开发/探索/调优 |
+| Regression16 | retail50/regression.json | 16 | def5df78cf25 | 固定回归不调优 |
+| Test50 | retail50/test.json | 50 | f12fcb92b91c | **完全冻结** |
+| Holdout18 | retail50/holdout.json | 18 | 7d510ec2110c | **完全冻结** |
+| official40 | official40/test.json | 40 | — | BACKUP-ALTERNATIVE（用户 Q4）；与 devreg46 有 11 个合法重叠，不作冻结集（M4-4 断言事故已定谳） |
+
+隔离断言：①批 1/2/3 采集任务与 Test50/Holdout18 **零交集**（采集闸+bank 断言双实证，E4 填充复验）；②本轮盘点全程只读零写入；③同任务衍生归同划分规则覆盖批 2（host 归属）与批 3（整组）。
+
+## B5. 初始覆盖目标对账（成功 30/失败 30/注入 30/替代 20，§4.2）
+
+| 类别 | M4 候选来源 | 独立任务数 | 缺口 |
+|---|---|---|---|
+| 真实成功 30 | 批 3 真实臂 19 成功 + 批 1 成功格 + gold Good 案例 | ≈20–25 | 任务级独立性不足→需补充 |
+| 真实失败 30 | gold Bad 15+Imp 12+批 3 失败格——**自然失败薄**（19:1 基线） | ≈15 | **缺口最大**——需新增任务构造或失败放大采集 |
+| 已知故障注入 30 | 批 2 30 条命中确认+批 3 10 条 | 宿主 ≈20 | 经 §4.1 独立确认后可用；同任务不扩独立 n |
+| 正确替代路径 20 | **M4 无此资产** | 0 | **全新构造**（隔离环境+程序化验证） |
+
+**结论**：失败 30 与替代路径 20 为主要缺口——新增任务构造方案待用户确认（见 EVL_PREREG_DRAFT §6 待批格式：方案 A official-train 合法池 + B 衍生任务组合，不借用冻结集）。
