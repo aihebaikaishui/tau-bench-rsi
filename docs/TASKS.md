@@ -248,6 +248,20 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 | M4 补强挂账 | ChatGPT 六项中 #5（Failure Bank 豁免路径程序级审批权限校验）、#6（官方 reward 接入 fork runner）+六项待决实验 | 待用户与 ChatGPT 补强方案 | M4 冻结（有保留接受） | **PENDING（挂账）**：冻结期不改代码不启动实验；补强方案确定后按需处理 | `docs/M4_ACCEPTANCE.md` §0a |
 
+## 4.8 EVL v1.0 任务表（2026-12-08 立项；计划书 `docs/EVL_DEVELOPMENT_PLAN.md` 唯一依据；分支 feat/evl-v1；M4 全冻结分类复用）
+
+| 任务 | 核心工作 | 负责人 | 依赖 | 状态/验收 |
+|---|---|---|---|---|
+| EVL-0 | 资产盘点与研究协议：代码/数据/模型/费用清单（哈希与访问边界）、隔离检查（M4 冻结+Test50/Holdout18 断言）、统一 schema 与数据划分、金标协议、E1–E5 预注册、费用估算与风险清单；计划书逐字归档 | Dev（分支+代码盘点）/Evaluator（数据盘点+协议预注册草案）/PM（文档框架+新台账）/Chief（统筹） | M4 冻结 `3870ec8` | **RUNNING（2026-12-08）**：验收=清单/schema/协议/预注册/估算齐备、Reviewer 0 BLOCKER、需用户确认事项（新增任务构造、最低覆盖数值）呈报 |
+| EVL-1 | 结果评测器：有效性/安全性/效率/稳定性四类独立指标（不加权） | Dev/Evaluator/Reviewer | EVL-0 | PENDING；分项验收（不与过程评测器捆绑） |
+| EVL-2 | 过程评测器：P0 固定九维对照（M4 EV2 冻结为基线仅外层适配）、P1 动态约束、P2 混合约束 | Dev/Evaluator/Reviewer | EVL-0（与 EVL-1 可并行） | PENDING；核心研究问题=P2/P1 vs P0 更可靠可执行可迁移 |
+| EVL-3 | 独立分层金标：客观事实/已知故障/语义参考；约束与缺陷双金标独立标定 | 标注 Bot（盲标）/Evaluator/Reviewer | EVL-0 协议冻结 | PENDING |
+| EVL-4 | E1–E5 研究实验 + Coding 轻量跨领域验证 | Evaluator/Reviewer | EVL-1/2/3 | PENDING；预注册比较（E2 主比较 P2 vs P0/P0-new） |
+| EVL-5 | 综合验收：总报告+可复算+独立复核 | 全员+用户与 ChatGPT 独立验收 | EVL-0…4 | PENDING；**不自动进入 M5** |
+
+约束：归因器/根因 Validator/失败聚类暂停开发不设依赖；Test50/Holdout18 全冻结；同任务 trial 归同一划分；已看过验收结果的集合不再充当新独立验收集；EVL 费用独立账本（`docs/EVL_COST_LEDGER.md`）与 M4 ≈$33 不混。
+
+
 约束（计划 §7）：Test50/Holdout18 完全冻结不用于 M4 任何用途；Dev30 开发/复核按 task 隔离、Regression16 仅回归；作废/负结果/失败全保留；M4 完成后交用户与 ChatGPT 独立验收，不自动进 M5。
 
 ## 7. 当前约束
