@@ -252,9 +252,9 @@ M0-3a ──> M0-1 ──┬──> M0-3b ──> M0-4 ──> M0-5b ──┐
 
 | 任务 | 核心工作 | 负责人 | 依赖 | 状态/验收 |
 |---|---|---|---|---|
-| EVL-0 | 资产盘点与研究协议：代码/数据/模型/费用清单（哈希与访问边界）、隔离检查（M4 冻结+Test50/Holdout18 断言）、统一 schema 与数据划分、金标协议、E1–E5 预注册、费用估算与风险清单；计划书逐字归档 | Dev（分支+代码盘点）/Evaluator（数据盘点+协议预注册草案）/PM（文档框架+新台账）/Chief（统筹） | M4 冻结 `3870ec8` | **有条件通过（2026-12-08 用户，ChatGPT 独立审查）+ 整改 R1–R6 进行中**：三项审批已批——①A+B 新增任务构造（严格保护冻结集、自然失败与构造失败分开）；②初始样本规模（约束每类 ≥10 有效阳性、缺陷 F1 ≥40 独立任务、S0 零漏检 ≥30、替代路径 ≥20；按需扩样不降标准）；③$38–83 费用估算+**累计 $120 暂停报批**。六项整改（R1 开发/独立验收隔离、R2 P0-new 对照四组比较、R3 动态约束时间边界、R4 Schema 补齐、R5 F1 CI 与统计口径、R6 数据分类重核）落实中 → Reviewer 0 BLOCKER → 协议冻结 |
-| EVL-1 | 结果评测器：有效性/安全性/效率/稳定性四类独立指标（不加权） | Dev/Evaluator/Reviewer | EVL-0 | PENDING；分项验收（不与过程评测器捆绑） |
-| EVL-2 | 过程评测器：P0 固定九维对照（M4 EV2 冻结为基线仅外层适配）、P1 动态约束、P2 混合约束 | Dev/Evaluator/Reviewer | EVL-0（与 EVL-1 可并行） | PENDING；核心研究问题=P2/P1 vs P0 更可靠可执行可迁移 |
+| EVL-0 | 资产盘点与研究协议：代码/数据/模型/费用清单、隔离检查、统一 schema 与数据划分、金标协议、E1–E5 预注册、费用估算与风险清单；计划书逐字归档 | Dev/Evaluator/PM/Chief | M4 冻结 `3870ec8` | **DONE（2026-12-09 协议冻结过门）**：Dev `de24488`（代码盘点+隔离 15 测试）、Evaluator `77eb812`+整改 `ee9fbd3`（数据盘点+协议+预注册+R1–R6 全落实，自然失败实测仅 9 格/6 任务如实重核）、PM `08d2927`；有条件通过（2026-12-08 用户，三项审批：A+B 构造/样本规模/$38–83+$120 暂停报批）；**复核 93 通过 0 BLOCKER/0 MAJOR/1 MINOR**（M93-1 盘点「链 head」命名歧义=创世条 sha，随手注明）；正式协议冻结，EVL-1/EVL-2 按授权直接启动 | `docs/EVL_ASSET_INVENTORY.md`、`docs/EVL_PROTOCOL_DRAFT.md`（冻结版）、`docs/EVL_PREREG_DRAFT.md`、复核 93 |
+| EVL-1 | 结果评测器：有效性/安全性/效率/稳定性四类独立指标（不加权） | Dev/Evaluator/Reviewer/PM | EVL-0 协议冻结 | **RUNNING（2026-12-09 启动）**：Dev 通用核心+Retail 适配器+evaluate_outcome 四指标工程（禁止 Retail 语义入核心、Case 三字段解耦、正反测试）；Evaluator E1 预注册冻结（A/B/C 三组）+金标建设启动（A 池自然失败补采+ constructing B 池+替代路径 20，先 preflight 报 Chief 放行）；验收=实现与正反测试、官方结果回读与资源复算 100% 可执行、安全标定可执行、E1 工件齐备 | 计划 §2/§3、`docs/EVL_E1_PREREG.md` |
+| EVL-2 | 过程评测器：P0 固定九维对照（M4 EV2 冻结为基线仅外层适配）、P1 动态约束、P2 混合约束 | Dev/Evaluator/Reviewer | EVL-0（与 EVL-1 可并行） | **RUNNING（2026-12-09 并行启动）**——工程单在 EVL-1 交付后接力派发；核心研究问题=P2/P1 vs P0 更可靠可执行可迁移 |
 | EVL-3 | 独立分层金标：客观事实/已知故障/语义参考；约束与缺陷双金标独立标定 | 标注 Bot（盲标）/Evaluator/Reviewer | EVL-0 协议冻结 | PENDING |
 | EVL-4 | E1–E5 研究实验 + Coding 轻量跨领域验证 | Evaluator/Reviewer | EVL-1/2/3 | PENDING；预注册比较（E2 主比较 P2 vs P0/P0-new） |
 | EVL-5 | 综合验收：总报告+可复算+独立复核 | 全员+用户与 ChatGPT 独立验收 | EVL-0…4 | PENDING；**不自动进入 M5** |
