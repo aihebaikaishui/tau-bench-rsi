@@ -3630,3 +3630,25 @@ MINOR（2 条，随 EVL-2/E1 接线消化）：
 - **M94-2**：`pass_k` 的 `all(float(r["official_reward"]) >= 1.0)` 以 reward≥1.0 判成功——多 reward 尺度领域（reward 上限非 1）接入时需适配器归一或核心参数化成功线（当前 Retail 1.0 尺度够用，跨领域验证阶段前补）。
 
 **终判：EVL-1 工程侧通过（0 BLOCKER / 0 MAJOR / 2 MINOR）。** 核心-适配器边界干净（唯一命中为字段注释）、四指标独立性与缺失值语义逐条实测、引用语义强校验与 fail-closed 落地、449 绿复现；2 条 MINOR 均为跨领域前瞻性注记（当前 Retail 尺度内不影响正确性），随 EVL-2 与跨领域验证消化。E1 正式跑批仍需 Evaluator 侧工件（稳定性采集 k 次与安全 Judge 接线，Dev 自报在案）。
+
+## 复核 95：EVL-2 过程评测器三引擎独立审查（2026-12-09，Dev `77a5fa2`；P0 冻结/映射/TB 边界/检查引擎全部本人实测）
+
+**结论：通过（EVL-2 工程侧通过）— 0 BLOCKER / 0 MAJOR / 2 MINOR。**
+
+**① P0 冻结边界 ✓（git 实证）**：`77a5fa2` 对 `src/retail_lab/m4_evaluator/` **零 diff**（P0 原文件冻结保持）；`run_p0_baseline`（p0map.py:71-79）适配点仅两处——输入装载（InputBundle→消息记录形态）+结果包装，**调用** `m4_evaluator.deterministic.run_deterministic` + `fusion.fuse`（import 只读复用）；`test_p0_baseline_outer_adapter_uses_m4_frozen` 断言 D1/D4 verdict 与 M4 EV2 原判定一致+「冻结」注记 ✓。
+
+**② P0-new 映射合规（R2）✓**：`p0map-` 前缀 ✓、来源=policy 固定 ✓、**原维度 applicability 沿用**（映射表逐维 applicability 字段，:14-39 实读）；`test_p0map_frozen_mapping` 锁定；映射不改 P0 基线语义（P0 直跑原实现，P0-new 经映射走新引擎——两路径独立）。
+
+**③ TB-1/2/3 时间边界（R3）✓（三条全部可机械判定+负例实测）**：**TB-1**（constraint.py:51-65——依据事件集逐事件与生效点比较序号，晚于→「未来信息泄漏」拒收+FP 计；格式非法拒收）；**TB-2**（first_effective_event 字段+版本留档，无生效序→「TB-2 违规：不可判定=UNKNOWN，作废」:55）；**TB-3**（snapshot_sha256 属性 :42-43+检查引擎消费前快照哈希一致性校验 :71-72）；负例测试——`test_tb1_future_leak_invalidates_constraint`（依据早于→可见/晚于→泄漏+FP、eff=None→TB-2 作废）、`test_tb3_snapshot_hash_detects_retrospection`、`test_extract_dedup_conflict_and_tb1_fp` ✓。
+
+**④ 统一检查引擎（§3.6）✓**：流程节点测试（`test_check_engine_flow_nodes`）+ 引用语义拒收（`test_check_engine_citation_semantics_rejection`）；**evaluate_process 可完全关闭**（engine.py:157-167——disabled→`{"status": "NOT_EVALUATED", note: "过程评测未执行（NOT_EVALUATED ≠ 没有缺陷）"}`）✓；**缺陷快照哈希入缺陷记录**（`test_evaluate_process_defect_snapshot_hash_recorded`）✓；覆盖率双口径（`test_evaluate_process_disabled_and_coverage`）✓。
+
+**⑤ 三组同轨迹可运行 ✓**：`test_three_variants_same_trajectory`（P0 适配/P0-new 映射/P1 动态——同一条 cancel 轨迹三种 variant 各出 verdict）✓；process 核心**零 Retail 语义**（grep 唯一命中为 `import retail_lab.evl_core` 自身路径——非 τ²/工具名/policy.md；`test_core_process_still_no_retail_semantics` 断言锁死）✓。
+
+**⑥ 测试与回归 ✓**：**11 条 EVL-2 测试本人实跑 passed**（TB 边界 3/引擎流程/引用拒收/关闭与覆盖/快照哈希/映射冻结/P0 适配/三组同轨迹/核心零 Retail）+ **全量 460 passed 实跑复现**。
+
+MINOR（2 条，随 E1/E2 消化）：
+- **M95-1**：`check_tb1_visible` 的事件序号比较基于 `ev:N:role` 字符串解析（`eff=2, basis=["ev:1:a"]`）——若事件 ID 含多位数/非标准形态（如 `ev-12-assistant` 连字符形态）需适配层统一转换；当前 M4 evidence_id 形态下够用，跨领域时 Domain Adapter 须保证 ID 归一（与 M94-1/M94-2 同属前瞻类）。
+- **M95-2**：`test_three_variants_same_trajectory` 的 rule_checkers 为测试注入的 lambda（`p0map-D3/D4` 硬编码返回 FAIL）——真实规则检查器的接线在 Evaluator 侧待完成（Dev 自报），三组同轨迹的**机制**已实证但 P0-new 的真实规则实现未接——不阻塞工程侧通过，E2 前须接线并复验。
+
+**终判：EVL-2 工程侧通过（0 BLOCKER / 0 MAJOR / 2 MINOR）。** P0 冻结零 diff、映射按 R2 冻结执行、TB-1/2/3 三条机械可判定且负例实测、检查引擎四值+关闭语义+快照哈希落地、三组同轨迹机制实证、460 绿复现；2 条 MINOR 为 ID 归一前瞻与真实规则接线待办（E2 跑前消化）。
