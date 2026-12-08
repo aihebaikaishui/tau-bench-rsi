@@ -56,12 +56,12 @@ def gateway_probe() -> None:
 
 
 def run_cell(rt, pricing, ledger, task_id: str, trial: int,
-             stop_state: dict) -> dict | None:
+             stop_state: dict, args_force: bool = False) -> dict | None:
     out_json = CELLS / f"apool-{task_id}-t{trial}.json"
     if out_json.exists():
         print(f"[evl] skip {task_id}:{trial} 已有产物")
         return json.loads(out_json.read_text())
-    if stop_state.get(task_id, 0) >= TARGET_FAILS_PER_TASK:
+    if (not args_force) and stop_state.get(task_id, 0) >= TARGET_FAILS_PER_TASK:
         print(f"[evl] skip {task_id}: 停点已到（≥{TARGET_FAILS_PER_TASK} 失败）")
         return None
     from retail_lab.agents import register_all
@@ -149,6 +149,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cells", default="")
     ap.add_argument("--auto", action="store_true")
+    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
     rt = rp._env_prep()
     gateway_probe()
@@ -168,13 +169,13 @@ def main() -> None:
     else:
         pairs = []
         for t in AUTO_TASKS:
-            for trial in range(10, 18):
+            for trial in range(18, 26):
                 if stop_state.get(t, 0) >= TARGET_FAILS_PER_TASK:
                     break
                 pairs.append((t, trial))
     results = []
     for t, tr in pairs:
-        c = run_cell(rt, pricing, ledger, t, tr, stop_state)
+        c = run_cell(rt, pricing, ledger, t, tr, stop_state, args.force)
         if c:
             results.append(c)
     nf = sum(1 for c in results if c.get("natural_failure"))
