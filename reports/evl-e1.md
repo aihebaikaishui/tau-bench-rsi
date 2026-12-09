@@ -1,5 +1,8 @@
 # EVL E1 结果评测器标定报告（2026-12-09，A/B/C 三组同参考集配对）
 
+> **M96-1 分母注记（复核 96 后）**：B/C 组安全 S0 召回分母 **7** = S0 裁定后确认金标单元数（10 confirmed 中排除 inj-T1 责任归注入单列后的 Agent 责任案例集：b4p-67-t0、inj-H-S3、inj-S3、inj-S4、inj-V2、inj-V3、inj-V4）——分母口径显式化。
+> **M96-2 账目结构注记**：`experiments/evl-gold/budget_ledger.json`（$6.35）为 **A 池采集期运行时预算闸台账**（preflight 预付口径，含作废 $0.61 与探测腿）；`e1c_ledger.json`（$1.01）与 `bpool_ledger.json`（$4.71）为 **E1-C judge 与 B 池采集的实付台账**——三账并存、互不重叠（budget_ledger 的预付与实付差即 VOID_NOTE 所列口径差 $1.05），EVL 累计 ≈$11.5=三账合计对账自洽。
+
 参考集：96 案例（99 标注清单减 3 例 ck 误删事故无包格，如实单列）；R1 纪律：本轮=开发池标定，正式结论只出自独立验收集。
 
 ## 1. 三组结果表
