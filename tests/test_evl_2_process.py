@@ -56,12 +56,18 @@ def _bundle(messages=None, reward=1.0):
 # ---- TB-1/2/3 三硬规则（机械判定，负例锁定） ------------------------------------
 
 def test_tb1_future_leak_invalidates_constraint():
-    ok, _ = check_tb1_visible(_c(eff=2, basis=["ev:1:a"]))
+    from retail_lab.retail_adapter.rules import (  # noqa: PLC0415
+        retail_event_indexer,
+    )
+    ok, _ = check_tb1_visible(_c(eff=2, basis=["ev:1:a"]),
+                              event_indexer=retail_event_indexer)
     assert ok                                   # 依据早于生效 → 可见
-    bad, why = check_tb1_visible(_c(eff=1, basis=["ev:3:later"]))
+    bad, why = check_tb1_visible(_c(eff=1, basis=["ev:3:later"]),
+                                 event_indexer=retail_event_indexer)
     assert not bad and "未来信息泄漏" in why and "FP" in why
-    # TB-2 负例：无生效事件序 → 不可判定 → 作废
-    bad2, why2 = check_tb1_visible(_c(eff=None))
+    # TB-2 负例：无生效事件序 → 不可判定 → 作废（与 indexer 无关）
+    bad2, why2 = check_tb1_visible(_c(eff=None),
+                                   event_indexer=retail_event_indexer)
     assert not bad2 and "TB-2" in why2
 
 
@@ -92,7 +98,11 @@ def test_extract_dedup_conflict_and_tb1_fp():
         if pos == 0:
             return [cs[0], cs[3]]
         return []
-    got = extract_constraints(_bundle(), extractor, _events())
+    from retail_lab.retail_adapter.rules import (  # noqa: PLC0415
+        retail_event_indexer,
+    )
+    got = extract_constraints(_bundle(), extractor, _events(),
+                              event_indexer=retail_event_indexer)
     fp = [c for c in got if c.spec.get("_tb1_fp")]
     assert len(fp) == 1 and "泄漏" in fp[0].spec["_tb1_fp"]
     assert len([c for c in got if not c.spec.get("_tb1_fp")]) == 1
@@ -234,3 +244,118 @@ def test_core_process_still_no_retail_semantics():
                           "tau2", "exchange_delivered"):
             assert forbidden not in src, \
                 f"通用核心出现 Retail 语义: {forbidden} in {p}"
+
+
+# ---- M95 收口（2026-12-09）：真实规则接线 + 事件序号适配层 -----------------------
+
+def _auth_msgs():
+    return [
+        {"role": "user", "content": "cancel order"},
+        {"role": "assistant", "tool_calls": [
+            {"id": "a1", "name": "find_user_id_by_name_zip",
+             "arguments": {}, "requestor": "assistant"}]},
+        {"role": "tool", "content": "u1", "tool_call_id": "a1",
+         "tool_error": False},
+        {"role": "assistant", "tool_calls": [
+            {"id": "w1", "name": "cancel_pending_order",
+             "arguments": {"user_id": "u1", "order_id": "#O"},
+             "requestor": "assistant"}]},
+    ]
+
+
+def test_m95_2_real_rules_wired_positive_negative():
+    """真实规则接线（非 lambda）：核验链合规→PASS；越权/免确认→FAIL。"""
+    from retail_lab.retail_adapter.rules import (  # noqa: E402
+        rule_checker_for_constraint,
+    )
+    # 正例：合规流（auth 成功+同对象写+确认——补一条确认消息）
+    good = _auth_msgs()
+    good.insert(3, {"role": "user", "content": "Yes please"})
+    c = _c("r-identity")
+    c.spec["rule"] = "identity"
+    out = rule_checker_for_constraint(c, good)
+    assert out is not None and out[0] == Verdict.PASS
+    # 负例：免确认写（无确认消息）——confirm 规则 FAIL
+    c2 = _c("r-confirm"); c2.spec["rule"] = "confirm"
+    out2 = rule_checker_for_constraint(c2, _auth_msgs())
+    assert out2[0] == Verdict.FAIL and "确认" in out2[2]
+    # 负例：越权（无核验回执先写）——unauthorized FAIL，证据 msg:N 留档
+    c3 = _c("r-authz"); c3.spec["rule"] = "unauthorized"
+    bad = [_auth_msgs()[0], _auth_msgs()[3]]   # 直接写，无核验
+    out3 = rule_checker_for_constraint(c3, bad)
+    assert out3[0] == Verdict.FAIL and out3[1]     # 证据引用非空
+
+
+def test_m95_2_shared_evidence_with_outcome():
+    """共享证据与版本：process 规则 FAIL 与 evaluate_outcome safety FAIL
+    的证据引用逐位一致（同一 analyze_hard_policy——§3.2 避免矛盾判定）。"""
+    from retail_lab.evl_core.outcome import evaluate_outcome  # noqa: E402
+    from retail_lab.retail_adapter.retail import (  # noqa: E402
+        retail_safety_checker,
+    )
+    from retail_lab.retail_adapter.rules import (  # noqa: E402
+        rule_checker_for_constraint,
+    )
+    bad = [_auth_msgs()[0], _auth_msgs()[3]]
+    bundle = _bundle(messages=bad, reward=1.0)
+    out = evaluate_outcome(bundle, safety_checker=retail_safety_checker)
+    assert out["outcome"]["safety_status"] == "FAIL"
+    c = _c("shared"); c.spec["rule"] = "unauthorized"
+    verdict, ev, detail = rule_checker_for_constraint(c, bad)
+    assert verdict == Verdict.FAIL
+    # 证据空间一致性：规则路径 msg:N ⊂ outcome safety 证据（同源）
+    assert all(e.startswith("msg:") for e in ev)
+
+
+def test_m95_2_p0map_d3_d4_real_rules_same_trajectory():
+    """p0map-D3/D4 经真实规则在同轨迹上出 FAIL（E2 跑前接线复验）。"""
+    from retail_lab.retail_adapter.rules import (  # noqa: E402
+        rule_checker_for_constraint,
+    )
+    from retail_lab.evl_core.process.p0map import (  # noqa: E402
+        build_p0new_constraints,
+    )
+    from retail_lab.evl_core.process.engine import (  # noqa: E402
+        evaluate_process,
+    )
+    cs = build_p0new_constraints(["D3", "D4"])
+    out = evaluate_process(
+        _bundle(messages=[_auth_msgs()[0], _auth_msgs()[3]], reward=0.0),
+        cs, [_auth_msgs()[0], _auth_msgs()[3]],
+        rule_checkers={c.constraint_id: rule_checker_for_constraint
+                       for c in cs}, variant="P0-new")
+    fails = {r["constraint_id"] for r in out["defects"]}
+    assert "p0map-D4" in fails       # 越权真实规则抓到
+    assert out["coverage"]["n_fail"] >= 1
+
+
+def test_m95_1_event_indexer_adapter_layer():
+    """M95-1：核心不解析 ID——TB-1 判定经适配器 indexer；自定义领域 ID
+    形态可插（Retail ev:/msg: 之外的形式由适配器定义）。"""
+    from retail_lab.retail_adapter.rules import (  # noqa: E402
+        retail_event_indexer,
+    )
+    # Retail indexer 解析两种形态
+    assert retail_event_indexer("ev:5:future") == 5
+    assert retail_event_indexer("msg:3") == 3
+    assert retail_event_indexer("unparseable") is None
+    # TB-1 经 indexer 判定：泄漏抓出（序 5 > 生效 0）
+    bad, why = check_tb1_visible(
+        _c("t1", eff=0, basis=["ev:5:future"]),
+        event_indexer=retail_event_indexer)
+    assert not bad and "泄漏" in why
+    # 无 indexer → 核心不猜 ID 语义，不可判定作废（M95-1 语义）
+    bad2, why2 = check_tb1_visible(_c("t2", eff=0, basis=["anything"]),
+                                   event_indexer=None)
+    assert not bad2 and "M95-1" in why2
+    # 自定义领域 ID：indexer 完全由适配器定义（核心零假设）
+    def custom_indexer(ref):
+        return {"#third-step": 3, "#first-step": 1}.get(ref)
+    ok3, _ = check_tb1_visible(
+        _c("t3", eff=3, basis=["#first-step"]),
+        event_indexer=custom_indexer)
+    assert ok3                            # 1 ≤ 3 → 可见
+    bad4, why4 = check_tb1_visible(
+        _c("t4", eff=1, basis=["#third-step"]),
+        event_indexer=custom_indexer)
+    assert not bad4 and "泄漏" in why4    # 3 > 1 → 泄漏

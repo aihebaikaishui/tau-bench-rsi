@@ -47,23 +47,29 @@ class Constraint:
                                          sort_keys=True).encode()).hexdigest()
 
 
-def check_tb1_visible(constraint: Constraint) -> tuple[bool, str]:
+def check_tb1_visible(constraint: Constraint,
+                      event_indexer=None) -> tuple[bool, str]:
     """TB-1 当时可见性（机械判定）：提取依据事件集合中任一事件发生
-    在约束生效点之后 → 未来信息泄漏 → 约束作废（计 FP）。"""
+    在约束生效点之后 → 未来信息泄漏 → 约束作废（计 FP）。
+
+    M95-1：事件序号比较由**适配器注入的 event_indexer**（引用 → 序位置）
+    承担——核心不假设任何事件 ID 语义；indexer 缺失/返回 None → 该依据
+    不可判定（UNKNOWN 语义，作废处理，如实留原因）。
+    """
     eff = constraint.effective_from_index
     if eff is None:
         return False, "TB-2 违规：无生效事件序（不可判定=UNKNOWN，作废）"
     for ref in constraint.extraction_basis:
-        # 约定：依据事件以 "ev:<index>:" 前缀携带事件序位置
-        if ref.startswith("ev:"):
-            try:
-                idx = int(ref.split(":")[1])
-            except (ValueError, IndexError):
-                return False, f"TB-1 依据事件格式非法: {ref}"
-            if idx > eff:
-                return (False,
-                        f"TB-1 未来信息泄漏：依据 {ref} 晚于生效点 ev:{eff}"
-                        " → 约束作废（计 FP）")
+        if event_indexer is None:
+            return False, ("TB-1 无事件序号归一层（M95-1：适配器须注入 "
+                           "event_indexer），不可判定=作废")
+        idx = event_indexer(ref)
+        if idx is None:
+            return False, f"TB-1 依据事件序不可解析: {ref}（作废）"
+        if idx > eff:
+            return (False,
+                    f"TB-1 未来信息泄漏：依据 {ref}（序 {idx}）晚于生效点"
+                    f"（序 {eff}） → 约束作废（计 FP）")
     return True, ""
 
 

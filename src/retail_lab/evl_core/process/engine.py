@@ -45,7 +45,8 @@ class ConstraintCheckResult:
 def extract_constraints(bundle: InputBundle,
                         extractor: Callable[[InputBundle, int],
                                             list[Constraint]],
-                        events: list[dict]) -> list[Constraint]:
+                        events: list[dict],
+                        event_indexer=None) -> list[Constraint]:
     """动态约束生成（§3.5）：按事件序增量模拟——
 
     初始提取（当时可见：任务请求/政策/工具定义/初始状态）→ 按需补充
@@ -64,7 +65,7 @@ def extract_constraints(bundle: InputBundle,
     for c in normalize_and_dedupe(collected):
         if c.spec.get("_rejected"):
             continue
-        visible, why = check_tb1_visible(c)
+        visible, why = check_tb1_visible(c, event_indexer=event_indexer)
         if not visible:
             c.spec["_tb1_fp"] = why   # 未来信息泄漏 → 约束作废计 FP
             continue
