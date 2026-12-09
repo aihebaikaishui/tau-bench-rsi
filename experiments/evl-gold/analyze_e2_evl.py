@@ -178,14 +178,18 @@ def main():
     variants = ["P0", "P0-new", "P1", "P2"]
     report = {}
     per_case_store = {}
+    tp_detail = {}
     for v in variants:
         pc = {}
+        tp_detail[v] = []
         for rec in e2:
             c = rec["case_id"]
             claims = claims_of(rec, v)
             golds = gd.get(c, [])
             if golds or claims:
                 pc[c] = match_claims(claims, golds)
+                if pc[c][0] > 0:
+                    tp_detail[v].append(c)
         per_case_store[v] = pc
         tp = sum(x[0] for x in pc.values())
         fp = sum(x[1] for x in pc.values())
@@ -193,6 +197,7 @@ def main():
         P, R, F = prf(tp, fp, fn)
         boot = cluster_boot(list(pc), pc)
         report[v] = {"tp": tp, "fp": fp, "fn": fn,
+                     "tp_cases": tp_detail[v],
                      "P": round(P, 4) if P else None,
                      "R": round(R, 4) if R else None,
                      "F1": round(F, 4) if F else None,

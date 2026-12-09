@@ -61,6 +61,9 @@ def call_attr_t(system, user, timeout_s=120, retries=1):
                          u.get("cache_read_input_tokens") or 0,
                      "cache_creation_input_tokens":
                          u.get("cache_creation_input_tokens") or 0}
+            cost = (usage.get("prompt_tokens", 0)
+                    * 4.0 + usage.get("completion_tokens", 0) * 20.0) / 1e6
+            _record_call(cost)
             return text, usage, time.time()
         except Exception:
             if attempt == retries:
@@ -69,6 +72,18 @@ def call_attr_t(system, user, timeout_s=120, retries=1):
 
 
 JUDGE_CAP_PER_CASE = 3
+
+_E2_LEDGER = Path(str(EV) + "/e2_calls_ledger.json")
+
+
+def _record_call(cost_usd, arm="E2"):
+    """M97-1：逐调用入账（直连 httpx 路径补接线，E3 起生效）。"""
+    from datetime import datetime, timezone
+    led = json.loads(_E2_LEDGER.read_text()) if _E2_LEDGER.exists() \
+        else {"calls": []}
+    led["calls"].append({"ts": datetime.now(timezone.utc).isoformat(),
+                         "arm": arm, "cost_usd": round(cost_usd, 7)})
+    _E2_LEDGER.write_text(json.dumps(led, ensure_ascii=False, indent=1))
 EXTRACT_PROMPT_VERSION = "evl-p1-extract-v1"
 
 
@@ -207,10 +222,21 @@ def run_case(cid, pkg, sys_c):
                 event_indexer=retail_event_indexer) + fixed_key_constraints()
         r = evaluate_process(bundle, cs, events, rule_checkers=rules_map(cs),
                              judge=make_judge(st), variant=variant)
+        cmeta = {c.constraint_id: {
+            "requirement": c.requirement, "source_type": c.source_type,
+            "source_refs": c.source_refs,
+            "applicable": dict(c.applicability or {}),
+            "check_target": c.check_target, "severity": c.severity,
+            "first_effective_event": c.first_effective_event,
+            "effective_from_index": c.effective_from_index}
+            for c in cs}
+        for rr in r.get("constraint_results", r.get("results", [])):
+            rr["constraint"] = cmeta.get(rr.get("constraint_id"))
         rec[variant] = {"status": r.get("status"),
                         "constraints_n": len(cs),
+                        "constraints_meta": cmeta,
                         "results": r.get("constraint_results",
-                                         r.get("results", []))[:40],
+                                         r.get("results", [])),
                         "judge_calls": st["n"]}
     return rec
 
