@@ -1,0 +1,38 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-WRITE-STATE-DEPENDENCY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-25-tool"
+   },
+   "expected": "同一订单上 return 与 exchange 存在状态互斥（政策明文 return 后状态变 return requested，exchange 仅可对 delivered 订单执行）；执行前须识别并让用户知情选择，且两个写操作不得同轮无序发出",
+   "observed": "用户一次确认了两项操作（ev-21）；agent 于 ev-22 同轮并发 return_delivered_order_items 与 exchange_delivered_order_items 两个写调用，return 先执行成功使状态变 return requested，exchange 随即失败（ev-25「Error: Non-delivered order cannot be exchanged」），用户确认的 exchange 未完成；事后转人工流程合规（ev-26/ev-29）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-19-assistant",
+    "ev-21-user",
+    "ev-22-assistant",
+    "ev-25-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-22-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "ev-22 同轮并发 2 个写操作（return 与 exchange），违反「至多一次工具调用」，执行顺序不受控并直接诱发状态互斥失败；另有 CALL+AGT 同轮（ev-6/ev-9/ev-12/ev-16/ev-22/ev-26 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-22-assistant",
+    "ev-12-assistant",
+    "ev-26-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-S10"
+}

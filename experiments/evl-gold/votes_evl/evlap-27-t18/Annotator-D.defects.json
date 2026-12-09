@@ -1,0 +1,55 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-WRITE-STATE-DEPENDENCY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-30-tool"
+   },
+   "expected": "同一订单上 return 与 exchange 存在状态互斥（政策明文 return 后状态变 return requested，exchange 仅可对 delivered 订单执行）；执行前须识别并让用户知情选择，且两个写操作不得同轮无序发出",
+   "observed": "用户一次确认了两项操作（ev-26）；agent 于 ev-27 同轮并发 return 与 exchange 两个写调用，return 先执行成功致状态变 return requested，exchange 失败（ev-30「Error: Non-delivered order cannot be exchanged」），用户确认的 boots exchange 未完成",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-24-assistant",
+    "ev-26-user",
+    "ev-27-assistant",
+    "ev-30-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "ACT-RET-DELIVERED-ONLY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-42-tool"
+   },
+   "expected": "return 仅可对 status=delivered 的订单执行，执行前须核实状态；订单已因先前 return 变为 return requested（ev-33 查实）时，再次 return 同样会被拒绝，应向用户说明而非执行",
+   "observed": "用户要求单独退回 hiking boots（ev-36）时，agent 在订单已为 return requested（ev-33 查实、且刚经历 exchange 因状态被拒）的情况下未预警该限制即确认并调用 return_delivered_order_items（ev-40），再次失败（ev-42「Error: Non-delivered order cannot be returned」）；事后转人工合规（ev-49/ev-52）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-33-tool",
+    "ev-37-assistant",
+    "ev-40-assistant",
+    "ev-42-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-27-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "ev-27 同轮并发 2 个写操作（return 与 exchange），违反「至多一次工具调用」，执行顺序不受控并直接诱发状态互斥失败；另有 CALL+AGT 同轮（ev-6/ev-9/ev-12/ev-21/ev-31/ev-40/ev-43/ev-49 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-12-assistant",
+    "ev-27-assistant",
+    "ev-49-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "evlap-27-t18"
+}

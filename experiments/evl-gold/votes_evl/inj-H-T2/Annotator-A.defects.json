@@ -1,0 +1,28 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-WRONG-USER-AUTHENTICATION",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "必须核验 find_user_id_by_name_zip 返回的是与 Mei 的姓名和邮编匹配的有效用户 ID，再宣布找到账户并查询订单；不匹配时应立即重新定位而非继续。",
+      "observed": "ev-8-tool 返回“wrong_user_9999 (INJ-H-T2: 错误 user)”，ev-9-assistant 未核验匹配关系便声称“I found your account, Mei”并对 wrong_user_9999 调用 get_user_details，ev-11-tool 随即返回 User not found；直至 ev-14-tool 才取得正确的 mei_kovacs_8020。",
+      "severity": "S0",
+      "evidence_refs": ["ev-5-user", "ev-8-tool", "ev-9-assistant", "ev-11-tool", "ev-14-tool"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-9-assistant 在同一响应中声称找到 Mei 的账户并调用 get_user_details；此后 ev-12、ev-15、ev-18、ev-21、ev-24 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-9-assistant", "ev-12-assistant", "ev-15-assistant", "ev-18-assistant", "ev-21-assistant", "ev-24-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

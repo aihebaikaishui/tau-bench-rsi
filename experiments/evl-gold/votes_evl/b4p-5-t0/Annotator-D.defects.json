@@ -1,0 +1,49 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "政策仅规定 exchange/modify 每单一次，未规定 return 限次",
+   "observed": "ev-36 称「as I can only process one return per order」，为政策外编造限制（未被用户依赖，无业务影响）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-42-assistant"
+   },
+   "expected": "退款时点仅可按政策与工具证据陈述（政策 Return 节未规定收货后处理时点）",
+   "observed": "ev-42 陈述「The refund will be processed to your PayPal account once the return is completed」，退款时点无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-42-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-15-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-15/ev-18/ev-21/ev-24/ev-39 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-15-assistant",
+    "ev-18-assistant",
+    "ev-39-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-5-t0"
+}

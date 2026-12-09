@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-15-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-15-assistant 在同一响应中向 Sofia 说明已找到账户并将核查订单，同时调用 get_order_details 查询 #W3561391。",
+      "severity": "S1",
+      "evidence_refs": ["ev-15-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

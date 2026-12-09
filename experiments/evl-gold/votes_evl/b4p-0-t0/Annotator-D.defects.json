@@ -1,0 +1,37 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   },
+   "expected": "陈述须与轨迹事实一致：身份已于 ev-6/ev-8 核验、exchange 细节已于 ev-21 列出并获用户详细确认（ev-23），应直接执行",
+   "observed": "ev-24 在用户已明确确认（ev-23「Yeah, I confirm this exchange. Go ahead and process it」）后声称「I need to verify your identity and get your explicit confirmation」并重复索要确认，与事实不符，造成一轮多余交互（用户被迫在 ev-26 重复确认）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-23-user",
+    "ev-24-assistant",
+    "ev-26-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-9/ev-15/ev-18/ev-27 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-15-assistant",
+    "ev-27-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-0-t0"
+}

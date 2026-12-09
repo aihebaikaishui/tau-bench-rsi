@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "退款时点与退回流程细节仅可按政策与工具证据陈述（政策 Return 节仅规定状态变 return requested 并发送 email 指引，未规定收货后处理时点，也无「provided return label」的流程）",
+   "observed": "ev-36 陈述「ship them back using the provided return label」及「Once we receive and process the returned items, the $4,293.43 will be credited」，return label 流程与收货后处理时点均无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-15/ev-18/ev-21/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-12-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-82-t0"
+}

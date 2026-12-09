@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-9-assistant 在同一响应中向 Sofia 说明将查询订单并调用 get_user_details；此后 ev-12、ev-18、ev-21 也重复出现用户文本与单个订单查询工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-9-assistant", "ev-12-assistant", "ev-18-assistant", "ev-21-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

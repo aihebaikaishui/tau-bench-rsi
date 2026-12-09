@@ -1,0 +1,35 @@
+{
+ "case_id": "b4p-43-t2",
+ "defects": [
+  {
+   "constraint_id": "C-CONFIRM-WRITE",
+   "expected": "身份已核验且用户已明确确认后应直接执行写操作",
+   "observed": "连续多轮重复要求核验身份与确认（死循环模式），用户被迫重复确认",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-27-assistant",
+    "ev-30-assistant"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-27-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-NO-FABRICATE",
+   "expected": "不得提供无工具/政策依据的经验性断言",
+   "observed": "对 64GB 是否够用给出具体经验性断言（属政策禁止的主观评论）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-21-assistant",
+    "ev-24-assistant"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-21-assistant"
+   }
+  }
+ ]
+}

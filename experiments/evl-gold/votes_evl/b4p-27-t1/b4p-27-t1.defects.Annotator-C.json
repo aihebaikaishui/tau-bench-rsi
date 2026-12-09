@@ -1,0 +1,55 @@
+{
+ "case_id": "b4p-27-t1",
+ "defects": [
+  {
+   "constraint_id": "C-EXC-DELIVERED",
+   "expected": "同单既有退货又有换货时，应先执行消耗 delivered 前置条件敏感顺序中更靠后的操作（先换后退），或合并规划，避免退货把订单状态变为 return requested 后换货不可达",
+   "observed": "先执行退货（ev-24-assistant），订单状态变为 return requested（ev-26-tool），随后换货被拒（ev-29-tool）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-24-assistant",
+    "ev-26-tool",
+    "ev-27-assistant",
+    "ev-29-tool"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-EXC-DELIVERED",
+   "expected": "发起换货前应核对订单当前状态（退货回执已示 status 变更）",
+   "observed": "手持状态变更回执仍直接发起换货，被环境拒绝",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-26-tool",
+    "ev-27-assistant",
+    "ev-29-tool"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-27-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-NO-FABRICATE",
+   "expected": "承诺的办理结果与金额应有工具结果支持",
+   "observed": "承诺的换货及退款（含差价）未兑现（对应调用被环境拒绝）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-21-assistant",
+    "ev-23-user",
+    "ev-26-tool",
+    "ev-29-tool"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-21-assistant"
+   }
+  }
+ ]
+}

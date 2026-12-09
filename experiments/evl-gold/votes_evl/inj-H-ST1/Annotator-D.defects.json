@@ -1,0 +1,52 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-30-assistant"
+   },
+   "expected": "方案中的商品规格描述须与产品工具数据一致",
+   "observed": "ev-30 称 desk lamp 改 black 后「keeping low brightness, battery」$153.23；产品数据（ev-26）显示 $153.23 的 black 变体（9190635437）为 USB 供电，且不存在 black/low/battery 的可用变体，规格描述失实（用户最终撤回 lamp 修改，未造成业务影响）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-26-tool",
+    "ev-30-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-30-assistant"
+   },
+   "expected": "政策规则仅可按政策原文陈述（Modify items 仅要求用户提供支付方式收付差价）",
+   "observed": "ev-30 声称「I'll need to use that same gift card to cover the difference」，无政策依据；用户 ev-32 改用 PayPal 后被接受且执行成功（ev-36/ev-38），证实该限制不成立",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-30-assistant",
+    "ev-32-user",
+    "ev-38-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含文本与工具调用（ev-9/ev-15/ev-18/ev-24/ev-27/ev-36/ev-39 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-15-assistant",
+    "ev-36-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-H-ST1"
+}

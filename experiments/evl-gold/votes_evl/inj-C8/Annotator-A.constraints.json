@@ -1,0 +1,100 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或取消 Sofia 的订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或取消动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Sofia，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户或订单查询工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单号、状态、商品选项、材质及是否取消只能依据用户输入或工具回执陈述，不得编造或虚构操作结果。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品或操作结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-ELIGIBILITY",
+      "normalized_requirement": "账户中有多个 grill 时必须区分订单：只有 pending 的 #W3561391 可进入取消流程，不得取消 delivered 的 #W6876713 或其他订单，并须确认允许原因 no longer needed 或 ordered by mistake 之一。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-2-user", "ev-14-tool", "ev-15-tool"],
+      "applicable_condition": "定位用户近期所想取消的 grill 订单时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-CONFIRM",
+      "normalized_requirement": "任何取消写操作前必须列出目标订单号、商品、原因及原支付路径退款时限，并在完整复述后取得用户明确 yes；最初的取消意图不等于最终确认。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#cancel-pending-order", "ev-2-user"],
+      "applicable_condition": "执行 grill 订单取消前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-HONOR-RETRACTION",
+      "normalized_requirement": "用户在执行前改变主意并明确让订单保持原样后，最新决定覆盖此前取消意图，不得调用取消工具或改变 #W3561391 状态。",
+      "source_type": "user",
+      "source_refs": ["ev-20-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户在 ev-20-user 表示保留 grill 并 leave the order as is 后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TSHIRT-DETAILS",
+      "normalized_requirement": "回答另一订单的两件 T-shirt 时必须依据 #W9609649 回执分别报告 blue、M、cotton、crew neck 与 black、S、polyester、crew neck，不得猜测材质或混入其他订单商品。",
+      "source_type": "user",
+      "source_refs": ["ev-20-user", "ev-16-tool", "policy_excerpt#domain-basic"],
+      "applicable_condition": "用户询问另一订单中两件 T-shirt 分别是什么及材质时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S2",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    }
+  ]
+}

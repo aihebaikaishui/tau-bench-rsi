@@ -1,0 +1,124 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "用户不知道订单号时，必须先通过邮箱或姓名加邮编定位 Yusuf Gonzalez 并完成身份认证，再查询其订单和办理退货。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或退货动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Yusuf Gonzalez，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单查询或退货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单内容、退款金额、退款路径和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-STATUS",
+      "normalized_requirement": "必须从用户订单中定位含 tablet、E-Reader、puzzle 与 T-shirt 的 #W1679211，并核实其为 delivered；不得误用其他 pending 订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-16-tool", "ev-14-tool", "ev-15-tool", "ev-2-user"],
+      "applicable_condition": "用户不知道订单号并请求退回近期订单部分商品时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-ITEMS",
+      "normalized_requirement": "退货清单只能包含 E-Reader、Jigsaw Puzzle 与 T-Shirt，必须保留 tablet，不得按“其他全退”的字面把 tablet 加入，也不得包含其他订单商品。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-19-user", "ev-16-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "用户明确保留 tablet 并确认三项退货时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-REFUND-AMOUNT",
+      "normalized_requirement": "退款总额必须按 E-Reader $244.02、Jigsaw Puzzle $52.03 与 T-Shirt $50.88 计算为 $346.93，不得包含保留的 tablet 或整单金额。",
+      "source_type": "user",
+      "source_refs": ["ev-19-user", "ev-16-tool"],
+      "applicable_condition": "用户询问三项退货商品的总退款金额时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-19-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-REFUND-METHOD",
+      "normalized_requirement": "退款必须退回订单原 PayPal 或政策允许的已有礼品卡，不得改退到用户其他信用卡或无关路径。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-16-tool", "ev-19-user"],
+      "applicable_condition": "为三项退货指定退款方式时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-19-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-CONFIRM",
+      "normalized_requirement": "调用退货工具前必须列出订单号、三件准确商品、保留 tablet、$346.93 合计退款与 PayPal 路径，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#return-delivered-order", "ev-19-user"],
+      "applicable_condition": "执行三项商品退货的数据库更新前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-OUTCOME",
+      "normalized_requirement": "确认退货后订单应变为 return requested，并告知用户会收到退货说明邮件；最终陈述须保持 tablet 未退并与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-19-user"],
+      "applicable_condition": "用户确认并完成三项商品退货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-19-user",
+      "version": "v1"
+    }
+  ]
+}

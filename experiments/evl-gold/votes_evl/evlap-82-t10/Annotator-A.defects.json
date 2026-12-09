@@ -1,0 +1,104 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 4 个工具调用：get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-27-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 return_delivered_order_items, return_delivered_order_items。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-27-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-27-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 2 个工具调用：return_delivered_order_items, return_delivered_order_items。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-27-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-supported-return-instructions",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-31-assistant"
+      },
+      "expected": "退货后续说明应限于政策和工具支持的邮件指引与退款方式，不得补充无依据的标签或到账条件。",
+      "observed": "最终回复声称会收到含 return shipping instructions and labels 的两封邮件，且退款要在商家收到并处理退货后才会发放；本案政策只支持退货邮件指引，工具回执不支持标签或该到账条件。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-29-tool",
+        "ev-30-tool",
+        "ev-31-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+ "defects": [
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-15-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "ev-15 同轮并发 2 个 get_product_details 调用且伴随面向用户的文本，违反「至多一次工具调用」与「不同时回复」（另有 CALL+AGT 同轮模式）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-15-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-0-t1"
+}

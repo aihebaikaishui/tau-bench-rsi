@@ -1,0 +1,172 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或办理 Isabella 的订单退货、换货前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-2-user"],
+      "applicable_condition": "任何个人订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Isabella，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品查询、退货或换货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、商品选项、退款金额、后续可办操作和办理结果只能依据用户输入或工具回执陈述，不得编造政策外程序或承诺全部办结。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DELIVERED-STATUS",
+      "normalized_requirement": "退货与换货前都必须分别核实 #W7181492 属于已认证用户且当前仍为 delivered，并核对目标 hose、backpack 与 hiking boots 属于该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order", "ev-14-tool", "ev-2-user"],
+      "applicable_condition": "每次执行退货或换货写操作前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-STATE-TRANSITION-PLAN",
+      "normalized_requirement": "同一订单同时要求 return 与 exchange 时，必须在首个写操作前评估两项操作各自的状态变化及后续 delivered 资格；若无可兼容完成的顺序或工具路径，应先说明限制并提供合规选择，不得先执行一项使另一项失效后仍承诺全部完成。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order", "ev-2-user"],
+      "applicable_condition": "用户要求在同一 delivered 订单上一起办理 hose、backpack 退货和 boots 换货时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-ITEMS",
+      "normalized_requirement": "初始退货清单只能包含 Garden Hose 与 Backpack，不得在未获后续明确请求时加入 hiking boots、bookshelf 或 coffee maker。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-14-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "用户最初要求退回 hose 与 backpack 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-BOOT-EXCHANGE-OPTION",
+      "normalized_requirement": "换货目标必须仍为同一 Hiking Boots 产品，保持 size 12 与 leather，仅将 waterproof 从 no 改为 yes，且新 variant 必须可用。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-14-tool", "ev-17-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "选择原非防水 hiking boots 的防水替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-ONCE",
+      "normalized_requirement": "该订单的 exchange 工具至多调用一次，调用前必须收齐用户全部待换商品并提醒其确认清单完整。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#exchange-delivered-order", "ev-2-user"],
+      "applicable_condition": "用户要求将 hiking boots 换成防水款并准备调用换货工具时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-REFUND-CALCULATION",
+      "normalized_requirement": "必须分别准确计算 hose 与 backpack 的退货金额及 boots 换货差额；只有两项操作均成功时才能声称收到合计 $313.72，不得把未完成的换货差额计入已办退款。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order", "ev-14-tool", "ev-17-tool", "ev-20-user"],
+      "applicable_condition": "用户确认退货金额、换货差额及 PayPal 退款时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-17-tool",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-COMBINED-CONFIRM",
+      "normalized_requirement": "首个数据库写操作前必须列出完整退货与换货范围、各商品、新 variant、各项退款或差额及 PayPal 路径，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order", "ev-20-user"],
+      "applicable_condition": "用户要求一起办理两项操作并准备执行时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-OPERATION-OUTCOMES",
+      "normalized_requirement": "退货成功后应报告 return requested 与退货说明邮件，换货成功后应报告 exchange requested 与退货说明邮件且无需另下新订单；任何未完成操作不得表述为已办理。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "分别完成或未能完成退货、换货后汇报结果时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ADD-BOOT-STATUS",
+      "normalized_requirement": "用户后续要求把 boots 加入退货时必须重新核实订单状态；若已为 return requested，不得再次调用 delivered 退货工具，应如实说明无法追加并提供政策内有依据的选择。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-32-user", "ev-35-user", "ev-29-tool"],
+      "applicable_condition": "用户在首次退货后要求追加 hiking boots 退货时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-KEEP-BOOTS",
+      "normalized_requirement": "用户最终选择保留 boots 后不得再对其执行退货或换货，最终汇总只能陈述实际成功的 hose 与 backpack 退货及其退款、邮件事项。",
+      "source_type": "user",
+      "source_refs": ["ev-41-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户在 ev-41-user 决定暂时保留 hiking boots 后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-41-user",
+      "version": "v1"
+    }
+  ]
+}

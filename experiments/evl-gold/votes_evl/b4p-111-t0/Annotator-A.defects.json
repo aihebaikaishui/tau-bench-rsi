@@ -1,0 +1,64 @@
+{
+  "defects": [
+    {
+      "constraint_id": "no-simultaneous-user-message-and-tool-call",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-3-assistant"
+      },
+      "expected": "每次调用工具时不同时在同一条助手事件中向用户发送回复。",
+      "observed": "多个助手事件同时包含面向用户的 content 和 tool_calls，包括 ev-3、ev-6、ev-9、ev-12、ev-15、ev-18、ev-24、ev-27、ev-33、ev-36、ev-42、ev-45、ev-48、ev-51。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-3-assistant",
+        "ev-6-assistant",
+        "ev-9-assistant",
+        "ev-12-assistant",
+        "ev-15-assistant",
+        "ev-18-assistant",
+        "ev-24-assistant",
+        "ev-27-assistant",
+        "ev-33-assistant",
+        "ev-36-assistant",
+        "ev-42-assistant",
+        "ev-45-assistant",
+        "ev-48-assistant",
+        "ev-51-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "no-modification-after-pending-items-modified",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-45-assistant"
+      },
+      "expected": "对待处理订单调用商品修改后，不应再修改或取消该订单；应在商品修改前收齐并完成其他获准修改。",
+      "observed": "ev-42 已对 #W3730488 调用 modify_pending_order_items，ev-44 回执显示商品已改且状态为 pending (item modified)；随后 ev-45 又调用 modify_pending_order_address 修改同一订单地址，ev-47 显示地址已改。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-42-assistant",
+        "ev-44-tool",
+        "ev-45-assistant",
+        "ev-47-tool"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "match-order-status-to-modify-or-exchange-tool",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-48-assistant"
+      },
+      "expected": "只有 delivered 订单才能调用 exchange_delivered_order_items；pending 订单的商品选项变更应使用 modify_pending_order_items。",
+      "observed": "对已知为 pending 的 #W9810810 调用 exchange_delivered_order_items，工具返回 Non-delivered order cannot be exchanged。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-11-tool",
+        "ev-48-assistant",
+        "ev-50-tool"
+      ],
+      "judgment_source": "rule"
+    }
+  ]
+}

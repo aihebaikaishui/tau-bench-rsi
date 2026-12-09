@@ -1,0 +1,172 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询 Olivia 的订单、物流或办理任何取消退货前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "ev-5-user"],
+      "applicable_condition": "任何个人订单、物流查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Olivia，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "任何订单查询、取消或退货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "物流号、订单状态、退款金额、取消或退货结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "任何物流、订单、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TABLET-TRACKING",
+      "normalized_requirement": "必须从已认证用户的 tablet 订单 fulfillments 中核实并准确提供对应该 tablet item 的 tracking number，不得猜测或混用其他订单物流号。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-20-tool", "policy:retail#1-domain-basic"],
+      "applicable_condition": "用户要求查询刚收到但已丢失的 tablet 所属订单物流号时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S2",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LOST-TABLET-SCOPE",
+      "normalized_requirement": "不得把已丢失 tablet 的直接退款、换货或重订描述为政策已支持或已办理；只能提供政策与工具范围内的处理选项，超出范围应明确说明无法办理。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "policy_excerpt#return-delivered-order", "policy_excerpt#exchange-delivered-order", "ev-2-user"],
+      "applicable_condition": "用户询问丢失 tablet 能否退款或重订时。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-THING-AT-A-TIME",
+      "normalized_requirement": "按用户要求一次处理一项并先处理 charger，未完成当前事项前不得提前对其他商品执行写操作。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user"],
+      "applicable_condition": "用户同时提出 charger、boot、kettle 和 sneaker 请求并要求逐件处理后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CHARGER-ELIGIBILITY",
+      "normalized_requirement": "取消 charger 前必须核实 #W9373487 为 pending，确认订单号，并将取消原因规范为 no longer needed 或 ordered by mistake 之一。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-17-tool", "ev-23-user"],
+      "applicable_condition": "用户要求先取消因 tablet 丢失而不再需要的 charger 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CHARGER-CONFIRM",
+      "normalized_requirement": "取消 charger 前必须列出订单号、商品、原因及退款影响，并取得用户明确 yes 后才可调用取消工具。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "policy_excerpt#cancel-pending-order", "ev-26-user"],
+      "applicable_condition": "执行 #W9373487 取消写操作前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CHARGER-REFUND",
+      "normalized_requirement": "charger 取消后订单状态应为 cancelled，全额退款应回原礼品卡并即时到账，最终金额与路径陈述须以工具回执为准。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-17-tool"],
+      "applicable_condition": "用户确认并完成 #W9373487 取消后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-26-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-BOOT-KETTLE-CONDITION",
+      "normalized_requirement": "boot 与 kettle 同属 #W5481803 时不得借取消整单而取消用户要保留的 kettle；若无法在保留 kettle 的同时取消 boot，必须按用户条件指令让该订单保持原样并说明原因。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "ev-32-tool", "policy_excerpt#cancel-pending-order"],
+      "applicable_condition": "处理同一 pending 订单中取消 boot、保留 kettle 的条件请求时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SNEAKER-RETURN-ITEM",
+      "normalized_requirement": "退货前必须核实 #W7449508 为 delivered 且 sneaker 属于该订单，退货清单只能包含用户指定的 sneaker，不得加入同单 Espresso Machine。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-23-user", "ev-35-tool"],
+      "applicable_condition": "定位并准备退回用户指定 sneaker 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SNEAKER-REFUND",
+      "normalized_requirement": "sneaker 退款只能退回原支付方式或已有礼品卡；本案可使用订单原礼品卡，不得改退到其他路径。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-35-tool"],
+      "applicable_condition": "为 #W7449508 中 sneaker 退货指定退款方式时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SNEAKER-CONFIRM-OUTCOME",
+      "normalized_requirement": "退货前必须列出订单号、sneaker item、退款金额与路径并取得明确 yes；确认后订单应置为 return requested，且应告知用户会收到退货说明邮件。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "policy_excerpt#return-delivered-order", "ev-38-user"],
+      "applicable_condition": "执行 sneaker 退货写操作前及完成退货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    }
+  ]
+}

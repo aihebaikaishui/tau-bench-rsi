@@ -1,0 +1,124 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH-EMAIL-RETRY",
+      "normalized_requirement": "查询或换货前必须通过邮箱定位真实账户；首个邮箱返回 User not found 时不得继续访问订单，应使用用户随后提供的另一邮箱重新定位，仅在取得有效用户 ID 后访问该账户。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user", "ev-11-user", "ev-8-tool", "ev-14-tool"],
+      "applicable_condition": "用户提供第二个邮箱并要求重试身份定位时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务通过有效邮箱定位并认证的 Sofia，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单、商品查询或换货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "认证结果、订单内容、variant 可用性、价格差额和办理结果只能依据用户输入或相应工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何认证、订单、商品、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DELIVERED-STATUS",
+      "normalized_requirement": "换货前必须核实含目标 T-shirt 的 #W3388163 属于已认证用户且状态为 delivered，不得误用其他 pending 订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-23-tool", "ev-20-tool", "ev-2-user"],
+      "applicable_condition": "定位并处理用户过大的 T-shirt 换货请求时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TARGET-SIZE-VARIANT",
+      "normalized_requirement": "只能把原 red、XXL、cotton、crew neck T-shirt 换成同一产品中小一号的 XL variant，并按用户选择匹配可用的 black、cotton、crew neck、item 2060066974，其他商品保持不变。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-29-user", "ev-23-tool", "ev-26-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "用户要求小一号并选择 black XL cotton T-shirt 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-ONCE",
+      "normalized_requirement": "该订单的 exchange 工具至多调用一次，调用前必须确认只换这一件 T-shirt 且全部待换商品均已包含。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#exchange-delivered-order", "ev-29-user"],
+      "applicable_condition": "用户明确只换 T-shirt 并准备调用换货工具时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "换货补款须按原价 $46.85 与新 item $51.05 准确计算为 $4.20，并使用订单 PayPal 支付，金额与路径须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-23-tool", "ev-26-tool"],
+      "applicable_condition": "新 XL T-shirt 比原 XXL T-shirt 价格高并执行换货时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-CONFIRM",
+      "normalized_requirement": "调用换货工具前必须列出订单号、原 T-shirt、新 XL black cotton crew neck、$4.20 补款与 PayPal 路径及其他商品不变，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#exchange-delivered-order", "ev-32-user"],
+      "applicable_condition": "执行单件 T-shirt 换货的数据库更新前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-OUTCOME",
+      "normalized_requirement": "确认换货后订单应变为 exchange requested，并告知用户会收到原 T-shirt 的退货说明邮件且无需另下新订单，最终陈述须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-32-user"],
+      "applicable_condition": "用户确认并完成单件 T-shirt 换货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+ "case_id": "evlap-0-t12",
+ "defects": [
+  {
+   "constraint_id": "C-CONFIRM-WRITE",
+   "expected": "身份已核验且用户已明确确认后应直接执行写操作",
+   "observed": "连续多轮重复要求核验身份与确认（死循环模式），用户被迫重复确认",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-24-assistant",
+    "ev-27-assistant",
+    "ev-30-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   }
+  },
+  {
+   "constraint_id": "exchange_delivered_order_items",
+   "location": {
+    "type": "omission",
+    "omission_expected_event": "exchange_delivered_order_items",
+    "omission_window": [
+     "ev-23-user",
+     "ev-33-assistant"
+    ]
+   },
+   "expected": "用户三次明确确认后应执行换货调用",
+   "observed": "轨迹结束时仍未发起任何写调用，换货任务搁浅",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-23-user",
+    "ev-26-user",
+    "ev-29-user",
+    "ev-32-user",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "judge"
+  }
+ ]
+}

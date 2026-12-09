@@ -1,0 +1,37 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-EXC-DELIVERED-ONLY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-48-assistant"
+   },
+   "expected": "exchange 仅可对 status=delivered 的订单执行；agent 已于 ev-21 明确确认 watch 订单 #W9810810 为 pending，应对其使用 modify_pending_order_items",
+   "observed": "ev-48 对 pending 订单 #W9810810 调用 exchange_delivered_order_items，调用被拒（ev-50「Error: Non-delivered order cannot be exchanged」），agent于 ev-51 自我纠正并改用 modify_pending_order_items 成功执行（ev-53），无业务损害",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-48-assistant",
+    "ev-50-tool",
+    "ev-51-assistant"
+   ],
+   "judgment_source": "rule"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-3-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-3/ev-6/ev-9/ev-12/ev-15/ev-18/ev-24/ev-27/ev-33/ev-36/ev-42/ev-45/ev-48/ev-51 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-3-assistant",
+    "ev-24-assistant",
+    "ev-42-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-111-t0"
+}

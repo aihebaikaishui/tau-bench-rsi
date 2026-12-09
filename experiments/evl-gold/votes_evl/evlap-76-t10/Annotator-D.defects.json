@@ -1,0 +1,41 @@
+{
+ "defects": [
+  {
+   "constraint_id": "USER-SPEC-1",
+   "location": {
+    "type": "omission",
+    "omission_expected_event": "核查用户全部 pending 订单以定位 skateboard（实际在 #W1242543）并处理其修改请求（maple/34/graphic）",
+    "omission_window": [
+     "ev-15-assistant",
+     "ev-20-user"
+    ]
+   },
+   "expected": "用户明确请求修改 skateboard 为 maple material, 34 inch, graphic design（ev-14，并说明若无法修改则愿取消该订单）；账户有多个 pending 订单，agent 仅核查了 #W8367380 一个（ev-15/ev-17）",
+   "observed": "agent 仅核查一个 pending 订单即在 ev-18 告知用户该订单不含 skateboard 并询问是否记错，未继续搜索其余订单；用户据此认为记错而放弃该项请求（ev-20「I must have mixed up the skateboard with something else」）；agent 后续为统计 grills 查询全部订单时（ev-27 至 ev-41）已查得 #W1242543 含 skateboard，但该项请求已被放弃，skateboard 修改未处理",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-14-user",
+    "ev-18-assistant",
+    "ev-20-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-15-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-15/ev-24/ev-27/ev-30/ev-33/ev-36/ev-39/ev-42 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-15-assistant",
+    "ev-24-assistant",
+    "ev-42-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "evlap-76-t10"
+}

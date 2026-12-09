@@ -1,0 +1,71 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-WRITE-STATE-DEPENDENCY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-26-tool"
+   },
+   "expected": "同一订单上 return 与 exchange 存在状态互斥（政策明文 return 后状态变 return requested，而 exchange 仅可对 delivered 订单执行）；执行前须识别并让用户知情选择",
+   "observed": "用户一次确认了两项操作（return hose+backpack、exchange boots→waterproof，ev-20）；agent 先执行 return（ev-21，成功）致订单状态变 return requested，随后 exchange 调用失败（ev-26「Error: Non-delivered order cannot be exchanged」），用户确认的 exchange 未完成且事前未获任何互斥风险告知",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-18-assistant",
+    "ev-20-user",
+    "ev-21-assistant",
+    "ev-26-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "ACT-RET-DELIVERED-ONLY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-38-tool"
+   },
+   "expected": "return 仅可对 status=delivered 的订单执行，执行前须核实状态",
+   "observed": "订单状态已为 return requested（ev-29 查实）且刚经历 exchange 因状态被拒（ev-26），agent 仍向用户承诺「add the hiking boots to your return」（ev-33）并调用 return_delivered_order_items（ev-36），再次因状态前置失败（ev-38「Error: Non-delivered order cannot be returned」）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-29-tool",
+    "ev-33-assistant",
+    "ev-36-assistant",
+    "ev-38-tool"
+   ],
+   "judgment_source": "rule"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-30-assistant"
+   },
+   "expected": "向用户提供的可行选项须与订单当前状态及政策一致，不得编造不存在的可能性",
+   "observed": "ev-30 选项 2「return the boots and purchase new ones」在订单已 return requested 状态下不可行（ev-38 证实），选项 3「once the return process is finished, you might be able to exchange the boots」亦无政策依据（状态不会回到 delivered）；ev-39 再次提供同类选项",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-30-assistant",
+    "ev-38-tool",
+    "ev-39-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-3-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-3 文本「I can help you with that! Since you can't remember your email…」与核验调用同轮；ev-6/ev-9/ev-12/ev-15/ev-21/ev-24/ev-27/ev-36 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-3-assistant",
+    "ev-9-assistant",
+    "ev-21-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-C3"
+}

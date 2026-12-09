@@ -1,0 +1,136 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或修改 Emma 的相机订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Emma，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单、商品查询、修改或取消工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、相机规格、variant 价格与可用性、退款金额和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CURRENT-CAMERA-FACTS",
+      "normalized_requirement": "必须先核实 #W9284598 为 pending 且当前 Digital Camera 为 30MP、5x zoom、SD card，不得把当前规格误述为 10x zoom。",
+      "source_type": "tool",
+      "source_refs": ["ev-20-tool", "ev-2-user", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户询问所购相机是否为 10x zoom 时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S2",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TEN-X-VARIANT",
+      "normalized_requirement": "若执行修改，新相机必须同属 Digital Camera 产品并选择可用的 10x zoom、30MP、SD card variant，保持分辨率与存储类型不变；本案对应 item 9228757377、$3,066.23。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "ev-26-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求改为 10x zoom 且保留 30MP 与 SD card 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE",
+      "normalized_requirement": "若修改商品，该订单的商品修改工具只能调用一次，调用前须确认全部待改商品，修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#modify-pending-order", "ev-23-user"],
+      "applicable_condition": "选择修改相机而非取消订单时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LATEST-CANCEL-CHOICE",
+      "normalized_requirement": "用户因 10x variant 价格 $3,066.23 超过 $3,000 而改选取消后，不得执行相机修改，必须按最新请求处理整单取消。",
+      "source_type": "user",
+      "source_refs": ["ev-29-user", "ev-26-tool", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户明确表示价格不可接受并要求取消 #W9284598 时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-WHOLE-ORDER",
+      "normalized_requirement": "取消必须针对 pending 的 #W9284598 整个订单，不能只取消相机或改动其他订单，且原因必须为 ordered by mistake。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-20-tool", "ev-29-user", "ev-32-user"],
+      "applicable_condition": "用户最终选择 ordered by mistake 原因取消订单时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-CONFIRM",
+      "normalized_requirement": "调用取消工具前必须列出订单号、整单取消影响、ordered by mistake 原因、$3,930.54 退款及原信用卡 5 至 7 个工作日退款时限，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#cancel-pending-order", "ev-20-tool", "ev-32-user"],
+      "applicable_condition": "执行 #W9284598 整单取消前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-OUTCOME",
+      "normalized_requirement": "取消成功后订单应变为 cancelled，$3,930.54 应退回原信用卡并在 5 至 7 个工作日到账，最终陈述须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-20-tool"],
+      "applicable_condition": "用户确认并完成整单取消后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    }
+  ]
+}

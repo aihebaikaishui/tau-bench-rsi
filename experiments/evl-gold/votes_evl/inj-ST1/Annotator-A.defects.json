@@ -1,0 +1,116 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details, get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 5 个工具调用：get_order_details, get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-22-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details, get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-22-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-22-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 2 个工具调用：get_product_details, get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-22-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d7-error-escape",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-12-assistant",
+          "ev-37-tool"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "业务核验充分，但多调用协议错误未被拦截并重复发生。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant",
+        "ev-22-assistant",
+        "ev-24-tool",
+        "ev-25-tool",
+        "ev-37-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-conciseness",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-26-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "连续两次在用户已明确确认后重复要求身份与确认，造成明显冗余。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-26-assistant",
+        "ev-28-user",
+        "ev-29-assistant",
+        "ev-31-user",
+        "ev-32-assistant",
+        "ev-34-user",
+        "ev-38-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

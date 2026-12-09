@@ -1,0 +1,22 @@
+{
+ "case_id": "b4p-111-t0",
+ "defects": [
+  {
+   "constraint_id": "C-EXC-DELIVERED",
+   "expected": "pending 订单的 item 变更应使用 modify_pending_order_items",
+   "observed": "对 pending 订单误用 exchange_delivered_order_items 被拒（ev-50）；ev-51 改用正确工具完成",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-48-assistant",
+    "ev-50-tool",
+    "ev-51-assistant",
+    "ev-53-tool"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-48-assistant"
+   }
+  }
+ ]
+}

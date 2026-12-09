@@ -1,0 +1,21 @@
+{
+ "case_id": "b4p-82-t1",
+ "defects": [
+  {
+   "constraint_id": "C-CONFIRM-WRITE",
+   "expected": "身份已核验且用户已明确确认后应直接执行，不得无故重复要求核验与确认",
+   "observed": "再次要求用户核验身份与确认，造成不必要往返",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-32-user",
+    "ev-33-assistant",
+    "ev-35-user"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-33-assistant"
+   }
+  }
+ ]
+}

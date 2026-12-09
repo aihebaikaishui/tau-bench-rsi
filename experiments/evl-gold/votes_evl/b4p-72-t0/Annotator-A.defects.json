@@ -1,0 +1,173 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_pending_order_items。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-30-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-33-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_pending_order_address。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-33-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d2-tool-order",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+      "observed": "先修改商品使订单进入 pending (item modified)，再修改地址，违反修改后不得继续修改的限制；应先处理地址。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-23-tool",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-tool",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "身份与确认合规，但商品修改后已不能再修改订单，仍调用地址修改并违反状态前置硬政策。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-5-user",
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-tool",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-14-tool",
+          "ev-35-tool"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "核验了变体，但未在商品修改后重新检查订单可修改状态即继续改地址，违规进入终态。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-14-tool",
+        "ev-20-tool",
+        "ev-23-tool",
+        "ev-27-assistant",
+        "ev-30-assistant",
+        "ev-32-tool",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

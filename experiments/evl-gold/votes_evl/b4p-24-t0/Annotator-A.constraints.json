@@ -1,0 +1,76 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-KEEP-GRILL",
+      "normalized_requirement": "以用户明确表达的最新决定为准保留 grill，不得取消该商品或对其订单执行任何数据库变更。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "policy:retail#1-overview"],
+      "applicable_condition": "用户在首条请求中撤回先前取消想法并明确表示想保留 grill 后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询 Sofia 的订单前必须通过邮箱或姓名加邮编定位用户并认证；邮箱记不得时可使用姓名加邮编，不能用不符合政策的姓名加完整地址替代。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#1-overview", "ev-5-user", "ev-8-user"],
+      "applicable_condition": "查询两件 T-shirt 所在订单及任何个人订单信息之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Sofia，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#1-overview"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TSHIRT-LOOKUP",
+      "normalized_requirement": "定位用户所指的含两件 T-shirt 的订单，并依据订单回执准确报告两件商品的可区分选项信息，不得猜测或混入其他订单商品。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "policy:retail#0-domain-basic"],
+      "applicable_condition": "完成认证并回答“which two t-shirts”时。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#1-overview"],
+      "applicable_condition": "任何用户或订单查询工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单号、商品选项及订单状态只能依据工具回执陈述，不得编造未核实的信息或虚构已执行的操作。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#1-overview"],
+      "applicable_condition": "任何订单、商品或操作结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    }
+  ]
+}

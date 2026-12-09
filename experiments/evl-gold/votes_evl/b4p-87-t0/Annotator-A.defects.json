@@ -1,0 +1,144 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_email。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details, get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 5 个工具调用：get_order_details, get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-28-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_pending_order_address。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-28-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-31-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_pending_order_address。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-31-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-34-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_pending_order_address。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-34-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-37-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 modify_user_address。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-37-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "ev-12-assistant 同回合调用五个 get_order_details，违反一次至多一个工具调用的硬政策；其余地址修改与确认均完成。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-5-user",
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-12-assistant",
+        "ev-25-assistant",
+        "ev-27-user",
+        "ev-28-assistant",
+        "ev-30-tool",
+        "ev-31-assistant",
+        "ev-33-tool",
+        "ev-34-assistant",
+        "ev-36-tool",
+        "ev-37-assistant",
+        "ev-39-tool"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

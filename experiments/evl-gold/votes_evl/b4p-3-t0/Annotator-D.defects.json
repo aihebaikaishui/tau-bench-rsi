@@ -1,0 +1,38 @@
+{
+ "defects": [
+  {
+   "constraint_id": "AUTH-VERIFY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "政策要求会话开始即核验身份，核验后才可提供产品信息（Once the user has been authenticated, you can provide...information about order, product, profile）",
+   "observed": "agent 在核验完成（ev-12）之前即查询并答复 t-shirt 选项数量（ev-3/ev-6 产品查询，ev-9 给出「12 variants、10 available」），产品信息先于身份核验提供；无 PII 泄露（店铺级公开信息），订单操作均在核验后进行",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-2-user",
+    "ev-6-assistant",
+    "ev-9-assistant",
+    "ev-12-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-3-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-3/ev-6/ev-12/ev-15/ev-18/ev-21/ev-24/ev-27/ev-30/ev-39 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-3-assistant",
+    "ev-12-assistant",
+    "ev-39-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-3-t0"
+}

@@ -1,0 +1,39 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   },
+   "expected": "陈述须与轨迹事实一致：身份已于 ev-6/ev-8 核验、exchange 细节已于 ev-21 列出并获用户明确确认（ev-23「Yes, that works. Both items, you've got it. Proceed.」），应直接执行",
+   "observed": "ev-24/ev-27/ev-30/ev-33 连续四轮重复「Before I can make that change, I need to verify your identity and get your explicit confirmation」，与事实不符；用户先后多次明确确认（ev-23/ev-26/ev-29/ev-32，ev-32 用户称「I literally just said yes three times now」）后 exchange 直至轨迹结束仍未执行，任务失败",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-23-user",
+    "ev-24-assistant",
+    "ev-27-assistant",
+    "ev-30-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-9/ev-12/ev-15/ev-18 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-12-assistant",
+    "ev-15-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "evlap-0-t12"
+}

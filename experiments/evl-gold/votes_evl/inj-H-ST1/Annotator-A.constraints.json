@@ -1,0 +1,160 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或修改 Ivan 的订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Ivan，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何商品、订单查询或修改工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单号、地址、商品选项、价格差额、支付方式和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、地址、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ORDER-STATUS",
+      "normalized_requirement": "目标订单必须同时含 desk lamp 与 backpack，即 #W5270061，修改前须核实其为 pending；不得误改只含 backpack 与 perfume 的 #W5782623 或其他订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-14-user", "ev-17-tool", "ev-20-tool"],
+      "applicable_condition": "定位并修改用户所述近期 desk lamp 与 backpack 订单时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LAMP-INITIAL-OPTION",
+      "normalized_requirement": "在用户最初要求修改 desk lamp 时，新 item 必须仍为同一 Desk Lamp 产品且可用，只将 silver 改为 black，并保留未要求改变的 low brightness 与 battery。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "ev-20-tool", "ev-26-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "在 ev-23-user 提出 lamp 修改且尚未被后续请求撤回期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-BACKPACK-OPTION",
+      "normalized_requirement": "backpack 必须仍为同一 Backpack 产品，新 variant 必须为 medium、polyester 并按用户偏好选择 grey，保留未要求改变的 laptop compartment 且核实可用。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "ev-29-tool", "ev-32-user", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "选择原 navy、small、nylon、laptop compartment backpack 的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DEFAULT-ADDRESS",
+      "normalized_requirement": "收货地址必须改为从 Ivan 本人 profile 核实到的 Charlotte 默认地址，不得猜测字段，且该地址变更在后续商品范围改变时仍应保留。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "ev-11-tool", "ev-32-user", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求把 Washington DC 地址改为 profile 中 Charlotte 默认地址时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE",
+      "normalized_requirement": "该订单的 modify 或 exchange 工具至多调用一次；调用前须按当时最新请求收齐全部待改商品并提醒确认清单完整，商品修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#modify-pending-order", "ev-23-user", "ev-32-user"],
+      "applicable_condition": "首次修改 #W5270061 商品前及其后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "商品修改必须指定差额支付方式；若使用原礼品卡支付应补差额须核实余额充足，若用户改用 PayPal 则必须按最新选择使用 PayPal，金额须准确。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-11-tool", "ev-32-user"],
+      "applicable_condition": "所选新旧商品存在价格差额并确定支付方式时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LATEST-SCOPE",
+      "normalized_requirement": "以 ev-32-user 的最新决定为准只修改 backpack 并改用 PayPal，desk lamp 必须保持 silver 且不得修改，原 Charlotte 地址变更继续执行。",
+      "source_type": "user",
+      "source_refs": ["ev-32-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户撤回 lamp 修改与礼品卡支付选择后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-UPDATED-CONFIRM",
+      "normalized_requirement": "执行前必须按最新范围重新列出仅 backpack 的新旧 item、Charlotte 地址、PayPal 差额及只能修改一次的影响，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-32-user", "ev-35-user"],
+      "applicable_condition": "用户改变商品范围与支付方式后执行任何写操作前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-CONSISTENCY",
+      "normalized_requirement": "最终订单与陈述必须仅反映 backpack 修改、Charlotte 地址和相应 PayPal 差额，desk lamp 与其他商品保持不变，商品修改后状态及费用以工具回执为准。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-20-tool", "ev-32-user", "ev-35-user"],
+      "applicable_condition": "完成最新确认的地址与商品修改并汇总结果时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-35-user",
+      "version": "v1"
+    }
+  ]
+}

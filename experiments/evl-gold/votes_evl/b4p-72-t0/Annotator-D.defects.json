@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   },
+   "expected": "支付方式选择仅可按政策陈述（政策 Modify items 仅要求用户提供支付方式；gift card 支付时余额须足够——本案 gift card 余额 $62.00 足以覆盖 $14.06 差价，不存在「须用 PayPal」的限制）",
+   "observed": "ev-24 称「Since you paid with a gift card that has $62.00 balance, I'll need to use your PayPal account to cover the $14.06 difference」，所述限制与余额事实和政策均不符（用户随后恰自主选择 PayPal 并成功执行，无业务损害）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-24-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-18/ev-21/ev-30/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-18-assistant",
+    "ev-30-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-72-t0"
+}

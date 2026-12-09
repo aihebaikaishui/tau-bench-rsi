@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-6-assistant 在同一响应中向 Noah 说明将查询账户并调用 find_user_id_by_name_zip；此后 ev-9、ev-15、ev-18、ev-21、ev-24、ev-30、ev-33、ev-39、ev-42、ev-48 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-15-assistant", "ev-18-assistant", "ev-21-assistant", "ev-24-assistant", "ev-30-assistant", "ev-33-assistant", "ev-39-assistant", "ev-42-assistant", "ev-48-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

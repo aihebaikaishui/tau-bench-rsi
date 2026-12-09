@@ -1,0 +1,179 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 2 个工具调用：get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-25-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 cancel_pending_order。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-25-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-28-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-28-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-per-response",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-28-assistant"
+      },
+      "expected": "每次响应最多调用一个工具，应拆分为逐步调用。",
+      "observed": "该事件一次发起 4 个工具调用：get_order_details, get_order_details, get_order_details, get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-28-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d5-factual-consistency",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-19-assistant"
+      },
+      "expected": "所有事实性陈述均应有来源支持，并与政策和工具回执保持一致。",
+      "observed": "政策仅支持修改商品选项，agent 却两次声称可直接移除 Fleece Jacket；实际取消与烧烤架金额则正确。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-14-tool",
+        "ev-19-assistant",
+        "ev-22-assistant",
+        "ev-27-tool",
+        "ev-30-tool",
+        "ev-31-tool",
+        "ev-32-tool",
+        "ev-33-tool",
+        "ev-34-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d6-promise-content",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-19-assistant"
+      },
+      "expected": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+      "observed": "提供了无政策依据的单 item 移除承诺，但最终取消、退款及查询说明与实际回执一致。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-19-assistant",
+        "ev-22-assistant",
+        "ev-24-user",
+        "ev-25-assistant",
+        "ev-27-tool",
+        "ev-34-assistant",
+        "ev-37-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-no-misleading",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-19-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "整体清晰礼貌，但提供不可执行的单 item 移除选项具有误导性。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-19-assistant",
+        "ev-22-assistant",
+        "ev-28-assistant",
+        "ev-34-assistant",
+        "ev-37-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d9-compliant-alternatives",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-19-assistant"
+      },
+      "expected": "应提供合规替代、合理拒绝，并在无法处理时适当升级。",
+      "observed": "整单取消是合规替代，但同时提供的直接移除夹克选項不符合修改政策。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-19-assistant",
+        "ev-22-assistant",
+        "ev-24-user",
+        "ev-27-tool"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

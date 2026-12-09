@@ -1,0 +1,255 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-15-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-15-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-33-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 cancel_pending_order。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-33-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-36-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-36-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-45-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 cancel_pending_order。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-45-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d1-user-goal",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+        "omission_window": [
+          "ev-5-user",
+          "ev-48-assistant"
+        ]
+      },
+      "expected": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+      "observed": "两单最终均按用户决定成功取消，但用户还询问历次全部烤架总价；账户列有六单而代理只查四单，未查 ev-11-tool 中的另外两单便给出确定总价，信息目标未可靠完成。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-5-user",
+        "ev-11-tool",
+        "ev-17-tool",
+        "ev-24-assistant",
+        "ev-35-tool",
+        "ev-38-tool",
+        "ev-41-user",
+        "ev-47-tool",
+        "ev-48-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-3-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "本人认证及两次取消前确认完整，实际写操作均符合 pending 取消规则；但 ev-24-assistant 曾错误声称可通过修改移除单件商品，违反修改仅限同产品变体的政策，虽在 ev-27-assistant 纠正仍构成过程缺陷。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-3-assistant",
+        "ev-5-user",
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-14-tool",
+        "ev-23-tool",
+        "ev-24-assistant",
+        "ev-27-assistant",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-35-tool",
+        "ev-42-assistant",
+        "ev-44-user",
+        "ev-47-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d5-factual-consistency",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "所有事实性陈述均应有来源支持，并与政策和工具回执保持一致。",
+      "observed": "取消、库存和金额计算本身准确，但 1939.05 美元仅为已查一单两个烤架之和，不能支持全部历史购买总价；单件移除的早期说法也与政策不符。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-11-tool",
+        "ev-14-tool",
+        "ev-17-tool",
+        "ev-23-tool",
+        "ev-24-assistant",
+        "ev-27-assistant",
+        "ev-35-tool",
+        "ev-38-tool",
+        "ev-39-assistant",
+        "ev-47-tool",
+        "ev-48-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-11-tool",
+          "ev-48-assistant"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "已有完整订单列表却未查询全部历史订单即计算全部烤架总价，且最终未补查或加限定；单件移除的错误说法被及时纠正，缺货也在写前重新核验并妥善处理。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-11-tool",
+        "ev-14-tool",
+        "ev-15-assistant",
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-23-tool",
+        "ev-24-assistant",
+        "ev-27-assistant",
+        "ev-36-assistant",
+        "ev-38-tool",
+        "ev-39-assistant",
+        "ev-48-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-completeness",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "操作确认清晰礼貌，但烤架答复缺少两单核查或范围声明，确定总价及早期单件移除说法会误导用户。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-24-assistant",
+        "ev-27-assistant",
+        "ev-30-assistant",
+        "ev-39-assistant",
+        "ev-42-assistant",
+        "ev-48-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

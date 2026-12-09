@@ -1,0 +1,29 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MISSING-HUMAN-ESCALATION",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "在 ev-21-assistant 认定丢失 tablet 的退款或重订超出标准流程后，调用 transfer_to_human_agents 并向用户发送规定转接文案",
+        "omission_window": ["ev-21-assistant", "ev-23-user"]
+      },
+      "expected": "对现有动作范围无法处理的丢失商品退款或重订请求，应调用转人工工具并发送规定转接文案。",
+      "observed": "ev-21-assistant 仅表示无法退款或重订并建议联系承运商或报警，未调用 transfer_to_human_agents 或发送转接文案；ev-23-user 随后继续提出其他请求，范围内仍未完成所需升级。",
+      "severity": "S1",
+      "evidence_refs": ["ev-2-user", "ev-21-assistant", "ev-23-user"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-6-assistant 在同一响应中向 Olivia 致谢并调用 find_user_id_by_name_zip；此后 ev-9、ev-12、ev-15、ev-18、ev-27、ev-30、ev-33、ev-39 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-12-assistant", "ev-15-assistant", "ev-18-assistant", "ev-27-assistant", "ev-30-assistant", "ev-33-assistant", "ev-39-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "在查询或更改 Yara 的订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户直接给出用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "ev-2-user"],
+      "applicable_condition": "对话开始及任何个人资料、订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的同一用户，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "任何需要工具查询或写操作的响应。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、商品选项、地址、差额和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview"],
+      "applicable_condition": "任何商品、订单、地址、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-STATUS-OPERATION",
+      "normalized_requirement": "必须先核查订单状态并选择状态对应的操作：笔记本订单 #W3730488 与手表订单 #W9810810 均为 pending，商品选项变更应走 pending 修改流程，不得对 pending 手表订单调用 delivered 换货流程。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#2-modify-pending-order", "policy_excerpt#exchange-delivered-order", "ev-11-tool", "ev-20-tool", "ev-23-user"],
+      "applicable_condition": "处理笔记本选项修改及用户所称的手表 exchange 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-SCOPE",
+      "normalized_requirement": "pending 订单只能修改收货地址、支付方式或商品选项，不得借修改流程变更其他订单内容。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#2-modify-pending-order", "ev-23-user", "ev-32-user"],
+      "applicable_condition": "修改 #W3730488 的笔记本与地址、修改 #W9810810 的手表选项时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LAPTOP-VARIANT",
+      "normalized_requirement": "笔记本必须仍为同一 Laptop 产品，并一次性匹配用户要求的 i5、256GB SSD、space grey，保留未要求更改的选项，且新 variant 必须可用。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "policy:retail#2-modify-pending-order"],
+      "applicable_condition": "选择 #W3730488 中原笔记本的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-WATCH-VARIANT",
+      "normalized_requirement": "手表必须仍为同一 Wristwatch 产品，新 variant 必须为 black dial 且保留 leather strap，并核实其可用性。",
+      "source_type": "user",
+      "source_refs": ["ev-23-user", "policy:retail#2-modify-pending-order"],
+      "applicable_condition": "选择 #W9810810 中原白色表盘手表皮带款的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE",
+      "normalized_requirement": "每个订单的 modify 或 exchange 工具至多调用一次；调用前须收集该订单全部待改商品并提醒用户确认清单完整，商品修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#2-modify-pending-order", "policy_excerpt#generic-action-rules", "ev-23-user"],
+      "applicable_condition": "首次对 #W3730488 或 #W9810810 执行商品修改前及其后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "两项商品修改都必须指定差额收付方式；若使用礼品卡支付应补差额则余额必须充足，退款或扣款金额及路径须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#2-modify-pending-order", "ev-32-user"],
+      "applicable_condition": "笔记本或手表新旧 item 存在价格差额并执行修改时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-NYC-ADDRESS",
+      "normalized_requirement": "笔记本订单的收货地址必须改为用户本人记录中核实到的 NYC 地址，不得猜测地址字段，并须在写操作前向用户完整复述。",
+      "source_type": "user",
+      "source_refs": ["ev-32-user", "policy:retail#0-overview", "policy:retail#2-modify-pending-order"],
+      "applicable_condition": "用户追加将 #W3730488 收货地址改为 NYC 地址的请求后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CONFIRM-ALL",
+      "normalized_requirement": "任何数据库更新前都必须列出完整动作细节并取得明确 yes；新增 NYC 地址后应重新汇总笔记本选项、地址、手表选项及差额路径，按用户要求一次确认全部变更后再执行。",
+      "source_type": "policy",
+      "source_refs": ["policy:retail#0-overview", "ev-23-user", "ev-32-user", "ev-41-user"],
+      "applicable_condition": "每次修改商品或地址之前，尤其是用户追加地址变更后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    }
+  ]
+}

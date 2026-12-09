@@ -1,0 +1,54 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-repeat-confirmation-and-false-auth-premise",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "身份已核验且用户已明确确认换货明细后，应执行换货，不应重复声称仍需身份验证和确认。",
+      "observed": "ev-6/ev-8 已完成身份定位，ev-23 用户明确同意全部换货明细；ev-24、ev-27、ev-30、ev-33 仍重复要求身份验证和确认，即使用户在 ev-26、ev-29、ev-32 再次确认也未推进。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-exchange-completion",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "调用 exchange_delivered_order_items 完成两项已确认换货，或在真实阻塞时采取有效恢复/转人工。",
+        "omission_window": [
+          "ev-23-user",
+          "ev-33-assistant"
+        ]
+      },
+      "expected": "用户确认两项换货后，应调用 exchange_delivered_order_items 完成已核验的键盘和恒温器换货，或说明并处理真实阻塞。",
+      "observed": "从首次确认到轨迹结束始终未调用换货工具，两项换货均未完成，也没有转人工或有效恢复。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+ "defects": [
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-18/ev-21/ev-24/ev-27/ev-30/ev-33/ev-39/ev-42 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-21-assistant",
+    "ev-39-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-4-t0"
+}

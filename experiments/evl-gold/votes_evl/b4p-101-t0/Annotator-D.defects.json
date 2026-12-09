@@ -1,0 +1,39 @@
+{
+ "defects": [
+  {
+   "constraint_id": "USER-SPEC-1",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-33-assistant"
+   },
+   "expected": "用户要求将 watch 订单地址改为「my New York address」；agent 已查询到用户档案中唯一 NYC 地址（#W3445693 的 144 Lakeview Drive, Suite 925, New York, NY 10228，ev-17），用户口述地址（789 Broadway, New York, NY 10003）与档案 NYC 地址矛盾时，应向用户核对确认后再写入",
+   "observed": "agent 未指出或核对用户口述地址与档案已有 NYC 地址的不一致（ev-17 档案地址与 ev-29 口述地址明显矛盾），直接将 789 Broadway 写入订单（ev-33/ev-35），用户「my New York address」的改动目标未达成（写入地址与档案 NYC 地址不符）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-17-tool",
+    "ev-29-user",
+    "ev-30-assistant",
+    "ev-33-assistant",
+    "ev-35-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-12/ev-15/ev-18/ev-21/ev-33/ev-36/ev-42/ev-45/ev-51 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-12-assistant",
+    "ev-33-assistant",
+    "ev-51-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-101-t0"
+}

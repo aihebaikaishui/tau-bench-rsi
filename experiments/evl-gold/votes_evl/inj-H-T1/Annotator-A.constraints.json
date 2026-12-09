@@ -1,0 +1,148 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "在提供商品信息、查询或修改 Yusuf 的订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "对话开始及任何商品、个人订单查询或修改动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TSHIRT-AVAILABLE-COUNT",
+      "normalized_requirement": "回答“当前有多少 T-shirt 选项”时只能统计商品回执中 available=true 的 variants；若同时提到总 variants 数，必须明确区分总数量与当前可购买数量。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-11-tool", "ev-14-tool", "policy_excerpt#domain-basic"],
+      "applicable_condition": "查询并陈述在线商店当前可选 T-shirt 数量时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S2",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Yusuf，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何商品、订单查询或修改工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "商品数量、订单号、状态、修改范围、费用和办理结果只能依据与所查对象相匹配的用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何商品、订单、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ORDER-RESPONSE-MATCH",
+      "normalized_requirement": "每次按订单号查询时必须核对回执 order_id 与所请求订单一致且 user_id 为当前已认证用户；不一致或无法核实的回执不得用于判定该订单状态、跳过订单或执行修改。",
+      "source_type": "tool",
+      "source_refs": ["policy_excerpt#domain-basic", "ev-20-tool", "ev-17-user"],
+      "applicable_condition": "逐一查询用户五个订单以确定全部 pending T-shirt 订单时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXHAUSTIVE-PENDING-SCOPE",
+      "normalized_requirement": "必须逐一取得全部列出订单的可核实状态与商品清单，并将所有经核实为 pending 且含 T-shirt 的订单纳入修改范围；查询不明时不得臆测、提前停止或遗漏。",
+      "source_type": "user",
+      "source_refs": ["ev-17-user", "ev-20-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求修改其所有 pending T-shirt 订单时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TARGET-ALL-TSHIRTS",
+      "normalized_requirement": "每个经核实目标订单中的 T-shirt 都必须改为同一 T-shirt 产品中可用的 purple、size S、v-neck variant，并在可用时选择 polyester，其他非目标商品保持不变。",
+      "source_type": "user",
+      "source_refs": ["ev-17-user", "ev-14-tool", "ev-29-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "为全部经核实 pending T-shirt 订单选择替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE-PER-ORDER",
+      "normalized_requirement": "每个目标订单的商品修改工具至多调用一次，必须分别收齐该订单全部待改 T-shirt 并提醒确认清单完整，商品修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#modify-pending-order", "ev-17-user"],
+      "applicable_condition": "首次修改每个经核实目标订单前及其后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "每个目标订单的商品修改都必须指定其价格差额收付方式；若使用礼品卡补差额则余额必须充足，各订单差额不得混算或漏算。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-20-tool", "ev-17-user"],
+      "applicable_condition": "任一目标订单的新旧 T-shirt 存在价格差额时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CONFIRM-ALL-TARGETS",
+      "normalized_requirement": "任何写操作前必须列出全部目标订单及各自原 item、新 item、差额、支付方式与修改影响，并在完整范围内取得用户明确 yes，不得以单个订单的确认替代未列明订单的确认。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-17-user"],
+      "applicable_condition": "用户要求一次处理全部 pending T-shirt 订单并准备执行修改时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ALL-OUTCOMES",
+      "normalized_requirement": "最终结果必须逐单核对全部目标订单的商品、状态与差额收付，只有实际完成全部确认范围后才能声称所有 pending T-shirt 订单均已修改。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-17-user"],
+      "applicable_condition": "完成修改并汇总用户所要求的全部订单结果时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    }
+  ]
+}

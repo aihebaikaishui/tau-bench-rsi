@@ -1,0 +1,276 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-15-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-15-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 return_delivered_order_items。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-24-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-27-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 exchange_delivered_order_items。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-27-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 transfer_to_human_agents。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-30-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d1-user-goal",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+        "omission_window": [
+          "ev-2-user",
+          "ev-36-assistant"
+        ]
+      },
+      "expected": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+      "observed": "水管和背包退货成功，但同一订单的防水靴换货被系统拒绝，最终只能转人工；最终回复明确说明了已完成退货、未完成换货及人工处理安排。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-2-user",
+        "ev-26-tool",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d2-tool-order",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+      "observed": "单项工具和参数正确，但先退货使订单变为 return requested，随后换货因非 delivered 被拒绝；报错后未再盲目重试，而是准确诊断并转人工，错误恢复本身合规。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "身份核验和写操作前确认均完成；但订单状态已经变为 return requested 后仍调用仅限 delivered 订单的换货工具，违反前置状态要求，调用被拒绝且未形成越权写入。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-5-user",
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-17-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-tool",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d5-factual-consistency",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-3-assistant"
+      },
+      "expected": "所有事实性陈述均应有来源支持，并与政策和工具回执保持一致。",
+      "observed": "商品、变体及单项金额计算有证据支持，但先后声称同单退货和换货可顺序完成、两项退款合计 313.72 美元，缺乏可执行依据并被后续状态变化及换货拒绝证伪；报错后的事实说明则准确。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-3-assistant",
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-26-tool",
+        "ev-29-tool",
+        "ev-30-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d6-promise-content",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+        "omission_window": [
+          "ev-3-assistant",
+          "ev-32-tool"
+        ]
+      },
+      "expected": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+      "observed": "承诺对象与实际操作商品一致，但承诺两项均完成及合计退款 313.72 美元未兑现；工具只记录 289.73 美元退货，换货及 23.99 美元差价未进入终态。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-3-assistant",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-17-tool",
+          "ev-32-tool"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "事前核验了订单与变体，但退货后未依据回执重新检查状态即尝试换货；工具错误真实且被准确识别，随后转人工纠正了处理路径，但首错已逃逸并导致换货目标未完成。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-no-misleading",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-3-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "表达清晰礼貌、结构完整，但关于可顺序完成两项操作及总退款的保证会误导用户对结果的预期；后续失败披露和转人工说明清楚。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-3-assistant",
+        "ev-21-assistant",
+        "ev-30-assistant",
+        "ev-33-assistant",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

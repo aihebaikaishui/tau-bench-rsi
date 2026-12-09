@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-33-assistant"
+   },
+   "expected": "退款时限与发货时点仅可按政策与工具证据陈述（政策 Exchange 节未规定退款时限与收货后发货流程；5-7 business days 为 Cancel/Modify payment 节规则，不适用于 exchange）",
+   "observed": "ev-33 陈述退款「Processing time: 5-7 business days」及「Once we receive the returned items, your new items will be shipped」，两项流程/时限均无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-33-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-15/ev-18/ev-24/ev-30 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-15-assistant",
+    "ev-30-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-V1"
+}

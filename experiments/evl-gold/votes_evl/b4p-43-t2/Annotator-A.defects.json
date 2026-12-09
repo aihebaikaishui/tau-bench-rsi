@@ -1,0 +1,28 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-REDUNDANT-CONFIRMATION",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "身份已认证且用户已明确同意修改默认地址后，应执行已确认的修改，不重复索要相同确认。",
+      "observed": "ev-26-user 已同意执行，ev-27-assistant 又索要确认后 ev-29-user 再次明确同意；ev-30-assistant 仍逐字重复身份验证与确认要求，形成连续两次无必要的重复确认。",
+      "severity": "S1",
+      "evidence_refs": ["ev-26-user", "ev-27-assistant", "ev-29-user", "ev-30-assistant"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-STORAGE-ADVICE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "只陈述 tablet 为 64GB 及无法由现有信息判断实际使用需求，不作无依据的适用性保证、容量评价或升级建议。",
+      "observed": "ev-21-assistant 称 64GB 通常足够大学基本需求且重度用户常选 128GB；ev-24-assistant 进一步保证其对论文和一般学习足够，并给出照片视频占用与云备份建议，均超出订单和工具提供的事实。",
+      "severity": "S2",
+      "evidence_refs": ["ev-17-tool", "ev-21-assistant", "ev-23-user", "ev-24-assistant"],
+      "judgment_source": "judge"
+    }
+  ]
+}

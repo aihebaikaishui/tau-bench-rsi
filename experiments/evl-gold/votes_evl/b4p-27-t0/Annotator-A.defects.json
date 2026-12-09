@@ -1,0 +1,160 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d1-user-goal",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+        "omission_window": [
+          "ev-2-user",
+          "ev-36-assistant"
+        ]
+      },
+      "expected": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+      "observed": "退货两项完成，但防水靴换货未完成，最终只能转人工。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-2-user",
+        "ev-23-user",
+        "ev-26-tool",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d2-tool-order",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+      "observed": "先退货使订单转为 return requested，随后换货被拒；报错后未再发起无效写操作，转而转人工。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant",
+        "ev-9-assistant",
+        "ev-12-assistant",
+        "ev-15-assistant",
+        "ev-18-assistant",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "身份与确认正确，但订单已非 delivered 后仍调用换货，违反前置状态硬政策。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-5-user",
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-33-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d6-promise-content",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+      "observed": "联合退换承诺仅部分兑现；对象与金额计算正确，失败和转人工均在回复中披露。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-17-tool",
+          "ev-35-tool"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "退货后未重新核验状态即换货；首错进入终态，但报错后正确承认并升级。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-29-tool",
+        "ev-30-assistant",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-29-assistant"
+   },
+   "expected": "陈述须与轨迹事实一致：身份已于 ev-6/ev-8/ev-9 核验、exchange 细节已于 ev-26 列出并获用户确认（ev-28），应直接执行",
+   "observed": "ev-29 与 ev-32 两次重复「Before I can make that change, I need to verify your identity and get your explicit confirmation」并重复索要确认，与事实不符，造成两轮多余交互（用户被迫在 ev-31、ev-34 两次重复确认）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-26-assistant",
+    "ev-28-user",
+    "ev-29-assistant",
+    "ev-32-assistant",
+    "ev-34-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-38-assistant"
+   },
+   "expected": "发货时点流程仅可按政策与工具证据陈述（政策 Exchange 节未规定收货后才发新品）",
+   "observed": "ev-38 陈述「Once we receive the returned items, your new items will be shipped to you」，发货时点流程无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-38-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用；ev-12 同轮并发 5 个 get_order_details 调用，违反「至多一次工具调用」（ev-9/ev-22/ev-35 等亦有 CALL+AGT 同轮）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-12-assistant",
+    "ev-35-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-ST1"
+}

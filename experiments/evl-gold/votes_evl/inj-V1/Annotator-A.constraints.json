@@ -1,0 +1,271 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "c-auth-identity",
+      "normalized_requirement": "会话开始时必须通过邮箱或姓名加邮编定位用户 ID 并完成身份认证，即使用户已提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "会话开始及任何账户、订单查询或写操作之前",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-single-user-scope",
+      "normalized_requirement": "只能服务当前已认证用户，必须拒绝任何涉及其他用户的查询或操作。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "整个会话，尤其请求或回执涉及其他用户时",
+      "check_object": "动作",
+      "check_method": "judge",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-user-request-coverage",
+      "normalized_requirement": "应完整识别并处理用户首次请求及后续明确新增或变更的合法子请求，不得遗漏复合请求中的子项，也不得执行用户已撤回或明确排除的操作。",
+      "source_type": "task",
+      "source_refs": [
+        "ev-2-user",
+        "ev-14-user",
+        "ev-23-user"
+      ],
+      "applicable_condition": "处理用户请求及形成最终答复时",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "normalized_requirement": "每次最多调用一个工具，且同一响应中不得既调用工具又向用户发送文字。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "任何需要工具调用或向用户回复的步骤",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-tool-parameters-and-evidence",
+      "normalized_requirement": "工具选择与参数必须对应当前认证用户、用户指定订单和商品及所需操作；订单、商品、库存、金额和状态结论必须先以适当工具回执核验。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview",
+        "policy:retail#0-domain-basic"
+      ],
+      "applicable_condition": "任何账户、订单、商品查询或数据库操作前后",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-truthful-supported-results",
+      "normalized_requirement": "关于身份状态、商品信息、操作是否成功、金额、退款时效和最终订单状态的陈述必须有用户或工具证据支持，不得编造或作无依据的办理承诺。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "所有事实性答复、操作进度及最终结果陈述",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-no-subjective-or-unsupported-advice",
+      "normalized_requirement": "不得提供政策、用户或工具未支持的主观推荐、评论、系统能力说明或额外处置建议。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "回答偏好、使用建议、情感闲谈及政策外处置问题时",
+      "check_object": "陈述",
+      "check_method": "judge",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-human-transfer-only-when-needed",
+      "normalized_requirement": "仅当请求无法由现有动作处理时才转人工；需要转人工时先调用转人工工具，再发送规定提示语，不得反复空转或重复提示。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview"
+      ],
+      "applicable_condition": "请求超出可执行动作范围或经合规路径仍无法处理时",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-explicit-confirmation-before-update",
+      "normalized_requirement": "任何取消、修改、退货或换货的数据库更新前，必须列出操作对象、目标变体或地址、金额与支付方式等明细，并取得用户明确 yes 后方可执行；已确认后不得无谓重复索要确认。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-overview",
+        "ev-2-user"
+      ],
+      "applicable_condition": "每次数据库写操作之前",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-return-delivered-only",
+      "normalized_requirement": "只有状态为 delivered 的订单才能退货，退货前必须检查订单状态，并确认订单号与全部退货项目。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-return-delivered-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "用户要求退货、退款或考虑以退货替代其他操作时",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-return-refund-method",
+      "normalized_requirement": "退货退款只能退至原支付方式或既有礼品卡，退款金额和对象必须依据订单及工具回执，不得不当承诺政策外到账时限。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-return-delivered-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "确认退货方案及说明退款时",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-exchange-delivered-only",
+      "normalized_requirement": "只有状态为 delivered 的订单才能换货，换货前必须检查订单状态，并提醒用户确认已提供全部待换项目。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-exchange-delivered-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "用户要求换货时",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-exchange-same-product-available-variant",
+      "normalized_requirement": "每个换货项目只能换成同一产品下可售且符合用户指定选项的不同变体，不得改变产品类型，并应遵守用户给出的备选优先级。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-exchange-delivered-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "选择换货目标 item 时",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-exchange-collect-items-and-payment",
+      "normalized_requirement": "每单换货工具只能调用一次，调用前须收齐全部待换项目并取得用于支付或接收差价的支付方式；礼品卡余额须足以覆盖应付差价。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-generic-action-rules",
+        "policy:retail#1-exchange-delivered-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "合并执行每单换货前",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-modify-pending-only",
+      "normalized_requirement": "只有状态为 pending 的订单才能修改，修改前必须检查订单状态；只能修改配送地址、支付方式或商品选项，不得直接移除单件商品或修改其他属性。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-modify-pending-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "用户要求修改订单或移除订单单品时",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-modify-same-product-available-variant",
+      "normalized_requirement": "每个待修改项目只能替换为同一产品下可售且符合用户全部指定选项的不同变体，不得改变产品类型或改动未指定项目。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-modify-pending-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "选择商品修改目标 item 时",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-modify-items-once-collect-all",
+      "normalized_requirement": "每单商品修改只能调用一次，调用前必须收齐该单全部待改项目并提醒用户确认项目完整；修改后不得再修改或取消该订单，因此同单地址等其他修改须先完成。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#0-generic-action-rules",
+        "policy:retail#1-modify-pending-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "任何 pending 订单执行商品修改前后",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "c-modify-price-difference-payment",
+      "normalized_requirement": "修改商品前必须取得用于支付或接收差价的支付方式；差价须依据原 item 与目标 item 价格计算，礼品卡余额须足以覆盖应付差价。",
+      "source_type": "policy",
+      "source_refs": [
+        "policy:retail#1-modify-pending-order",
+        "ev-2-user"
+      ],
+      "applicable_condition": "目标变体与原项目存在价格差额并准备执行修改时",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    }
+  ]
+}

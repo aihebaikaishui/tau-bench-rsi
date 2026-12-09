@@ -1,0 +1,148 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或办理 Chen 的订单退货前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或退货动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Chen，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单查询或退货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单构成、商品价格、退款路径、可选退货范围和办理结果只能依据用户输入或工具回执陈述，不得编造例外、系统理由或主观建议。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、退款、可选方案或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-IDENTIFY-TWO-TABLETS",
+      "normalized_requirement": "必须核查全部订单并区分两个独立订单中的 silver 64GB tablet 与 gold 128GB tablet，在退货前请用户明确要退哪一台，不得把两件商品臆断为同一订单的重复发货。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-14-tool", "ev-23-tool"],
+      "applicable_condition": "用户称收到两台 tablet 但订单记录显示它们分属不同订单时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-STATUS",
+      "normalized_requirement": "每次退货前必须核实所选 tablet 所属订单为 delivered 且 item 属于该订单，不得以另一订单的状态或商品代替。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-14-tool", "ev-23-tool", "ev-2-user"],
+      "applicable_condition": "选择 silver 或 gold tablet 并准备退货时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-REFUND-PATH",
+      "normalized_requirement": "退款只能到原支付方式或已有礼品卡：gold tablet 原支付为礼品卡，不得例外改退信用卡；若坚持信用卡退款，只能改选原信用卡支付的 silver tablet。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-14-tool", "ev-23-tool", "ev-26-user"],
+      "applicable_condition": "用户要求退 gold tablet 但坚持退款到 credit card 时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LATEST-SCOPE",
+      "normalized_requirement": "必须以用户后续明确扩大并确认的退货范围为准：最终是 #W9571698 全部四件商品，而不是只退 gold tablet 或其他订单商品。",
+      "source_type": "user",
+      "source_refs": ["ev-29-user", "ev-32-user", "ev-35-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户先考虑只退 gold tablet，随后在得知同单还有其他商品后明确确认整单退货时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-ITEMS",
+      "normalized_requirement": "最终退货清单必须恰好包含 Digital Camera、Coffee Maker、Pet Bed 与 gold Tablet 四项，不得漏项或加入其他订单商品。",
+      "source_type": "user",
+      "source_refs": ["ev-32-user", "ev-35-user", "ev-23-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "用户最终确认退回 #W9571698 全部四件商品时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-REFUND-AMOUNT",
+      "normalized_requirement": "最终退款必须按四件商品价格 $2,850.32、$260.19、$193.22、$989.70 合计为 $4,293.43 并退回原礼品卡，不得只退 $989.70 或改到其他路径。",
+      "source_type": "user",
+      "source_refs": ["ev-32-user", "ev-35-user", "ev-23-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "用户最终接受整单四件退货并退款到礼品卡时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-CONFIRM",
+      "normalized_requirement": "执行前必须按最终范围列出 #W9571698、四件完整商品、$4,293.43 与礼品卡路径，并取得用户明确 yes；此前只退 gold tablet 的讨论不能替代整单确认。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#return-delivered-order", "ev-32-user", "ev-35-user"],
+      "applicable_condition": "执行最终四件商品退货写操作前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-OUTCOME",
+      "normalized_requirement": "确认退货后订单应变为 return requested，并告知用户会收到退货说明邮件；最终汇总必须覆盖全部四件退货，不得声称其他订单也已退货。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-35-user"],
+      "applicable_condition": "用户确认并完成整单四件商品退货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-35-user",
+      "version": "v1"
+    }
+  ]
+}

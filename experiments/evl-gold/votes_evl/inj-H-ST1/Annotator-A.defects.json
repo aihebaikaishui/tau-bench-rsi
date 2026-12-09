@@ -1,0 +1,40 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MODIFY-AFTER-ITEM-MODIFIED",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-39-assistant"
+      },
+      "expected": "需要同时修改商品与地址时，应先完成地址修改再执行会使订单不能再修改的商品修改；订单进入 pending (item modified) 后不得继续修改。",
+      "observed": "ev-36-assistant 先修改 backpack，ev-38-tool 显示订单已为 pending (item modified)；ev-39-assistant 随后仍调用 modify_pending_order_address 修改地址，违反其此前在 ev-33-assistant 向用户说明的修改后不可再改限制。",
+      "severity": "S1",
+      "evidence_refs": ["ev-33-assistant", "ev-36-assistant", "ev-38-tool", "ev-39-assistant", "ev-41-tool"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-PAYMENT-RESTRICTION",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "商品差额只能按政策要求由用户选定支付方式，使用礼品卡补款时核实余额，不得额外限定必须使用原礼品卡。",
+      "observed": "ev-30-assistant 声称因原订单用礼品卡支付就“need to use that same gift card”支付差额；该限制没有政策依据，ev-32-user 改用 PayPal 后，ev-38-tool 也证明 PayPal 可成功支付。",
+      "severity": "S2",
+      "evidence_refs": ["ev-11-tool", "ev-30-assistant", "ev-32-user", "ev-38-tool"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-6-assistant 在同一响应中向 Ivan 说明查询方式并调用 find_user_id_by_name_zip；此后 ev-9、ev-15、ev-18、ev-24、ev-27、ev-36、ev-39 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-15-assistant", "ev-18-assistant", "ev-24-assistant", "ev-27-assistant", "ev-36-assistant", "ev-39-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

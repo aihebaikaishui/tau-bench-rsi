@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MULTIPLE-TOOLS-AND-TEXT-IN-ONE-RESPONSE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；查询多个订单也应逐次进行。",
+      "observed": "ev-12-assistant 在面向用户说明将查询订单的同一响应中同时发起四个 get_order_details 调用；此前 ev-9-assistant 也已出现用户文本与 get_user_details 工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-9-assistant", "ev-12-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

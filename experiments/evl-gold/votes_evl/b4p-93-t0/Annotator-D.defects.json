@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "发货时点流程仅可按政策与工具证据陈述（政策 Exchange 节未规定收货后才发新品）",
+   "observed": "ev-36 陈述「Once we receive your return, we'll ship out the new laptop」，发货时点流程无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-15/ev-18/ev-24/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-15-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-93-t0"
+}

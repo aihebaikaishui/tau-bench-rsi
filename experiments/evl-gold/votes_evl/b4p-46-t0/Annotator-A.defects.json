@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MULTIPLE-TOOLS-IN-ONE-RESPONSE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次至多调用一个工具，且工具调用与面向用户的文本不应出现在同一响应中。",
+      "observed": "ev-12-assistant 在面向用户说明要查询订单的同一响应中同时发起了三个 get_order_details 调用，分别查询 #W1436802、#W5282037 和 #W9502127。",
+      "severity": "S1",
+      "evidence_refs": ["ev-12-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

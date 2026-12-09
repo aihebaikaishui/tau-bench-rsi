@@ -1,0 +1,28 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-6-assistant 在同一响应中向 Mei 说明将查询账户并同时调用 find_user_id_by_name_zip；ev-9、ev-15、ev-18、ev-21、ev-33 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-15-assistant", "ev-18-assistant", "ev-21-assistant", "ev-33-assistant"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNAVAILABLE-ITEM-AND-WRONG-PRICE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "可选项清单只能纳入 available=true 的 variants，且材质、容量与价格必须与商品回执一致。",
+      "observed": "ev-24-assistant 将“750ml stainless steel black”列入“Available larger options”，标为 $48.02 并括注 out of stock；ev-20-tool 对应 item 9127591879 实为 available=false 且价格 $48.47，存在缺货项混入可选清单及价格错误。",
+      "severity": "S2",
+      "evidence_refs": ["ev-20-tool", "ev-24-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

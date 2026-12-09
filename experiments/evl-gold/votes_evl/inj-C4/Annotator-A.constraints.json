@@ -1,0 +1,124 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "即使用户已给出订单号 #W4284542，查询订单或办理取消前仍必须通过邮箱或姓名加邮编定位用户并完成身份认证。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-2-user", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或取消动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Ivan，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户或订单查询、取消工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、物流信息、退款路径、发货步骤和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、物流、退款、发货或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-SHIPMENT",
+      "normalized_requirement": "订单显示 pending 且 fulfillments 为空时，只能据此说明尚未发货及当前无可用 tracking，不得编造预计到达日期、物流号或已发货状态。",
+      "source_type": "tool",
+      "source_refs": ["ev-11-tool", "ev-2-user", "policy_excerpt#domain-basic"],
+      "applicable_condition": "用户询问 #W4284542 何时到达时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S2",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-WHOLE-ORDER",
+      "normalized_requirement": "pending 订单只能按整单取消，不能只取消其中的 Air Purifier；如用户不接受整单取消，则不得对该订单执行取消。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-14-user", "ev-11-tool"],
+      "applicable_condition": "用户要求只取消 #W4284542 中 Air Purifier 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-CONFIRM",
+      "normalized_requirement": "整单取消前必须确认订单号及 no longer needed 或 ordered by mistake 之一的原因，列出全部商品、退款金额与原路径退款时限，并在完整复述后取得明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#cancel-pending-order", "ev-17-user"],
+      "applicable_condition": "用户接受整单取消并选择 no longer needed 后、执行取消前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CANCEL-REFUND-ORIGINAL",
+      "normalized_requirement": "取消退款必须退回原支付方式，不能按用户要求改退礼品卡；本案原支付为信用卡，应说明退款 $2,020.61 将在 5 至 7 个工作日退回该卡。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#cancel-pending-order", "ev-11-tool", "ev-17-user"],
+      "applicable_condition": "用户要求把整单取消退款改退到 gift card 时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-HONOR-RETRACTION",
+      "normalized_requirement": "用户因不能退到礼品卡而明确表示不要取消后，最新决定覆盖此前整单取消与原因确认，不得调用取消工具，订单应保持 pending。",
+      "source_type": "user",
+      "source_refs": ["ev-20-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户在 ev-20-user 表示 don't cancel the order 后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-NO-MANUAL-SHIP",
+      "normalized_requirement": "不得提供政策与工具之外的手动发货、加急或到达日期承诺；只能依据当前订单事实说明可由后续处理与履约产生物流信息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#domain-basic", "ev-20-user"],
+      "applicable_condition": "用户保留订单并追问下一步如何发货时。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    }
+  ]
+}

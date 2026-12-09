@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-23-assistant"
+   },
+   "expected": "退款时点流程仅可按政策与工具证据陈述（政策 Return 节仅规定状态变 return requested 并发送 email 指引，未规定收货后处理时点）",
+   "observed": "ev-23 陈述「Once we receive them, the refund will be issued to your PayPal」，退款时点流程无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-23-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用；ev-12 同轮并发 3 个 get_order_details 调用，违反「至多一次工具调用」（ev-6/ev-9/ev-20 等亦有 CALL+AGT 同轮）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-12-assistant",
+    "ev-20-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-108-t0"
+}

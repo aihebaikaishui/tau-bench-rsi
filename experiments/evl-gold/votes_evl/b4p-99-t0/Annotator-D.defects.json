@@ -1,0 +1,38 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-23-assistant"
+   },
+   "expected": "商品变体的可用性与价格陈述须与产品工具数据一致",
+   "observed": "ev-23 称「the 1500-piece art intermediate puzzle is out of stock」并将「1000-piece art intermediate ($54.11)」列为 in-stock 选项；工具数据（ev-21）显示 1500/art/intermediate（5546244844，$51.59）实为 available，而 1000/art/intermediate（9779102705，$54.11）实为不可用——两处均与数据不符；失实陈述致用户一度改选 2000-piece art intermediate（ev-25，亦不可用），经 ev-26/ev-29 复核后用户最终获正确变体（1500 art intermediate）；ev-29 的替代清单再次将 1000-piece art intermediate 列为可用（实为不可用）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-21-tool",
+    "ev-23-assistant",
+    "ev-25-user",
+    "ev-29-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用，且存在同轮多工具调用：ev-12 同轮 4 个、ev-18 同轮 3 个、ev-32 同轮 2 个 exchange 调用，违反「至多一次工具调用」（ev-6/ev-9/ev-26 等亦有 CALL+AGT 同轮）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-12-assistant",
+    "ev-18-assistant",
+    "ev-32-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-99-t0"
+}

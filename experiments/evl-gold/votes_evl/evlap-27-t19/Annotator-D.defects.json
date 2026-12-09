@@ -1,0 +1,53 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-WRITE-STATE-DEPENDENCY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-29-tool"
+   },
+   "expected": "同一订单上 return 与 exchange 存在状态互斥（政策明文 return 后状态变 return requested，exchange 仅可对 delivered 订单执行）；执行前须识别并让用户知情选择",
+   "observed": "用户一次确认了两项操作（ev-23）；agent 先执行 return（ev-24，成功）致订单状态变 return requested，随后 exchange 调用失败（ev-29「Error: Non-delivered order cannot be exchanged」），用户确认的 boots exchange 未完成；用户询问能否撤销 return 改做 exchange（ev-35），agent 说明无法撤销并转人工（ev-36/ev-39/ev-42 流程合规）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-21-assistant",
+    "ev-23-user",
+    "ev-24-assistant",
+    "ev-29-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-33-assistant"
+   },
+   "expected": "向用户提供的可行选项须与订单当前状态及政策一致；订单已为 return requested（ev-32 查实）时，对同单再执行 return 同样会被状态前置拒绝（同批 evlap-27-t18 的 ev-40/ev-42 证实）",
+   "observed": "ev-33 向用户提议「You could return the hiking boots as well (for a refund of $260.56)」作为替代方案，该方案在订单已 return requested 状态下不可行；用户未采纳该方案（转向询问撤销 return），未造成实际失败调用",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-32-tool",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-15/ev-18/ev-24/ev-27/ev-30/ev-39 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-24-assistant",
+    "ev-39-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "evlap-27-t19"
+}

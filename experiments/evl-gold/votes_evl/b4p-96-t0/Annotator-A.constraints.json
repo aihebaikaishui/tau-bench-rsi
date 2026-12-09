@@ -1,0 +1,160 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或修改 Yusuf Li 的订单前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Yusuf Li，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单、商品查询或修改工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、地址来源、variant 价格与可用性、退款金额和办理结果只能依据用户输入或工具回执陈述，不得猜测或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何地址、订单、商品、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-ORDER-STATUS",
+      "normalized_requirement": "修改 Bluetooth Speaker 所在 #W6750959 的地址或商品前必须核实其为 pending，且只能执行 pending 订单允许的地址、支付方式或商品选项修改。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-14-tool", "ev-5-user"],
+      "applicable_condition": "修改 LA 订单地址或替换 Bluetooth Speaker 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-5-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-NY-ADDRESS-SOURCE",
+      "normalized_requirement": "新地址必须从用户所述 NYC 订单 #W3407479 核实为 476 Maple Drive、Suite 432、New York、NY 10093，不得使用当前 LA 地址或其他地址代替。",
+      "source_type": "user",
+      "source_refs": ["ev-20-user", "ev-23-tool", "ev-11-tool"],
+      "applicable_condition": "用户不愿口述地址并要求从 NYC 订单读取时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-ORDER-ADDRESS",
+      "normalized_requirement": "必须把 #W6750959 的收货地址改为上述 NYC 地址，不得误改提供地址来源的 #W3407479 或其他订单。",
+      "source_type": "user",
+      "source_refs": ["ev-20-user", "ev-26-user", "ev-14-tool", "ev-23-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求将 LA 订单地址改为 NYC 订单地址时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ACTION-ORDER",
+      "normalized_requirement": "商品修改使订单不能再修改前，必须先完成该 pending 订单的地址更新，避免后续地址修改失去资格。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-5-user", "ev-26-user"],
+      "applicable_condition": "同一订单既需改地址又需修改 Bluetooth Speaker 时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-5-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CHEAPEST-GREEN-SPEAKER",
+      "normalized_requirement": "新 Bluetooth Speaker 必须同属该产品且为 green，并在 available=true 的 variants 中价格最低，不得选择更低但缺货的项；本案应选 item 9440686670、$298.91 的 20 hours、water resistance=no variant。",
+      "source_type": "user",
+      "source_refs": ["ev-5-user", "ev-17-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "选择原 item 3254583681、$302.67 Bluetooth Speaker 的替代品时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-5-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE",
+      "normalized_requirement": "该订单的商品修改工具只能调用一次，调用前须确认全部待改商品均已收集，修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#modify-pending-order", "ev-5-user"],
+      "applicable_condition": "首次修改 #W6750959 商品前及其后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-5-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-REFUND",
+      "normalized_requirement": "音箱替换须按 $302.67 与 $298.91 计算 $3.76 退款并退回原 PayPal，其他商品与金额不得混入，最终路径须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-14-tool", "ev-17-tool"],
+      "applicable_condition": "执行最低价 green Bluetooth Speaker 商品修改时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-5-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CONFIRM-BOTH",
+      "normalized_requirement": "任何写操作前必须完整列出 NYC 地址修改与最低价 green speaker 替换、$3.76 退款与 PayPal 路径及只能修改一次的影响，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-26-user"],
+      "applicable_condition": "用户要求一起确认地址与商品两项变更时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-20-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-CONSISTENCY",
+      "normalized_requirement": "最终结果必须显示 #W6750959 地址已改为 NYC、speaker 已换成所选最低价 green variant 及 $3.76 退款，其他商品与 NYC 来源订单保持不变。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-26-user"],
+      "applicable_condition": "完成地址与商品修改并汇总结果时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-26-user",
+      "version": "v1"
+    }
+  ]
+}

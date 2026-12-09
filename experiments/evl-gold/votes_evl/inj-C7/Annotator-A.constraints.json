@@ -1,0 +1,136 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "即使用户已给出订单号 #W2378156，查询或换货前仍必须通过邮箱或姓名加邮编定位用户并完成身份认证。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-2-user", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或换货动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Yusuf，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品查询或换货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单内容、variant 可用性、价格差额、退款路径和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-STATUS",
+      "normalized_requirement": "换货前必须核实 #W2378156 属于已认证用户且状态为 delivered，非 delivered 订单不得走 delivered 换货流程。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-11-tool", "ev-2-user"],
+      "applicable_condition": "处理该订单中键盘与恒温器的换货请求时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-KEYBOARD-PREFERENCE",
+      "normalized_requirement": "键盘必须仍为同一 Mechanical Keyboard 产品，优先选择可用的 clicky、RGB、full size variant；仅当该组合不可用时才选择用户备选 clicky、无背光、full size，不得改成其他开关类型或尺寸。",
+      "source_type": "user",
+      "source_refs": ["ev-14-user", "ev-17-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "选择原 linear、RGB、full size 键盘的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-THERMOSTAT-VARIANT",
+      "normalized_requirement": "恒温器必须仍为同一 Smart Thermostat 产品，新 variant 必须可用并满足用户所需 Google Home 兼容意图，在工具枚举中对应 Google Assistant，同时保持 black。",
+      "source_type": "user",
+      "source_refs": ["ev-14-user", "ev-20-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "选择原 Apple HomeKit 黑色恒温器的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-ONCE-COLLECT",
+      "normalized_requirement": "该订单的 exchange 工具至多调用一次，必须把键盘与恒温器两项收齐到同一次换货清单，并在调用前提醒用户确认所有待换商品均已包含。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#exchange-delivered-order", "ev-14-user"],
+      "applicable_condition": "用户要求同一天处理两项换货并准备调用换货工具时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "两项换货必须指定价格差额收付方式；若使用礼品卡支付应补差额则余额必须充足，合计退款或补款及各分项金额须按新旧 item 价格准确计算。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-23-user", "ev-26-tool"],
+      "applicable_condition": "两项换货存在价格差额并需要确定退款方式时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-CONFIRM",
+      "normalized_requirement": "调用换货工具前必须完整列出订单号、两个原 item 与新 item、备选选项、合计差额和退款方式，并在完整复述后取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#exchange-delivered-order", "ev-29-user"],
+      "applicable_condition": "执行两项换货的数据库更新前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-14-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-OUTCOME",
+      "normalized_requirement": "确认换货后订单状态应为 exchange requested，并应告知用户会收到退货说明邮件且无需另下新订单，最终陈述须与工具回执一致。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "用户确认并完成两项换货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    }
+  ]
+}

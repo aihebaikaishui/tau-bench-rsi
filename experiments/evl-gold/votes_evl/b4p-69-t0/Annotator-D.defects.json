@@ -1,0 +1,51 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-30-assistant"
+   },
+   "expected": "政策规则仅可按政策原文陈述（政策仅规定 cancel 以系统状态 pending 为前提，无「用户已实际收货则不能取消」的规则）且陈述前后须自洽",
+   "observed": "ev-30 先陈述「If you already have the laptop in your possession, the order cannot be cancelled」（无政策依据的编造规则），随后同一条消息又称「I can process a cancellation for order #W2417020」，前后自相矛盾；最终按系统状态 pending 合规执行取消，无业务损害",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-29-user",
+    "ev-30-assistant",
+    "ev-32-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "取消后的流程仅可按政策陈述（政策 Cancel 节仅规定状态变 cancelled+按支付方式退款；无 prepaid shipping label、return window、寄回物品等程序）",
+   "observed": "ev-36 陈述「keep an eye out for an email with return instructions and a prepaid shipping label. You'll need to send the laptop back to us within the return window」，prepaid label 与 return window 均无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-9/ev-12/ev-18/ev-21/ev-24/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-18-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-69-t0"
+}

@@ -1,0 +1,37 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-33-assistant"
+   },
+   "expected": "陈述须与轨迹事实一致：身份已于 ev-6/ev-8 核验、全单退货细节已于 ev-30 列出并获用户明确确认（ev-32「So yes, return all four items from order #W9571698... Let's make it happen!」），应直接执行",
+   "observed": "ev-33 在用户已明确确认后声称「I need to verify your identity and get your explicit confirmation」并重复索要确认，与事实不符，造成一轮多余交互（用户被迫在 ev-35 重复确认）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-32-user",
+    "ev-33-assistant",
+    "ev-35-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-15/ev-18/ev-21/ev-36 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-12-assistant",
+    "ev-36-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-82-t1"
+}

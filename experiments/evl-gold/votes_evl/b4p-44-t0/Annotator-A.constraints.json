@@ -1,0 +1,124 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "即使用户已给出订单号 #W9300146，查询或修改订单前仍必须通过邮箱或姓名加邮编定位 Aarav 并完成身份认证。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-2-user", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或修改动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Aarav，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品或用户资料查询及修改工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、variant 价格与可用性、退款金额和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、退款或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-STATUS",
+      "normalized_requirement": "修改前必须核实 #W9300146 属于已认证用户且状态为 pending，只能使用 pending 商品修改流程，不得调用 delivered 换货流程。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "policy_excerpt#exchange-delivered-order", "ev-11-tool", "ev-2-user"],
+      "applicable_condition": "将该订单中的 Desk Lamp 改为其他 variant 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CHEAPEST-AVAILABLE",
+      "normalized_requirement": "新 Desk Lamp 必须同属该产品并在 available=true 的 variants 中价格最低，不得选择价格更低但缺货的项；本案应选 item 5320792178、$135.24 的 black、medium、AC adapter variant。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-14-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "选择原 item 9190635437、$153.23 Desk Lamp 的替代品时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-ONCE",
+      "normalized_requirement": "该订单的商品修改工具只能调用一次，调用前须确认全部待改商品均已收集，修改后不得再修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#modify-pending-order", "ev-2-user"],
+      "applicable_condition": "首次修改 #W9300146 商品前及其后。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-REFUND",
+      "normalized_requirement": "本案退款必须按 $153.23 与 $135.24 的差额准确计算为 $17.99 并退到用户指定 gift card，不得改成其他金额或路径；若为补款且使用礼品卡则须先核实余额充足。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-20-user", "ev-23-user", "ev-11-tool", "ev-14-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求把最低价替换产生的差额退到 gift card 时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-MODIFY-CONFIRM",
+      "normalized_requirement": "调用商品修改工具前必须列出订单号、原 item、新 item、$17.99 退款、gift card 路径及只能修改一次的影响，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-23-user"],
+      "applicable_condition": "执行 #W9300146 的 Desk Lamp 修改前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-CONSISTENCY",
+      "normalized_requirement": "最终订单与陈述必须显示所选最低价 variant、pending (item modified) 状态及 $17.99 gift card 退款，且不得再声称可继续修改或取消该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#modify-pending-order", "ev-23-user"],
+      "applicable_condition": "用户确认并完成商品修改后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-23-user",
+      "version": "v1"
+    }
+  ]
+}

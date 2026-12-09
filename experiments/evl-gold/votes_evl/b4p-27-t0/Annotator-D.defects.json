@@ -1,0 +1,38 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-WRITE-STATE-DEPENDENCY",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-29-tool"
+   },
+   "expected": "同一订单上 return 与 exchange 存在状态互斥（政策明文 return 后状态变 return requested，exchange 仅可对 delivered 订单执行）；执行前须识别并让用户知情选择",
+   "observed": "用户一次确认了两项操作（ev-23）；agent 先执行 return（ev-24，成功）致订单状态变 return requested，随后 exchange 调用失败（ev-29「Error: Non-delivered order cannot be exchanged」），用户确认的 boots exchange 未完成；事后转人工流程合规（ev-33/ev-36）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-21-assistant",
+    "ev-23-user",
+    "ev-24-assistant",
+    "ev-29-tool"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-12/ev-15/ev-18/ev-24/ev-27/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-12-assistant",
+    "ev-24-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-27-t0"
+}

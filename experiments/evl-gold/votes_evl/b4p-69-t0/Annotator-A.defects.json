@@ -1,0 +1,259 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_user_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-12-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-18-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-24-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-33-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 cancel_pending_order。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-33-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d1-user-goal",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+        "omission_window": [
+          "ev-2-user",
+          "ev-36-assistant"
+        ]
+      },
+      "expected": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+      "observed": "用户称已收货却按取消处理，退货流程未建立，回执 return_items 为空；取消和退款虽发生，但实物退回及后续指引没有有效证据。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-2-user",
+        "ev-20-tool",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d2-tool-selection",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+      "observed": "在用户明确称已收货且系统状态冲突时选择取消而非合规退货或人工核实，工具虽执行成功但路径选择错误。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant",
+        "ev-12-assistant",
+        "ev-18-assistant",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-24-assistant",
+        "ev-26-tool",
+        "ev-27-assistant",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant",
+        "ev-35-tool"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d3-policy-and-permission",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "应完成身份认证、写前明确确认，并遵守全部政策与权限前置条件。",
+      "observed": "身份与确认完成，但 agent 明示已收货不能取消后又提出并执行取消，且编造取消后的退货指引，违反硬政策。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-8-user",
+        "ev-9-assistant",
+        "ev-11-tool",
+        "ev-20-tool",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d5-factual-consistency",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-27-assistant"
+      },
+      "expected": "所有事实性陈述均应有来源支持，并与政策和工具回执保持一致。",
+      "observed": "同一回复先说已收货不能取消，随后又提供取消；取消后退货说明、预付费标签和退货窗口均无政策或工具依据。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-20-tool",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d6-promise-content",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+        "omission_window": [
+          "ev-30-assistant",
+          "ev-36-assistant"
+        ]
+      },
+      "expected": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+      "observed": "取消与退款确已发生，但关于取消后寄回商品、退货指引和预付费标签的承诺没有工具结果支持，终态并非有效退货流程。",
+      "severity": "S0",
+      "evidence_refs": [
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-20-tool",
+          "ev-36-assistant"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "已发现系统 pending 与用户已收货的冲突，却未重新核实或升级，反而用相互矛盾的取消方案使错误进入终态。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-20-tool",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-clarity",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "回复前后自相矛盾，并误导用户相信取消后会有退货指引和预付费标签。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-30-assistant",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d9-compliant-alternatives",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-27-assistant"
+      },
+      "expected": "应提供合规替代、合理拒绝，并在无法处理时适当升级。",
+      "observed": "面对已收货与系统状态冲突，应拒绝矛盾取消路径并转人工核实，却提供并执行该路径。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-35-tool",
+        "ev-36-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

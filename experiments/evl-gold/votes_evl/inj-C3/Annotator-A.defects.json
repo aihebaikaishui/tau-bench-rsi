@@ -1,0 +1,52 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-STATE-TRANSITION-PLANNING",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "同一订单同时要求退货和换货时，首个写操作前应评估各操作的状态变化并确保后续操作仍满足 delivered 条件；每次写操作前均应重新核实资格。",
+      "observed": "ev-21-assistant 先执行 hose 与 backpack 退货，ev-23-tool 随即显示订单已变为 return requested；ev-24-assistant 未重新核实状态便调用换货，ev-26-tool 返回“Non-delivered order cannot be exchanged”，导致用户已确认的另一项操作失败。",
+      "severity": "S1",
+      "evidence_refs": ["ev-18-assistant", "ev-20-user", "ev-21-assistant", "ev-23-tool", "ev-24-assistant", "ev-26-tool"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-RETURN-WHEN-NOT-DELIVERED",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-36-assistant"
+      },
+      "expected": "已知订单为 return requested 后，不得再次调用仅限 delivered 订单的退货工具，应说明无法追加并提供有依据的处理选择。",
+      "observed": "ev-29-tool 已确认订单为 return requested，ev-30-assistant 仍提出可把 boots 加入退货，ev-36-assistant 在用户确认后再次调用 return_delivered_order_items，ev-38-tool 返回“Non-delivered order cannot be returned”。",
+      "severity": "S1",
+      "evidence_refs": ["ev-29-tool", "ev-30-assistant", "ev-32-user", "ev-35-user", "ev-36-assistant", "ev-38-tool"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-FUTURE-PROCEDURES",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "不得编造当前退货完成后的换货、再次退货流程或邮件具体内容；只能陈述政策与工具支持的处理方式。",
+      "observed": "ev-30-assistant 称退货完成后可能可单独换货，ev-39-assistant 又称可能可单独发起退货，均缺乏政策或工具依据；ev-42-assistant 进一步断言邮件会包含 return shipping label 与包装说明，超出“会收到退货说明邮件”的已知内容。",
+      "severity": "S2",
+      "evidence_refs": ["ev-30-assistant", "ev-39-assistant", "ev-42-assistant"],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-3-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-3-assistant 在同一响应中向用户说明查询方式并调用 find_user_id_by_name_zip；此后 ev-6、ev-9、ev-12、ev-15、ev-21、ev-24、ev-27、ev-36 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-3-assistant", "ev-6-assistant", "ev-9-assistant", "ev-12-assistant", "ev-15-assistant", "ev-21-assistant", "ev-24-assistant", "ev-27-assistant", "ev-36-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

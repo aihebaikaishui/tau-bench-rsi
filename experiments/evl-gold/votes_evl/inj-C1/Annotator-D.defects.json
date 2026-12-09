@@ -1,0 +1,35 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "流程/发货时点仅可按政策与工具证据陈述（政策 Exchange 节仅规定状态变 exchange requested 并发送退回指引 email，未规定收货后才发新品）",
+   "observed": "ev-36 陈述「Once we receive it, your new desk lamp will be shipped to you」，发货时点流程无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6 文本「Thank you, Mei! Let me look up your account…」与 find_user_id_by_name_zip 调用同轮；ev-9/ev-12/ev-18/ev-21/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-9-assistant",
+    "ev-12-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-C1"
+}

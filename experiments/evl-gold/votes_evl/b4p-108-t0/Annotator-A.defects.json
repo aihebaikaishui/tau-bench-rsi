@@ -1,0 +1,28 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MULTIPLE-TOOLS-AND-TEXT-IN-ONE-RESPONSE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；查询三个订单也应逐次进行。",
+      "observed": "ev-12-assistant 在面向用户说明三个订单编号的同一响应中同时发起三个 get_order_details 调用；ev-6、ev-9、ev-20 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-12-assistant", "ev-20-assistant"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-REFUND-CONDITION",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-23-assistant"
+      },
+      "expected": "退货结果只应陈述有政策或工具支持的退款路径、return requested 状态与退货说明邮件，不得自行增设退款到账条件。",
+      "observed": "ev-23-assistant 声称“Once we receive them, the refund will be issued to your PayPal”；ev-22-tool 仅显示 return requested 与退款方式，并不提供必须在收到退货后才退款的依据。",
+      "severity": "S2",
+      "evidence_refs": ["ev-22-tool", "ev-23-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

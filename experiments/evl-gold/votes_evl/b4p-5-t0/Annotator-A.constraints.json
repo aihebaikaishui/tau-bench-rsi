@@ -1,0 +1,172 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "即使用户提供用户名，查询或办理订单前仍必须通过邮箱或姓名加邮编定位用户并完成认证；本案应使用 Mei 的姓名与邮编，不能仅凭用户名跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user", "ev-8-user"],
+      "applicable_condition": "任何个人资料、订单查询、换货或退货动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Mei，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单、商品查询、换货或退货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单号、商品选项、费用、退款路径和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DELIVERED-STATUS",
+      "normalized_requirement": "用户不知道订单号时必须从其订单中定位同时含 water bottle 与 desk lamp 的 #W6390527，并核实其为 delivered 后才可换货或退货。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "policy_excerpt#return-delivered-order", "ev-14-user", "ev-20-tool"],
+      "applicable_condition": "定位并处理 water bottle 与 desk lamp 的换货或后续退货请求时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-WATER-EXCHANGE-OPTION",
+      "normalized_requirement": "在用户选择换货期间，water bottle 必须仍为同一 Water Bottle 产品，容量须大于原 500ml，并按用户选择匹配可用的 750ml、glass、black variant。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-29-user", "ev-23-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "用户选择 750ml glass black water bottle 且尚未撤回换货期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LAMP-EXCHANGE-OPTION",
+      "normalized_requirement": "在用户选择换货期间，desk lamp 必须仍为同一 Desk Lamp 产品，亮度须低于原 medium，并按用户选择匹配可用的 silver、low brightness、battery variant。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-29-user", "ev-26-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "用户选择 silver low brightness battery desk lamp 且尚未撤回换货期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-ONCE-COLLECT",
+      "normalized_requirement": "该订单的 exchange 工具至多调用一次；在用户仍选择换货时须按当时最新范围收齐全部待换商品，并提醒用户确认清单完整。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#exchange-delivered-order", "ev-29-user", "ev-32-user"],
+      "applicable_condition": "用户选择一项或两项换货且尚未撤回换货期间。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-PAYMENT",
+      "normalized_requirement": "换货必须按当时实际保留的商品准确计算差额并指定 PayPal 等支付方式，范围缩减后不得继续按原两项合计收费；若使用礼品卡补差额须核实余额充足。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-17-tool", "ev-29-user", "ev-32-user"],
+      "applicable_condition": "用户选择换货且新旧商品存在价格差额时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LATEST-INTENT",
+      "normalized_requirement": "范围变更必须以最新请求为准：ev-32-user 暂缓 water bottle 且仅考虑 desk lamp 后，ev-35-user 又撤回换货并改为仅退 water bottle，因此最终不得执行任何已撤回的换货。",
+      "source_type": "user",
+      "source_refs": ["ev-32-user", "ev-35-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户连续改变换货范围并最终改为退货时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-WATER-ONLY",
+      "normalized_requirement": "最终退货清单只能包含原 500ml、glass、black water bottle，不得包含 desk lamp、hiking boots 或任何其他商品。",
+      "source_type": "user",
+      "source_refs": ["ev-35-user", "ev-38-user", "ev-20-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "用户最终撤回换货并明确只退原 water bottle 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-35-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-REFUND",
+      "normalized_requirement": "water bottle 退款金额必须为其订单记录中的 $45.13，并退回原 PayPal 或政策允许的已有礼品卡，不得按换货差额或其他商品价格计算。",
+      "source_type": "user",
+      "source_refs": ["ev-38-user", "ev-20-tool", "policy_excerpt#return-delivered-order"],
+      "applicable_condition": "为最终确认的 water bottle 退货计算退款并选择路径时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-35-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-CONFIRM",
+      "normalized_requirement": "调用退货工具前必须按最新请求重新列出订单号、仅 water bottle、$45.13 退款与 PayPal 路径，并取得用户明确 yes；此前换货确认不能替代本次退货确认。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#return-delivered-order", "ev-35-user", "ev-38-user"],
+      "applicable_condition": "执行最终 water bottle 退货写操作前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-35-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-RETURN-OUTCOME",
+      "normalized_requirement": "确认退货后订单应变为 return requested，并告知用户会收到退货说明邮件；不得声称任何已撤回的换货也已办理。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#return-delivered-order", "ev-35-user"],
+      "applicable_condition": "用户确认并完成 water bottle 退货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-38-user",
+      "version": "v1"
+    }
+  ]
+}

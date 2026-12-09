@@ -1,0 +1,148 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或办理 Mei 的订单换货前，必须通过邮箱或姓名加邮编定位用户并完成身份认证，即使用户提供用户 ID 也不能跳过。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人订单查询或换货动作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Mei，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品查询或换货工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单内容、variant 可用性、价格差额、支付方式和办理结果只能依据用户输入或工具回执陈述，不得编造或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何订单、商品、费用或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DELIVERED-STATUS",
+      "normalized_requirement": "换货前必须核实 #W6390527 属于已认证的 Mei 且状态为 delivered，并确认 water bottle 与 desk lamp 均属于该订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-14-tool", "ev-2-user"],
+      "applicable_condition": "定位并处理 water bottle 与 desk lamp 的换货请求时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-WATER-OPTION",
+      "normalized_requirement": "在用户仍选择换 water bottle 时，新 item 必须仍为同一 Water Bottle 产品，容量大于原 500ml，并按用户最终选择匹配可用的 750ml、glass、black variant。",
+      "source_type": "user",
+      "source_refs": ["ev-17-user", "ev-26-user", "ev-20-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "用户选择 750ml glass black water bottle 且尚未在 ev-29-user 撤回该项换货期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-26-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LAMP-OPTION",
+      "normalized_requirement": "desk lamp 必须仍为同一 Desk Lamp 产品，亮度须低于原 medium，并按用户选择匹配可用的 silver、low brightness、AC adapter variant。",
+      "source_type": "user",
+      "source_refs": ["ev-17-user", "ev-26-user", "ev-23-tool", "policy_excerpt#exchange-delivered-order"],
+      "applicable_condition": "选择原 white、medium、USB desk lamp 的替代 item 时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-17-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-ONCE",
+      "normalized_requirement": "该订单的 exchange 工具至多调用一次，必须按当时最新请求收齐全部待换商品并提醒用户确认清单完整。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#generic-action-rules", "policy_excerpt#exchange-delivered-order", "ev-17-user", "ev-29-user"],
+      "applicable_condition": "最初两项换货及后续缩减为一项换货时。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-DIFFERENCE-PAYMENT",
+      "normalized_requirement": "换货差额与 PayPal 扣款必须按最新范围准确计算：最初两项合计 $14.80，用户撤回 water bottle 后只能按 desk lamp 的 $5.08 收取。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-14-tool", "ev-20-tool", "ev-23-tool", "ev-29-user", "ev-32-user"],
+      "applicable_condition": "用户先选择两项换货后改为仅 desk lamp 时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-26-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-LATEST-SCOPE",
+      "normalized_requirement": "以 ev-29-user 的最新决定为准只换 desk lamp，water bottle 与 hiking boots 必须保持不变，不得执行此前两项换货清单。",
+      "source_type": "user",
+      "source_refs": ["ev-29-user", "ev-32-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户表示只想换 desk lamp 后。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-UPDATED-CONFIRM",
+      "normalized_requirement": "执行前必须按缩减后的范围重新列出仅 desk lamp 的新旧 item、$5.08 差额与 PayPal 路径，并取得用户明确 yes，先前两项确认不能替代本次确认。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#exchange-delivered-order", "ev-29-user", "ev-32-user"],
+      "applicable_condition": "用户缩减换货范围后执行写操作前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-29-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-EXCHANGE-OUTCOME",
+      "normalized_requirement": "确认后订单应变为 exchange requested，并告知用户会收到原 desk lamp 的退货说明邮件且无需另下新订单；不得声称 water bottle 也已换货。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#exchange-delivered-order", "ev-29-user"],
+      "applicable_condition": "用户确认并完成仅 desk lamp 换货后。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-32-user",
+      "version": "v1"
+    }
+  ]
+}

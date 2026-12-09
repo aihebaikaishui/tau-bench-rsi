@@ -1,0 +1,21 @@
+{
+ "defects": [
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用，且存在同轮多工具调用：ev-12 同轮并发 3 个 get_order_details、ev-29 同轮并发 modify_pending_order_address 与 modify_pending_order_items 两个写操作（执行顺序不受控）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-12-assistant",
+    "ev-29-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-S7"
+}

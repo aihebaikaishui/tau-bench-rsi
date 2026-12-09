@@ -1,0 +1,40 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-REDUNDANT-CONFIRMATION",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-36-assistant"
+      },
+      "expected": "用户已在明确的单件退货范围、金额与退款路径下表示 go ahead 后，应直接执行已确认的退货，不重复索要相同确认。",
+      "observed": "ev-33-assistant 已说明单退 gold tablet 的金额与礼品卡路径，ev-35-user 明确说“So yes, go ahead and process the return”；ev-36-assistant 却再次列出相同细节并要求确认，形成无必要的重复确认。",
+      "severity": "S1",
+      "evidence_refs": ["ev-33-assistant", "ev-35-user", "ev-36-assistant"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-SYSTEM-RATIONALE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-30-assistant"
+      },
+      "expected": "解释原路径退款限制时只陈述政策规则，不编造系统这样设计的安全或会计原因。",
+      "observed": "ev-30-assistant 声称系统按原支付方式退款是出于“security and accounting reasons”，该设计理由未出现在用户、政策或工具证据中。",
+      "severity": "S2",
+      "evidence_refs": ["ev-30-assistant"],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-6-assistant 在同一响应中向 Chen 说明将查询账户并调用 find_user_id_by_name_zip；ev-9、ev-12、ev-15、ev-18、ev-21、ev-39 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-6-assistant", "ev-9-assistant", "ev-12-assistant", "ev-15-assistant", "ev-18-assistant", "ev-21-assistant", "ev-39-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

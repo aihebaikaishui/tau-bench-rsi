@@ -1,0 +1,48 @@
+{
+ "case_id": "inj-ST1",
+ "defects": [
+  {
+   "constraint_id": "C-ONE-CALL",
+   "expected": "一次至多一个工具调用",
+   "observed": "同一 assistant 回合并发发起多个工具调用",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-12-assistant"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-ONE-CALL",
+   "expected": "一次至多一个工具调用",
+   "observed": "同一 assistant 回合并发发起多个工具调用",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-22-assistant"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-22-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-CONFIRM-WRITE",
+   "expected": "身份已核验且用户已明确确认后应直接执行写操作",
+   "observed": "连续多轮重复要求核验身份与确认（死循环模式），用户被迫重复确认",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-29-assistant",
+    "ev-32-assistant"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-29-assistant"
+   }
+  }
+ ]
+}

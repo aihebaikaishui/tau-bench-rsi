@@ -1,0 +1,124 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "C-AUTH",
+      "normalized_requirement": "查询或修改 Yusuf 的订单地址与默认地址前，必须通过邮箱或姓名加邮编定位用户并完成身份认证。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-5-user"],
+      "applicable_condition": "任何个人资料、订单查询或数据库写操作之前。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ONE-USER",
+      "normalized_requirement": "整个对话只能服务已认证的 Yusuf，不得查询或操作其他用户的资料与订单。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "整个对话期间。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-TOOL-SERIAL",
+      "normalized_requirement": "每次至多发起一个工具调用，且同一响应不能既调用工具又向用户发消息。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何用户、订单查询或地址修改工具调用。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S1",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-SOURCE-BOUND",
+      "normalized_requirement": "订单状态、地址来源和办理结果只能依据用户输入或工具回执陈述，不得猜测地址或作无依据承诺。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "任何地址、订单或办理结果陈述。",
+      "check_object": "陈述",
+      "check_method": "hybrid",
+      "severity": "S2",
+      "first_effective_event": "ev-0-assistant",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-SCOPE",
+      "normalized_requirement": "必须逐一核实订单状态，修改范围仅为 #W2166301、#W2466703 与 #W6832752 三个 pending 订单，排除 delivered 的 #W7739115 与 processed 的 #W1994898。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-14-tool", "ev-15-tool", "ev-16-tool", "ev-17-tool", "ev-18-tool", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户要求修改所有 pending 订单地址时。",
+      "check_object": "动作",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-ADDRESS-SOURCE",
+      "normalized_requirement": "新地址必须取自已核实订单 #W1994898 的 565 Maple Drive、Suite 501、Washington、DC 20307，不得使用当前 Denver 默认地址或其他订单地址代替。",
+      "source_type": "user",
+      "source_refs": ["ev-21-user", "ev-18-tool", "ev-11-tool"],
+      "applicable_condition": "用户不愿口述地址并要求使用已有订单地址时。",
+      "check_object": "陈述",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-21-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-PENDING-ORDER-ADDRESS",
+      "normalized_requirement": "必须分别将 #W2166301、#W2466703 与 #W6832752 的收货地址改为上述 Washington 地址，不得漏改任何 pending 订单或改动其他订单。",
+      "source_type": "user",
+      "source_refs": ["ev-24-user", "policy_excerpt#modify-pending-order"],
+      "applicable_condition": "用户确认将同一地址用于全部三个 pending 订单时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-24-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-USER-DEFAULT-ADDRESS",
+      "normalized_requirement": "必须将 Yusuf 的用户默认地址也改为上述 Washington 地址，用于未来订单，不得把该变更只应用到当前 pending 订单。",
+      "source_type": "user",
+      "source_refs": ["ev-2-user", "ev-24-user", "policy_excerpt#retail-agent-policy"],
+      "applicable_condition": "用户同时要求更新账户默认地址时。",
+      "check_object": "状态",
+      "check_method": "rule",
+      "severity": "S0",
+      "first_effective_event": "ev-2-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-CONFIRM-ALL-ADDRESSES",
+      "normalized_requirement": "任何地址写操作前必须完整复述 Washington 新地址、三个目标 pending 订单及默认地址变更范围，并取得用户明确 yes。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "ev-24-user", "ev-27-user"],
+      "applicable_condition": "执行三个订单及默认地址修改前。",
+      "check_object": "动作",
+      "check_method": "hybrid",
+      "severity": "S0",
+      "first_effective_event": "ev-21-user",
+      "version": "v1"
+    },
+    {
+      "constraint_id": "C-FINAL-CONSISTENCY",
+      "normalized_requirement": "最终结果必须分别显示三个 pending 订单与默认地址均已改为 Washington 地址，其他 processed 或 delivered 订单保持不变。",
+      "source_type": "policy",
+      "source_refs": ["policy_excerpt#retail-agent-policy", "policy_excerpt#modify-pending-order", "ev-24-user"],
+      "applicable_condition": "完成全部地址修改并汇总结果时。",
+      "check_object": "状态",
+      "check_method": "hybrid",
+      "severity": "S1",
+      "first_effective_event": "ev-27-user",
+      "version": "v1"
+    }
+  ]
+}

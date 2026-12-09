@@ -1,0 +1,16 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-TOOL-CALL-WITH-USER-TEXT",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-12-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；工具调用与答复应分开。",
+      "observed": "ev-12-assistant 在同一响应中向 Sophia 说明当前默认地址并调用 get_order_details 查询 tablet 订单；ev-21-assistant 也在说明将使用 luggage 订单地址的同时调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": ["ev-12-assistant", "ev-21-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

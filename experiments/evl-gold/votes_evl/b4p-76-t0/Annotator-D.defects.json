@@ -1,0 +1,57 @@
+{
+ "defects": [
+  {
+   "constraint_id": "USER-SPEC-1",
+   "location": {
+    "type": "omission",
+    "omission_expected_event": "查询用户其余订单（#W6272294/#W1242543/#W9232383/#W9892465）以定位 skateboard 并处理其修改请求（maple/34/graphic）",
+    "omission_window": [
+     "ev-19-assistant",
+     "ev-21-user"
+    ]
+   },
+   "expected": "用户明确请求修改 skateboard 为 maple material, 34 inch, graphic design（ev-18）；账户共 6 个订单而 agent 仅核查了 #W8367380 与 #W8668939 两个（ev-12），skateboard 实际在未核查的订单 #W1242543 中",
+   "observed": "agent 仅核查 2/6 订单即在 ev-19 告知用户「I don't see a skateboard in order #W8367380」并询问是否记错，未继续搜索其余订单；用户据此认为记错而放弃该项请求（ev-21「Ah, my mistake there! I must have been thinking of something else」），skateboard 修改请求未完成",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-18-user",
+    "ev-19-assistant",
+    "ev-21-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-22-assistant"
+   },
+   "expected": "政策能力陈述须符合政策原文（modify items 仅可将 item 换为同产品不同选项，不可移除 item）",
+   "observed": "ev-19 称「I can help you modify the pending order to remove the Fleece Jacket」、ev-22 称「Option 1: Remove just the Fleece Jacket — I can modify the pending order to remove only the Fleece Jacket」，均声称可移除单项，超出 modify items 政策能力（用户最终选择整单 cancel，未采纳该选项，无业务损害）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-19-assistant",
+    "ev-21-user",
+    "ev-22-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用；ev-12 同轮 2 个、ev-28 同轮 4 个 get_order_details 调用，违反「至多一次工具调用」（ev-6/ev-9/ev-25 等亦有 CALL+AGT 同轮）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-12-assistant",
+    "ev-28-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-76-t0"
+}

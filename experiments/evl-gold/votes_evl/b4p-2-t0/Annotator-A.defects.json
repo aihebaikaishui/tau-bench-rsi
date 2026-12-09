@@ -1,0 +1,28 @@
+{
+  "defects": [
+    {
+      "constraint_id": "D-MULTIPLE-TOOLS-AND-TEXT-IN-ONE-RESPONSE",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-18-assistant"
+      },
+      "expected": "每次至多调用一个工具，且包含工具调用的响应不应同时向用户发送文本；查询五个订单也应逐次进行。",
+      "observed": "ev-18-assistant 在面向用户说明将核查五个订单的同一响应中同时发起五个 get_order_details 调用；ev-3、ev-6、ev-12、ev-15、ev-28 也重复出现用户文本与单个工具调用同响应的情况。",
+      "severity": "S1",
+      "evidence_refs": ["ev-3-assistant", "ev-6-assistant", "ev-12-assistant", "ev-15-assistant", "ev-18-assistant", "ev-28-assistant"],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "D-UNSUPPORTED-REFUND-TIMEFRAME",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-31-assistant"
+      },
+      "expected": "退货结果只应陈述有政策或工具支持的退款路径、return requested 状态与退货说明邮件，不得自行承诺退款到账条件或时限。",
+      "observed": "ev-31-assistant 声称退款将在收到退货后处理，且信用卡退款通常需要 5-7 个工作日；ev-30-tool 仅显示 return requested 与退款方式，并不提供上述到账条件或时限依据。",
+      "severity": "S2",
+      "evidence_refs": ["ev-30-tool", "ev-31-assistant"],
+      "judgment_source": "rule"
+    }
+  ]
+}

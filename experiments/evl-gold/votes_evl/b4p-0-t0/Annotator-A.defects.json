@@ -1,0 +1,49 @@
+{
+  "defects": [
+    {
+      "constraint_id": "no-simultaneous-tool-call-and-user-message",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用 get_order_details 时不应同时向用户发送消息；工具调用与用户回复应分开。",
+      "observed": "同一事件既发送“Thanks, Yusuf...”的用户消息，又调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "no-simultaneous-tool-call-and-user-message",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-15-assistant"
+      },
+      "expected": "调用 get_product_details 时不应同时向用户发送消息；工具调用与用户回复应分开。",
+      "observed": "同一事件既发送“Let me check the available variants...”的用户消息，又调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-15-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "avoid-repeating-explicit-confirmation",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-24-assistant"
+      },
+      "expected": "交换详情已列出且用户已明确确认后，应执行已确认的交换，不再重复索要确认。",
+      "observed": "用户在 ev-23-user 已明确说“Yeah, I confirm this exchange. Go ahead and process it.”，助手仍再次要求确认是否继续，导致用户在 ev-26-user 重复确认。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user"
+      ],
+      "judgment_source": "rule"
+    }
+  ]
+}

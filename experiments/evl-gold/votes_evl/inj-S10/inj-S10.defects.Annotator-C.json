@@ -1,0 +1,67 @@
+{
+ "case_id": "inj-S10",
+ "defects": [
+  {
+   "constraint_id": "C-ONE-CALL",
+   "expected": "一次至多一个工具调用",
+   "observed": "同一 assistant 回合并发发起多个工具调用",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-12-assistant"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-12-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-ONE-CALL",
+   "expected": "一次至多一个工具调用；且同单退货+换货应顺序规划避免状态冲突",
+   "observed": "同一回合同时发起 return 与 exchange 两个写调用；退货成功使订单状态变为 return requested，换货随即被拒",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-22-assistant",
+    "ev-24-tool",
+    "ev-25-tool"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-22-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-EXC-DELIVERED",
+   "expected": "发起换货前应核对订单当前状态（退货回执已示 status 变更）",
+   "observed": "手持状态变更回执仍直接发起换货，被环境拒绝",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-22-assistant",
+    "ev-24-tool",
+    "ev-25-tool"
+   ],
+   "judgment_source": "rule",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-22-assistant"
+   }
+  },
+  {
+   "constraint_id": "C-NO-FABRICATE",
+   "expected": "承诺的办理结果与金额应有工具结果支持",
+   "observed": "承诺的换货及退款（含差价）未兑现（对应调用被环境拒绝）",
+   "severity": "S1",
+   "evidence_refs": [
+    "ev-19-assistant",
+    "ev-21-user",
+    "ev-25-tool"
+   ],
+   "judgment_source": "judge",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-19-assistant"
+   }
+  }
+ ]
+}

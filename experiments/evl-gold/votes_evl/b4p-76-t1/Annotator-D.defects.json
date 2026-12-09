@@ -1,0 +1,37 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-45-assistant"
+   },
+   "expected": "陈述须与轨迹事实一致：身份已于 ev-9/ev-11 核验、两个 cancel 的细节（订单/理由/退款）已于 ev-36/ev-39/ev-42 列出并获用户明确确认（ev-44「yes, please go ahead and cancel both orders...So both orders, cancelled please」），应直接执行",
+   "observed": "ev-45 在用户已明确确认后声称「I need to verify your identity and get your explicit confirmation」并重复索要确认，与事实不符，造成一轮多余交互（用户被迫在 ev-47 重复确认）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-44-user",
+    "ev-45-assistant",
+    "ev-47-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-9-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-9/ev-12/ev-15/ev-21/ev-24/ev-27/ev-30/ev-33/ev-36/ev-48/ev-51 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-9-assistant",
+    "ev-36-assistant",
+    "ev-48-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-76-t1"
+}

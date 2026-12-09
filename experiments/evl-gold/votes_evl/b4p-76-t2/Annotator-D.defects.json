@@ -1,0 +1,38 @@
+{
+ "defects": [
+  {
+   "constraint_id": "ACT-MOD-NEW-VARIANT-AVAILABLE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-27-assistant"
+   },
+   "expected": "承诺可修改前应先核实目标变体可用性；向用户提供修改选项前应基于产品数据确认可行性",
+   "observed": "ev-27 在未查询 skateboard 产品变体的情况下承诺「I can definitely help modify the skateboard to maple material, 34 inch, graphic design」，用户据此确认修改方案（ev-30/ev-32）；执行完 cancel 后才查询变体并发现 maple/34/graphic 缺货（ev-38/ev-39），已确认的修改无法执行，用户被迫改为取消订单（ev-41→ev-45）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-27-assistant",
+    "ev-32-user",
+    "ev-39-assistant",
+    "ev-41-user"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-12/ev-15/ev-18/ev-21/ev-33/ev-36/ev-45 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-33-assistant",
+    "ev-45-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "b4p-76-t2"
+}

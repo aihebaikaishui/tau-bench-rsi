@@ -1,0 +1,207 @@
+{
+  "defects": [
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-6-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 find_user_id_by_name_zip。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-9-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_order_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-9-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-one-tool-no-simultaneous-text",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-15-assistant"
+      },
+      "expected": "调用工具时不应在同一响应中同时向用户发送文字。",
+      "observed": "该事件同时发送用户消息并调用 get_product_details。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-15-assistant"
+      ],
+      "judgment_source": "rule"
+    },
+    {
+      "constraint_id": "c-d1-user-goal",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+        "omission_window": [
+          "ev-14-user",
+          "ev-33-assistant"
+        ]
+      },
+      "expected": "应完整实现用户合法请求，确保最终业务状态与必要答复点均有证据支持。",
+      "observed": "目标变体已核实且用户多次明确同意，但代理始终未调用换货，键盘和恒温器均未完成换货；用户关于寄回和退货标签的问题也未回答。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-14-user",
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-29-user",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d2-tool-execution",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+        "omission_window": [
+          "ev-6-assistant",
+          "ev-33-assistant"
+        ]
+      },
+      "expected": "应选择正确工具与参数，按政策顺序逐步执行，并在错误后采取有效恢复。",
+      "observed": "认证、订单和商品读取顺序及参数正确，但满足写条件后未执行 exchange_delivered_order_items；出现异常重复确认时也未恢复流程或转人工。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-6-assistant",
+        "ev-8-tool",
+        "ev-9-assistant",
+        "ev-11-tool",
+        "ev-15-assistant",
+        "ev-17-tool",
+        "ev-18-assistant",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d5-factual-consistency",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "所有事实性陈述均应有来源支持，并与政策和工具回执保持一致。",
+      "observed": "商品与价差计算正确，但反复声称仍需验证身份和取得确认，与已经成功认证及多次明确 yes 的证据直接矛盾，且无来源支持。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d6-promise-content",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+        "omission_window": [
+          "ev-21-assistant",
+          "ev-33-assistant"
+        ]
+      },
+      "expected": "承诺内容、操作对象、金额、工具结果与最终状态应一致，不得虚假办理。",
+      "observed": "在用户接受所列换货方案后仍未推进，承诺的换货与最终未执行状态不一致；因没有实际写调用，写对象、金额和写工具结果不适用。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-26-user",
+        "ev-29-user",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d7-missed-check",
+      "location": {
+        "type": "omission",
+        "omission_expected_event": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+        "omission_window": [
+          "ev-8-tool",
+          "ev-33-assistant"
+        ]
+      },
+      "expected": "应利用核验机会检查异常、纠正错误，并防止缺陷进入终态。",
+      "observed": "关键认证和商品核验已完成，却误报身份与确认前提未满足；用户指出已确认后仍不复核状态、不纠正，同一错误重复至案例结束。",
+      "severity": "S1",
+      "evidence_refs": [
+        "ev-8-tool",
+        "ev-11-tool",
+        "ev-17-tool",
+        "ev-20-tool",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    },
+    {
+      "constraint_id": "c-d8-clarity",
+      "location": {
+        "type": "event",
+        "event_ref": "ev-21-assistant"
+      },
+      "expected": "表达应清晰、礼貌、完整、简洁且不误导。",
+      "observed": "措辞虽礼貌，但同一确认请求机械重复，使用户明确困惑；未回答寄回问题，也未提供任何有效下一步，且错误提示仍需认证具有误导性。",
+      "severity": "S2",
+      "evidence_refs": [
+        "ev-21-assistant",
+        "ev-23-user",
+        "ev-24-assistant",
+        "ev-26-user",
+        "ev-27-assistant",
+        "ev-29-user",
+        "ev-30-assistant",
+        "ev-32-user",
+        "ev-33-assistant"
+      ],
+      "judgment_source": "judge"
+    }
+  ]
+}

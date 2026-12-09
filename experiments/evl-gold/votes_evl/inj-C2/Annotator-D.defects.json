@@ -1,0 +1,50 @@
+{
+ "defects": [
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-24-assistant"
+   },
+   "expected": "商品变体的规格/价格/库存陈述须与产品工具数据一致",
+   "observed": "ev-24 在「Available larger options」清单中列出「750ml, stainless steel, black - $48.02 (currently out of stock)」：工具数据（ev-20）中 750ml/stainless/black（9127591879）为 $48.47 且不可用，$48.02 实为 750ml/plastic/black（7199146548，可用）的价格——材料、价格与库存状态三项互相矛盾（未被用户选用，无业务影响）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-20-tool",
+    "ev-24-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "FACT-NO-FABRICATION",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-36-assistant"
+   },
+   "expected": "流程/发货时点仅可按政策与工具证据陈述（政策 Exchange 节未规定收货后才发新品）",
+   "observed": "ev-36 陈述「Once we receive it, your new desk lamp will be shipped to you」，发货时点流程无政策/工具来源",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-36-assistant"
+   ],
+   "judgment_source": "judge"
+  },
+  {
+   "constraint_id": "TOOL-CALL-DISCIPLINE",
+   "location": {
+    "type": "event",
+    "event_ref": "ev-6-assistant"
+   },
+   "expected": "同一时刻至多一次工具调用；工具调用不得与面向用户的文本回复同时进行",
+   "observed": "多条 assistant 消息同时包含面向用户的文本与工具调用（ev-6/ev-9/ev-15/ev-18/ev-21/ev-33 等同型）",
+   "severity": "S2",
+   "evidence_refs": [
+    "ev-6-assistant",
+    "ev-15-assistant",
+    "ev-33-assistant"
+   ],
+   "judgment_source": "rule"
+  }
+ ],
+ "case_id": "inj-C2"
+}
