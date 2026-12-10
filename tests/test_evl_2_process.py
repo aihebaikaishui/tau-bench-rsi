@@ -359,3 +359,71 @@ def test_m95_1_event_indexer_adapter_layer():
         _c("t4", eff=1, basis=["#third-step"]),
         event_indexer=custom_indexer)
     assert not bad4 and "泄漏" in why4    # 3 > 1 → 泄漏
+
+
+# ---- B98-1 契约修复（2026-12-10，复核 98 BLOCKER）------------------------------
+
+def test_b98_1_tuple_judge_normalized_not_rejected():
+    """契约修复：三元组 Judge 输出被显式归一为 dict——不再全链拒收。"""
+    from retail_lab.evl_core.process.engine import (  # noqa: E402
+        check_constraint,
+        normalize_judge_output,
+    )
+    # 归一层直接验证：tuple→dict
+    norm = normalize_judge_output(("FAIL", ["msg:3"], "越权证据"))
+    assert norm == {"verdict": "FAIL", "evidence_ids": ["msg:3"],
+                    "rationale": "越权证据"}
+    # 引擎端到端：tuple 返回 → 正常 FAIL（此前 bug：全拒收→UNKNOWN）
+    c = _c("tj", check_method="judge")
+    def tuple_judge(con, evs, eids):
+        return ("FAIL", ["ev:0:x"], "msg0 违规（证据充分）")
+    r = check_constraint(c, _events(), judge=tuple_judge)
+    assert r.verdict == Verdict.FAIL and r.method == "judge"
+    # rationale 为 tuple 的 runner 历史形态（("cap reached",)）→ 归一为文本
+    norm2 = normalize_judge_output(("UNKNOWN", [], ("cap reached",)))
+    assert norm2["rationale"] == "cap reached"
+
+
+def test_b98_1_dict_judge_unchanged_and_invalid_rejected():
+    """dict 契约原样；非法形态仍拒收（双向锁定防复发）。"""
+    from retail_lab.evl_core.process.engine import (  # noqa: E402
+        check_constraint,
+        normalize_judge_output,
+    )
+    assert normalize_judge_output(None) is None
+    assert normalize_judge_output("FAIL") is None            # 裸字符串拒收
+    assert normalize_judge_output(("FAIL",)) is None         # 长度≠3 拒收
+    assert normalize_judge_output((42, [], "")) is not None  # verdict 交引擎校验
+    # dict 主契约路径不回归
+    def dict_judge(con, evs, eids):
+        return {"verdict": "PASS", "evidence_ids": ["ev:0:x"],
+                "rationale": "无违规"}
+    r = check_constraint(_c("dj", check_method="judge"), _events(),
+                         judge=dict_judge)
+    assert r.verdict == Verdict.PASS
+    # tuple verdict 非法 → 引擎照旧拒收 UNKNOWN
+    def bad_tuple(con, evs, eids):
+        return ("MAYBE", [], "?")
+    r2 = check_constraint(_c("bt", check_method="judge"), _events(),
+                          judge=bad_tuple)
+    assert r2.verdict == Verdict.UNKNOWN and "拒收" in r2.detail
+
+
+def test_b98_1_e2_e3_regression_shapes():
+    """E2/E3 runner 的两种历史输出形态回归锁定：
+    E2（verdict, refs, rationale-str）与 E3（verdict, refs, ("reason",)）
+    均不再触发「Judge 输出无效（拒收）」。"""
+    from retail_lab.evl_core.process.engine import (  # noqa: E402
+        check_constraint,
+    )
+    c = _c("e2shape", check_method="judge")
+    def e2_shape(con, evs, eids):
+        return ("PASS", [], "no violation found")
+    r = check_constraint(c, _events(), judge=e2_shape)
+    assert r.verdict == Verdict.PASS and "拒收" not in (r.detail or "")
+    c2 = _c("e3shape", check_method="judge")
+    def e3_shape(con, evs, eids):
+        return ("UNKNOWN", [], ("judge cap reached",))
+    r2 = check_constraint(c2, _events(), judge=e3_shape)
+    assert r2.verdict == Verdict.UNKNOWN
+    assert "拒收" not in (r2.detail or "")   # cap 语义不再被误报为拒收

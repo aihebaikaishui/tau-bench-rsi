@@ -28,6 +28,29 @@ from retail_lab.evl_core.protocol import (
 RuleChecker = Callable[[Constraint, list], tuple[Verdict, list[str], str]]
 #: Judge 签名（复用 M4 契约；k 票由注入方决定，成本入评测账）
 JudgeFn = Callable[[Constraint, list, list[str]], Optional[dict]]
+#: 兼容形态：三元组 (verdict, evidence_ids, rationale)——B98-1 后引擎
+#: 显式接受并归一为 dict 契约（runner 历史形态）；其余形态一律拒收。
+JudgeTuple = tuple
+
+
+def normalize_judge_output(out) -> Optional[dict]:
+    """B98-1 契约修复：Judge 输出归一层（显式转换，不改判定语义）。
+
+    接受两种形态：
+    - dict {"verdict", "evidence_ids", "rationale"}（契约主形态）→ 原样
+    - 三元组 (verdict, evidence_ids, rationale)（E2/E3 runner 历史形态）
+      → 显式转换为 dict
+    其余（含 tuple 长度≠3、verdict 非法）→ None（引擎照旧拒收 UNKNOWN）。
+    """
+    if isinstance(out, dict):
+        return out
+    if isinstance(out, tuple) and len(out) == 3:
+        verdict, evidence_ids, rationale = out
+        if isinstance(rationale, tuple):
+            rationale = str(rationale[0]) if rationale else ""
+        return {"verdict": verdict, "evidence_ids": list(evidence_ids or []),
+                "rationale": str(rationale)}
+    return None
 
 
 @dataclass
@@ -120,8 +143,8 @@ def check_constraint(constraint: Constraint, events: list[dict],
                 constraint.constraint_id, Verdict.UNKNOWN,
                 severity=constraint.severity,
                 detail="无规则证据且无 Judge（UNKNOWN，不强判）")
-        out = judge(constraint, events, ev_ids)
-        if not isinstance(out, dict) or out.get("verdict") not in (
+        out = normalize_judge_output(judge(constraint, events, ev_ids))
+        if out is None or out.get("verdict") not in (
                 "PASS", "FAIL", "UNKNOWN"):
             return ConstraintCheckResult(
                 constraint.constraint_id, Verdict.UNKNOWN,

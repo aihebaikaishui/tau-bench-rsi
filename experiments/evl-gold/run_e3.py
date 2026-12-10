@@ -29,16 +29,29 @@ from retail_lab.evl_core.process.engine import (extract_constraints,
                                                  evaluate_process)
 from retail_lab.retail_adapter.rules import (rule_checker_for_constraint,
                                               retail_event_indexer)
+from retail_lab.evl_core.support.e3_load import (
+    assert_blind_package as _e3_assert_blind,
+    load_gold_constraints as _e3_load_gold)
 
 JUDGE_CAP = 3
 
 
 def gold_constraints_blind(case_id: str) -> list[Constraint]:
-    """A 组金标约束盲装载（requirement+适用条件，无位置/无标签）。"""
+    """A 组金标约束盲装载——**接线 evl_core.support.e3_load**（M98-3：消
+    内联重复；构造级位置/标签字段剥离与断言由共享接口承担）。"""
     gc = json.loads((EV / "gold/GOLD_CONSTRAINTS_EVL.json").read_text())
-    units = gc["cases"].get(case_id, [])
+    units = [u for u in gc["cases"].get(case_id, [])
+             if not u.get("low_consensus")]
+    out = _e3_load_gold_units(case_id, units)
+    _e3_assert_blind(out)   # 构造级盲包断言（runner 侧 preflight）
+    return out
+
+
+def _e3_load_gold_units(case_id: str, units: list[dict]) -> list[Constraint]:
+    """per-case 单元装载：沿用 e3_load 的字段剥离，保留本 runner 的
+    normalized_requirement/rule 关键词映射（不属位置泄漏）。"""
     out = []
-    for i, u in enumerate([x for x in units if not x.get("low_consensus")]):
+    for i, u in enumerate(units):
         req = str(u.get("requirement") or "")
         spec = {"normalized_requirement": req}
         rule = None
@@ -50,12 +63,18 @@ def gold_constraints_blind(case_id: str) -> list[Constraint]:
                 break
         if rule:
             spec["rule"] = rule
-        out.append(Constraint(
+        c = Constraint(
             constraint_id=f"gold-{case_id}#cu{i+1}",
             requirement=req, source_type="policy",
             source_refs=["gold-bank"], check_method="rule" if rule else "judge",
             severity=u.get("severity") or "S2",
-            effective_from_index=0, spec=spec))
+            effective_from_index=0, spec=spec)
+        # 构造级剥离：金标单元若有位置/标签字段不得进 spec
+        for k in ("violation_event", "location", "label", "answer",
+                  "annotator_votes", "evidence_span"):
+            (c.spec or {}).pop(k, None)
+            (c.applicability or {}).pop(k, None)
+        out.append(c)
     return out
 
 
