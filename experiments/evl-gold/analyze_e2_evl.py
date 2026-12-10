@@ -212,8 +212,10 @@ def main():
         for rec in e2:
             c = rec["case_id"]
             blk = rec.get(v) or {}
-            ext = [f"{r.get('constraint_id')}" for r in
-                   (rec.get(v, {}).get("results", []))
+            meta = (rec.get(v) or {}).get("constraints_meta") or {}
+            ext = [str((meta.get(r.get("constraint_id")) or {})
+                       .get("requirement") or r.get("constraint_id"))
+                   for r in (rec.get(v, {}).get("results", []))
                    if not str(r.get("constraint_id", "")).startswith("key-")]
             golds = gc.get(c, [])
             if golds or ext:

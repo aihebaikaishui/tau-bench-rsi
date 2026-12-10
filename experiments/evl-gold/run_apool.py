@@ -39,7 +39,7 @@ GUARD = {"cost_usd": 0.35, "calls": 80, "wall_s": 1200.0}
 CAP_USD = 10.0          # A 池本批硬停（$5–8 预估上浮 25%）
 SEED = 20261124
 TARGET_FAILS_PER_TASK = 2
-AUTO_TASKS = ["27", "0", "76", "101", "82", "93"]
+AUTO_TASKS = ["24", "44", "5", "61", "31"]
 
 
 def gateway_probe() -> None:
